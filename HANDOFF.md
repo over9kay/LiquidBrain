@@ -10,7 +10,8 @@ This document is for whoever works on this site next, whether that's Kay, Claude
 The portfolio and web-game hub of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Graz, Austria.
 
 - **Home (`index.html` + `scene.js`):** a walkable 3D dusk plain. Click the ground to walk; every monolith is a project. Clicking a gold stone asks "Continue to <project>?"; on Yes the stone lights up and its light floods the screen as the transition into the project page.
-- The plain is big: `WORLD` (1750 units) in every direction from the start, about 5 minutes of walking at `WALK_SPEED`. Faint ink marks are scattered over it so movement reads everywhere. The avenue is `AVENUE` 14 (half width), pairs are `SPACING` 24 apart.
+- The plain is big: `WORLD` (1750 units) in every direction from the start, about 5 minutes of walking at `WALK_SPEED`. Faint ink marks are scattered over it so movement reads everywhere. The avenue is `AVENUE` 18 (half width), pairs are `SPACING` 36 apart. Project stones grow with age (`started`) and `size` from `projects.js`; empty stones stay low.
+- **The white rabbit:** off to the left (`BUNNY_START`) a rabbit sits; when you come within `SHY` it hops toward an old hollow trunk at a fixed spot (`TREE`) and finally slips inside. Clicking the trunk only says "You are not ready to follow yet."
 - **Work / Play (`work.html`, `play.html`):** card lists built from `projects.js` by `lists.js`.
 - **About, Impressum & Datenschutz:** plain pages. The Impressum is in German.
 - **Games:** each in its own folder under `games/`.
@@ -37,7 +38,7 @@ wrangler.jsonc             Cloudflare config: serves the repo root as static ass
 ```
 
 ### How content is added
-- Everything comes from `projects.js` (see the comment at its top): `title`, `section` ("work" or "play"), `text`, `meta`, optional `url`, `thumb`, `art`, `stone`.
+- Everything comes from `projects.js` (see the comment at its top): `title`, `section` ("work" or "play"), `text`, `meta`, `started`, `size`, optional `url`, `thumb`, `art`, `stone`.
 - A web game: make `games/<slug>/index.html` (a Unity WebGL build works too), then add an entry with `section: "play"` and `url: "games/<slug>/"`.
 - To try it locally, run `python -m http.server` in the folder and open http://localhost:8000. Double-clicking the file doesn't work, because modules need a server.
 
