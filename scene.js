@@ -9,6 +9,7 @@ import { LineSegmentsGeometry } from "./vendor/three/lines/LineSegmentsGeometry.
 import { LineMaterial } from "./vendor/three/lines/LineMaterial.js";
 import { projects } from "./projects.js";
 import { progress, returning, save, reset } from "./progress.js";
+import { createInk, LAYER_SOLID, LAYER_DRAWN } from "./ink.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
@@ -41,6 +42,10 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
+// the comic-ink renderer (ink.js): outlines solid shapes by itself, so where it runs
+// the hand-drawn box edges below are left out. Without it (old devices) they stay.
+const ink = createInk(renderer, { reduceMotion });
+const inked = !!ink;
 // near clip, like a game engine's: solid things (stones, the trunk, the cottage) closer to the lens
 // than NEAR_CLIP are cut away, so nothing you walk past can block the view of the walker.
 // The camera always looks straight north, so one plane facing north does it; the ground isn't clipped.
@@ -350,7 +355,8 @@ slots.forEach((project, i) => {
   mesh.position.set((x0 + x1) / 2, h / 2, z);
   scene.add(mesh);
   const active = !!(project && project.url);
-  (active ? goldSegs : inkSegs).push(...boxEdges(x0, x1, 0, h, z0, z1));
+  if (active) goldSegs.push(...boxEdges(x0, x1, 0, h, z0, z1));
+  else if (!inked) inkSegs.push(...boxEdges(x0, x1, 0, h, z0, z1));
   // the little carved notches on the front face
   const nx = x0 + STONE_W * 0.2;
   inkSegs.push(nx, h * 0.82, z1 + 0.01, nx, h * 0.7, z1 + 0.01, nx, h * 0.5, z1 + 0.01, nx, h * 0.45, z1 + 0.01);
@@ -532,14 +538,16 @@ const cottage = (() => {
   // wall at z1, plank lines +0.03, window panes and door +0.06, their frames +0.1
   const f = z1 + 0.03, fp = z1 + 0.06, fl = z1 + 0.1, segs = [];
   const box = (a, b, c, d, e, h) => segs.push(...boxEdges(a, b, c, d, e, h));
-  box(x0, x1, 0, BASE, z0, z1);
-  box(x0, x1, BASE, WALL, z0, z1);
-  box(0.25, 0.95, RIDGE - 0.6, RIDGE + 1.0, -0.65, 0.05);
-  steps.forEach(st => { const p = st.position, sz = st.geometry.parameters; box(p.x - sz.width / 2, p.x + sz.width / 2, 0, sz.height, p.z - sz.depth / 2, p.z + sz.depth / 2); });
-  // roof outline: eaves, ridge and gable ends
   const ex0 = x0 - 0.25, ex1 = x1 + 0.25, ez0 = z0 - 0.35, ez1 = z1 + 0.35, ry = RIDGE;
-  segs.push(ex0, WALL, ez1, ex1, WALL, ez1, ex0, WALL, ez0, ex1, WALL, ez0, ex0, ry, 0, ex1, ry, 0);
-  for (const ex of [ex0, ex1]) segs.push(ex, WALL, ez1, ex, ry, 0, ex, WALL, ez0, ex, ry, 0, ex, WALL, ez0, ex, WALL, ez1);
+  if (!inked) {
+    box(x0, x1, 0, BASE, z0, z1);
+    box(x0, x1, BASE, WALL, z0, z1);
+    box(0.25, 0.95, RIDGE - 0.6, RIDGE + 1.0, -0.65, 0.05);
+    steps.forEach(st => { const p = st.position, sz = st.geometry.parameters; box(p.x - sz.width / 2, p.x + sz.width / 2, 0, sz.height, p.z - sz.depth / 2, p.z + sz.depth / 2); });
+    // roof outline: eaves, ridge and gable ends
+    segs.push(ex0, WALL, ez1, ex1, WALL, ez1, ex0, WALL, ez0, ex1, WALL, ez0, ex0, ry, 0, ex1, ry, 0);
+    for (const ex of [ex0, ex1]) segs.push(ex, WALL, ez1, ex, ry, 0, ex, WALL, ez0, ex, ry, 0, ex, WALL, ez0, ex, WALL, ez1);
+  }
   // corrugated tin: lines running down the front slope, a few rust streaks
   for (let x = ex0 + 0.35; x < ex1; x += 0.42) {
     const k = (x - ex0) / (ex1 - ex0);
@@ -674,9 +682,9 @@ const stranger = (() => {
     uTime: { value: 0 }, uReach: { value: 0 },
     uDark: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
   };
-  tint({ color: u.uDark.value }, "light-dark(#2e2a3d, #0d0c16)");
-  tint({ color: u.uMid.value }, "light-dark(#4b4462, #1f1c2e)");
-  tint({ color: u.uLight.value }, "light-dark(#aaa0cc, #57507a)");
+  tint({ color: u.uDark.value }, "light-dark(#0b0a13, #050409)");
+  tint({ color: u.uMid.value }, "light-dark(#1e1a2d, #0f0d19)");
+  tint({ color: u.uLight.value }, "light-dark(#6a5f9a, #3c3660)");
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, clipping: true,
     vertexShader: `
@@ -744,9 +752,10 @@ const stranger = (() => {
         }
         col = mix(col, uLight, lines * 0.7);   // a few forms catch a thin rim of light
         // darkest at the core, thinner toward the edge
-        float core = smoothstep(0.0, -0.25, d);
-        float alpha = inside * mix(0.6, 0.9, core);
+        float core = smoothstep(0.0, -0.12, d);
+        float alpha = inside * mix(0.8, 1.0, core);
         gl_FragColor = vec4(col, alpha);
+        #include <colorspace_fragment>
       }`,
   });
   const card = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
@@ -830,7 +839,7 @@ const tree = (() => {
   const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   holeMesh.position.set(x + 0.15, 0, z1 + 0.01);
   scene.add(clip(holeMesh));
-  const segs = boxEdges(x0, x1, 0, h, z0, z1);
+  const segs = inked ? [] : boxEdges(x0, x1, 0, h, z0, z1);
   const hp = hole.getPoints(16);
   for (let i = 0; i < hp.length - 1; i++) segs.push(x + 0.15 + hp[i].x, hp[i].y, z1 + 0.02, x + 0.15 + hp[i + 1].x, hp[i + 1].y, z1 + 0.02);
   // bark lines, a broken top and two bare branch stubs
@@ -1007,6 +1016,7 @@ const step = (dt) => {
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster();
+ray.layers.enableAll();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const meshes = [...stones.map(s => s.mesh), tree.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
@@ -1264,6 +1274,7 @@ const v3 = new THREE.Vector3();
 const resize = () => {
   const w = stage.clientWidth, h = stage.clientHeight, aspect = w / h;
   renderer.setSize(w, h, false);
+  if (ink) ink.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
   // keep at least ~62° across on tall phone screens
   camera.fov = Math.min(78, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
@@ -1331,6 +1342,19 @@ const store = () => {
 addEventListener("pagehide", store);
 document.addEventListener("visibilitychange", () => { if (document.hidden) store(); });
 
+/* ---------- which things the ink pass outlines ----------
+   Everything starts as "already drawn" (lines, shadows, glows, cut-outs, the sky);
+   only the solid blocks are handed to the ink pass to outline and hatch. */
+scene.traverse(o => o.layers.set(LAYER_DRAWN));
+camera.layers.set(LAYER_SOLID);
+camera.layers.enable(LAYER_DRAWN);
+if (ink) {
+  ink.shapeMat.clippingPlanes = [nearClip];
+  const solid = [...stones.filter(s => !s.active).map(s => s.mesh), tree.mesh, ...cottage.meshes];
+  for (const m of solid) m.layers.set(LAYER_SOLID);
+}
+const inkColor = tint({ color: new THREE.Color() }, "ink");
+
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
 const camTarget = new THREE.Vector3();
@@ -1396,7 +1420,8 @@ const frame = (now) => {
     tag.style.top = `${((1 - v3.y) / 2) * stage.clientHeight}px`;
   }
 
-  renderer.render(scene, camera);
+  if (ink) { ink.uniforms.uInk.value.copy(inkColor.color); ink.render(scene, camera, now); }
+  else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
