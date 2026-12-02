@@ -10,6 +10,7 @@ import { LineMaterial } from "./vendor/three/lines/LineMaterial.js";
 import { projects } from "./projects.js";
 import { progress, returning, save, reset } from "./progress.js";
 import { createInk, LAYER_SOLID, LAYER_DRAWN } from "./ink.js";
+import { makeWanderer, makeRabbit } from "./characters.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
@@ -775,47 +776,26 @@ const stranger = (() => {
 })();
 
 /* ---------- the walker ---------- */
-const walker = new THREE.Group();
+// the wanderer (characters.js): a small cloaked 3D figure; the ink renderer draws its outline
+const wanderer = makeWanderer({ flat, reduceMotion });
+const walker = wanderer.group;
 scene.add(walker);
-const bodyMat = inkLine("ink", 1.6);
-const body = lines(new Array(5 * 6).fill(0), bodyMat);
-walker.add(body);
-const head = new THREE.Group();
-head.add(new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), flat("paper")));
-head.add(lines(circleSegs(0.17, 0.17, 32), bodyMat));
-head.position.y = 1.62;
-walker.add(head);
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.14), flat("ochre-dk", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), flat("ochre-dk", { transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = 0.02;
-walker.add(shadow);
-let phase = 0, mirror = 1;
-const pose = (moving) => {
-  const swing = moving ? Math.sin(phase) * 0.32 : 0, bob = moving ? Math.abs(Math.cos(phase)) * 0.04 : 0;
-  const hip = [0, 0.86 + bob], neck = [0, 1.45 + bob], sh = [0, 1.36 + bob];
-  const limb = (o, len, a) => [o[0] + Math.sin(a) * len * mirror, o[1] - Math.cos(a) * len];
-  const segs = [
-    [neck, hip],
-    [hip, limb(hip, 0.86, -0.2 + swing)],
-    [hip, limb(hip, 0.86, 0.24 - swing)],
-    [sh, limb(sh, 0.55, -0.55 - swing * 0.8)],
-    [sh, limb(sh, 0.55, 0.5 + swing * 0.8)],
-  ];
-  const arr = body.geometry.attributes.instanceStart.data.array;
-  segs.forEach(([a, b], i) => arr.set([a[0], a[1], 0, b[0], b[1], 0], i * 6));
-  body.geometry.attributes.instanceStart.data.needsUpdate = true;
-  head.position.y = 1.62 + bob;
-  const len = 1.75 * Math.hypot(SUN[0], SUN[1]);
-  shadow.scale.x = len;
-  shadow.position.x = (len / 2) * (SUN[0] / Math.hypot(SUN[0], SUN[1]));
-  shadow.position.z = (len / 2) * (SUN[1] / Math.hypot(SUN[0], SUN[1]));
+{
+  // a long soft shadow falling the same way as the stones' shadows
+  const len = 1.9 * Math.hypot(SUN[0], SUN[1]), ux = SUN[0] / Math.hypot(SUN[0], SUN[1]), uz = SUN[1] / Math.hypot(SUN[0], SUN[1]);
+  shadow.scale.set(len + 0.5, 0.62, 1);
+  shadow.position.x = (len / 2) * ux;
+  shadow.position.z = (len / 2) * uz;
   shadow.rotation.z = -Math.atan2(SUN[1], SUN[0]);
-};
-body.geometry.computeBoundingSphere = function () { this.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); };
-body.frustumCulled = false;
+}
+walker.add(shadow);
+const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
 walker.position.set(0, 0, -3);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
-pose(false);
+wanderer.update(0, 0, false, 0, 0, 0);
 
 /* ---------- the white rabbit and its tree ----------
    Off to the left of the avenue sits a white rabbit. Come too close and it hops
@@ -858,34 +838,16 @@ const tree = (() => {
 })();
 
 const bunny = (() => {
-  const g = new THREE.Group(), art = new THREE.Group();
+  const rabbit = makeRabbit({ flat, reduceMotion });
+  const g = new THREE.Group(), art = rabbit.group;
   g.add(art);
-  const fill = flat("light-dark(#fdfcfa, #ece6dc)");
-  const outline = inkLine("light-dark(var(--ink), var(--lav))", 1.3);
-  const ellipse = (cx, cy, rx, ry, rot, z) => {
-    const shape = new THREE.Shape();
-    shape.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false, 0);
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), fill);
-    m.position.set(cx, cy, z); m.rotation.z = rot;
-    const l = lines(circleSegs(rx, ry, 28), outline);
-    l.position.set(cx, cy, z + 0.004); l.rotation.z = rot;
-    art.add(m, l);
-  };
-  ellipse(0.17, 0.66, 0.05, 0.19, 0.35, -0.03);   // far ear
-  ellipse(0.25, 0.66, 0.05, 0.2, 0.15, -0.02);    // near ear
-  ellipse(0, 0.24, 0.32, 0.22, 0.1, 0);           // body
-  ellipse(-0.3, 0.3, 0.075, 0.075, 0, 0.02);      // tail
-  ellipse(0.27, 0.42, 0.14, 0.12, -0.2, 0.03);    // head
-  const eye = lines([0.33, 0.45, 0.05, 0.345, 0.45, 0.05], outline);
-  art.add(eye);
-  art.traverse(o => { o.frustumCulled = false; });
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), flat("ochre-dk", { transparent: true, opacity: 0.7, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-  sh.rotation.x = -Math.PI / 2; sh.scale.set(1.3, 0.55, 1); sh.position.set(0.25, 0.02, 0.1);
+  sh.rotation.x = -Math.PI / 2; sh.scale.set(1.3, 0.55, 1); sh.position.set(0.12, 0.02, 0.05);
   g.add(sh);
   g.position.set(BUNNY_START.x, 0, BUNNY_START.z);
   g.scale.setScalar(1.15);
   scene.add(g);
-  const b = { g, art, sh, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+  const b = { g, art, sh, rabbit, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
   // where it was last time: still sitting somewhere on the trail, or already inside the trunk
   if (progress.bunny) {
     if (progress.bunny.state === "gone") { b.state = "gone"; g.visible = false; }
@@ -901,7 +863,7 @@ const moveBunny = (dt, t) => {
   if (b.state === "sit") {
     // idle: a small twitch now and then
     b.art.position.y = 0;
-    b.art.rotation.z = reduceMotion ? 0 : Math.max(0, Math.sin(t * 2.3) - 0.92) * 0.6;
+    b.rabbit.update(dt, t, false, 0, 0, b.hop);
     const near = Math.hypot(walker.position.x - p.x, walker.position.z - p.z) < SHY;
     if (near) {
       const d = toTree.length();
@@ -912,14 +874,12 @@ const moveBunny = (dt, t) => {
   }
   if (b.state === "run") {
     const dx = b.target.x - p.x, dz = b.target.z - p.z, d = Math.hypot(dx, dz);
-    if (Math.abs(dx) > 0.01) b.face = dx < 0 ? -1 : 1;
-    b.art.scale.x = b.face;
+    b.rabbit.update(dt, t, true, dx, dz, b.hop);
     const stepLen = Math.min(d, BUNNY_SPEED * dt);
     if (d > 0.02) { p.x += (dx / d) * stepLen; p.z += (dz / d) * stepLen; }
     b.hop += stepLen * 2.4;
     const arc = Math.abs(Math.sin(b.hop));
     b.art.position.y = arc * 0.35;
-    b.art.rotation.z = 0;
     b.sh.scale.set(1.3 * (1 - arc * 0.3), 0.55 * (1 - arc * 0.3), 1);
     if (d <= 0.02) {
       b.art.position.y = 0;
@@ -1005,8 +965,7 @@ const step = (dt) => {
   clampBounds(p);
   const moved = p.distanceTo(before);
   progress.distance += moved;
-  if (Math.abs(dx) > 0.02) mirror = dx > 0 ? 1 : -1;
-  phase += moved * 3.4;
+  lastMove.dx = p.x - before.x; lastMove.dz = p.z - before.z; lastMove.moved = moved;
   if (hit && moved < want * 0.35) {
     stuckFor += dt;
     if (stuckFor > 0.12) { detour(hit, path[path.length - 1]); stuckFor = 0; }
@@ -1205,7 +1164,7 @@ const embrace = () => {
   walkTo(new THREE.Vector3(STRANGER.x + stranger.face * 1.25, 0, STRANGER.z + 0.15), () => { ending.from = walker.position.clone(); });
 };
 
-const walkerMats = [bodyMat, head.children[0].material, shadow.material];
+const walkerMats = [...wanderer.materials, shadow.material];
 const meetFrame = (dt, now) => {
   const s = stranger, p = walker.position;
   const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
@@ -1237,7 +1196,8 @@ const meetFrame = (dt, now) => {
     const k = smooth(ending.t / 2.4);
     p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
     walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
-    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = 1 - smooth((ending.t - 1.2) / 1.4); }
+    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const m of wanderer.solids) m.layers.set(LAYER_DRAWN); }   // no more outline: only a fading shape
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === shadow.material ? 0.75 : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
     const g = ending.t - 2.4;   // leaves come back
     for (const leaf of dryTree.leaves) {
       const lk = smooth((g - leaf.userData.delay) / 1.6);
@@ -1350,7 +1310,7 @@ camera.layers.set(LAYER_SOLID);
 camera.layers.enable(LAYER_DRAWN);
 if (ink) {
   ink.shapeMat.clippingPlanes = [nearClip];
-  const solid = [...stones.filter(s => !s.active).map(s => s.mesh), tree.mesh, ...cottage.meshes];
+  const solid = [...stones.filter(s => !s.active).map(s => s.mesh), tree.mesh, ...cottage.meshes, ...wanderer.solids, ...bunny.rabbit.solids];
   for (const m of solid) m.layers.set(LAYER_SOLID);
 }
 const inkColor = tint({ color: new THREE.Color() }, "ink");
@@ -1366,7 +1326,8 @@ const frame = (now) => {
   setNight(nightness(progress.playtime));
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = step(dt);
-  pose(moving);
+  if (!moving) lastMove.moved = 0;
+  wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved);
   moveBunny(dt, t);
   followHold(now);
   meetFrame(dt, now);
