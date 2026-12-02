@@ -172,36 +172,53 @@ const turnRing = (spin, tilt) => {
 turnRing(0, TILT);
 sky.add(planet);
 
-// wisps of wind: short strokes that drift across the sky, stretch a little and fade at the ends
-const WISPS = [
-  { y: 0.78, len: 0.29, speed: 0.035, phase: 0.95, wave: 0.006 },
-  { y: 0.745, len: 0.25, speed: 0.042, phase: 1.15, wave: 0.005 },
-  { y: 0.69, len: 0.18, speed: 0.03, phase: 0.1, wave: 0.004 },
-];
+// wisps of wind: short ink strokes that blow in now and then — each one fades in,
+// drifts across the sky for a few seconds, fades out, rests, then returns somewhere else.
+// Tweak WIND to change the feel (x is in sky units: the visible sky is about -1.4..1.4 wide).
+const WIND = {
+  count: 3,            // strokes in play (not all are visible at once)
+  speed: [0.18, 0.3],  // sky units per second
+  life: [4, 7],        // seconds a stroke is visible, fades included
+  rest: [1.2, 4.5],    // seconds hidden before it blows in again
+  fade: 1.1,           // seconds to fade in, and to fade out
+  y: [0.64, 0.84],     // height band in the sky
+  len: [0.16, 0.3],
+};
+const rr = ([a, b]) => a + Math.random() * (b - a);
+const WISPS = Array.from({ length: WIND.count }, () => ({ wave: 0.004 + Math.random() * 0.002, phase: Math.random() * 2 }));
+const gust = (w, t, first) => {
+  w.y = rr(WIND.y); w.len = rr(WIND.len); w.speed = rr(WIND.speed); w.life = rr(WIND.life);
+  w.x = rr([-1.25, 0.55]);
+  w.born = first ? (reduceMotion ? -w.life / 2 : t + Math.random() * 2.5) : t + rr(WIND.rest);
+};
 const WISP_SEGS = 8;
 const wisps = new THREE.Group();
 for (const w of WISPS) {
-  w.line = lines(new Array(WISP_SEGS * 6).fill(0), inkLine("ink", 1.4, { transparent: true }));
+  w.line = lines(new Array(WISP_SEGS * 6).fill(0), inkLine("ink", 1.4, { transparent: true, opacity: 0 }));
   w.line.frustumCulled = false;
   w.arr = new Float32Array(WISP_SEGS * 6);
   wisps.add(w.line);
 }
 const blowWisps = (t) => {
   for (const w of WISPS) {
-    const span = 2.8 + w.len;                               // from off the left edge to off the right
-    const u = ((t * w.speed + w.phase) % (span / 1)) / span; // 0..1 across the sky
-    const x0 = -1.4 - w.len + u * span;
-    const len = w.len * (0.75 + 0.25 * Math.sin(t * 0.7 + w.phase * 5));
+    if (w.born === undefined) gust(w, t, true);
+    let age = t - w.born;
+    if (age > w.life) { gust(w, t, false); age = t - w.born; }
+    if (age < 0) { w.line.visible = false; continue; }
+    w.line.visible = true;
+    const x0 = w.x + age * w.speed;
+    const len = w.len * (0.75 + 0.25 * Math.sin(t * 0.9 + w.phase * 5));
     for (let i = 0; i < WISP_SEGS; i++) {
       const pt = j => {
         const f = j / WISP_SEGS, x = x0 + f * len;
-        return [x, w.y + Math.sin(x * 9 - t * 1.3 + w.phase * 4) * w.wave * f, 0];
+        return [x, w.y + Math.sin(x * 9 - t * 1.8 + w.phase * 4) * w.wave * f, 0];
       };
       w.arr.set(pt(i), i * 6);
       w.arr.set(pt(i + 1), i * 6 + 3);
     }
     setSegs(w.line, w.arr);
-    w.line.material.opacity = Math.min(1, Math.sin(Math.PI * u) * 2.2);
+    const k = Math.max(0, Math.min(1, age / WIND.fade, (w.life - age) / WIND.fade));
+    w.line.material.opacity = k * k * (3 - 2 * k); // smooth fade in and out
   }
 };
 blowWisps(0);

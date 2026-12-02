@@ -1,0 +1,155 @@
+# Liquid Brain: handoff
+
+This document is for whoever works on this site next, whether that's Kay, Claude, or another AI coding tool.
+**Read it fully before you change anything.** The design rules in section 4 are what keep the site looking the way it does.
+
+---
+
+## 1. What this is
+
+The portfolio and web-game hub of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Graz, Austria.
+
+- **Home (`index.html` + `scene.js`):** a walkable 3D dusk plain. Click the ground to walk; every monolith is a project. Gold stones open their page.
+- **Work / Play (`work.html`, `play.html`):** card lists built from `projects.js` by `lists.js`.
+- **About, Impressum & Datenschutz:** plain pages. The Impressum is in German.
+- **Games:** each in its own folder under `games/`.
+
+Plain HTML, CSS and JavaScript modules, **no build step, no npm**. three.js is vendored in `vendor/three/` (no CDN). Keep it that way unless there's a real reason to change.
+
+Repo: `github.com/over9kay/LiquidBrain` (branch `main`). Local copy: `C:\AIProjects\portfolio-site\LiquidBrain`, committed and pushed with GitHub Desktop. Changes also arrive as pull requests from other sessions, so **pull before you start working**.
+Contact email used on the site: **liquidbraindesign@gmail.com**.
+
+## 2. File map
+
+```
+index.html                 Homepage shell (header, 3D stage, hint, fallback links)
+scene.js                   The 3D scene: sky, planet, wind, monoliths, walking, picking
+projects.js                THE one list of projects — homepage stones + Work/Play cards
+lists.js                   Builds Work/Play cards and their inked thumbnails
+work.html, play.html       Card pages
+about.html, impressum.html Plain pages
+styles.css                 Shared styles + colour tokens
+games/<slug>/index.html    One folder per web game
+vendor/three/              three.js + fat-line helpers (don't edit)
+wrangler.jsonc             Cloudflare config: serves the repo root as static assets
+.assetsignore              Files that are not published (README, HANDOFF, config…)
+```
+
+### How content is added
+- Everything comes from `projects.js` (see the comment at its top): `title`, `section` ("work" or "play"), `text`, `meta`, optional `url`, `thumb`, `art`, `stone`.
+- A web game: make `games/<slug>/index.html` (a Unity WebGL build works too), then add an entry with `section: "play"` and `url: "games/<slug>/"`.
+- To try it locally, run `python -m http.server` in the folder and open http://localhost:8000. Double-clicking the file doesn't work, because modules need a server.
+
+## 3. Status and open tasks
+
+Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D homepage with animated sky; Canal Drift.
+
+Still to do:
+- [ ] Make sure Cloudflare deploys from the repo on each push (Workers & Pages → connect `over9kay/LiquidBrain`).
+- [ ] Optional: self-host the two fonts instead of Google Fonts, then update the Datenschutz text.
+- [ ] Optional: playtest Canal Drift fully on desktop and phone.
+- [ ] Later: real thumbnails (`thumb`), more games, a custom domain. If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
+
+---
+
+## 4. Design rules: keep it looking like this
+
+### The idea
+The site should read like **a page from an illustrated album or comic**: thin ink outlines, flat watercolour-like washes, lots of paper and sky. The influence is the *ligne claire* look of European comics (Moebius in particular): clean, even line work, calm dusk colours, and wide, quiet, slightly dreamlike space.
+It is **inspired by** that tradition. **Never copy or trace an existing artwork, character, panel or signature.** Every illustration must be original.
+
+The overall feel is **minimal, airy and quiet**: few words, few elements, lots of space.
+
+### Colour tokens (in `styles.css` `:root`)
+Always use the variables; never hard-code new colours into components.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--paper` | `#fdfcfa` | `#1f1e2e` | Page and panel background |
+| `--ink` | `#23201d` | `#ece6dc` | Text, all outlines |
+| `--soft` | `#5d5750` | `#b9b3c9` | Secondary text, nav, meta |
+| `--rose` | `#efb2a6` | `#8a5f86` | Sky (middle), accents |
+| `--peach` | `#f7d7b5` | `#c98e86` | Sky (horizon), buttons, lit faces |
+| `--lav` | `#a9a8d0` | `#4b4a74` | Shadow faces, distant hills |
+| `--lav-lt` | `#cfcde6` | `#6a6896` | Upper sky, light planes |
+| `--ochre` | `#dcc493` | `#7a6a55` | Ground |
+| `--ochre-dk` | `#c4a872` | `#5e5144` | Cast shadows on the ground |
+
+Rules:
+- The palette is **dusk**: rose, peach, lavender, ochre. Don't add new hues (no greens, saturated blues, neon or pure black). If you really need a new tone, mix it from these.
+- Skies are vertical gradients: `--lav-lt` → `--rose` → `--peach` (top to bottom). This is the only place gradients are used, plus the About wash, which runs rose → peach.
+- Everything else is a **flat fill**, the way a watercolour wash sits inside an ink line. Use no glossy gradients, glows or drop shadows.
+- Shadows are **shapes**, not blur: a darker flat polygon (`--ochre-dk` on ground, `--lav` on stone).
+- Light comes from the left: left or front faces are lighter, side faces facing the vanishing point are darker, and cast shadows fall to the right.
+- **Dark mode** is the same scene at night. Every token has a dark value via `light-dark()`. Text on peach or rose fills is always `#23201d`, in both modes.
+
+### Line
+- One line weight everywhere: **1.4px** (`--line`), in `--ink`. Panel borders, illustrations and buttons all use the same pen.
+- Lines are even and clean, with `stroke-linejoin: round` and no sketchy or textured strokes.
+- Thin ink lines can also stand alone as detail: cloud strokes, cracks in stone, rain, ripples. Use them sparingly.
+
+### Panels (the main layout device)
+- Content sits in `.panel` boxes: a **1.4px ink border with square corners and no shadow**, like comic panels.
+- Panels sit on a grid with **14px gutters**, like the white gutters of a comic page.
+- No rounded corners, card shadows or hover lifts anywhere.
+- Max content width is 1240px. Side padding is `max(5vw, 16px)`.
+- Thumbnails sit at the top of a panel, separated from the text by a single ink line.
+- The empty "Next game" panel uses faint diagonal hatching. Reuse that for any empty or "coming soon" state.
+
+### Illustrations
+- The homepage is a **three.js scene** (`scene.js`) drawn in the same rules: flat unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as fat lines (`LineSegments2`, 1.4px), no lighting, no textures, no shadows except flat shadow shapes. Colours come from the CSS tokens, so dark mode carries over.
+- Card thumbnails on Work and Play are **inline SVG generated in code** (`arts` in `lists.js`). Fills use `style="fill:var(--token)"`, strokes use `currentColor` (= ink).
+- The style is simple geometric forms with clear perspective (one vanishing point), flat fills, ink outlines, a cast shadow and one small human figure or object for scale.
+- Favour **big empty space**: sky takes at least half of a scene, and the ground is a flat ochre plane.
+- Good motifs: monoliths, arches, distant mesas, ringed planets, lone walkers, canals, rooftops, lamplight. Keep each one simple.
+- New project thumbnails: add a function to `arts` in `lists.js` (viewBox `0 0 400 200`), or set `thumb` in `projects.js`. Drawn ones must follow the same rules. Real screenshots are fine too: put them in an ink-bordered panel and leave them unfiltered.
+
+### Typography
+- **Cormorant Garamond 500**: page titles, section headings, project and game titles, the logo. It's elegant and thin, like a pen line.
+- **Work Sans 400/500**: everything else.
+- Sizes: hero 40–72px, section headings 32–44px, card titles 28px, body 16–17px, meta 14px. Don't go below 13px.
+- Headings use sentence case and `line-height: 1.05`. **No ALL-CAPS labels, letter-spaced eyebrows, monospace, or colouring single words in a headline.**
+- Keep body text under ~70 characters per line.
+
+### Motion
+- The pages are still, like a printed page. Motion lives only in the homepage sky and in games.
+- **Homepage sky:** the planet turns slowly, its ring spins and leans a little, and wind strokes blow through now and then. Each stroke fades in, drifts for 4–7 s and fades out, then rests 1–4.5 s before returning at a new height. Tune it in the `WIND` block of `scene.js` (`speed`, `life`, `rest`, `fade`, `y`, `len`). The walking figure and the gold pulse on project stones are the only other movement.
+- With `prefers-reduced-motion`, the sky is still: the strokes are shown standing, and nothing rotates.
+- Don't add fade-in-on-scroll, parallax or hover animations to the pages.
+
+### Copy voice
+- Short, plain and calm, in the first person ("I make games and small worlds."). Avoid marketing language, exclamation marks and emojis.
+- Buttons say exactly what happens: "Play Canal Drift", "Start", "Try again".
+- Status labels are short, in sentence case: "In planning", "Early concept", "Playable demo".
+- The site is in English, and the Impressum is in German.
+
+### Game pages
+Every game in `games/<slug>/` should:
+- link `../../styles.css` and the same Google Fonts, and use the same header (logo → home, "All games" → `../../#games`);
+- put the game inside an ink-bordered `.panel`, with the title in Cormorant above it and a one-line control hint below it;
+- draw with the palette tokens (read them via a hidden probe element, as Canal Drift does, because canvas can't parse `light-dark()`);
+- use start and game-over overlays: semi-transparent paper, a Cormorant heading, one peach button;
+- support keyboard and touch where possible, and store high scores only in `localStorage` (wrapped in try/catch).
+- Unity WebGL builds: the default Unity template can stay, but if possible use a minimal template on a `--paper` background with an ink border around the canvas.
+
+### Accessibility and quality floor
+- Visible focus outline (2px ink) on links and buttons, with targets of at least 44px.
+- The 3D scene has plain-link fallbacks if WebGL can't start (`no-gl` class) — keep them working. Decorative thumbnails are `aria-hidden`.
+- Check every change at **360px, 768px and 1280px wide**, and in both light and dark mode.
+- Below 600px card grids become a single column; on tall phone screens the camera pulls back (`resize()` in `scene.js`).
+
+### Things that would break the look (don't)
+- Rounded cards, drop shadows, glassmorphism, blur.
+- Stock photos, 3D renders or gradient blobs as decoration.
+- New fonts, icon libraries or emoji icons.
+- Bright accent colours, pure black (`#000`) or pure white text on colour.
+- Busy sections: if a section needs more than one panel row of text, it probably needs fewer words.
+- Copying any real Moebius (or other artist's) drawing, character or signature.
+
+---
+
+## 5. Working on it with an AI tool
+- Give the tool this file first, and say "follow HANDOFF.md section 4".
+- Pull first: other sessions open pull requests on GitHub.
+- Change content through `projects.js`, not by hand-writing cards.
+- After changes: run a local server, check the homepage, Work and Play at phone and desktop width and in dark mode, then commit and push.
