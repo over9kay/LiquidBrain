@@ -584,9 +584,9 @@ const cottage = (() => {
 
 /* ---------- the stranger under the dry tree ----------
    Walk toward the camera (south) for a while and, out of sight until you are
-   close, a figure waits in the shadow of a dead desert tree: a ragged cape, a
-   buffalo skull for a face, a staff hung with trinkets. Both are drawn flat,
-   facing the camera, like the rabbit. */
+   close, a figure waits in the shadow of a dead desert tree. He is more shadow
+   than matter: a cloaked outline full of slowly shifting geometric forms.
+   Both are flat cut-outs facing the camera, like the rabbit. */
 const DRY = { x: 4, z: 250 };                        // ~45 s walk south of the start
 const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
 const shapeMesh = (pts, mat, z = 0) => {
@@ -666,77 +666,100 @@ const dryTree = (() => {
 })();
 
 const stranger = (() => {
-  const g = new THREE.Group(), art = new THREE.Group();
-  g.position.set(STRANGER.x, 0, STRANGER.z);
-  g.scale.setScalar(1.15);
-  g.add(art);
-  scene.add(g);
-  const ink = inkLine("ink"), thick = inkLine("ink", 2.4);
-  // the ragged cape, torn at the hem
-  const cape = [[-0.42, 1.9], [-0.6, 1.25], [-0.7, 0.55], [-0.76, 0.06], [-0.6, 0.16], [-0.5, 0.0], [-0.36, 0.13], [-0.2, 0.01], [-0.05, 0.15],
-    [0.1, 0.0], [0.24, 0.13], [0.4, 0.02], [0.52, 0.16], [0.58, 0.62], [0.52, 1.3], [0.42, 1.9], [0.15, 2.04], [-0.18, 2.04]];
-  const capeMesh = shapeMesh(cape, flat("light-dark(#8d7f6c, #4d4553)"));
-  art.add(capeMesh);
-  const segs = loop(cape, 0.02);
-  // tears, patches and grime
-  segs.push(...chain([[-0.3, 0.12], [-0.25, 0.55]], 0.02), ...chain([[0.25, 0.13], [0.2, 0.42]], 0.02), ...chain([[-0.05, 1.85], [-0.1, 0.9]], 0.02));
-  segs.push(...loop([[0.12, 0.7], [0.36, 0.72], [0.34, 0.95], [0.1, 0.92]], 0.02));
-  // feet peeking out
-  segs.push(-0.22, 0.0, 0.02, -0.38, 0.0, 0.02, 0.12, 0.0, 0.02, 0.28, 0.0, 0.02);
-  // the buffalo skull: a long bony face, dark eyes, horns sweeping out and up
-  const skull = [[-0.17, 2.56], [0.17, 2.56], [0.21, 2.42], [0.13, 2.2], [0.08, 1.97], [-0.08, 1.97], [-0.13, 2.2], [-0.21, 2.42]];
-  const bone = flat("light-dark(#f3ecdd, #ddd4c2)");
-  art.add(shapeMesh(skull, bone, 0.04));
-  segs.push(...loop(skull, 0.06));
-  const horn = s => [[0.15 * s, 2.5], [0.42 * s, 2.55], [0.58 * s, 2.7], [0.55 * s, 2.95], [0.5 * s, 2.76], [0.38 * s, 2.64], [0.15 * s, 2.58]];
-  for (const s of [1, -1]) {
-    const h = s > 0 ? horn(s) : horn(s).reverse();
-    art.add(shapeMesh(h, bone, 0.035));
-    segs.push(...loop(h, 0.055));
-  }
-  const dark = flat("light-dark(#23201d, #15141f)");
-  for (const s of [1, -1]) {
-    const e = new THREE.Shape(); e.absellipse(0, 0, 0.05, 0.035, 0, Math.PI * 2, false, 0);
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(e, 12), dark); m.position.set(0.085 * s, 2.36, 0.07); m.rotation.z = -0.4 * s; art.add(m);
-  }
-  segs.push(-0.03, 2.07, 0.07, -0.025, 2.03, 0.07, 0.03, 2.07, 0.07, 0.025, 2.03, 0.07, -0.06, 2.28, 0.07, 0.06, 2.28, 0.07);
-  art.add(lines(segs, ink));
-  // the staff, held on the far side, taller than he is
-  const hand = new THREE.Group();
-  art.add(lines([-0.58, 0, 0.1, -0.64, 3.15, 0.1, -0.64, 3.15, 0.1, -0.5, 3.3, 0.1, -0.64, 3.15, 0.1, -0.78, 3.25, 0.1, -0.8, 3.02, 0.1, -0.46, 3.0, 0.1], thick));
-  hand.add(lines(circleSegs(0.07, 0.07, 14), ink));
-  hand.position.set(-0.6, 1.4, 0.12);
-  art.add(hand);
-  // trinkets on strings from the crossbar: a bead, a feather, a little bone, a ring
-  const trinkets = [];
-  const strand = (x, len, kind, i) => {
-    const t = new THREE.Group();
-    t.position.set(x, 3.01, 0.11);
-    const s = [0, 0, 0, 0, -len, 0];
-    const y = -len;
-    if (kind === "bead") s.push(...circleSegs(0.035, 0.035, 10).map((v, k) => (k % 3 === 1 ? v + y - 0.035 : v)));
-    if (kind === "ring") s.push(...circleSegs(0.05, 0.05, 12).map((v, k) => (k % 3 === 1 ? v + y - 0.05 : v)));
-    if (kind === "bone") s.push(-0.06, y - 0.02, 0, 0.06, y - 0.02, 0, -0.07, y, 0, -0.05, y - 0.04, 0, 0.07, y, 0, 0.05, y - 0.04, 0);
-    if (kind === "feather") s.push(0, y, 0, 0, y - 0.22, 0, 0, y - 0.05, 0, -0.05, y - 0.12, 0, 0, y - 0.1, 0, 0.05, y - 0.18, 0, 0, y - 0.15, 0, -0.04, y - 0.22, 0);
-    t.add(lines(s, inkLine("ink", 1.1)));
-    t.userData.phase = i * 1.7;
-    art.add(t);
-    trinkets.push(t);
+  // He is not drawn with ink: he is a standing shadow. A cloaked outline, no face,
+  // and inside it triangles, circles and bars drift, turn and trade places,
+  // slowly, like light moving through leaves. A shader draws him on a flat card.
+  const W = 2.6, H = 3.5;
+  const u = {
+    uTime: { value: 0 }, uReach: { value: 0 },
+    uDark: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
   };
-  strand(-0.78, 0.28, "feather", 0); strand(-0.72, 0.18, "bead", 1); strand(-0.56, 0.34, "bone", 2); strand(-0.49, 0.22, "ring", 3);
-  // the reaching arm: thin and dark, it hangs by his side until you come close
-  const arm = new THREE.Group();
-  arm.position.set(0.36, 1.72, 0.08);
-  arm.add(lines([0, 0, 0, 0.02, -0.72, 0], thick));
-  arm.add(lines([0.02, -0.72, 0, -0.05, -0.88, 0, 0.02, -0.72, 0, 0.02, -0.9, 0, 0.02, -0.72, 0, 0.08, -0.86, 0, 0.02, -0.72, 0, 0.1, -0.76, 0], ink));
-  art.add(arm);
-  // a sleeve of rag over the shoulder
-  art.add(lines([0.42, 1.88, 0.09, 0.56, 1.62, 0.09, 0.56, 1.62, 0.09, 0.47, 1.55, 0.09], ink));
-  art.traverse(o => { o.frustumCulled = false; });
-  capeMesh.userData.stranger = true;
+  tint({ color: u.uDark.value }, "light-dark(#2e2a3d, #0d0c16)");
+  tint({ color: u.uMid.value }, "light-dark(#4b4462, #1f1c2e)");
+  tint({ color: u.uLight.value }, "light-dark(#aaa0cc, #57507a)");
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, clipping: true,
+    vertexShader: `
+      #include <clipping_planes_pars_vertex>
+      varying vec2 vP;
+      void main() {
+        vP = vec2((uv.x - 0.5) * ${W.toFixed(2)}, uv.y * ${H.toFixed(2)});
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        #include <clipping_planes_vertex>
+        gl_Position = projectionMatrix * mvPosition;
+      }`,
+    fragmentShader: `
+      #include <clipping_planes_pars_fragment>
+      uniform float uTime, uReach; uniform vec3 uDark, uMid, uLight;
+      varying vec2 vP;
+      float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+      mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+      float smin(float a, float b, float k) { float r = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, r) - k * r * (1.0 - r); }
+      float sdBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+      float sdTri(vec2 p, float r) { const float k = 1.7320508; p.x = abs(p.x) - r; p.y = p.y + r / k;
+        if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0; p.x -= clamp(p.x, -2.0 * r, 0.0); return -length(p) * sign(p.y); }
+      float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+      // the cloaked outline, its edges always crawling a little
+      float body(vec2 p, float t) {
+        p.x += 0.035 * sin(p.y * 5.0 + t * 0.7) + 0.02 * sin(p.y * 11.0 - t * 1.1);
+        float y = clamp(p.y, 0.0, 2.0);
+        float hw = mix(0.62, 0.3, smoothstep(0.0, 1.95, y)) + 0.03 * sin(y * 7.0 + t * 0.5);
+        float cloak = max(abs(p.x) - hw, max(p.y - 2.0, -p.y));
+        float hood = length((p - vec2(0.02, 2.18)) * vec2(1.0, 0.82)) - 0.25;
+        float d = smin(cloak, hood, 0.16);
+        // the reaching arm: from the shoulder out toward you
+        float a = uReach * 1.3;
+        vec2 s = vec2(0.26, 1.72), e = s + vec2(sin(a), -cos(a)) * 0.95;
+        d = smin(d, sdSeg(p, s, e) - mix(0.07, 0.045, uReach), 0.1);
+        return d;
+      }
+      void main() {
+        #include <clipping_planes_fragment>
+        float t = uTime;
+        vec2 p = vP;
+        float d = body(p, t);
+        float edge = 0.025;
+        float inside = 1.0 - smoothstep(-edge, edge, d);
+        // the hem frays and thins out into the ground like a shadow
+        inside *= smoothstep(0.0, 0.45, p.y + 0.06 * sin(p.x * 23.0 + t));
+        if (inside < 0.01) discard;
+        vec3 col = uMid;
+        float lines = 0.0;
+        // the shifting forms inside him
+        for (int i = 0; i < 11; i++) {
+          float f = float(i);
+          vec2 c = vec2(mix(-0.5, 0.5, h(f + 1.0)), mix(0.15, 2.25, h(f + 7.0)));
+          c += vec2(sin(t * (0.11 + 0.1 * h(f + 3.0)) + f * 2.1), cos(t * (0.09 + 0.08 * h(f + 5.0)) + f * 1.3)) * vec2(0.28, 0.35);
+          vec2 q = rot(t * (h(f + 9.0) - 0.5) * 0.35 + f) * (p - c);
+          float r = 0.16 + 0.24 * h(f + 11.0);
+          float kind = mod(f, 3.0), s;
+          if (kind < 0.5) s = length(q) - r;
+          else if (kind < 1.5) s = sdBox(q, vec2(r * 1.6, r * 0.22));
+          else s = sdTri(q, r);
+          float fill = 1.0 - smoothstep(-0.01, 0.01, s);
+          float tone = h(f + 13.0);
+          // some forms are deeper shadow, some let a little light through
+          col = mix(col, tone < 0.55 ? uDark : uLight, fill * (0.7 + 0.3 * sin(t * 0.21 + f) * sin(t * 0.21 + f)));
+          lines = max(lines, (1.0 - smoothstep(0.0, 0.012, abs(s))) * step(0.45, tone));
+        }
+        col = mix(col, uLight, lines * 0.7);   // a few forms catch a thin rim of light
+        // darkest at the core, thinner toward the edge
+        float core = smoothstep(0.0, -0.25, d);
+        float alpha = inside * mix(0.6, 0.9, core);
+        gl_FragColor = vec4(col, alpha);
+      }`,
+  });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  card.geometry.translate(0, H / 2, 0);
+  card.userData.stranger = true;
+  const g = new THREE.Group();
+  g.position.set(STRANGER.x, 0, STRANGER.z + 0.05);
+  g.scale.setScalar(1.1);
+  g.add(card);
+  scene.add(g);
   clip(g);
   return {
-    g, art, arm, trinkets, meshes: [capeMesh], face: -1, reach: 0,
+    g, art: card, uniforms: u, meshes: [card], face: -1, reach: 0,
     box: { minX: STRANGER.x - 0.45, maxX: STRANGER.x + 0.45, minZ: STRANGER.z - 0.3, maxZ: STRANGER.z + 0.3 },
     top: new THREE.Vector3(STRANGER.x, 8.2, STRANGER.z),   // the words hang above the tree's crown
   };
@@ -1176,10 +1199,10 @@ const walkerMats = [bodyMat, head.children[0].material, shadow.material];
 const meetFrame = (dt, now) => {
   const s = stranger, p = walker.position;
   const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
-  // he turns toward you and his trinkets sway
+  // he turns toward you; the forms inside him keep drifting
   if (!ending) s.face = p.x < STRANGER.x ? -1 : 1;
   s.art.scale.x = s.face;
-  for (const t of s.trinkets) t.rotation.z = reduceMotion ? 0 : Math.sin(now / 900 + t.userData.phase) * 0.12;
+  s.uniforms.uTime.value = reduceMotion ? 20 : now / 1000;
   // close enough: he reaches out, the words come one by one
   if (!ending) {
     if (d > MEET_FAR) turnedAway = false;
@@ -1188,7 +1211,7 @@ const meetFrame = (dt, now) => {
   }
   const reachTo = meeting || ending ? 1 : 0;
   s.reach += (reachTo - s.reach) * (1 - Math.exp(-dt * 2.2));
-  s.arm.rotation.z = s.reach * 1.3;
+  s.uniforms.uReach.value = s.reach;
   if (meeting) {
     const a = (now - meeting.since) / 1000;
     if (a > 2.4 && meet2.hidden) meet2.hidden = false;        // "…final." — a pause — "life is eternal."
