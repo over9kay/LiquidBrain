@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "liquidbrain",
+  "compatibility_date": "2026-11-01",
+  // Static site: serve the repository root as assets (no Worker script).
+  "assets": {
+    "directory": "./"
+  },
+  // Needed so branch builds (`wrangler preview`) can create Preview deployments.
+  "previews": {}
+}

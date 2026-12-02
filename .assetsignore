@@ -1,0 +1,10 @@
+# Files in the repo that should not be published to the site
+.git
+.github
+node_modules
+README.md
+wrangler.jsonc
+wrangler.toml
+.assetsignore
+.gitignore
+.wrangler
