@@ -39,6 +39,13 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
+// near clip, like a game engine's: solid things (stones, the trunk, the cottage) closer to the lens
+// than NEAR_CLIP are cut away, so nothing you walk past can block the view of the walker.
+// The camera always looks straight north, so one plane facing north does it; the ground isn't clipped.
+renderer.localClippingEnabled = true;
+const nearClip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+const clipped = [];
+const clip = (obj) => { obj.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.clippingPlanes = [nearClip]; clipped.push(m); } }); return obj; };
 stage.prepend(renderer.domElement);
 
 /* ---------- colours come from the site's CSS tokens (light + dark) ---------- */
@@ -339,9 +346,11 @@ slots.forEach((project, i) => {
     stone.halo = halo; stone.pool = pool;
   }
 });
-scene.add(lines(inkSegs, inkLine("ink")));
+scene.add(clip(lines(inkSegs, inkLine("ink"))));
+for (const st of stones) clip(st.mesh);
+for (const gl of glows) clip(gl);
 const goldMat = inkLine(GOLD, 1.8, { transparent: true });
-if (goldSegs.length) scene.add(lines(goldSegs, goldMat));
+if (goldSegs.length) scene.add(clip(lines(goldSegs, goldMat)));
 
 
 /* ---------- the mountain at the north end ----------
@@ -458,6 +467,91 @@ const flicker = (t, now) => {
   }
 };
 
+
+/* ---------- the cottage ----------
+   A weathered two-storey wooden house out on the plain, east of the avenue:
+   plank walls on a stone base, a rusty tin roof, a chimney, a door up a few
+   stone steps, and a broken fence leaning against the side. */
+const COTTAGE = { x: 72, z: -150 };
+const cottage = (() => {
+  const g = new THREE.Group();
+  g.position.set(COTTAGE.x, 0, COTTAGE.z);
+  scene.add(g);
+  const W = 6, D = 5, BASE = 1.3, WALL = 6.4, RIDGE = 9.2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
+  // faces: +x, -x, top, bottom, front (+z), back. Light from the left: -x and front are lighter
+  const wood = new THREE.Mesh(new THREE.BoxGeometry(W, WALL - BASE, D), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")]);
+  wood.position.y = BASE + (WALL - BASE) / 2;
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(W, BASE, D), [flat("lav"), flat("lav"), flat("lav"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+  stone.position.y = BASE / 2;
+  // roof: a gable with the ridge running left–right, slopes facing you and away
+  const gable = new THREE.Shape([new THREE.Vector2(z0 - 0.35, 0), new THREE.Vector2(z1 + 0.35, 0), new THREE.Vector2(0, RIDGE - WALL)]);
+  const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: W + 0.5, bevelEnabled: false });
+  const roof = new THREE.Mesh(roofGeo, [flat("lav-lt"), flat("rose")]);
+  roof.rotation.y = -Math.PI / 2;               // shape x → world z, extrusion → world -x
+  roof.position.set(x1 + 0.25, WALL, 0);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+  chimney.position.set(0.6, RIDGE + 0.2, -0.3);
+  const steps = [];
+  for (let i = 0; i < 3; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.2, BASE / 3 * (i + 1), 0.55), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+    st.position.set(-0.7, (BASE / 3 * (i + 1)) / 2, z1 + 1.55 - i * 0.55);
+    steps.push(st);
+  }
+  g.add(wood, stone, roof, chimney, ...steps);
+  for (const m of [wood, stone, roof, chimney, ...steps]) m.userData.cottage = true;
+
+  const f = z1 + 0.02, segs = [];
+  const box = (a, b, c, d, e, h) => segs.push(...boxEdges(a, b, c, d, e, h));
+  box(x0, x1, 0, BASE, z0, z1);
+  box(x0, x1, BASE, WALL, z0, z1);
+  box(0.25, 0.95, RIDGE - 0.6, RIDGE + 1.0, -0.65, 0.05);
+  steps.forEach(st => { const p = st.position, sz = st.geometry.parameters; box(p.x - sz.width / 2, p.x + sz.width / 2, 0, sz.height, p.z - sz.depth / 2, p.z + sz.depth / 2); });
+  // roof outline: eaves, ridge and gable ends
+  const ex0 = x0 - 0.25, ex1 = x1 + 0.25, ez0 = z0 - 0.35, ez1 = z1 + 0.35, ry = RIDGE;
+  segs.push(ex0, WALL, ez1, ex1, WALL, ez1, ex0, WALL, ez0, ex1, WALL, ez0, ex0, ry, 0, ex1, ry, 0);
+  for (const ex of [ex0, ex1]) segs.push(ex, WALL, ez1, ex, ry, 0, ex, WALL, ez0, ex, ry, 0, ex, WALL, ez0, ex, WALL, ez1);
+  // corrugated tin: lines running down the front slope, a few rust streaks
+  for (let x = ex0 + 0.35; x < ex1; x += 0.42) {
+    const k = (x - ex0) / (ex1 - ex0);
+    segs.push(x, ry - 0.04, 0.02, x, WALL + 0.04, ez1 - 0.02);
+  }
+  // planks on the wooden walls (front and left side)
+  for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) segs.push(x0, y, f, x1, y, f, x0 - 0.02, y, z0, x0 - 0.02, y, z1);
+  // windows: two upstairs, one below, one in the left side; a door up the steps
+  const win = (cx, cy, w, h) => {
+    segs.push(cx - w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy + h / 2, f + 0.01,
+      cx + w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy - h / 2, f + 0.01,
+      cx, cy - h / 2, f + 0.01, cx, cy + h / 2, f + 0.01, cx - w / 2, cy, f + 0.01, cx + w / 2, cy, f + 0.01);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat("paper", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    pane.position.set(cx, cy, f + 0.005);
+    g.add(pane);
+  };
+  win(-1.85, 4.3, 1.0, 1.25);
+  win(1.4, 4.3, 1.4, 1.25);
+  win(1.4, 0.65, 0.9, 0.7);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  door.position.set(-0.6, BASE + 0.95, f + 0.005);
+  g.add(door);
+  segs.push(-1.025, BASE, f + 0.01, -1.025, BASE + 1.9, f + 0.01, -1.025, BASE + 1.9, f + 0.01, -0.175, BASE + 1.9, f + 0.01, -0.175, BASE + 1.9, f + 0.01, -0.175, BASE, f + 0.01);
+  // side window on the left wall
+  const sw = x0 - 0.03;
+  segs.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
+  // a broken fence section leaning on the right side
+  for (let i = 0; i < 4; i++) segs.push(x1 + 0.3 + i * 0.35, 0, z1 - 0.2 - i * 0.6, x1 + 0.05 + i * 0.35, 1.5, z1 - 0.5 - i * 0.6);
+  segs.push(x1 + 0.2, 0.4, z1 - 0.25, x1 + 1.3, 0.4, z1 - 2.1, x1 + 0.15, 1.1, z1 - 0.4, x1 + 1.2, 1.1, z1 - 2.3);
+  g.add(lines(segs, inkLine("ink")));
+  clip(g);
+  // long shadow falling right
+  const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x + COTTAGE.x, z + COTTAGE.z]);
+  scene.add(groundPoly(hull([...base, ...base.map(([x, z]) => [x + RIDGE * SUN[0], z + RIDGE * SUN[1]])]), shadowMat));
+  return {
+    meshes: [wood, stone, roof, chimney, ...steps],
+    box: { minX: COTTAGE.x + x0 - 0.3, maxX: COTTAGE.x + x1 + 1.4, minZ: COTTAGE.z + z0, maxZ: COTTAGE.z + z1 + 1.9 },
+    top: new THREE.Vector3(COTTAGE.x, RIDGE + 1.6, COTTAGE.z),
+    front: new THREE.Vector3(COTTAGE.x - 2.4, 0, COTTAGE.z + z1 + 3.2),
+  };
+})();
+
 /* ---------- the walker ---------- */
 const walker = new THREE.Group();
 scene.add(walker);
@@ -515,13 +609,13 @@ const tree = (() => {
   // faces: +x, -x, top, bottom, front (+z), back — lit from the left like the stones
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [flat("lav"), flat("ochre-dk"), flat("ochre"), flat("lav"), flat("ochre-dk"), flat("ochre-dk")]);
   mesh.position.set(x, h / 2, z);
-  scene.add(mesh);
+  scene.add(clip(mesh));
   // the dark hollow at the foot of the trunk, facing you
   const hole = new THREE.Shape();
   hole.moveTo(-0.5, 0); hole.lineTo(-0.5, 0.55); hole.absarc(0, 0.55, 0.5, Math.PI, 0, true); hole.lineTo(0.5, 0); hole.lineTo(-0.5, 0);
   const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   holeMesh.position.set(x + 0.15, 0, z1 + 0.01);
-  scene.add(holeMesh);
+  scene.add(clip(holeMesh));
   const segs = boxEdges(x0, x1, 0, h, z0, z1);
   const hp = hole.getPoints(16);
   for (let i = 0; i < hp.length - 1; i++) segs.push(x + 0.15 + hp[i].x, hp[i].y, z1 + 0.02, x + 0.15 + hp[i + 1].x, hp[i + 1].y, z1 + 0.02);
@@ -532,7 +626,7 @@ const tree = (() => {
   segs.push(x1, h - 1.4, z, x1 + 0.9, h - 0.5, z, x1 + 0.9, h - 0.5, z, x1 + 1.2, h - 0.6, z);
   // roots spreading on the ground
   segs.push(x0, 0.02, z1, x0 - 0.7, 0.02, z1 + 0.5, x1, 0.02, z1, x1 + 0.6, 0.02, z1 + 0.6, x1, 0.02, z0, x1 + 0.8, 0.02, z0 - 0.3);
-  scene.add(lines(segs, inkLine("ink")));
+  scene.add(clip(lines(segs, inkLine("ink"))));
   const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   scene.add(groundPoly(hull([...base, ...base.map(([bx, bz]) => [bx + h * SUN[0], bz + h * SUN[1]])]), shadowMat));
   const obj = { tree: true, mesh, box: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, top: new THREE.Vector3(x, h + 0.6, z), door: new THREE.Vector3(x + 0.15, 0, z1 + 0.5) };
@@ -628,7 +722,7 @@ const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
 const R = 0.45; // walker radius
 let path = [], onArrive = null, stuckFor = 0;
 
-const obstacles = [...stones, tree];
+const obstacles = [...stones, tree, cottage];
 const pushOut = (p) => {
   for (const s of obstacles) {
     const b = s.box;
@@ -694,13 +788,17 @@ const step = (dt) => {
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [...stones.map(s => s.mesh), tree.mesh];
+const meshes = [...stones.map(s => s.mesh), tree.mesh, ...cottage.meshes];
 const pick = (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(meshes, false)[0];
-  if (hit) return hit.object.userData.tree ? { tree: true } : { stone: hit.object.userData.stone };
+  // ignore anything the near clip has cut away (it is invisible, so it shouldn't catch clicks)
+  const hit = ray.intersectObjects(meshes, false).find(h => h.point.z <= nearClip.constant);
+  if (hit) {
+    const u = hit.object.userData;
+    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : { stone: u.stone };
+  }
   const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
   return pt && pt.distanceTo(camera.position) < 600 ? { ground: pt } : null;
 };
@@ -718,13 +816,15 @@ const showTag = (s, ms = 0) => {
   tag.hidden = false;
 };
 const hideTag = () => { tagStone = null; tag.hidden = true; };
-const showTreeNote = () => {
-  tagStone = tree;
-  tagUntil = performance.now() + 3200;
-  tag.innerHTML = `<b>An old hollow trunk</b><span>You are not ready to follow yet.</span>`;
+const showNote = (at, html, ms = 3200) => {
+  tagStone = at;
+  tagUntil = performance.now() + ms;
+  tag.innerHTML = html;
   tag.classList.remove("gold");
   tag.hidden = false;
 };
+const showTreeNote = () => showNote(tree, `<b>An old hollow trunk</b><span>You are not ready to follow yet.</span>`);
+const showCottageNote = () => showNote(cottage, `<b>A weathered cottage</b><span>The door is shut. No one answers.</span>`);
 
 let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType === "mouse") hoverEv = e; });
@@ -742,7 +842,7 @@ const showAsk = (s) => {
   askQ.textContent = `Continue to ${s.project.title}?`;
   hideTag();
   ask.hidden = false;
-  askYes.focus({ preventScroll: true });
+  // no auto-focus: a focus ring would put a box back around the floating words
 };
 const hideAsk = () => { askStone = null; ask.hidden = true; };
 askNo.addEventListener("click", () => { hideAsk(); renderer.domElement.focus?.(); });
@@ -788,8 +888,35 @@ const glowUp = (dt) => {
   goldMat.opacity = 1;
 };
 
+/* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
+let held = null; // { id, ev, since, next }
+const HOLD_AFTER = 220;   // ms before a press counts as holding
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.button !== 0 || leaving) return;
+  held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
+});
+renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; });
+const letGo = e => { if (held && (!e || e.pointerId === held.id)) { if (held.used) held.suppressUntil = performance.now() + 50; lastHold = held; held = null; } };
+let lastHold = null;
+addEventListener("pointerup", letGo);
+addEventListener("pointercancel", letGo);
+const followHold = (now) => {
+  if (!held || leaving || now - held.since < HOLD_AFTER || now < held.next) return;
+  held.next = now + 90;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((held.ev.clientX - r.left) / r.width) * 2 - 1, -((held.ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
+  if (!pt || pt.distanceTo(camera.position) > 600) return;
+  held.used = true;
+  hint.classList.add("gone");
+  walkTo(pt);
+};
+
 renderer.domElement.addEventListener("click", e => {
   if (leaving) return;
+  // the click that ends a long press only lets go; it shouldn't also open a stone
+  if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
   const hit = pick(e);
   if (!hit) return;
   hint.classList.add("gone");
@@ -797,6 +924,11 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.tree) {
     walkTo(new THREE.Vector3(tree.door.x + 1.2, 0, tree.door.z + 1.4));
     showTreeNote();
+    return;
+  }
+  if (hit.cottage) {
+    walkTo(cottage.front);
+    showCottageNote();
     return;
   }
   if (hit.stone) {
@@ -860,6 +992,7 @@ const frame = (now) => {
   const moving = step(dt);
   pose(moving);
   moveBunny(dt, t);
+  followHold(now);
   flicker(t, now);
 
   const wx = walker.position.x, lag = THREE.MathUtils.clamp(wx, -AVENUE * 1.5, AVENUE * 1.5) * 0.45;
@@ -867,6 +1000,7 @@ const frame = (now) => {
   if (!camera.userData.placed) { camera.position.copy(camTarget); camera.userData.placed = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3));
   far.position.set(camera.position.x, 0, camera.position.z);
+  nearClip.constant = camera.position.z - camBack * 0.55;
   buildMarks(camera.position.x, camera.position.z - camBack);
 
   // sky gradient ends where the ground begins
