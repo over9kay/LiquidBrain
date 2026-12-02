@@ -56,6 +56,7 @@ Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D
 
 Still to do:
 - [ ] Make sure Cloudflare deploys from the repo on each push (Workers & Pages → connect `over9kay/LiquidBrain`).
+- Cloudflare has twice missed a merge to main (PR #6, PR #10): no Workers Builds check appears on the merge commit. Fix: retry the latest build under the Worker's Deployments, or merge any small commit to main.
 - [ ] Optional: self-host the two fonts instead of Google Fonts, then update the Datenschutz text.
 - [ ] Optional: playtest Canal Drift fully on desktop and phone.
 - [ ] Later: real thumbnails (`thumb`), more games, a custom domain. If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
