@@ -1269,7 +1269,7 @@ const nightness = (time) => {
   if (p >= DAY) return smooth((p - DAY) / DUSK);             // day → night
   return time < 2 * DAY ? 0 : 1 - smooth(p / DUSK);         // night → day (not on the very first morning)
 };
-const SKY_VARS = ["lav-lt", "rose", "peach", "ochre"];
+const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre"];
 const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
 let shownNight = -1;
 const setNight = (k) => {
