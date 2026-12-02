@@ -2,19 +2,26 @@
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
-## Replace the placeholders
-- `Your Name` in index.html, impressum.html and games/canal-drift/index.html
-- `hello@example.com` (index.html, impressum.html)
-- Fill in the Impressum with your real name and address before going live.
+## What's where
+- `index.html` + `scene.js` — the homepage: a walkable 3D version of the dusk plain (three.js, bundled in `vendor/three/`, no CDN).
+- `work.html`, `play.html` — project lists with thumbnails, built by `lists.js`.
+- `about.html`, `impressum.html` — plain pages.
+- `projects.js` — **the one list of projects**. Everything above is built from it.
 
-## Add a project
-Open `main.js` and add an entry to the `projects` list at the top:
-{ title: "My game", text: "One sentence about it.", meta: "In development", art: "plain", size: "w-3" }
-Sizes in one row should add up to 6 (w-4 + w-2, or w-3 + w-3).
+## Add or change a project
+Open `projects.js` and add an entry to the list:
+{ title: "My game", section: "play", text: "One sentence about it.", meta: "In development", url: "games/my-game/", art: "plain" }
+- `section` "play" puts it on the Play page, "work" on the Work page.
+- With a `url`, its monolith on the homepage glows gold and clicking it opens that page. Without one, the monolith just shows the name.
+- `thumb: "thumbs/my-game.png"` uses your own thumbnail image instead of the little drawing.
+- Projects fill the monoliths in list order (1 = front right, 2 = front left, …). Use `stone: 5` to pick a specific one.
 
 ## Add a web game
 1. Make a folder: games/my-game/ with an index.html inside (Unity WebGL builds work too: copy the whole build folder there).
-2. Add an entry to the `games` list in main.js with url: "games/my-game/".
+2. Add an entry to `projects.js` with section: "play" and url: "games/my-game/".
+
+## Try it locally
+The pages use JavaScript modules, which browsers don't load from a double-clicked file. Run a tiny server in this folder, e.g. `python3 -m http.server`, and open http://localhost:8000.
 
 ## Put it online (Cloudflare Pages, free)
 1. Create a free account at dash.cloudflare.com.
