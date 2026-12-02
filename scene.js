@@ -11,13 +11,14 @@ import { projects } from "./projects.js";
 
 /* layout — tweak freely */
 const PAIRS = 14;          // monoliths per side
-const SPACING = 13;        // distance between pairs
+const SPACING = 24;        // distance between pairs
 const FIRST_Z = -1;         // z of the front pair
-const AVENUE = 8;          // half width of the path between the rows
+const AVENUE = 14;         // half width of the path between the rows
 const STONE_W = 3.2;       // stone width/depth
 const WALK_SPEED = 5.5;    // units per second
 const CAM_Y = 4.2;
-let camBack = 24;          // set in resize(): further back on tall phone screens
+let camBack = 32;          // set in resize(): further back on tall phone screens
+const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
 const HORIZON = 0.6;     // where the horizon sits, from the top of the screen (0–1)
 const GOLD = "#f2cf7a";
 
@@ -92,8 +93,36 @@ far.add(lines(mesaSegs, inkLine("ink")));
 
 // the converging lines on the ground are world-fixed
 const groundSegs = [];
-for (const x of [-120, -48, -22, -4, 4, 22, 48, 120]) groundSegs.push(x, 0.01, 60, x, 0.01, MESA_Z - 200);
+for (const x of [-210, -84, -38, -7, 7, 38, 84, 210]) groundSegs.push(x, 0.01, WORLD + 60, x, 0.01, -WORLD - 200);
 scene.add(lines(groundSegs, inkLine("ink", 1, { transparent: true, opacity: 0.4 })));
+
+// little ink marks (pebbles, cracks) scattered over the plain. Only the tiles around the camera
+// are built, from a fixed pattern, so the plain looks the same each time you pass.
+const TILE = 80, TILE_R = 3, MARKS_PER_TILE = 12;
+const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const marks = lines([0, 0, 0, 0, 0, 0], inkLine("ink", 1.1, { transparent: true, opacity: 0.32 }));
+marks.frustumCulled = false;
+scene.add(marks);
+let markTile = null;
+const buildMarks = (cx, cz) => {
+  const tx = Math.floor(cx / TILE), tz = Math.floor(cz / TILE), key = tx + "," + tz;
+  if (key === markTile) return;
+  markTile = key;
+  const segs = [];
+  for (let i = -TILE_R; i <= TILE_R; i++) for (let j = -TILE_R; j <= TILE_R; j++) {
+    const gx = tx + i, gz = tz + j;
+    for (let m = 0; m < MARKS_PER_TILE; m++) {
+      const x = (gx + hash(gx, gz, m * 3)) * TILE, z = (gz + hash(gx, gz, m * 3 + 1)) * TILE;
+      if (Math.abs(x) < AVENUE + 6 && z < 12 && z > FIRST_Z - PAIRS * SPACING - 10) continue; // keep the avenue clean
+      const r = hash(gx, gz, m * 3 + 2), len = 0.5 + r * 1.4;
+      segs.push(x, 0.02, z, x + len, 0.02, z);
+      if (r > 0.6) segs.push(x + len * 0.3, 0.02, z + 0.35, x + len * 0.9, 0.02, z + 0.35);
+    }
+  }
+  marks.geometry.dispose();
+  marks.geometry = new LineSegmentsGeometry();
+  marks.geometry.setPositions(segs);
+};
 
 /* ---------- sky: planet, ring, wisps — fixed to the view like a painted backdrop ---------- */
 const sky = new THREE.Group();
@@ -297,6 +326,7 @@ slots.forEach((project, i) => {
     pool.position.set(mesh.position.x - side * 0.6, 0.03, z);
     scene.add(pool);
     glows.push(halo, pool);
+    stone.halo = halo; stone.pool = pool;
   }
 });
 scene.add(lines(inkSegs, inkLine("ink")));
@@ -355,7 +385,7 @@ scene.add(marker);
 let markerAge = 9;
 
 /* ---------- moving around ---------- */
-const BOUNDS = { minX: -40, maxX: 40, minZ: FIRST_Z - PAIRS * SPACING - 10, maxZ: 12 };
+const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
 const R = 0.45; // walker radius
 let path = [], onArrive = null, stuckFor = 0;
 
@@ -443,7 +473,7 @@ const showTag = (s, ms = 0) => {
   const p = s.project;
   tag.innerHTML = !p
     ? `<b>An empty stone</b><span>Something new will stand here.</span>`
-    : `<b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ""}${s.active ? `<em>${touch ? "Tap" : "Click"} to open</em>` : `<span>No page yet</span>`}`;
+    : `<b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ""}${s.active ? `<em>${touch ? "Tap" : "Click"} to visit</em>` : `<span>No page yet</span>`}`;
   tag.classList.toggle("gold", s.active);
   tag.hidden = false;
 };
@@ -454,32 +484,94 @@ renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType ===
 renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if (!tagUntil) hideTag(); renderer.domElement.style.cursor = ""; });
 
 let leaving = false;
+
+/* asking before leaving: "Continue to …?" */
+const ask = document.getElementById("ask"), askQ = document.getElementById("ask-q");
+const askYes = document.getElementById("ask-yes"), askNo = document.getElementById("ask-no");
+const flash = document.getElementById("flash");
+let askStone = null;
+const showAsk = (s) => {
+  askStone = s;
+  askQ.textContent = `Continue to ${s.project.title}?`;
+  hideTag();
+  ask.hidden = false;
+  askYes.focus({ preventScroll: true });
+};
+const hideAsk = () => { askStone = null; ask.hidden = true; };
+askNo.addEventListener("click", () => { hideAsk(); renderer.domElement.focus?.(); });
+askYes.addEventListener("click", () => { const s = askStone; hideAsk(); if (s) enter(s); });
+addEventListener("keydown", e => { if (e.key === "Escape" && askStone) hideAsk(); });
+
+/* saying yes: the stone lights up, the light floods the screen, then the project opens */
+const LIGHT = new THREE.Color("#fff3cf");
+let lit = null; // { s, t, mats: [{ m, from }] }
+const enter = (s) => {
+  leaving = true;
+  hint.classList.add("gone");
+  const url = new URL(s.project.url, location.href).href;
+  if (reduceMotion) {
+    veil.classList.add("on");
+    setTimeout(() => { location.href = url; }, 350);
+    return;
+  }
+  // give this stone its own copies of the shared materials so only it glows
+  s.baseMats = s.mesh.material;
+  s.mesh.material = s.baseMats.map(m => m.clone());
+  lit = { s, t: 0, mats: s.mesh.material.map(m => ({ m, from: m.color.clone() })) };
+  // the light starts where the stone stands on screen
+  v3.copy(s.mesh.position).project(camera);
+  flash.style.setProperty("--fx", `${((v3.x + 1) / 2 * 100).toFixed(1)}%`);
+  flash.style.setProperty("--fy", `${((1 - v3.y) / 2 * 100).toFixed(1)}%`);
+  setTimeout(() => flash.classList.add("on"), 550);
+  setTimeout(() => veil.classList.add("on"), 1350);
+  setTimeout(() => { location.href = url; }, 1900);
+};
+const glowUp = (dt) => {
+  if (!lit) return;
+  lit.t += dt;
+  const k = Math.min(1, lit.t / 0.9), e = k * k * (3 - 2 * k);
+  for (const { m, from } of lit.mats) m.color.copy(from).lerp(LIGHT, e);
+  const { s } = lit;
+  if (s.halo) {
+    s.halo.material.opacity = 0.3 + 0.7 * e;
+    s.halo.scale.set(STONE_W * 2.8 * (1 + 2.5 * e), s.h * 1.35 * (1 + 1.2 * e), 1);
+    s.pool.material.opacity = 0.3 + 0.6 * e;
+    s.pool.scale.setScalar(STONE_W * 3.2 * (1 + 2 * e));
+  }
+  goldMat.opacity = 1;
+};
+
 renderer.domElement.addEventListener("click", e => {
   if (leaving) return;
   const hit = pick(e);
   if (!hit) return;
   hint.classList.add("gone");
+  if (askStone && (!hit.stone || hit.stone !== askStone)) hideAsk();
   if (hit.stone) {
     const s = hit.stone, b = s.box;
     const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
-    if (s.active) {
-      walkTo(front);
-      leaving = true;
-      showTag(s);
-      veil.classList.add("on");
-      setTimeout(() => { location.href = new URL(s.project.url, location.href).href; }, 650);
-    } else {
-      walkTo(front);
-      showTag(s, 2600);
-    }
+    walkTo(front);
+    if (s.active) showAsk(s);
+    else showTag(s, 2600);
     return;
   }
   walkTo(hit.ground);
   marker.position.set(path[0].x, 0, path[0].z);
   markerAge = 0;
 });
-// coming back with the browser's back button: lift the veil again
-addEventListener("pageshow", () => { leaving = false; veil.classList.remove("on"); });
+// coming back with the browser's back button: put everything back as it was
+addEventListener("pageshow", () => {
+  leaving = false;
+  veil.classList.remove("on");
+  flash.classList.remove("on");
+  hideAsk();
+  if (lit) {
+    const { s } = lit;
+    s.mesh.material = s.baseMats;
+    if (s.halo) { s.halo.scale.set(STONE_W * 2.8, s.h * 1.35, 1); s.pool.scale.setScalar(STONE_W * 3.2); }
+    lit = null;
+  }
+});
 
 /* ---------- sizing ---------- */
 const v3 = new THREE.Vector3();
@@ -501,7 +593,7 @@ const resize = () => {
   planet.position.set((aspect < 1 ? 0.3 : 0.42) * halfW, (aspect < 1 ? 0.62 : 0.66) * halfH + lift, -D);
   wisps.scale.set(halfW, halfH, 1);
   wisps.position.set(0, lift + (aspect < 1 ? -0.22 * halfH : 0), -D + 5); // just in front of the planet
-  camBack = aspect < 0.8 ? 30 : 24;
+  camBack = aspect < 0.8 ? 40 : 32;
 };
 new ResizeObserver(resize).observe(stage);
 resize();
@@ -516,10 +608,12 @@ const frame = (now) => {
   const moving = step(dt);
   pose(moving);
 
-  camTarget.set(walker.position.x * 0.55, CAM_Y, walker.position.z + camBack);
+  const wx = walker.position.x, lag = THREE.MathUtils.clamp(wx, -AVENUE * 1.5, AVENUE * 1.5) * 0.45;
+  camTarget.set(wx - lag, CAM_Y, walker.position.z + camBack);
   if (!camera.userData.placed) { camera.position.copy(camTarget); camera.userData.placed = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3));
   far.position.set(camera.position.x, 0, camera.position.z);
+  buildMarks(camera.position.x, camera.position.z - camBack);
 
   // sky gradient ends where the ground begins
   v3.set(camera.position.x, 0, camera.position.z + MESA_Z).project(camera);
@@ -528,6 +622,7 @@ const frame = (now) => {
   const pulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
   for (const g of glows) g.material.opacity = 0.16 + 0.14 * pulse;
   goldMat.opacity = 0.7 + 0.3 * pulse;
+  glowUp(dt);
 
   // the sky keeps moving slowly: the planet turns, its ring spins and leans, the wind blows
   if (!reduceMotion) {
@@ -543,10 +638,16 @@ const frame = (now) => {
   if (hoverEv) {
     const hit = pick(hoverEv);
     renderer.domElement.style.cursor = hit ? "pointer" : "";
-    if (hit && hit.stone) showTag(hit.stone);
+    if (hit && hit.stone && !askStone) showTag(hit.stone);
     else if (!tagUntil && !leaving) hideTag();
   }
   if (tagUntil && now > tagUntil) { tagUntil = 0; hideTag(); }
+  if (askStone) {
+    v3.copy(askStone.top).project(camera);
+    const W = stage.clientWidth, H = stage.clientHeight, aw = ask.offsetWidth / 2;
+    ask.style.left = `${THREE.MathUtils.clamp((v3.x + 1) / 2 * W, aw + 12, W - aw - 12)}px`;
+    ask.style.top = `${THREE.MathUtils.clamp((1 - v3.y) / 2 * H, ask.offsetHeight + 80, H - 20)}px`;
+  }
   if (tagStone) {
     v3.copy(tagStone.top).project(camera);
     tag.style.left = `${((v3.x + 1) / 2) * stage.clientWidth}px`;

@@ -28,12 +28,17 @@
   <nav class="sr-only" aria-label="Projects" id="stonelist"></nav>
   <p class="hint" id="hint">Click the ground to walk. Golden stones open a project.</p>
   <div class="tag" id="tag" hidden></div>
+  <div class="ask" id="ask" role="dialog" aria-labelledby="ask-q" hidden>
+    <p id="ask-q">Continue?</p>
+    <div><button type="button" id="ask-yes">Yes</button><button type="button" id="ask-no">No</button></div>
+  </div>
   <div class="nogl">
     <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
     <p><a href="play.html">Browse the games</a> · <a href="work.html">See the work</a></p>
   </div>
 </main>
 <a class="corner" href="impressum.html">Impressum</a>
+<div class="flash" id="flash" aria-hidden="true"><i></i></div>
 <div class="veil" id="veil"></div>
 
 <script type="module">

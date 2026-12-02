@@ -9,7 +9,8 @@ This document is for whoever works on this site next, whether that's Kay, Claude
 
 The portfolio and web-game hub of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Graz, Austria.
 
-- **Home (`index.html` + `scene.js`):** a walkable 3D dusk plain. Click the ground to walk; every monolith is a project. Gold stones open their page.
+- **Home (`index.html` + `scene.js`):** a walkable 3D dusk plain. Click the ground to walk; every monolith is a project. Clicking a gold stone asks "Continue to <project>?"; on Yes the stone lights up and its light floods the screen as the transition into the project page.
+- The plain is big: `WORLD` (1750 units) in every direction from the start, about 5 minutes of walking at `WALK_SPEED`. Faint ink marks are scattered over it so movement reads everywhere. The avenue is `AVENUE` 14 (half width), pairs are `SPACING` 24 apart.
 - **Work / Play (`work.html`, `play.html`):** card lists built from `projects.js` by `lists.js`.
 - **About, Impressum & Datenschutz:** plain pages. The Impressum is in German.
 - **Games:** each in its own folder under `games/`.
@@ -114,6 +115,7 @@ Rules:
 ### Motion
 - The pages are still, like a printed page. Motion lives only in the homepage sky and in games.
 - **Homepage sky:** the planet turns slowly, its ring spins and leans a little, and wind strokes blow through now and then. Each stroke fades in, drifts for 4–7 s and fades out, then rests 1–4.5 s before returning at a new height. Tune it in the `WIND` block of `scene.js` (`speed`, `life`, `rest`, `fade`, `y`, `len`). The walking figure and the gold pulse on project stones are the only other movement.
+- **Entering a project:** the stone fades to a warm light (`glowUp` in `scene.js`), a light bloom grows from it (`.flash` in `styles.css`), then the paper veil, then the new page (~1.9 s total). Keep this as the only page transition.
 - With `prefers-reduced-motion`, the sky is still: the strokes are shown standing, and nothing rotates.
 - Don't add fade-in-on-scroll, parallax or hover animations to the pages.
 
