@@ -98,11 +98,6 @@ scene.add(lines(groundSegs, inkLine("ink", 1, { transparent: true, opacity: 0.4 
 /* ---------- sky: planet, ring, wisps — fixed to the view like a painted backdrop ---------- */
 const sky = new THREE.Group();
 camera.add(sky);
-const skyMat = (m) => m;
-const planet = new THREE.Group();
-planet.add(new THREE.Mesh(new THREE.CircleGeometry(1, 64), skyMat(flat("peach"))));
-const half = new THREE.Mesh(new THREE.CircleGeometry(1, 64, Math.PI, Math.PI), skyMat(flat("rose", { transparent: true, opacity: 0.7 })));
-planet.add(half);
 const circleSegs = (rx, ry, n = 96, rot = 0, oy = 0) => {
   const s = [], c = Math.cos(rot), si = Math.sin(rot);
   for (let i = 0; i < n; i++) {
@@ -112,10 +107,104 @@ const circleSegs = (rx, ry, n = 96, rot = 0, oy = 0) => {
   }
   return s;
 };
-planet.add(lines(circleSegs(1, 1), skyMat(inkLine("ink"))));
-planet.add(lines(circleSegs(1.95, 0.27, 128, -0.14, 0.06), skyMat(inkLine("ink"))));
+// in-place updates for lines that move every frame (keeps the segment count fixed)
+const setSegs = (l, arr) => {
+  const buf = l.geometry.attributes.instanceStart.data;
+  buf.array.set(arr);
+  buf.needsUpdate = true;
+};
+
+const TILT = -0.14; // the planet's axis and ring lean the same way, as in the drawing
+const planet = new THREE.Group();
+// the planet's face is painted by a tiny shader: as it turns, belts and a storm spot slide across
+const planetU = { uBase: { value: new THREE.Color() }, uBand: { value: new THREE.Color() }, uTurn: { value: 0 }, uTilt: { value: TILT } };
+tint({ color: planetU.uBase.value }, "peach");
+tint({ color: planetU.uBand.value }, "rose");
+const planetFace = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
+  uniforms: planetU,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform vec3 uBase, uBand; uniform float uTurn, uTilt; varying vec2 vP;
+    float edge(float d, float w){ return 1.0 - smoothstep(w - 0.006, w + 0.006, d); }
+    void main(){
+      float c = cos(-uTilt), s = sin(-uTilt);
+      vec2 q = vec2(c * vP.x - s * vP.y, s * vP.x + c * vP.y);
+      float z = sqrt(max(0.0, 1.0 - dot(q, q)));
+      float lat = q.y, lon = atan(q.x, z) + uTurn;
+      float k = 0.0;
+      k = max(k, (1.0 - smoothstep(-0.006, 0.006, lat)) * 0.7);                                    // darker southern half
+      k = max(k, edge(abs(lat - 0.36 - 0.035 * sin(lon * 3.0)), 0.035) * 0.55);                      // northern belt
+      k = max(k, edge(abs(lat - 0.62 - 0.03 * sin(lon * 2.0 + 1.3)), 0.018) * 0.4);                 // thin high belt
+      k = max(k, edge(abs(lat + 0.42 - 0.04 * sin(lon * 2.0 + 0.4)), 0.03) * 1.0);                   // southern belt
+      float dl = mod(lon + 3.14159, 6.28318) - 3.14159;
+      k = max(k, edge(length(vec2(dl / 0.32, (lat - 0.18) / 0.1)), 1.0) * 0.85);                    // storm spot
+      gl_FragColor = vec4(mix(uBase, uBand, k), 1.0);
+      #include <colorspace_fragment>
+    }`,
+}));
+planet.add(planetFace);
+planet.add(lines(circleSegs(1, 1), inkLine("ink")));
+// ring: a solid outer ellipse and an inner row of dashes that orbit; the far half tucks behind the planet
+const RING_N = 128, DASH_N = 26;
+const ringPoint = (a, rx, ry, tilt) => {
+  const x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(tilt), s = Math.sin(tilt);
+  return [x * c - y * s, x * s + y * c + 0.06, -Math.sin(a) * 0.3];
+};
+const ring = lines(new Array(RING_N * 6).fill(0), inkLine("ink"));
+const dashes = lines(new Array(DASH_N * 6).fill(0), inkLine("ink", 1.2));
+ring.frustumCulled = dashes.frustumCulled = false;
+planet.add(ring, dashes);
+const ringArr = new Float32Array(RING_N * 6), dashArr = new Float32Array(DASH_N * 6);
+const turnRing = (spin, tilt) => {
+  for (let i = 0; i < RING_N; i++) {
+    ringArr.set(ringPoint((i / RING_N) * Math.PI * 2, 1.95, 0.27, tilt), i * 6);
+    ringArr.set(ringPoint(((i + 1) / RING_N) * Math.PI * 2, 1.95, 0.27, tilt), i * 6 + 3);
+  }
+  setSegs(ring, ringArr);
+  for (let i = 0; i < DASH_N; i++) {
+    const a = (i / DASH_N) * Math.PI * 2 + spin;
+    dashArr.set(ringPoint(a, 1.7, 0.235, tilt), i * 6);
+    dashArr.set(ringPoint(a + 0.09, 1.7, 0.235, tilt), i * 6 + 3);
+  }
+  setSegs(dashes, dashArr);
+};
+turnRing(0, TILT);
 sky.add(planet);
-const wisps = lines([-0.31, 0.85, 0, -0.02, 0.85, 0, -0.22, 0.815, 0, 0.03, 0.815, 0], skyMat(inkLine("ink")));
+
+// wisps of wind: short strokes that drift across the sky, stretch a little and fade at the ends
+const WISPS = [
+  { y: 0.78, len: 0.29, speed: 0.035, phase: 0.95, wave: 0.006 },
+  { y: 0.745, len: 0.25, speed: 0.042, phase: 1.15, wave: 0.005 },
+  { y: 0.69, len: 0.18, speed: 0.03, phase: 0.1, wave: 0.004 },
+];
+const WISP_SEGS = 8;
+const wisps = new THREE.Group();
+for (const w of WISPS) {
+  w.line = lines(new Array(WISP_SEGS * 6).fill(0), inkLine("ink", 1.4, { transparent: true }));
+  w.line.frustumCulled = false;
+  w.arr = new Float32Array(WISP_SEGS * 6);
+  wisps.add(w.line);
+}
+const blowWisps = (t) => {
+  for (const w of WISPS) {
+    const span = 2.8 + w.len;                               // from off the left edge to off the right
+    const u = ((t * w.speed + w.phase) % (span / 1)) / span; // 0..1 across the sky
+    const x0 = -1.4 - w.len + u * span;
+    const len = w.len * (0.75 + 0.25 * Math.sin(t * 0.7 + w.phase * 5));
+    for (let i = 0; i < WISP_SEGS; i++) {
+      const pt = j => {
+        const f = j / WISP_SEGS, x = x0 + f * len;
+        return [x, w.y + Math.sin(x * 9 - t * 1.3 + w.phase * 4) * w.wave * f, 0];
+      };
+      w.arr.set(pt(i), i * 6);
+      w.arr.set(pt(i + 1), i * 6 + 3);
+    }
+    setSegs(w.line, w.arr);
+    w.line.material.opacity = Math.min(1, Math.sin(Math.PI * u) * 2.2);
+  }
+};
+blowWisps(0);
 sky.add(wisps);
 
 /* ---------- monoliths ---------- */
@@ -394,7 +483,7 @@ const resize = () => {
   const lift = 2 * (HORIZON - 0.5) * halfH; // undo the lens shift for things placed by screen position
   planet.position.set((aspect < 1 ? 0.3 : 0.42) * halfW, (aspect < 1 ? 0.62 : 0.66) * halfH + lift, -D);
   wisps.scale.set(halfW, halfH, 1);
-  wisps.position.set(aspect < 1 ? -0.3 * halfW : 0, lift + (aspect < 1 ? -0.22 * halfH : 0), -D);
+  wisps.position.set(0, lift + (aspect < 1 ? -0.22 * halfH : 0), -D + 5); // just in front of the planet
   camBack = aspect < 0.8 ? 30 : 24;
 };
 new ResizeObserver(resize).observe(stage);
@@ -422,6 +511,13 @@ const frame = (now) => {
   const pulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
   for (const g of glows) g.material.opacity = 0.16 + 0.14 * pulse;
   goldMat.opacity = 0.7 + 0.3 * pulse;
+
+  // the sky keeps moving slowly: the planet turns, its ring spins and leans, the wind blows
+  if (!reduceMotion) {
+    planetU.uTurn.value = t * 0.09;
+    turnRing(-t * 0.06, TILT + Math.sin(t * 0.12) * 0.025);
+    blowWisps(t);
+  }
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
