@@ -20,6 +20,9 @@ Open `projects.js` and add an entry to the list:
 1. Make a folder: games/my-game/ with an index.html inside (Unity WebGL builds work too: copy the whole build folder there).
 2. Add an entry to `projects.js` with section: "play" and url: "games/my-game/".
 
+## The homepage sky
+The planet turns, its ring spins and the wind lines drift (see the "loop" section at the end of `scene.js`). Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
+
 ## Try it locally
 The pages use JavaScript modules, which browsers don't load from a double-clicked file. Run a tiny server in this folder, e.g. `python3 -m http.server`, and open http://localhost:8000.
 
