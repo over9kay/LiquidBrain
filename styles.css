@@ -145,3 +145,9 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 body.no-gl .nogl{display:flex}
 body.no-gl .hint{display:none}
 @media (max-width:600px){.hint{font-size:13px;bottom:max(36px,env(safe-area-inset-bottom));white-space:normal;text-align:center;width:max-content}}
+
+/* the torch's whispers at the mountain */
+.whispers{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.whisper{position:absolute;left:0;top:0;white-space:nowrap;opacity:0;
+  font:italic 500 17px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.12em;
+  color:light-dark(#34508f,#c6d6ff)}
