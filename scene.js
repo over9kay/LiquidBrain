@@ -11,9 +11,9 @@ import { projects } from "./projects.js";
 
 /* layout — tweak freely */
 const PAIRS = 14;          // monoliths per side
-const SPACING = 24;        // distance between pairs
+const SPACING = 36;        // distance between pairs
 const FIRST_Z = -1;         // z of the front pair
-const AVENUE = 14;         // half width of the path between the rows
+const AVENUE = 18;         // half width of the path between the rows
 const STONE_W = 3.2;       // stone width/depth
 const WALK_SPEED = 5.5;    // units per second
 const CAM_Y = 4.2;
@@ -46,7 +46,7 @@ const probe = document.createElement("i");
 probe.style.display = "none";
 document.body.append(probe);
 const tinted = [];
-const token = name => { probe.style.color = name.startsWith("#") ? name : `var(--${name})`; return getComputedStyle(probe).color; };
+const token = name => { probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`; return getComputedStyle(probe).color; };
 const tint = (mat, name) => { tinted.push([mat, name]); mat.color.set(token(name)); return mat; };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   for (const [m, n] of tinted) m.color.set(token(n));
@@ -295,10 +295,20 @@ const glowTex = (() => {
 })();
 const glows = [];
 
+// a project's stone grows with its age (from `started`) and its `size`; empty stones stay low
+const YEAR = 365.25 * 24 * 3600 * 1000;
+const stoneHeight = (project, k, side) => {
+  if (!project) return 5.2 + ((k * 7 + (side > 0 ? 3 : 0)) % 5) * 0.45;
+  const started = Date.parse(project.started || "");
+  const age = Number.isFinite(started) ? Math.max(0, (Date.now() - started) / YEAR) : 0;
+  const size = THREE.MathUtils.clamp(project.size || 1, 1, 5);
+  return 7 + 2 * Math.min(age, 8) + 1.3 * (size - 1);
+};
+
 slots.forEach((project, i) => {
   const k = Math.floor(i / 2), side = i % 2 === 0 ? 1 : -1;
-  const h = 7.5 + ((k * 7 + (side > 0 ? 3 : 0)) % 5) * 0.55 + (k === 0 && side > 0 ? 1.5 : 0);
-  const z = FIRST_Z - k * SPACING + (side < 0 ? -2.5 : 0);
+  const h = stoneHeight(project, k, side);
+  const z = FIRST_Z - k * SPACING + (side < 0 ? -6 : 0);
   const x0 = side > 0 ? AVENUE : -AVENUE - STONE_W, x1 = x0 + STONE_W;
   const z0 = z - STONE_W / 2, z1 = z + STONE_W / 2;
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(STONE_W, h, STONE_W), side > 0 ? stoneMats.right : stoneMats.left);
@@ -337,7 +347,7 @@ if (goldSegs.length) scene.add(lines(goldSegs, goldMat));
 const walker = new THREE.Group();
 scene.add(walker);
 const bodyMat = inkLine("ink", 1.6);
-const body = lines(new Array(6 * 6).fill(0), bodyMat);
+const body = lines(new Array(5 * 6).fill(0), bodyMat);
 walker.add(body);
 const head = new THREE.Group();
 head.add(new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), flat("paper")));
@@ -359,7 +369,6 @@ const pose = (moving) => {
     [hip, limb(hip, 0.86, 0.24 - swing)],
     [sh, limb(sh, 0.55, -0.55 - swing * 0.8)],
     [sh, limb(sh, 0.55, 0.5 + swing * 0.8)],
-    [[-0.13 * mirror, 1.08 + bob], [-0.17 * mirror, 0.96 + bob]], // the little satchel strap
   ];
   const arr = body.geometry.attributes.instanceStart.data.array;
   segs.forEach(([a, b], i) => arr.set([a[0], a[1], 0, b[0], b[1], 0], i * 6));
@@ -376,6 +385,121 @@ body.frustumCulled = false;
 walker.position.set(0, 0, -3);
 pose(false);
 
+/* ---------- the white rabbit and its tree ----------
+   Off to the left of the avenue sits a white rabbit. Come too close and it hops
+   a little further toward an old hollow trunk; follow it long enough and it
+   slips inside. The trunk always stands in the same place. */
+const TREE = { x: -110, z: -72, w: 2.6, h: 3.8 };
+const BUNNY_START = { x: -40, z: -9 };
+const SHY = 7.5;          // how close you can get before it runs
+const HOP_AWAY = 6.5;     // how far it runs each time
+const BUNNY_SPEED = 9;
+
+const tree = (() => {
+  const { x, z, w, h } = TREE, x0 = x - w / 2, x1 = x + w / 2, z0 = z - w / 2, z1 = z + w / 2;
+  // faces: +x, -x, top, bottom, front (+z), back — lit from the left like the stones
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [flat("lav"), flat("ochre-dk"), flat("ochre"), flat("lav"), flat("ochre-dk"), flat("ochre-dk")]);
+  mesh.position.set(x, h / 2, z);
+  scene.add(mesh);
+  // the dark hollow at the foot of the trunk, facing you
+  const hole = new THREE.Shape();
+  hole.moveTo(-0.5, 0); hole.lineTo(-0.5, 0.55); hole.absarc(0, 0.55, 0.5, Math.PI, 0, true); hole.lineTo(0.5, 0); hole.lineTo(-0.5, 0);
+  const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  holeMesh.position.set(x + 0.15, 0, z1 + 0.01);
+  scene.add(holeMesh);
+  const segs = boxEdges(x0, x1, 0, h, z0, z1);
+  const hp = hole.getPoints(16);
+  for (let i = 0; i < hp.length - 1; i++) segs.push(x + 0.15 + hp[i].x, hp[i].y, z1 + 0.02, x + 0.15 + hp[i + 1].x, hp[i + 1].y, z1 + 0.02);
+  // bark lines, a broken top and two bare branch stubs
+  segs.push(x0 + 0.45, 1.5, z1 + 0.02, x0 + 0.45, 3.2, z1 + 0.02, x1 - 0.4, 1.9, z1 + 0.02, x1 - 0.4, 3.5, z1 + 0.02, x0 + 1.1, 2.3, z1 + 0.02, x0 + 1.1, 3.0, z1 + 0.02);
+  segs.push(x0, h, z1, x0 + 0.5, h + 0.45, z1, x0 + 0.5, h + 0.45, z1, x0 + 0.9, h, z1, x0 + 1.4, h, z1, x0 + 1.8, h + 0.3, z1, x0 + 1.8, h + 0.3, z1, x1, h, z1);
+  segs.push(x0, h - 0.9, z, x0 - 1.1, h + 0.2, z, x0 - 0.7, h - 0.2, z, x0 - 0.9, h + 0.5, z);
+  segs.push(x1, h - 1.4, z, x1 + 0.9, h - 0.5, z, x1 + 0.9, h - 0.5, z, x1 + 1.2, h - 0.6, z);
+  // roots spreading on the ground
+  segs.push(x0, 0.02, z1, x0 - 0.7, 0.02, z1 + 0.5, x1, 0.02, z1, x1 + 0.6, 0.02, z1 + 0.6, x1, 0.02, z0, x1 + 0.8, 0.02, z0 - 0.3);
+  scene.add(lines(segs, inkLine("ink")));
+  const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  scene.add(groundPoly(hull([...base, ...base.map(([bx, bz]) => [bx + h * SUN[0], bz + h * SUN[1]])]), shadowMat));
+  const obj = { tree: true, mesh, box: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, top: new THREE.Vector3(x, h + 0.6, z), door: new THREE.Vector3(x + 0.15, 0, z1 + 0.5) };
+  mesh.userData.tree = obj;
+  return obj;
+})();
+
+const bunny = (() => {
+  const g = new THREE.Group(), art = new THREE.Group();
+  g.add(art);
+  const fill = flat("light-dark(#fdfcfa, #ece6dc)");
+  const outline = inkLine("light-dark(var(--ink), var(--lav))", 1.3);
+  const ellipse = (cx, cy, rx, ry, rot, z) => {
+    const shape = new THREE.Shape();
+    shape.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false, 0);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), fill);
+    m.position.set(cx, cy, z); m.rotation.z = rot;
+    const l = lines(circleSegs(rx, ry, 28), outline);
+    l.position.set(cx, cy, z + 0.004); l.rotation.z = rot;
+    art.add(m, l);
+  };
+  ellipse(0.17, 0.66, 0.05, 0.19, 0.35, -0.03);   // far ear
+  ellipse(0.25, 0.66, 0.05, 0.2, 0.15, -0.02);    // near ear
+  ellipse(0, 0.24, 0.32, 0.22, 0.1, 0);           // body
+  ellipse(-0.3, 0.3, 0.075, 0.075, 0, 0.02);      // tail
+  ellipse(0.27, 0.42, 0.14, 0.12, -0.2, 0.03);    // head
+  const eye = lines([0.33, 0.45, 0.05, 0.345, 0.45, 0.05], outline);
+  art.add(eye);
+  art.traverse(o => { o.frustumCulled = false; });
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), flat("ochre-dk", { transparent: true, opacity: 0.7, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.scale.set(1.3, 0.55, 1); sh.position.set(0.25, 0.02, 0.1);
+  g.add(sh);
+  g.position.set(BUNNY_START.x, 0, BUNNY_START.z);
+  g.scale.setScalar(1.15);
+  scene.add(g);
+  return { g, art, sh, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+})();
+
+const moveBunny = (dt, t) => {
+  const b = bunny;
+  if (b.state === "gone") return;
+  const p = b.g.position, toTree = new THREE.Vector3(tree.door.x - p.x, 0, tree.door.z - p.z);
+  if (b.state === "sit") {
+    // idle: a small twitch now and then
+    b.art.position.y = 0;
+    b.art.rotation.z = reduceMotion ? 0 : Math.max(0, Math.sin(t * 2.3) - 0.92) * 0.6;
+    const near = Math.hypot(walker.position.x - p.x, walker.position.z - p.z) < SHY;
+    if (near) {
+      const d = toTree.length();
+      b.target = d <= HOP_AWAY + 1.5 ? tree.door.clone() : p.clone().addScaledVector(toTree.normalize(), HOP_AWAY);
+      b.state = "run";
+    }
+    return;
+  }
+  if (b.state === "run") {
+    const dx = b.target.x - p.x, dz = b.target.z - p.z, d = Math.hypot(dx, dz);
+    if (Math.abs(dx) > 0.01) b.face = dx < 0 ? -1 : 1;
+    b.art.scale.x = b.face;
+    const stepLen = Math.min(d, BUNNY_SPEED * dt);
+    if (d > 0.02) { p.x += (dx / d) * stepLen; p.z += (dz / d) * stepLen; }
+    b.hop += stepLen * 2.4;
+    const arc = Math.abs(Math.sin(b.hop));
+    b.art.position.y = arc * 0.35;
+    b.art.rotation.z = 0;
+    b.sh.scale.set(1.3 * (1 - arc * 0.3), 0.55 * (1 - arc * 0.3), 1);
+    if (d <= 0.02) {
+      b.art.position.y = 0;
+      const atDoor = Math.hypot(p.x - tree.door.x, p.z - tree.door.z) < 0.05;
+      b.state = atDoor ? "enter" : "sit";
+    }
+    return;
+  }
+  if (b.state === "enter") {
+    // into the hollow: it shrinks into the dark and is gone
+    b.gone += dt / 0.6;
+    const k = Math.min(1, b.gone);
+    p.z = tree.door.z - k * 0.7;
+    b.g.scale.setScalar(1.15 * (1 - k));
+    if (k >= 1) { b.state = "gone"; b.g.visible = false; }
+  }
+};
+
 /* where you clicked: a small inked ring that fades */
 // circleSegs gives (x, y, 0); turn it into (x, 0, y) so it lies on the ground
 const ringSegs = circleSegs(0.45, 0.45, 40), flatRing = [];
@@ -389,8 +513,9 @@ const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
 const R = 0.45; // walker radius
 let path = [], onArrive = null, stuckFor = 0;
 
+const obstacles = [...stones, tree];
 const pushOut = (p) => {
-  for (const s of stones) {
+  for (const s of obstacles) {
     const b = s.box;
     if (p.x > b.minX - R && p.x < b.maxX + R && p.z > b.minZ - R && p.z < b.maxZ + R) {
       const pens = [[p.x - (b.minX - R), "x", b.minX - R], [(b.maxX + R) - p.x, "x", b.maxX + R], [p.z - (b.minZ - R), "z", b.minZ - R], [(b.maxZ + R) - p.z, "z", b.maxZ + R]];
@@ -454,13 +579,13 @@ const step = (dt) => {
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = stones.map(s => s.mesh);
+const meshes = [...stones.map(s => s.mesh), tree.mesh];
 const pick = (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects(meshes, false)[0];
-  if (hit) return { stone: hit.object.userData.stone };
+  if (hit) return hit.object.userData.tree ? { tree: true } : { stone: hit.object.userData.stone };
   const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
   return pt && pt.distanceTo(camera.position) < 600 ? { ground: pt } : null;
 };
@@ -478,6 +603,13 @@ const showTag = (s, ms = 0) => {
   tag.hidden = false;
 };
 const hideTag = () => { tagStone = null; tag.hidden = true; };
+const showTreeNote = () => {
+  tagStone = tree;
+  tagUntil = performance.now() + 3200;
+  tag.innerHTML = `<b>An old hollow trunk</b><span>You are not ready to follow yet.</span>`;
+  tag.classList.remove("gold");
+  tag.hidden = false;
+};
 
 let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType === "mouse") hoverEv = e; });
@@ -547,6 +679,11 @@ renderer.domElement.addEventListener("click", e => {
   if (!hit) return;
   hint.classList.add("gone");
   if (askStone && (!hit.stone || hit.stone !== askStone)) hideAsk();
+  if (hit.tree) {
+    walkTo(new THREE.Vector3(tree.door.x + 1.2, 0, tree.door.z + 1.4));
+    showTreeNote();
+    return;
+  }
   if (hit.stone) {
     const s = hit.stone, b = s.box;
     const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
@@ -607,6 +744,7 @@ const frame = (now) => {
   t += dt;
   const moving = step(dt);
   pose(moving);
+  moveBunny(dt, t);
 
   const wx = walker.position.x, lag = THREE.MathUtils.clamp(wx, -AVENUE * 1.5, AVENUE * 1.5) * 0.45;
   camTarget.set(wx - lag, CAM_Y, walker.position.z + camBack);
@@ -639,6 +777,7 @@ const frame = (now) => {
     const hit = pick(hoverEv);
     renderer.domElement.style.cursor = hit ? "pointer" : "";
     if (hit && hit.stone && !askStone) showTag(hit.stone);
+    else if (hit && hit.tree) { /* the note only answers a click */ }
     else if (!tagUntil && !leaving) hideTag();
   }
   if (tagUntil && now > tagUntil) { tagUntil = 0; hideTag(); }

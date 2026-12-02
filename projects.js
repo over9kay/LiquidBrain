@@ -17,12 +17,18 @@
             (any size, it is cropped to fit). Without it a little inked
             drawing is used instead:
    art      "canal" | "smoke" | "space" | "plain"
+   started  when you started it, "YYYY-MM". The older the project, the
+            taller its monolith grows (it keeps growing over the years).
+   size     how big the project is, 1 (small) to 5 (huge). Bigger
+            projects get taller monoliths too.
    stone    optional: put the project on a specific monolith number
             (1 = front right, 2 = front left, 3 = second right, …)
 ------------------------------------------------------------------- */
 export const projects = [
   {
     title: "Canal Drift",
+    started: "2026-11",
+    size: 1,
     section: "play",
     text: "Steer a little boat down a narrow canal and slip between the mooring poles.",
     meta: "Keyboard or touch · about a minute",
@@ -31,6 +37,8 @@ export const projects = [
   },
   {
     title: "Heavy Smoke",
+    started: "2026-06",
+    size: 3,
     section: "work",
     text: "A noir stealth game. Rain, lamplight and long shadows — you stay unseen or you don't get out.",
     meta: "In planning",
@@ -38,6 +46,8 @@ export const projects = [
   },
   {
     title: "Untitled space sim",
+    started: "2026-09",
+    size: 2,
     section: "work",
     text: "A VR flight through several solar systems, built at the scale of real distances.",
     meta: "Early concept",
