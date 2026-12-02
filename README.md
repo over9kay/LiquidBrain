@@ -4,7 +4,6 @@ Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
 ## Replace the placeholders
 - `Your Name` in index.html, impressum.html and games/canal-drift/index.html
-- `hello@example.com` (index.html, impressum.html)
 - Fill in the Impressum with your real name and address before going live.
 
 ## Add a project
