@@ -8,6 +8,7 @@ import { LineSegments2 } from "./vendor/three/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "./vendor/three/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "./vendor/three/lines/LineMaterial.js";
 import { projects } from "./projects.js";
+import { progress, returning, save } from "./progress.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
@@ -29,6 +30,7 @@ const veil = document.getElementById("veil");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
 if (touch) hint.textContent = "Tap the ground to walk. Golden stones open a project.";
+if (returning) hint.classList.add("gone"); // you have been here before
 
 let renderer;
 try {
@@ -52,12 +54,22 @@ stage.prepend(renderer.domElement);
 const probe = document.createElement("i");
 probe.style.display = "none";
 document.body.append(probe);
+// every colour is read twice: once as the light (day) palette, once as the dark (night) one
 const tinted = [];
-const token = name => { probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`; return getComputedStyle(probe).color; };
-const tint = (mat, name) => { tinted.push([mat, name]); mat.color.set(token(name)); return mat; };
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-  for (const [m, n] of tinted) m.color.set(token(n));
-});
+const token = (name, scheme = "light") => {
+  probe.style.colorScheme = scheme;
+  probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`;
+  return getComputedStyle(probe).color;
+};
+const tint = (mat, name) => {
+  const e = { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) };
+  // ink turns from dark to light at night; blending it slowly would make every line fade out at dusk,
+  // so colours that swap from dark to light (or back) change quickly in the middle of the dusk instead
+  e.swap = Math.abs(e.day.getHSL({}).l - e.night.getHSL({}).l) > 0.45;
+  tinted.push(e);
+  mat.color.copy(e.day);
+  return mat;
+};
 
 const flat = (name, extra = {}) => tint(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra }), name);
 const lineMats = [];
@@ -75,7 +87,7 @@ const lines = (segs, mat) => {
 };
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 6000);
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 6000); // near 1, not 0.1: much finer depth, so close lines don't flicker
 scene.add(camera);
 
 /* ---------- ground, avenue lines, distant mesas (follow the camera = feel endless) ---------- */
@@ -259,6 +271,21 @@ const blowWisps = (t) => {
 };
 blowWisps(0);
 sky.add(wisps);
+
+/* stars for the night: small fixed dots in the upper sky, faded in by setNight() */
+const stars = new THREE.Group();
+const starMat = tint(new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false }), "light-dark(#fdfcfa, #f4eedf)");
+{
+  const pos = [];
+  for (let i = 0; i < 90; i++) pos.push(hash(i, 7, 1) * 2 - 1, 0.12 + Math.pow(hash(i, 3, 2), 0.7) * 0.9, 0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, starMat);
+  pts.frustumCulled = false;
+  stars.add(pts);
+}
+stars.visible = false;
+sky.add(stars);
 
 /* ---------- monoliths ---------- */
 const stones = [];          // { mesh, box, project, side, top }
@@ -472,7 +499,7 @@ const flicker = (t, now) => {
    A weathered two-storey wooden house out on the plain, east of the avenue:
    plank walls on a stone base, a rusty tin roof, a chimney, a door up a few
    stone steps, and a broken fence leaning against the side. */
-const COTTAGE = { x: 72, z: -150 };
+const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
 const cottage = (() => {
   const g = new THREE.Group();
   g.position.set(COTTAGE.x, 0, COTTAGE.z);
@@ -500,7 +527,9 @@ const cottage = (() => {
   g.add(wood, stone, roof, chimney, ...steps);
   for (const m of [wood, stone, roof, chimney, ...steps]) m.userData.cottage = true;
 
-  const f = z1 + 0.02, segs = [];
+  // front details sit in clear layers so nothing fights for the same depth (that made them flicker):
+  // wall at z1, plank lines +0.03, window panes and door +0.06, their frames +0.1
+  const f = z1 + 0.03, fp = z1 + 0.06, fl = z1 + 0.1, segs = [];
   const box = (a, b, c, d, e, h) => segs.push(...boxEdges(a, b, c, d, e, h));
   box(x0, x1, 0, BASE, z0, z1);
   box(x0, x1, BASE, WALL, z0, z1);
@@ -516,25 +545,25 @@ const cottage = (() => {
     segs.push(x, ry - 0.04, 0.02, x, WALL + 0.04, ez1 - 0.02);
   }
   // planks on the wooden walls (front and left side)
-  for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) segs.push(x0, y, f, x1, y, f, x0 - 0.02, y, z0, x0 - 0.02, y, z1);
+  for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) segs.push(x0, y, f, x1, y, f, x0 - 0.03, y, z0, x0 - 0.03, y, z1);
   // windows: two upstairs, one below, one in the left side; a door up the steps
   const win = (cx, cy, w, h) => {
-    segs.push(cx - w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy - h / 2, f + 0.01, cx + w / 2, cy + h / 2, f + 0.01,
-      cx + w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy + h / 2, f + 0.01, cx - w / 2, cy - h / 2, f + 0.01,
-      cx, cy - h / 2, f + 0.01, cx, cy + h / 2, f + 0.01, cx - w / 2, cy, f + 0.01, cx + w / 2, cy, f + 0.01);
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat("paper", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    pane.position.set(cx, cy, f + 0.005);
+    segs.push(cx - w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy + h / 2, fl,
+      cx + w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy - h / 2, fl,
+      cx, cy - h / 2, fl, cx, cy + h / 2, fl, cx - w / 2, cy, fl, cx + w / 2, cy, fl);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat("paper", { polygonOffset: false }));
+    pane.position.set(cx, cy, fp);
     g.add(pane);
   };
   win(-1.85, 4.3, 1.0, 1.25);
   win(1.4, 4.3, 1.4, 1.25);
   win(1.4, 0.65, 0.9, 0.7);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  door.position.set(-0.6, BASE + 0.95, f + 0.005);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), flat("lav", { polygonOffset: false }));
+  door.position.set(-0.6, BASE + 0.95, fp);
   g.add(door);
-  segs.push(-1.025, BASE, f + 0.01, -1.025, BASE + 1.9, f + 0.01, -1.025, BASE + 1.9, f + 0.01, -0.175, BASE + 1.9, f + 0.01, -0.175, BASE + 1.9, f + 0.01, -0.175, BASE, f + 0.01);
+  segs.push(-1.025, BASE, fl, -1.025, BASE + 1.9, fl, -1.025, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE, fl);
   // side window on the left wall
-  const sw = x0 - 0.03;
+  const sw = x0 - 0.08;
   segs.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
   // a broken fence section leaning on the right side
   for (let i = 0; i < 4; i++) segs.push(x1 + 0.3 + i * 0.35, 0, z1 - 0.2 - i * 0.6, x1 + 0.05 + i * 0.35, 1.5, z1 - 0.5 - i * 0.6);
@@ -592,6 +621,7 @@ const pose = (moving) => {
 body.geometry.computeBoundingSphere = function () { this.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2); };
 body.frustumCulled = false;
 walker.position.set(0, 0, -3);
+if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
 pose(false);
 
 /* ---------- the white rabbit and its tree ----------
@@ -662,7 +692,13 @@ const bunny = (() => {
   g.position.set(BUNNY_START.x, 0, BUNNY_START.z);
   g.scale.setScalar(1.15);
   scene.add(g);
-  return { g, art, sh, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+  const b = { g, art, sh, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+  // where it was last time: still sitting somewhere on the trail, or already inside the trunk
+  if (progress.bunny) {
+    if (progress.bunny.state === "gone") { b.state = "gone"; g.visible = false; }
+    else if (Number.isFinite(progress.bunny.x) && Number.isFinite(progress.bunny.z)) g.position.set(progress.bunny.x, 0, progress.bunny.z);
+  }
+  return b;
 })();
 
 const moveBunny = (dt, t) => {
@@ -775,6 +811,7 @@ const step = (dt) => {
   const hit = pushOut(p);
   clampBounds(p);
   const moved = p.distanceTo(before);
+  progress.distance += moved;
   if (Math.abs(dx) > 0.02) mirror = dx > 0 ? 1 : -1;
   phase += moved * 3.4;
   if (hit && moved < want * 0.35) {
@@ -976,11 +1013,57 @@ const resize = () => {
   const lift = 2 * (HORIZON - 0.5) * halfH; // undo the lens shift for things placed by screen position
   planet.position.set((aspect < 1 ? 0.3 : 0.42) * halfW, (aspect < 1 ? 0.62 : 0.66) * halfH + lift, -D);
   wisps.scale.set(halfW, halfH, 1);
+  // just behind the planet, so it hides the stars it passes over
+  stars.scale.set(halfW * 1.04, halfH * 1.04, 1);
+  stars.position.set(0, lift * 1.04, -D * 1.04);
   wisps.position.set(0, lift + (aspect < 1 ? -0.22 * halfH : 0), -D + 5); // just in front of the planet
   camBack = aspect < 0.8 ? 40 : 32;
 };
 new ResizeObserver(resize).observe(stage);
 resize();
+
+/* ---------- day and night ----------
+   In-game time runs while the page is open. The first 10 minutes are day
+   (the palette as drawn), the next 10 are night (the site's dark palette,
+   with stars), and so on. Each change takes DUSK seconds. */
+const DAY = 600, DUSK = 40;
+const smooth = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const nightness = (time) => {
+  const p = time % (2 * DAY);
+  if (p >= DAY) return smooth((p - DAY) / DUSK);             // day → night
+  return time < 2 * DAY ? 0 : 1 - smooth(p / DUSK);         // night → day (not on the very first morning)
+};
+const SKY_VARS = ["lav-lt", "rose", "peach", "ochre"];
+const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
+let shownNight = -1;
+const setNight = (k) => {
+  k = Math.round(k * 200) / 200;          // only repaint when it visibly changes
+  if (k === shownNight) return;
+  shownNight = k;
+  const quick = smooth((k - 0.4) / 0.2);
+  for (const e of tinted) e.mat.color.lerpColors(e.day, e.night, e.swap ? quick : k);
+  // the sky gradient behind the canvas is CSS: blend its colours the same way
+  SKY_VARS.forEach((n, i) => stage.style.setProperty(`--${n}`, `color-mix(in srgb, ${skyDay[i]} ${(100 - k * 100).toFixed(1)}%, ${skyNight[i]})`));
+  // page text (menu, notes) flips to the dark palette once it is more night than day
+  document.documentElement.dataset.theme = k > 0.5 ? "dark" : "light";
+  starMat.opacity = smooth((k - 0.4) / 0.6) * 0.9;
+  stars.visible = k > 0.4;
+};
+
+/* ---------- saving ---------- */
+let saveIn = 2;
+const store = () => {
+  progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) };
+  const bp = bunny.g.position;
+  // a rabbit caught mid-hop is saved where it was heading, sitting
+  const at = bunny.state === "run" && bunny.target ? bunny.target : bp;
+  progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
+  progress.distance = +progress.distance.toFixed(2);
+  progress.playtime = +progress.playtime.toFixed(1);
+  save();
+};
+addEventListener("pagehide", store);
+document.addEventListener("visibilitychange", () => { if (document.hidden) store(); });
 
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
@@ -989,6 +1072,9 @@ const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   t += dt;
+  progress.playtime += dt;
+  setNight(nightness(progress.playtime));
+  if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = step(dt);
   pose(moving);
   moveBunny(dt, t);
