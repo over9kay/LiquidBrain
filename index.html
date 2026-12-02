@@ -4,73 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquid Brain — Games</title>
-<meta name="description" content="Games, prototypes and small web games by Your Name.">
+<meta name="description" content="Games, prototypes and small web games. Walk the plain and visit the monoliths.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Work+Sans:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="vendor/three/three.module.min.js">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
-<body>
+<body class="home">
 
 <header class="top">
-  <a class="mark" href="#">Liquid Brain</a>
+  <a class="mark" href="./" aria-current="page">Liquid Brain</a>
   <nav aria-label="Main">
-    <a href="#work">Work</a>
-    <a href="#games">Play</a>
-    <a href="#about">About</a>
+    <a href="work.html">Work</a>
+    <a href="play.html">Play</a>
+    <a href="about.html">About</a>
   </nav>
 </header>
 
-<main class="page">
-  <div class="hero">
-    <div class="panel fig">
-      <svg id="scene" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="An inked plain at dusk, stone monoliths receding to the horizon, a lone walker"></svg>
-      <div class="caption">
-        <h1>Liquid Brain</h1>
-        <p>I make games and small worlds. Some of them you can play right here.</p>
-      </div>
-    </div>
+<main id="stage" class="stage" aria-label="An inked plain at dusk. Monoliths stand on both sides of a path; the glowing ones open a project.">
+  <h1 class="sr-only">Liquid Brain</h1>
+  <nav class="sr-only" aria-label="Projects" id="stonelist"></nav>
+  <p class="hint" id="hint">Click the ground to walk. Golden stones open a project.</p>
+  <div class="tag" id="tag" hidden></div>
+  <div class="nogl">
+    <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
+    <p><a href="play.html">Browse the games</a> · <a href="work.html">See the work</a></p>
   </div>
-
-  <section id="work" aria-labelledby="work-h">
-    <div class="head">
-      <h2 id="work-h">Work</h2>
-      <p>Projects in progress, from first sketch to playable build.</p>
-    </div>
-    <div class="grid" id="projects"></div>
-  </section>
-
-  <section id="games" aria-labelledby="games-h">
-    <div class="head">
-      <h2 id="games-h">Play</h2>
-      <p>Small games that run in your browser. No download, no sign-up.</p>
-    </div>
-    <div class="grid" id="gamelist"></div>
-  </section>
-
-  <section id="about" aria-labelledby="about-h">
-    <div class="about">
-      <div class="panel wash">
-        <h2 id="about-h">About</h2>
-        <p>Game developer and designer from Austria. I build in Unity, love film and television, and care a lot about how things look and feel.</p>
-      </div>
-      <div class="panel">
-        <ul>
-          <li><span>Based in</span><span>Austria</span></li>
-          <li><span>Working with</span><span>Unity, web, design tools</span></li>
-          <li><span>Interested in</span><span>Game design, film and TV, visual storytelling</span></li>
-          <li><span>Contact</span><span><a href="mailto:liquidbraindesign@gmail.com">liquidbraindesign@gmail.com</a></span></li>
-        </ul>
-      </div>
-    </div>
-  </section>
 </main>
+<a class="corner" href="impressum.html">Impressum</a>
+<div class="veil" id="veil"></div>
 
-<footer>
-  <span>© <span id="year">2026</span> Liquid Brain</span>
-  <a href="impressum.html">Impressum &amp; Datenschutz</a>
-</footer>
-
-<script src="main.js"></script>
+<script type="module">
+  import { projects } from "./projects.js";
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  document.getElementById("stonelist").innerHTML = projects.filter(p => p.url)
+    .map(p => `<a href="${esc(p.url)}">${esc(p.title)}</a>`).join(" ");
+</script>
+<script type="module" src="scene.js"></script>
+<noscript><style>.nogl{display:flex}</style></noscript>
 </body>
 </html>
