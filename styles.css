@@ -122,6 +122,23 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 @media (prefers-color-scheme:dark){.tag em{color:#f2cf7a}}
 .corner{position:fixed;right:14px;bottom:10px;z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
 .corner:hover{opacity:1}
+.ask{position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 14px));
+  background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);padding:14px 18px 16px;
+  display:grid;gap:12px;text-align:center;width:max-content;max-width:min(320px,86vw)}
+.ask[hidden]{display:none}
+.ask p{margin:0;font:500 24px/1.1 "Cormorant Garamond",Georgia,serif;text-wrap:balance}
+.ask div{display:flex;gap:10px;justify-content:center}
+.ask button{font:inherit;font-size:15px;min-height:44px;min-width:84px;padding:8px 18px;cursor:pointer;
+  border:var(--line) solid var(--ink);background:var(--paper);color:var(--ink)}
+.ask #ask-yes{background:var(--peach);color:#23201d}
+.ask button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+/* the light that carries you into a project */
+.flash{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.flash i{position:absolute;left:var(--fx,50%);top:var(--fy,50%);width:60px;height:60px;border-radius:50%;opacity:0;
+  transform:translate(-50%,-50%) scale(.2);
+  background:radial-gradient(circle,#fffaf0 0,#fffaf0 32%,#f8e2a6 52%,rgba(242,207,122,0) 70%)}
+.flash.on i{animation:bloom 1.2s cubic-bezier(.55,0,.75,.35) forwards}
+@keyframes bloom{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}25%{opacity:1}100%{opacity:1;transform:translate(-50%,-50%) scale(90)}}
 .veil{position:fixed;inset:0;z-index:5;background:var(--paper);opacity:0;pointer-events:none;transition:opacity .6s ease}
 .veil.on{opacity:1}
 .nogl{display:none;position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--ink)}
