@@ -32,6 +32,11 @@
     <p id="ask-q">Continue?</p>
     <div><button type="button" id="ask-yes">Yes</button><button type="button" id="ask-no">No</button></div>
   </div>
+  <div class="ask meet" id="meet" aria-live="polite" hidden>
+    <p id="meet-1">my embrace is final.</p>
+    <p id="meet-2" hidden>life is eternal.</p>
+    <div id="meet-choice" hidden><button type="button" id="meet-yes">Embrace him</button><button type="button" id="meet-no">Turn away</button></div>
+  </div>
   <div class="nogl">
     <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
     <p><a href="play.html">Browse the games</a> · <a href="work.html">See the work</a></p>
@@ -40,6 +45,7 @@
 <a class="corner" href="impressum.html">Impressum</a>
 <div class="flash" id="flash" aria-hidden="true"><i></i></div>
 <div class="veil" id="veil"></div>
+<div class="whiteout" id="whiteout"></div>
 
 <script type="module">
   import { projects } from "./projects.js";

@@ -8,7 +8,7 @@ import { LineSegments2 } from "./vendor/three/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "./vendor/three/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "./vendor/three/lines/LineMaterial.js";
 import { projects } from "./projects.js";
-import { progress, returning, save } from "./progress.js";
+import { progress, returning, save, reset } from "./progress.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
@@ -74,7 +74,8 @@ const tint = (mat, name) => {
 const flat = (name, extra = {}) => tint(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra }), name);
 const lineMats = [];
 const inkLine = (name, width = 1.4, extra = {}) => {
-  const m = new LineMaterial({ linewidth: width, ...extra });
+  // double-sided, so lines still draw on things mirrored to face the other way (the rabbit, the stranger)
+  const m = new LineMaterial({ linewidth: width, side: THREE.DoubleSide, ...extra });
   lineMats.push(m);
   return tint(m, name);
 };
@@ -581,6 +582,166 @@ const cottage = (() => {
   };
 })();
 
+/* ---------- the stranger under the dry tree ----------
+   Walk toward the camera (south) for a while and, out of sight until you are
+   close, a figure waits in the shadow of a dead desert tree: a ragged cape, a
+   buffalo skull for a face, a staff hung with trinkets. Both are drawn flat,
+   facing the camera, like the rabbit. */
+const DRY = { x: 4, z: 250 };                        // ~45 s walk south of the start
+const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
+const shapeMesh = (pts, mat, z = 0) => {
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), mat);
+  m.position.z = z;
+  return m;
+};
+const loop = (pts, z = 0) => {
+  const s = [];
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s.push(a[0], a[1], z, b[0], b[1], z); }
+  return s;
+};
+const chain = (pts, z = 0) => {
+  const s = [];
+  for (let i = 0; i < pts.length - 1; i++) s.push(pts[i][0], pts[i][1], z, pts[i + 1][0], pts[i + 1][1], z);
+  return s;
+};
+
+const dryTree = (() => {
+  const g = new THREE.Group();
+  g.position.set(DRY.x, 0, DRY.z);
+  scene.add(g);
+  // a twisted trunk splitting into two bare arms
+  const trunk = [[-0.6, 0], [-0.32, 0.4], [-0.38, 1.6], [-0.16, 2.6], [-0.42, 3.6], [-0.95, 4.6], [-0.72, 4.8], [-0.08, 3.95], [0.25, 3.55],
+    [0.62, 4.5], [1.3, 5.2], [1.45, 5.0], [0.78, 4.1], [0.46, 2.8], [0.36, 1.4], [0.56, 0.3], [0.85, 0]];
+  const bark = shapeMesh(trunk, flat("ochre-dk"));
+  bark.userData.stranger = true;
+  g.add(bark);
+  const segs = loop(trunk, 0.02);
+  segs.push(...chain([[-0.05, 0.5], [0.05, 1.5], [-0.02, 2.4]], 0.02), ...chain([[0.2, 2.2], [0.15, 3.0]], 0.02));
+  g.add(lines(segs, inkLine("ink")));
+  // dry branches and twigs
+  const BR = [
+    [[-0.85, 4.7], [-1.8, 5.8], [-2.7, 6.1]], [[-1.8, 5.8], [-1.95, 6.75]], [[-1.25, 5.25], [-0.95, 6.25]],
+    [[1.38, 5.1], [2.4, 6.0], [3.3, 6.2]], [[2.4, 6.0], [2.55, 6.95]], [[1.85, 5.55], [1.6, 6.55]],
+    [[0.1, 4.0], [0.3, 5.9], [0.0, 6.7]], [[0.3, 5.9], [0.85, 6.6]],
+  ];
+  const brSegs = [];
+  for (const b of BR) brSegs.push(...chain(b, 0.01));
+  g.add(lines(brSegs, inkLine("ink", 2.2)));
+  // roots
+  g.add(lines([-0.6, 0.02, 0.1, -1.3, 0.02, 0.6, 0.85, 0.02, 0.1, 1.6, 0.02, 0.5, 0.2, 0.02, 0.1, 0.4, 0.02, 0.9], inkLine("ink")));
+  // leaves, waiting at the branch tips: they only grow if you choose the embrace
+  const leafFill = flat("light-dark(#a3b27f, #6f7d5c)"), leafInk = inkLine("ink", 1.2);
+  const leaves = [];
+  const tips = [[-2.7, 6.1], [-1.95, 6.75], [-0.95, 6.25], [3.3, 6.2], [2.55, 6.95], [1.6, 6.55], [0.0, 6.7], [0.85, 6.6], [-1.8, 5.8], [2.4, 6.0], [0.3, 5.9], [-2.2, 6.4], [2.9, 6.5], [-0.4, 6.9], [1.2, 7.0]];
+  tips.forEach(([x, y], i) => {
+    const leaf = new THREE.Group();
+    const rx = 0.55 + hash(i, 1, 9) * 0.35, ry = 0.38 + hash(i, 2, 9) * 0.22;
+    const shape = new THREE.Shape(); shape.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false, 0);
+    leaf.add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 20), leafFill));
+    const l = lines(circleSegs(rx, ry, 24), leafInk); l.position.z = 0.01; leaf.add(l);
+    leaf.position.set(x, y, 0.05 + i * 0.003);
+    leaf.scale.setScalar(0.001);
+    leaf.visible = false;
+    leaf.userData.delay = hash(i, 5, 5) * 1.6;
+    g.add(leaf);
+    leaves.push(leaf);
+  });
+  // the shadow: the whole tree laid down on the ground by the low sun
+  const ground = [];
+  for (const [x, y] of [...trunk, ...BR.flat()]) ground.push([DRY.x + x + y * SUN[0], DRY.z + y * SUN[1]]);
+  const base = [[-0.6, -0.4], [0.85, -0.4], [0.85, 0.4], [-0.6, 0.4]].map(([x, z]) => [DRY.x + x, DRY.z + z]);
+  const sh = groundPoly(hull([...base, ...ground]), shadowMat);
+  scene.add(sh);
+  // the crown's shadow, which fills in as the leaves come back
+  const crownPts = tips.map(([x, y]) => [DRY.x + x + y * SUN[0], DRY.z + y * SUN[1]]);
+  const crownShadow = groundPoly(hull(crownPts.flatMap(([x, z]) => [[x - 0.8, z - 0.5], [x + 0.8, z - 0.5], [x + 0.8, z + 0.5], [x - 0.8, z + 0.5]])),
+    flat("ochre-dk", { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), 0.025);
+  scene.add(crownShadow);
+  clip(g);
+  return {
+    g, leaves, crownShadow, meshes: [bark],
+    box: { minX: DRY.x - 0.6, maxX: DRY.x + 0.85, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
+    shadowAt: new THREE.Vector3(DRY.x + 3.4, 0, DRY.z + 1.4),
+  };
+})();
+
+const stranger = (() => {
+  const g = new THREE.Group(), art = new THREE.Group();
+  g.position.set(STRANGER.x, 0, STRANGER.z);
+  g.scale.setScalar(1.15);
+  g.add(art);
+  scene.add(g);
+  const ink = inkLine("ink"), thick = inkLine("ink", 2.4);
+  // the ragged cape, torn at the hem
+  const cape = [[-0.42, 1.9], [-0.6, 1.25], [-0.7, 0.55], [-0.76, 0.06], [-0.6, 0.16], [-0.5, 0.0], [-0.36, 0.13], [-0.2, 0.01], [-0.05, 0.15],
+    [0.1, 0.0], [0.24, 0.13], [0.4, 0.02], [0.52, 0.16], [0.58, 0.62], [0.52, 1.3], [0.42, 1.9], [0.15, 2.04], [-0.18, 2.04]];
+  const capeMesh = shapeMesh(cape, flat("light-dark(#8d7f6c, #4d4553)"));
+  art.add(capeMesh);
+  const segs = loop(cape, 0.02);
+  // tears, patches and grime
+  segs.push(...chain([[-0.3, 0.12], [-0.25, 0.55]], 0.02), ...chain([[0.25, 0.13], [0.2, 0.42]], 0.02), ...chain([[-0.05, 1.85], [-0.1, 0.9]], 0.02));
+  segs.push(...loop([[0.12, 0.7], [0.36, 0.72], [0.34, 0.95], [0.1, 0.92]], 0.02));
+  // feet peeking out
+  segs.push(-0.22, 0.0, 0.02, -0.38, 0.0, 0.02, 0.12, 0.0, 0.02, 0.28, 0.0, 0.02);
+  // the buffalo skull: a long bony face, dark eyes, horns sweeping out and up
+  const skull = [[-0.17, 2.56], [0.17, 2.56], [0.21, 2.42], [0.13, 2.2], [0.08, 1.97], [-0.08, 1.97], [-0.13, 2.2], [-0.21, 2.42]];
+  const bone = flat("light-dark(#f3ecdd, #ddd4c2)");
+  art.add(shapeMesh(skull, bone, 0.04));
+  segs.push(...loop(skull, 0.06));
+  const horn = s => [[0.15 * s, 2.5], [0.42 * s, 2.55], [0.58 * s, 2.7], [0.55 * s, 2.95], [0.5 * s, 2.76], [0.38 * s, 2.64], [0.15 * s, 2.58]];
+  for (const s of [1, -1]) {
+    const h = s > 0 ? horn(s) : horn(s).reverse();
+    art.add(shapeMesh(h, bone, 0.035));
+    segs.push(...loop(h, 0.055));
+  }
+  const dark = flat("light-dark(#23201d, #15141f)");
+  for (const s of [1, -1]) {
+    const e = new THREE.Shape(); e.absellipse(0, 0, 0.05, 0.035, 0, Math.PI * 2, false, 0);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(e, 12), dark); m.position.set(0.085 * s, 2.36, 0.07); m.rotation.z = -0.4 * s; art.add(m);
+  }
+  segs.push(-0.03, 2.07, 0.07, -0.025, 2.03, 0.07, 0.03, 2.07, 0.07, 0.025, 2.03, 0.07, -0.06, 2.28, 0.07, 0.06, 2.28, 0.07);
+  art.add(lines(segs, ink));
+  // the staff, held on the far side, taller than he is
+  const hand = new THREE.Group();
+  art.add(lines([-0.58, 0, 0.1, -0.64, 3.15, 0.1, -0.64, 3.15, 0.1, -0.5, 3.3, 0.1, -0.64, 3.15, 0.1, -0.78, 3.25, 0.1, -0.8, 3.02, 0.1, -0.46, 3.0, 0.1], thick));
+  hand.add(lines(circleSegs(0.07, 0.07, 14), ink));
+  hand.position.set(-0.6, 1.4, 0.12);
+  art.add(hand);
+  // trinkets on strings from the crossbar: a bead, a feather, a little bone, a ring
+  const trinkets = [];
+  const strand = (x, len, kind, i) => {
+    const t = new THREE.Group();
+    t.position.set(x, 3.01, 0.11);
+    const s = [0, 0, 0, 0, -len, 0];
+    const y = -len;
+    if (kind === "bead") s.push(...circleSegs(0.035, 0.035, 10).map((v, k) => (k % 3 === 1 ? v + y - 0.035 : v)));
+    if (kind === "ring") s.push(...circleSegs(0.05, 0.05, 12).map((v, k) => (k % 3 === 1 ? v + y - 0.05 : v)));
+    if (kind === "bone") s.push(-0.06, y - 0.02, 0, 0.06, y - 0.02, 0, -0.07, y, 0, -0.05, y - 0.04, 0, 0.07, y, 0, 0.05, y - 0.04, 0);
+    if (kind === "feather") s.push(0, y, 0, 0, y - 0.22, 0, 0, y - 0.05, 0, -0.05, y - 0.12, 0, 0, y - 0.1, 0, 0.05, y - 0.18, 0, 0, y - 0.15, 0, -0.04, y - 0.22, 0);
+    t.add(lines(s, inkLine("ink", 1.1)));
+    t.userData.phase = i * 1.7;
+    art.add(t);
+    trinkets.push(t);
+  };
+  strand(-0.78, 0.28, "feather", 0); strand(-0.72, 0.18, "bead", 1); strand(-0.56, 0.34, "bone", 2); strand(-0.49, 0.22, "ring", 3);
+  // the reaching arm: thin and dark, it hangs by his side until you come close
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 1.72, 0.08);
+  arm.add(lines([0, 0, 0, 0.02, -0.72, 0], thick));
+  arm.add(lines([0.02, -0.72, 0, -0.05, -0.88, 0, 0.02, -0.72, 0, 0.02, -0.9, 0, 0.02, -0.72, 0, 0.08, -0.86, 0, 0.02, -0.72, 0, 0.1, -0.76, 0], ink));
+  art.add(arm);
+  // a sleeve of rag over the shoulder
+  art.add(lines([0.42, 1.88, 0.09, 0.56, 1.62, 0.09, 0.56, 1.62, 0.09, 0.47, 1.55, 0.09], ink));
+  art.traverse(o => { o.frustumCulled = false; });
+  capeMesh.userData.stranger = true;
+  clip(g);
+  return {
+    g, art, arm, trinkets, meshes: [capeMesh], face: -1, reach: 0,
+    box: { minX: STRANGER.x - 0.45, maxX: STRANGER.x + 0.45, minZ: STRANGER.z - 0.3, maxZ: STRANGER.z + 0.3 },
+    top: new THREE.Vector3(STRANGER.x, 8.2, STRANGER.z),   // the words hang above the tree's crown
+  };
+})();
+
 /* ---------- the walker ---------- */
 const walker = new THREE.Group();
 scene.add(walker);
@@ -758,7 +919,7 @@ const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
 const R = 0.45; // walker radius
 let path = [], onArrive = null, stuckFor = 0;
 
-const obstacles = [...stones, tree, cottage];
+const obstacles = [...stones, tree, cottage, dryTree, stranger];
 const pushOut = (p) => {
   for (const s of obstacles) {
     const b = s.box;
@@ -825,7 +986,7 @@ const step = (dt) => {
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [...stones.map(s => s.mesh), tree.mesh, ...cottage.meshes];
+const meshes = [...stones.map(s => s.mesh), tree.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
 const pick = (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -834,7 +995,7 @@ const pick = (e) => {
   const hit = ray.intersectObjects(meshes, false).find(h => h.point.z <= nearClip.constant);
   if (hit) {
     const u = hit.object.userData;
-    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : { stone: u.stone };
+    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.stranger ? { stranger: true } : { stone: u.stone };
   }
   const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
   return pt && pt.distanceTo(camera.position) < 600 ? { ground: pt } : null;
@@ -963,6 +1124,12 @@ renderer.domElement.addEventListener("click", e => {
     showTreeNote();
     return;
   }
+  if (hit.stranger) {
+    // go and stand before him; he does the rest
+    turnedAway = false;
+    walkTo(new THREE.Vector3(STRANGER.x + (walker.position.x < STRANGER.x ? -1.6 : 1.6), 0, STRANGER.z + 0.4));
+    return;
+  }
   if (hit.cottage) {
     walkTo(cottage.front);
     showCottageNote();
@@ -980,6 +1147,81 @@ renderer.domElement.addEventListener("click", e => {
   marker.position.set(path[0].x, 0, path[0].z);
   markerAge = 0;
 });
+/* meeting the stranger: he reaches out, the words come, and you may take his embrace */
+const meet = document.getElementById("meet"), meet1 = document.getElementById("meet-1"), meet2 = document.getElementById("meet-2");
+const meetChoice = document.getElementById("meet-choice");
+const MEET_NEAR = 6.5, MEET_FAR = 10;
+let meeting = null;   // { since } while he is reaching out to you
+let turnedAway = false, ending = null;
+const showMeet = () => {
+  meeting = { since: performance.now() };
+  meet1.hidden = false; meet2.hidden = true; meetChoice.hidden = true;
+  meet.hidden = false;
+};
+const hideMeet = () => { meeting = null; meet.hidden = true; };
+document.getElementById("meet-no").addEventListener("click", () => { hideMeet(); turnedAway = true; });
+document.getElementById("meet-yes").addEventListener("click", () => embrace());
+addEventListener("keydown", e => { if (e.key === "Escape" && meeting) { hideMeet(); turnedAway = true; } });
+
+const embrace = () => {
+  hideMeet();
+  hideAsk(); hideTag();
+  leaving = true;               // no more walking: this is the end of this game
+  held = null;
+  ending = { t: 0, from: null };
+  walkTo(new THREE.Vector3(STRANGER.x + stranger.face * 1.25, 0, STRANGER.z + 0.15), () => { ending.from = walker.position.clone(); });
+};
+
+const walkerMats = [bodyMat, head.children[0].material, shadow.material];
+const meetFrame = (dt, now) => {
+  const s = stranger, p = walker.position;
+  const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
+  // he turns toward you and his trinkets sway
+  if (!ending) s.face = p.x < STRANGER.x ? -1 : 1;
+  s.art.scale.x = s.face;
+  for (const t of s.trinkets) t.rotation.z = reduceMotion ? 0 : Math.sin(now / 900 + t.userData.phase) * 0.12;
+  // close enough: he reaches out, the words come one by one
+  if (!ending) {
+    if (d > MEET_FAR) turnedAway = false;
+    if (!meeting && !turnedAway && d < MEET_NEAR) showMeet();
+    if (meeting && d > MEET_FAR) hideMeet();
+  }
+  const reachTo = meeting || ending ? 1 : 0;
+  s.reach += (reachTo - s.reach) * (1 - Math.exp(-dt * 2.2));
+  s.arm.rotation.z = s.reach * 1.3;
+  if (meeting) {
+    const a = (now - meeting.since) / 1000;
+    if (a > 2.4 && meet2.hidden) meet2.hidden = false;        // "…final." — a pause — "life is eternal."
+    if (a > 4.0 && meetChoice.hidden) meetChoice.hidden = false;
+    v3.copy(s.top).project(camera);
+    const W = stage.clientWidth, H = stage.clientHeight, mw = meet.offsetWidth / 2;
+    meet.style.left = `${THREE.MathUtils.clamp((v3.x + 1) / 2 * W, mw + 12, W - mw - 12)}px`;
+    meet.style.top = `${THREE.MathUtils.clamp((1 - v3.y) / 2 * H, meet.offsetHeight + 80, H - 20)}px`;
+  }
+  // the embrace: you sink into the tree's shadow, the tree leafs out, then everything goes white
+  if (ending && ending.from) {
+    ending.t += dt;
+    const k = smooth(ending.t / 2.4);
+    p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
+    walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = 1 - smooth((ending.t - 1.2) / 1.4); }
+    const g = ending.t - 2.4;   // leaves come back
+    for (const leaf of dryTree.leaves) {
+      const lk = smooth((g - leaf.userData.delay) / 1.6);
+      leaf.visible = lk > 0;
+      leaf.scale.setScalar(Math.max(0.001, lk));
+    }
+    dryTree.crownShadow.material.opacity = 0.55 * smooth((g - 0.4) / 2.5);
+    if (g > 3.8 && !ending.white) {
+      ending.white = true;
+      whiteout.classList.add("on");
+      setTimeout(newGame, 2000);
+    }
+  }
+};
+const whiteout = document.getElementById("whiteout");
+const newGame = () => { reset(); location.reload(); };
+
 // coming back with the browser's back button: put everything back as it was
 addEventListener("pageshow", () => {
   leaving = false;
@@ -1053,6 +1295,7 @@ const setNight = (k) => {
 /* ---------- saving ---------- */
 let saveIn = 2;
 const store = () => {
+  if (ending) return;   // the game is over: a new one starts fresh
   progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) };
   const bp = bunny.g.position;
   // a rabbit caught mid-hop is saved where it was heading, sitting
@@ -1079,6 +1322,7 @@ const frame = (now) => {
   pose(moving);
   moveBunny(dt, t);
   followHold(now);
+  meetFrame(dt, now);
   flicker(t, now);
 
   const wx = walker.position.x, lag = THREE.MathUtils.clamp(wx, -AVENUE * 1.5, AVENUE * 1.5) * 0.45;
