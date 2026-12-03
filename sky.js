@@ -29,7 +29,7 @@ const CLOUD = {
    under: one step under it [from, to, depth] (to may run past 1: then the cloud ends in a step),
    ink: where the pen line runs: "under" or "top", then pairs of from, to along its length */
 const CLOUDS = [
-  // in view when the page opens (a phone sees x -0.6 .. 0.6)
+  // in view when the page opens (a phone sees x -0.55 .. 0.55, a wide screen -1.4 .. 1.4)
   { x: -0.72, y: 0.235, len: 0.95, h: 0.019, top: [[0.2, 0.58, 0.8]], under: [0.6, 1.07, 0.55], ink: ["under", 0.12, 0.5, 0.64, 0.9, 0.93, 0.97] },
   { x: -0.12, y: 0.43, len: 0.6, h: 0.022, top: [[0.14, 0.58, 0.6], [0.24, 0.44, 0.5]], ink: ["under", 0.34, 0.72, 0.76, 0.86] },
   { x: 0.66, y: 0.36, len: 0.52, h: 0.02, top: [[0.44, 0.86, 0.85]], under: [-0.1, 0.36, 0.55], ink: ["under", -0.06, 0.3, 0.44, 0.66] },
@@ -47,15 +47,15 @@ const CLOUDS = [
   { x: -1.3, y: 0.15, len: 0.6, h: 0.012, ink: ["top", 0.2, 0.55] },
 ];
 const STARS = {
-  count: 170,              // small stars along the whole strip (a wide screen sees about half of them, a phone a quarter)
-  spread: 2.5,             // how far to each side they are scattered, in sky heights
+  count: 105,              // small stars (a wide screen sees most of them, a phone about a third)
+  spread: 1.55,            // how far to each side they are scattered, in sky heights (no screen sees further than CLOUD.widest)
   dot: [0.7, 1.55],        // the smallest and the largest dot, as a radius in pixels
   opacity: 0.92,
-  fullSky: 480,            // a sky lower than this many pixels shows fewer of them (down to 40%)
+  fullSky: 480,            // a sky lower than this many pixels shows fewer stars, small and large (down to 40%)
 };
-// the few large stars, drawn as pen marks: x, y on the strip (as for the clouds) and the length of the long stroke from the middle, in pixels
-const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [-1.9, 0.7, 8], [1.8, 0.75, 6], [2.2, 0.45, 8.5], [-2.3, 0.4, 6], [1.55, 0.62, 5.5]];
-const FAR = 5000;          // how far away the clouds and stars are drawn: behind the mountain from anywhere on the plain, inside the lens's reach (6000)
+// the few large stars, drawn as pen marks: x, y (as for the clouds; the stars stand still) and the length of the long stroke from the middle, in pixels
+const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [1.5, 0.66, 6]];
+const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
 
 export const makeSky = (kit) => {
   const { camera, stage, pen, tint, inkLine, lines, hash, circleSegs, reduceMotion } = kit;
@@ -129,7 +129,7 @@ export const makeSky = (kit) => {
 
   /* ---------- clouds and stars: the far backdrop ----------
      Both are laid out on one long strip of sky that every screen looks at through its own window:
-     x is counted in sky heights from the middle (a wide screen sees about -1.4 .. 1.4, a phone the middle third),
+     x is counted in sky heights from the middle (a wide screen sees about -1.4 .. 1.4, a phone -0.55 .. 0.55),
      y from the horizon (0) to the top of the screen (1). They stand far behind everything in the world,
      so the land, the planet and its ring cover them. */
   const far = new THREE.Group();
@@ -259,14 +259,15 @@ export const makeSky = (kit) => {
     pts.frustumCulled = false;
     pts.renderOrder = -2.9;
     // a little further away than the clouds, and that much larger, so both keep to the same strip
-    pts.position.z = -0.04 * FAR;
-    pts.scale.set(1.04, 1.04, 1);
+    pts.position.z = -0.02 * FAR;
+    pts.scale.set(1.02, 1.02, 1);
     pts.visible = false;
     far.add(pts);
     return pts;
   })();
 
   let placed = 0.6;                   // where the horizon was at the last place()
+  const ringCos = Math.cos(TILT), ringSin = Math.sin(TILT);
   const api = {
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {
@@ -299,13 +300,16 @@ export const makeSky = (kit) => {
       // under a low sky (a phone held sideways) the clouds keep lower, clear of the title and the menu
       const header = words.reduce((m, b) => Math.max(m, b.bottom), 0) + CLOUD.clear;
       drift.scale.y = THREE.MathUtils.clamp((horizon * H - header) / (cloudTop * horizon * H), 0.4, 1);
-      // stars keep their size on any screen, so a low sky gets fewer of them; and a star right beside the title
-      // or the menu reads as a stray full stop: those few are put out
-      const ux = far.scale.x / (halfW * (FAR / D)) * W / 2, uy = horizon * H, shown = STARS.count * THREE.MathUtils.clamp(uy / STARS.fullSky, 0.4, 1);
+      // stars keep their size on any screen, so a low sky gets fewer of them. A star on the same line as the title
+      // or the menu, close beside a word, reads as a stray full stop, and one among the ring's dashes as a blot:
+      // those few are put out
+      const ux = far.scale.x / (halfW * (FAR / D)) * W / 2, uy = horizon * H, part = THREE.MathUtils.clamp(uy / STARS.fullSky, 0.4, 1);
       const at = stars.geometry.attributes.position, look = stars.geometry.attributes.aLook;
       for (let i = 0; i < at.count; i++) {
         const x = W / 2 + at.getX(i) * ux, y = uy * (1 - at.getY(i));
-        const out = (i >= shown && i < STARS.count) || words.some(b => x > b.left - 9 && x < b.right + 9 && y > b.top + 2 && y < b.bottom - 2);
+        // across the ring (u) and up from it (v), in planet sizes: the ring is 1.95 long and 0.27 high, and leans
+        const dx = (x - (1 + px) * W / 2) / rPx, dy = ((1 - py) * H / 2 - y) / rPx, u = dx * ringCos + dy * ringSin, v = dy * ringCos - dx * ringSin - 0.06;
+        const out = (i < STARS.count ? i >= STARS.count * part : i - STARS.count >= BIG_STARS.length * part) || u * u / 4.2 + v * v / 0.17 < 1 || words.some(b => x > b.left - 30 && x < b.right + 30 && y > b.top + 2 && y < b.bottom - 2);
         look.setY(i, out ? 0 : shine[i]);
       }
       look.needsUpdate = true;
