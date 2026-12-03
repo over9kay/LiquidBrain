@@ -1,10 +1,12 @@
 /* ------------------------------------------------------------------
    GROUND — the plain itself.
 
-   A flat ochre ground with the far mesas (both follow you, so the
-   plain never ends), the long lines that run to the horizon, and the
-   small things a pen leaves on a desert floor: pebble marks, stones
-   with a shadow, cracks, dry tufts and the low lines of dunes.
+   A flat ochre ground and, behind everything, three far ranges of
+   mesas, buttes and peaks that pale toward the sky (all of it follows
+   you, so the plain never ends), the long lines that run to the
+   horizon, and the small things a pen leaves on a desert floor: pebble
+   marks, stones with a shadow, cracks, dry tufts and the low lines of
+   dunes.
 
    The small things are not stored anywhere. The plain is cut into
    tiles; only the tiles around you are drawn, each from a fixed
@@ -28,18 +30,18 @@ const GROUND_LINE_W = 1.1, MARK_W = 1.2;   // the faintest lines of the plain
    shapes: how many of each kind (table mesas, buttes, needles, far peaks); gap: the room between two shapes (least, and what chance adds), in units of its height;
    seed: any whole number: another one gives another skyline */
 const RANGES = [
-  { far: 4300, tall: 0.05, floor: 0, pale: 0.2, slide: 0.00011, line: [1.5, 0.6, 0.15], shapes: [2, 3, 2, 0], gap: [2, 9], seed: 11 },
+  { far: 4300, tall: 0.05, floor: 0, pale: 0.14, slide: 0.00011, line: [1.5, 0.6, 0.15], shapes: [2, 3, 2, 0], gap: [2, 9], seed: 11 },
   { far: 4700, tall: 0.062, floor: 0.16, pale: 0.42, slide: 0.00007, line: [1.3, 0.42, 0.25], shapes: [5, 2, 0, 0], gap: [1, 5], seed: 23 },
-  { far: 5100, tall: 0.08, floor: 0.2, pale: 0.64, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
+  { far: 5100, tall: 0.08, floor: 0.2, pale: 0.68, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
 ];
-const RANGE_HALF = 6800, RANGE_FOOT = -80;   // how far a range reaches to either side, and how deep its foot is sunk under the horizon
+const RANGE_HALF = 9500, RANGE_FOOT = -80;   // how far a range reaches to either side, and how deep its foot is sunk under the horizon
 const GROUND = 9000;                          // the ground is a square this wide that follows you
 
 export const makeGround = (kit) => {
   const { scene, pen, flat, mixTone, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
   const ROCK_MAX = Math.ceil(ROCKS) * (2 * TILE_R + 1) ** 2;
 
-  /* ---------- the ground and the distant mesas (they follow the camera = feel endless) ---------- */
+  /* ---------- the ground and the far ranges (they follow the camera = feel endless) ---------- */
   const far = new THREE.Group();
   scene.add(far);
   // the ground is drawn first and never hides anything, so shadows and lines on it can't flicker
@@ -63,11 +65,14 @@ export const makeGround = (kit) => {
       while (pick > r.shapes[kind]) pick -= r.shapes[kind++];
       const h = H * (0.45 + 0.55 * rnd(3)), lean = 0.94 + rnd(5) * 0.06;
       if (kind === 0) {
-        // a table mesa: steep sides, a flat top that tilts a little, and often a lower shoulder on one side
-        const w = h * (2.2 + rnd(6) * 4.5), s = h * (0.1 + rnd(7) * 0.16), sh = rnd(8), shW = w * (0.16 + rnd(9) * 0.2), shH = h * (0.45 + rnd(10) * 0.22);
-        if (sh < 0.36) { to(x + s * 0.6, shH); to(x + shW, shH * lean); to(x + shW + s * 0.5, h); } else to(x + s, h);
+        // a table mesa: a skirt of fallen rock, steep sides, a flat top that tilts a little, and often a lower shoulder on one side
+        const w = h * (2.6 + rnd(6) * 4.5), s = h * (0.08 + rnd(7) * 0.1), sh = rnd(8), shW = w * (0.16 + rnd(9) * 0.14), shH = h * (0.5 + rnd(10) * 0.2);
+        const skirt = h * (0.22 + rnd(14) * 0.2), foot = h * (0.2 + rnd(15) * 0.14);
+        to(x + skirt, floor + foot);
+        if (sh < 0.36) { to(x + skirt + s * 0.6, shH); to(x + skirt + shW, shH * lean); to(x + skirt + shW + s * 0.5, h); } else to(x + skirt + s, h);
         if (sh >= 0.36 && sh <= 0.6 && rnd(11) < 0.5) { const nx = x + w * (0.4 + rnd(12) * 0.2); to(nx, h * 0.99); to(nx + s * 0.3, h * 0.9); to(nx + s * 0.3 + h * 0.3, h * 0.9); }
-        if (sh > 0.6) { to(x + w - shW - s * 0.5, h * lean); to(x + w - shW, shH); to(x + w - s * 0.6, shH * lean); } else to(x + w - s, h * lean);
+        if (sh > 0.6) { to(x + w - skirt - shW - s * 0.5, h * lean); to(x + w - skirt - shW, shH); to(x + w - skirt - s * 0.6, shH * lean); } else to(x + w - skirt - s, h * lean);
+        to(x + w - skirt, floor + foot * (0.8 + rnd(16) * 0.4));
         x += w;
       } else if (kind === 1) {
         // a butte: a block on a skirt of fallen rock

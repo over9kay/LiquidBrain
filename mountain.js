@@ -21,7 +21,7 @@ import * as THREE from "three";
 
 /* tweak freely */
 const WALL_BACK = 6;            // the wall stands this far north of the last step you can take
-const WALL_HALF = 6400;         // how far the cliffs run to either side: they must still be there when you look north from the far corners of the plain
+const WALL_HALF = 8000;         // how far the cliffs run to either side: they must still be there when you look north from the far corners of the plain
 const CLIFF = 46;               // height of the long band of cliffs, give or take
 const SLOPE = 0.2;              // how much the side of a block leans (0 = upright)
 /* the massif in the middle: three rows of blocks [from x, to x, height], west to east. The gate is cut into the middle block of the tower */
@@ -36,11 +36,12 @@ const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands 
    the haze the mountain pales into with distance, and the torch's light where it falls on rock and ground */
 const ROCK = { lit: "light-dark(#b3c7d8,#3a4672)", shade: "light-dark(#8fa7c2,#2c365e)", dark: "light-dark(#46527c,#151a36)", haze: "light-dark(#eef1ee,#6f6594)", light: "light-dark(#e4edff,#8fb0ff)" };
 const AIR = { near: 260, far: 1900, most: 0.3, back: 0.5 };   // from `far` away the mountain has paled by `most` (0–1); nearer than `near` not at all; the rows behind pale more (back)
-const LIGHT = { wall: 10.5, ground: [12.5, 5.2], day: 0.34, night: 0.82, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
+const LIGHT = { wall: 10.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
 const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as a spark at least this big (CSS pixels from its middle to a tip)
+const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
 const HEAR = 220;               // the whispers begin this close to the wall
-const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300], fine: [300, 110] };   // each set of lines comes in between these two distances
+const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300], fine: [300, 110] };   // each set of lines comes in between these two distances (the contour is always there, and only gains weight)
 
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 
@@ -86,6 +87,8 @@ export const makeMountain = (kit) => {
     }
     return row;
   };
+  // the rock lies in beds: the height of the line between two of them at x. It rises and falls a little along the wall
+  const bed = (c, x) => BEDS[c] + 1.1 * Math.sin(x * 0.027 + c * 2.1) + 0.6 * Math.sin(x * 0.071 + c);
   const run = (a, b) => Math.min(Math.abs(a - b) * SLOPE, 14);   // how far the side between two blocks leans over
   // one row: its skyline, a strip of shade down the east side of every block that stands above its neighbour,
   // a line of shade under its cap, and the long lines between the blocks
@@ -136,18 +139,42 @@ export const makeMountain = (kit) => {
     });
     path(contour, sky, z);
   };
-  const tower = TOWER.map(b => b.slice());
-  row([...cliffs(-WALL_HALF, tower[0][0], 5), ...tower, ...cliffs(tower[tower.length - 1][1], WALL_HALF, 6)], WALL_Z, 0, 21, true);
+  const front = [...cliffs(-WALL_HALF, TOWER[0][0], 5), ...TOWER, ...cliffs(TOWER[TOWER.length - 1][1], WALL_HALF, 6)];
+  row(front, WALL_Z, 0, 21, true);
   row(MASSIF, WALL_Z - BEHIND[1], 1, 22, false);
   row(SUMMIT, WALL_Z - BEHIND[2], 2, 23, false);
+  // how much face the wall has at x, from the ground to under its cap: nothing may be drawn on it higher than this
+  const face = (x) => {
+    let a = 0, b = front.length - 1;
+    while (a < b) { const m = (a + b) >> 1; if (front[m][1] < x) a = m + 1; else b = m; }
+    return front[a][2] * 0.86 - 4;
+  };
   // along the part of the wall you can walk up to: small overhangs with a wedge of shadow under each, and a broken line where rock meets ground
   for (let i = -NEAR_HALF / 22; i < NEAR_HALF / 22; i++) {
     const r = (c) => hash(i, 31, c), x = (i + r(0)) * 22, y = 1.6 + r(1) * r(2) * 30, len = 2.5 + r(3) * 7, d = 0.3 + r(4) * 0.45, sag = (r(5) - 0.5) * 0.7;
-    if (Math.abs(x + len / 2) < GATE.alcove + len) continue;
+    if (Math.abs(x + len / 2) < GATE.alcove + len || y > Math.min(face(x), face(x + len))) continue;
     shape([[x, y], [x + len, y + sag], [x + len - 0.7, y + sag - d], [x + 1.1, y - d * 0.7]], WALL_Z, SHADE);
     path(structure, [[x - 0.6, y], [x + len * 0.5, y + sag * 0.5 + 0.08], [x + len + 0.4, y + sag]], WALL_Z);
   }
-  for (let x = -NEAR_HALF; x < NEAR_HALF; x += 30) if (x > GATE.alcove || x + 30 < -GATE.alcove) structure.push(x, 0.02, WALL_Z + OVER, x + 30, 0.02, WALL_Z + OVER);
+  // here and there a bed hangs over the one below it: a wider piece of shade under its line, cut off at a slant
+  for (let i = -NEAR_HALF / 120; i < NEAR_HALF / 120; i++) {
+    const r = (c) => hash(i, 33, c), x = (i + r(0) * 0.7) * 120, w = 9 + r(1) * 10, c = 1 + Math.floor(r(2) * (BEDS.length - 1)), deep = (BEDS[c] - BEDS[c - 1]) * (0.16 + r(3) * 0.2);
+    if (Math.abs(x + w / 2) < GATE.alcove + w || BEDS[c] + 2 > Math.min(face(x), face(x + w))) continue;
+    const hang = [[x, bed(c, x)], [x + w, bed(c, x + w)], [x + w - 1 - r(4) * 2, bed(c, x + w) - deep * 0.7], [x + w * (0.2 + r(5) * 0.2), bed(c, x) - deep]];
+    shape(hang, WALL_Z, SHADE);
+    path(structure, [hang[0], hang[1]], WALL_Z);
+  }
+  for (let i = -NEAR_HALF / 16; i < NEAR_HALF / 16; i++) {
+    const x = (i + hash(i, 32, 0) * 0.5) * 16, len = 5 + hash(i, 32, 1) * 12;
+    if (hash(i, 32, 2) < 0.62 && (x > GATE.alcove || x + len < -GATE.alcove)) structure.push(x, 0.02, WALL_Z + OVER, x + len, 0.02, WALL_Z + OVER);
+  }
+
+  // a round that is not quite round: the edge of a patch of light
+  const round = (rx, ry, seed, n = 56) => Array.from({ length: n }, (_, j) => {
+    const a = (j / n) * Math.PI * 2, p = (c) => hash(seed, c, 61) * 6.28;
+    const k = 1 + 0.05 * Math.sin(3 * a + p(1)) + 0.035 * Math.sin(5 * a + p(2)) + 0.02 * Math.sin(9 * a + p(3));
+    return [Math.cos(a) * rx * k, Math.sin(a) * ry * k];
+  });
 
   /* ---------- the gate: a shaded recess, the light on its wall, the dark cleft between two carved jambs, three steps ---------- */
   {
@@ -161,11 +188,10 @@ export const makeMountain = (kit) => {
     shape(sliver, z, LIT);
     path(structure, [sliver[3], sliver[0]], z);
 
-    // the torch's light on the rock: two ragged rounds, one inside the other, cut off by the ground
-    const round = (rad, n, seed) => Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2, k = rad * (1 + (hash(seed, j, 61) - 0.5) * 0.13); return [FLAME.x + Math.cos(a) * k, Math.max(0, FLAME.y + Math.sin(a) * k)]; });
+    // the torch's light on the rock: two rounds drawn by an unsteady hand, one inside the other, cut off by the ground
     const grow = [FLAME.x, FLAME.y, z];
-    shape(round(LIGHT.wall, 30, 1), z, SHADE, { glow: 0.5, grow });
-    shape(round(LIGHT.wall * 0.6, 22, 2), z, SHADE, { glow: 1, grow });
+    shape(round(LIGHT.wall, LIGHT.wall, 1).map(([x, y]) => [FLAME.x + x, Math.max(0, FLAME.y + y)]), z, SHADE, { glow: 0.5, grow });
+    shape(round(LIGHT.wall * 0.6, LIGHT.wall * 0.6, 2).map(([x, y]) => [FLAME.x + x, Math.max(0, FLAME.y + y)]), z, SHADE, { glow: 1, grow });
 
     // the cleft: a narrow gate at the foot, wider above it, then a crooked crack that closes high up in the recess
     const side = [[1, step], [1, 0.11], [0.8, 0.135], [1.3, 0.25], [1.6, 0.44], [1.35, 0.6], [0.9, 0.75], [0.6, 0.88]];
@@ -176,7 +202,7 @@ export const makeMountain = (kit) => {
     const top = H * 0.11 - 0.9;
     for (const s of [-1, 1]) {
       const jamb = [[s * hw, step], [s * (hw + 0.95), step], [s * (hw + 0.95), top], [s * (hw + 1.25), top], [s * (hw + 1.25), top + 0.75], [s * (hw - 0.1), top + 0.75], [s * (hw - 0.1), top], [s * hw, top]];
-      shape(jamb, z, LIT, { glow: 0.6 });
+      shape(jamb, z, LIT, { glow: 1 });
       path(built, jamb.slice(1), z);
       path(built, [jamb[2], jamb[7]], z);
       const ring = circleSegs(0.6, 0.6, 24);
@@ -188,8 +214,8 @@ export const makeMountain = (kit) => {
     const steps = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];
     steps.forEach(([w, d, y], i) => {
       const y0 = i ? steps[i - 1][2] : 0, zf = z + d, zb = i < 2 ? z + steps[i + 1][1] : z, lz = zf + 0.03, ly = y + 0.01;
-      quad([-w, y, zf], [w, y, zf], [w, y, zb], [-w, y, zb], LIT, 0.8);
-      quad([-w, y0, zf], [w, y0, zf], [w, y, zf], [-w, y, zf], SHADE, 0.8);
+      quad([-w, y, zf], [w, y, zf], [w, y, z], [-w, y, z], LIT, 0.85);
+      quad([-w, y0, zf], [w, y0, zf], [w, y, zf], [-w, y, zf], SHADE, 0.45);
       quad([w, 0, zf], [w, 0, z], [w, y, z], [w, y, zf], SHADE, 0.3);
       quad([-w, 0, zf], [-w, 0, z], [-w, y, z], [-w, y, zf], LIT, 0.3);
       built.push(-w, ly, lz, w, ly, lz, -w, y0, lz, -w, ly, lz, w, y0, lz, w, ly, lz);
@@ -199,15 +225,20 @@ export const makeMountain = (kit) => {
 
     // the pool of light on the ground before the steps, again two rounds
     const [rx, rz] = LIGHT.ground, pc = [0, 0.02, z + 0.5 + rz];
-    for (const [k, n, glow, seed] of [[1, 30, 0.5, 3], [0.6, 22, 1, 4]]) {
-      const rim = Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2, e = k * (1 + (hash(seed, j, 62) - 0.5) * 0.13); return [Math.cos(a) * rx * e, Math.sin(a) * rz * e]; });
-      for (const f of THREE.ShapeUtils.triangulateShape(rim.map(p => new THREE.Vector2(p[0], p[1])), [])) for (const i of f) corner(pc[0] + rim[i][0], pc[1], pc[2] - (1 - k) * rz * 0.5 + rim[i][1], GROUND, glow, 0, pc);
+    for (const [k, glow, seed] of [[1, 0.5, 3], [0.6, 1, 4]]) {
+      const rim = round(rx * k, rz * k, seed);
+      // (the inner one lies a hair higher: two flat things at the very same height would flicker)
+      for (const f of THREE.ShapeUtils.triangulateShape(rim.map(p => new THREE.Vector2(p[0], p[1])), [])) for (const i of f) corner(pc[0] + rim[i][0], pc[1] + (1 - k) * 0.04, pc[2] - (1 - k) * rz * 0.5 + rim[i][1], GROUND, glow, 0, pc);
     }
 
-    // the torch: an iron stand on the threshold with a bowl for the flame
+    // the torch: an iron stand on the threshold, a collar half way up, and a bowl for the flame
     const Y = TORCH_Y, tz = FLAME.z - 0.05;
-    built.push(0, step, tz, 0, Y - 0.62, tz, -0.5, step, tz, 0.5, step, tz, -0.66, Y - 0.62, tz, 0.66, Y - 0.62, tz,
-      -0.66, Y - 0.62, tz, -0.42, Y, tz, 0.66, Y - 0.62, tz, 0.42, Y, tz, -0.42, Y, tz, 0.42, Y, tz, -0.3, Y - 2.1, tz, 0.3, Y - 2.1, tz);
+    for (const part of [
+      [[-0.55, step], [0.55, step], [0.16, step + 0.5], [-0.16, step + 0.5]],
+      [[-0.075, step + 0.5], [0.075, step + 0.5], [0.075, Y - 0.8], [-0.075, Y - 0.8]],
+      [[-0.2, 4.2], [0.2, 4.2], [0.2, 4.5], [-0.2, 4.5]],
+      [[-0.28, Y - 0.8], [0.28, Y - 0.8], [0.86, Y], [-0.86, Y]],
+    ]) { shape(part, tz, SHADE, { glow: 0.25 }); path(built, [...part, part[0]], tz); }
   }
 
   // the colours are worked out here, not by the scene's tint(): the mountain pales with distance and lights up by the torch
@@ -254,7 +285,7 @@ export const makeMountain = (kit) => {
     fine: lines([], inkLine("ink", 1.3, { over: 0.02, wob: 0.6, breaks: 0.3 }), { byPlace: true, sub: 0.6 }),
   };
   for (const m of Object.values(sets)) scene.add(m);
-  const FINE_TILE = 90, FINE_R = 2;
+  const FINE_TILE = 90, FINE_R = 4;
   let fineKey = null;
   const drawFine = (cx) => {
     const tx = Math.floor(cx / FINE_TILE);
@@ -262,19 +293,27 @@ export const makeMountain = (kit) => {
     fineKey = tx;
     const segs = [], z = WALL_Z + OVER;
     for (let g = tx - FINE_R; g <= tx + FINE_R; g++) {
-      const r = (c) => hash(g, 77, c), clear = (x, y = 0) => Math.abs(x) < LIGHT.wall + 2 && y < 24;   // none on the gate and in its light
+      const r = (c) => hash(g, 77, c), clear = (x, y) => (Math.abs(x) < LIGHT.wall + 2 && y < 24) || y > face(x);   // none on the gate and in its light, none above the wall
+      // the lines between the beds of rock, drawn in pulls with the pen lifted in between, and upright joints from one bed to the next
+      for (let c = 0; c < BEDS.length; c++) {
+        for (let k = 0, x = g * FINE_TILE; x < (g + 1) * FINE_TILE; k++) {
+          const len = 9 + r(300 + c * 40 + k * 2) * 26, x1 = Math.min(x + len, (g + 1) * FINE_TILE);
+          const d = (x1 - x) / Math.ceil((x1 - x) / 5);
+          if (!(x < GATE.alcove && x1 > -GATE.alcove) && BEDS[c] + 2 < Math.min(face(x), face(x1))) for (let u = x; u < x1 - 0.01; u += d) segs.push(u, bed(c, u), z, Math.min(x1, u + d), bed(c, Math.min(x1, u + d)), z);
+          x = x1 + 3 + r(301 + c * 40 + k * 2) * 11;
+        }
+        for (let k = 0; k < 4; k++) {
+          const x = (g + r(500 + c * 20 + k * 3)) * FINE_TILE, top = bed(c, x), low = c ? bed(c - 1, x) : 0, part = 0.55 + r(501 + c * 20 + k * 3) * 0.45, lean = (r(502 + c * 20 + k * 3) - 0.5) * 1.4;
+          if (Math.abs(x) < GATE.alcove + 1 || BEDS[c] + 2 > face(x)) continue;
+          segs.push(x, top, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean, top - (top - low) * part, z);
+        }
+      }
       // strata: short level strokes, more of them low down; some with a second one under it
-      for (let k = 0; k < 20; k++) {
-        const x = (g + r(k * 5)) * FINE_TILE, y = 0.9 + r(k * 5 + 1) * r(k * 5 + 2) * 44, len = 2 + r(k * 5 + 3) * 8, tilt = (r(k * 5 + 4) - 0.5) * 0.7;
+      for (let k = 0; k < 9; k++) {
+        const x = (g + r(k * 5)) * FINE_TILE, y = 0.9 + r(k * 5 + 1) * r(k * 5 + 2) * 44, len = 2 + r(k * 5 + 3) * 6, tilt = (r(k * 5 + 4) - 0.5) * 0.5;
         if (clear(x, y) || clear(x + len, y)) continue;
         segs.push(x, y, z, x + len, y + tilt, z);
         if (r(k * 5 + 4) > 0.62) segs.push(x + len * 0.25, y - 0.6, z, x + len * 0.8, y - 0.6 + tilt * 0.5, z);
-      }
-      // short cracks, a little crooked
-      for (let k = 0; k < 9; k++) {
-        const x = (g + r(100 + k * 4)) * FINE_TILE, y = r(101 + k * 4) * r(104 + k * 4) * 34, len = 1.6 + r(102 + k * 4) * 5.5, lean = (r(103 + k * 4) - 0.5) * 1.6;
-        if (clear(x, y)) continue;
-        segs.push(x, y + len, z, x + lean * 0.3, y + len * 0.45, z, x + lean * 0.3, y + len * 0.45, z, x + lean, y, z);
       }
       // pits: three or four ticks close together
       for (let k = 0; k < 7; k++) {
@@ -383,15 +422,17 @@ export const makeMountain = (kit) => {
   };
   night(0);
   const fade = ([far, near], d) => smooth((far - d) / (far - near));
+  const FADED = [["structure", 0.62], ["built", 1], ["fine", 0.5]];   // the sets that come in with nearness, and how strong each gets
+  const LIGHT_SEEN = [LIGHT.seen, LIGHT.seen * 0.5], LIGHT_BY_DAY = [LIGHT.seen * 0.7, LIGHT.seen * 0.25];
   const frame = (t, now) => {
     const camDist = camera.position.z - WALL_Z, W = stage.clientWidth, H = stage.clientHeight;
     // the air between you and the mountain: pale from far away, its full colour close up; its lines come in one set after the other
     U.uAir.value = AIR.most * (smooth((camDist - AIR.near) / (AIR.far - AIR.near)) + 0.25 * smooth((camDist - AIR.far) / 1700));
     sets.contour.material.opacity = 0.62 + 0.38 * fade(LINES.contour, camDist) - 0.2 * smooth((camDist - 1900) / 1600);
-    for (const k of ["structure", "built", "fine"]) {
+    for (const [k, most] of FADED) {
       const o = fade(LINES[k], camDist);
       sets[k].visible = o > 0.01;
-      sets[k].material.opacity = o * (k === "built" ? 1 : k === "structure" ? 0.62 : 0.5);
+      sets[k].material.opacity = o * most;
     }
     if (sets.fine.visible) drawFine(camera.position.x);
     // flame: a restless, uneven flicker; where nothing may move it stands still
@@ -401,9 +442,9 @@ export const makeMountain = (kit) => {
     flame.rotation.z = reduceMotion ? 0 : Math.sin(t * 7.3) * 0.06;
     inner.scale.set(1, 0.85 + still * 0.3, 1);
     // its light: modest by day, strong by night, breathing a little with the flame
-    const seen = fade([LIGHT.seen, LIGHT.seen * 0.5], camDist), grow = LIGHT.breath * (breath - 0.5) * 2;
+    const seen = fade(LIGHT_SEEN, camDist), grow = LIGHT.breath * (breath - 0.5) * 2;
     // (by day it only shows from close by: from far away a pale patch on the rock would be a speck of nothing)
-    U.uGlow.value = (LIGHT.day * fade([LIGHT.seen * 0.7, LIGHT.seen * 0.25], camDist) * (1 - nightK) + LIGHT.night * nightK) * (0.86 + 0.14 * breath);
+    U.uGlow.value = (LIGHT.day * fade(LIGHT_BY_DAY, camDist) * (1 - nightK) + LIGHT.night * nightK) * (0.86 + 0.14 * breath);
     U.uBreath.value = grow;
     rays.visible = poolRim.visible = seen > 0.01;
     lightInk.opacity = seen * (0.45 + 0.3 * nightK + 0.2 * breath);
