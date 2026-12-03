@@ -2,9 +2,9 @@
    CHARACTERS — the wanderer you walk as, and the white rabbit.
 
    Both are small solid 3D figures built from simple rounded forms in
-   flat colours. They carry no lines of their own: the ink renderer
-   (ink.js) outlines and hatches them like everything else solid, so
-   they stay cleanly drawn from any side and in any pose.
+   flat colours. They carry no lines of their own: the scene gives each
+   rounded part an ink shell (pen.js) as its outline, so they stay
+   cleanly drawn from any side and in any pose.
 
    Each maker returns { group, solids, materials, update(...) }.
    `flat(colour)` is the scene's flat-colour material maker, so the
