@@ -13,7 +13,8 @@
      in three densities (sparse, doubled, crossed). It is fixed to each
      object's surfaces, so it never swims when the camera moves, and it
      only appears on sides turned away from the light.
-   - Everything else is flat colour and empty paper.
+   - Everything else is flat colour and empty paper. Small figures carry no
+     hatching at all: two flat tones and a firm outline.
 
    The lines hold still. "Lines: redrawn" swaps between three hand
    variants twice a second, as a hand-animated film would.
@@ -22,8 +23,13 @@ import * as THREE from "three";
 import { makeWanderer } from "./characters.js";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });   // the browser's own smoothing is all the anti-aliasing this needs
+} catch (e) {
+  document.querySelector(".note").textContent = "This style test needs WebGL, which your browser doesn't have switched on.";
+  throw e;
+}
 renderer.setClearColor(0x000000, 0);
 document.body.prepend(renderer.domElement);
 
@@ -41,6 +47,9 @@ const shared = {
   uBoil: { value: 0 },
   uInkDay: { value: new THREE.Color("#2b2521") },
   uInkNight: { value: new THREE.Color("#ece6dc") },
+  uHatchNight: { value: new THREE.Color("#141c3a") },   // at night the outlines turn light, but hatching stays dark: it is shadow
+  uInkK: { value: 0 },                                  // ink swaps quickly mid-dusk, so lines never fade into the fills
+  uHome: { value: new THREE.Vector3() },                // where the picture is composed from (not the drifting camera)
   uL: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() },   // the light comes from the upper left
   tHatch: { value: null },
 };
@@ -79,18 +88,22 @@ const makeHatch = () => {
       }
     }
   };
-  const a = sheet(), b = sheet(), c = sheet(), x = sheet();
-  rows(a.g, 32, 8, 1.55, 0.86);
-  b.g.drawImage(a.c, 0, 0); rows(b.g, 32, 24, 1.4, 0.9);
-  rows(x.g, 32, 16, 1.4, 0.88);
-  c.g.drawImage(b.c, 0, 0);
-  c.g.globalCompositeOperation = "lighter";
-  c.g.translate(S / 2, S / 2); c.g.rotate(Math.PI / 2 - 0.12); c.g.translate(-S / 2, -S / 2);
-  for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) c.g.drawImage(x.c, ox, oy);
-  const out = sheet(), img = out.g.getImageData(0, 0, S, S);
-  const da = a.g.getImageData(0, 0, S, S).data, db = b.g.getImageData(0, 0, S, S).data, dc = c.g.getImageData(0, 0, S, S).data;
-  for (let i = 0; i < img.data.length; i += 4) { img.data[i] = da[i]; img.data[i + 1] = db[i]; img.data[i + 2] = dc[i]; img.data[i + 3] = 255; }
-  out.g.putImageData(img, 0, 0);
+  // drawn straight into the colour channels: white marks land in all three layers, cyan in the
+  // second and third, blue only in the third (the strokes that cross)
+  const out = sheet();
+  out.g.globalCompositeOperation = "lighter";
+  rows(out.g, 32, 8, 1.55, 0.86);
+  out.g.fillStyle = "#0ff";
+  rows(out.g, 32, 24, 1.4, 0.9);
+  out.g.fillStyle = "#00f";
+  for (let x = 16; x < S; x += 32) {
+    let y = -rnd() * 120;
+    while (y < S) {
+      const len = 46 + rnd() * 150;
+      if (rnd() < 0.88) stroke(out.g, x + (rnd() - 0.5) * 7, y, len, Math.PI / 2 - 0.12 + (rnd() - 0.5) * 0.045, 1.4);
+      y += len + 5 + rnd() * 34;
+    }
+  }
   const tex = new THREE.CanvasTexture(out.c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.NoColorSpace;
@@ -106,6 +119,7 @@ const pair = (spec) => {
   return m ? [m[1].trim(), m[2].trim()] : [spec, spec];
 };
 const fills = [];
+const DPR = Math.min(devicePixelRatio, 2);
 const FILL_VERT = `
   varying vec3 vOP, vON, vWN, vWP;
   void main() {
@@ -116,39 +130,62 @@ const FILL_VERT = `
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const FILL_FRAG = `
-  uniform vec3 uDay, uNight, uInkDay, uInkNight, uL, uOrigin;
-  uniform float uNightK, uScale, uTone, uBill, uAngle, uFade, uShade;
+  uniform vec3 uDay, uNight, uInkDay, uHatchNight, uL, uOrigin, uHome;
+  uniform float uNightK, uInkK, uScale, uTone, uBill, uAngle, uFade, uShade, uDpr;
   uniform sampler2D tHatch;
   varying vec3 vOP, vON, vWN, vWP;
+  #ifndef PLAIN
   float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float noise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
+  vec3 marks(vec2 p) { return smoothstep(0.30, 0.62, texture2D(tHatch, p).rgb); }           // crisp pen marks
+  vec3 marksSoft(vec2 p) { return smoothstep(0.14, 0.50, texture2D(tHatch, p, -0.5).rgb); }
+  #endif
   void main() {
     vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);
     float lit = dot(wn, uL);
-    float shade = smoothstep(0.08, -0.12, lit);
+    float shade = smoothstep(0.03, -0.03, lit);                 // two flat tones, not a gradient
     vec3 col = mix(uDay, uNight, uNightK);
     col = mix(col, col * mix(vec3(0.80, 0.87, 0.94), vec3(0.72, 0.74, 0.86), uNightK), shade * uShade);
+    #ifndef PLAIN
     // how dark this spot should be drawn: shadow sides, darker toward the ground, with a ragged edge
     float d = uTone;
     if (d < 0.0) {
       float low = 1.0 - smoothstep(0.0, max(uFade, 0.001), vWP.y);
-      d = shade * (0.40 + 0.34 * low) + (noise(vOP * 1.3) - 0.5) * 0.16 * shade;
+      d = min(shade * (0.40 + 0.34 * low) + (noise(vOP * 1.3) - 0.5) * 0.16 * shade, 0.74);   // light alone never crosses the hatching
     }
+    float e = max(fwidth(d), 1e-4);                             // the edge of a hatched patch is always one pixel wide
     vec2 uv;
+    float upright = 0.0;
     if (uBill > 0.5) uv = vWP.xy - uOrigin.xy;               // small figures: fixed to the figure, facing the page
     else {
       vec3 an = abs(vON);
       uv = an.x > an.y && an.x > an.z ? vOP.zy : (an.y > an.z ? vOP.xz : vOP.xy);
+      if (abs(wn.y) < 0.85) {
+        // a wall seen nearly edge-on would squeeze the marks into specks: widen them by how far it is turned
+        // from the place the picture is composed from (a fixed spot, so the marks never slide as the camera drifts)
+        vec3 vd = uHome - vWP;
+        uv.x *= clamp(abs(dot(normalize(vd.xz), normalize(wn.xz + vec2(1e-5)))), 0.3, 1.0);
+        upright = 1.0;
+      }
     }
     float c = cos(uAngle), s = sin(uAngle);
     uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y) * uScale;
-    vec3 h = smoothstep(0.30, 0.62, texture2D(tHatch, uv).rgb);   // keep the pen marks crisp
-    float ink = max(max(smoothstep(0.26, 0.34, d) * h.r, smoothstep(0.50, 0.58, d) * h.g), smoothstep(0.74, 0.82, d) * h.b);
-    col = mix(col, mix(uInkDay, uInkNight, uNightK), ink * 0.9);
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    vec3 h;
+    // on ordinary (1x) screens a mark is about a pixel wide: take four samples so its edge stays smooth
+    if (uDpr < 1.5) h = 0.25 * (marksSoft(uv + 0.125 * dx + 0.375 * dy) + marksSoft(uv - 0.375 * dx + 0.125 * dy) + marksSoft(uv + 0.375 * dx - 0.125 * dy) + marksSoft(uv - 0.125 * dx - 0.375 * dy));
+    else h = marks(uv);
+    // where marks would still be thinner than a pixel, leave the paper clean rather than draw dust
+    h *= 1.0 - upright * smoothstep(6.0, 9.0, max(length(dx), length(dy)) * 512.0 * uDpr);
+    // a mark is either drawn or not: no half-faded strokes
+    vec3 on = clamp((d - vec3(0.30, 0.54, 0.78)) / e + 0.5, 0.0, 1.0);
+    float ink = max(max(on.r * h.r, on.g * h.g), on.b * h.b);
+    col = mix(col, mix(uInkDay, uHatchNight, uInkK), ink * 0.92);
+    #endif
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -164,7 +201,9 @@ const flat = (spec, { tone = -1, bill = false, origin = null, angle = 0.95, fade
       uFade: { value: fade }, uShade: { value: shade }, uOrigin: { value: origin || new THREE.Vector3() },
     },
     vertexShader: FILL_VERT, fragmentShader: FILL_FRAG,
-    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra,
+    defines: tone === 0 ? { PLAIN: "" } : {},     // things that never carry marks skip the hatching work entirely
+    // pushed back far enough that a stroke lying on an edge keeps its whole width
+    polygonOffset: true, polygonOffsetFactor: 2 * DPR, polygonOffsetUnits: 2 * DPR, ...extra,
   });
   m.userData.dist = dist;
   fills.push(m);
@@ -173,7 +212,7 @@ const flat = (spec, { tone = -1, bill = false, origin = null, angle = 0.95, fade
 
 /* ---------- strokes: every line is a ribbon with a width of its own ---------- */
 const STROKE_VERT = `
-  attribute vec3 aA, aB;
+  attribute vec3 aB;                       // the stroke runs from position to aB
   attribute float aT, aSide, aSeed, aLen;
   uniform vec2 uRes;
   uniform float uWidth, uDpr, uBoil, uOver, uWob;
@@ -181,25 +220,25 @@ const STROKE_VERT = `
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
   void main() {
-    float seed = aSeed + uBoil * 7.31;
-    vec3 dir3 = normalize(aB - aA);
-    // the pen runs a little past each end, never by the same amount twice
-    vec3 A = aA - dir3 * uOver * (0.3 + 1.4 * h1(seed)), B = aB + dir3 * uOver * (0.3 + 1.4 * h1(seed + 3.0));
+    float seed = aSeed + uBoil * 7.31;       // "redrawn" lines change their waver only, never their weight
+    vec3 dir3 = normalize(aB - position);
+    // now and then the pen runs a little past an end; most corners simply meet
+    vec3 A = position - dir3 * uOver * max(0.0, 2.2 * h1(aSeed) - 1.0), B = aB + dir3 * uOver * max(0.0, 2.2 * h1(aSeed + 3.0) - 1.0);
     vec4 ca = projectionMatrix * modelViewMatrix * vec4(A, 1.0), cb = projectionMatrix * modelViewMatrix * vec4(B, 1.0);
     vec2 sa = ca.xy / ca.w * uRes * 0.5, sb = cb.xy / cb.w * uRes * 0.5;
     vec2 dir = normalize(sb - sa + vec2(1e-4)), n = vec2(-dir.y, dir.x);
     vec4 c = mix(ca, cb, aT);
     float near = clamp(22.0 / c.w, 0.42, 1.5);                        // heavier near, finer far
-    float breathe = 0.74 + 0.52 * n1(seed * 13.0 + aT * aLen * 0.6);   // the line swells and thins along its way
+    float breathe = 0.74 + 0.52 * n1(aSeed * 13.0 + aT * aLen * 0.6);   // the line swells and thins along its way
     float ends = smoothstep(0.0, 0.08, aT) * smoothstep(0.0, 0.08, 1.0 - aT);
-    float w = uWidth * near * uDpr * breathe * (0.3 + 0.7 * ends);
+    float w = uWidth * near * uDpr * breathe * (0.65 + 0.35 * ends);
     float wob = (n1(seed * 29.0 + aT * aLen * 0.4) - 0.5) * 2.0 * uWob * uDpr * near * sin(3.14159 * aT);
     c.xy += n * (aSide * (w + 1.0) + wob) / (uRes * 0.5) * c.w;
     gl_Position = c;
-    vD = aSide * (w + 1.0); vW = w; vAlong = aT * aLen; vSeed = seed;
+    vD = aSide * (w + 1.0); vW = w; vAlong = aT * aLen; vSeed = aSeed;
   }`;
 const STROKE_FRAG = `
-  uniform vec3 uInkDay, uInkNight; uniform float uNightK, uBreak, uOpacity;
+  uniform vec3 uInkDay, uInkNight, uHatchNight; uniform float uInkK, uBreak, uOpacity, uShadeInk;
   varying float vD, vW, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
@@ -207,14 +246,14 @@ const STROKE_FRAG = `
     float a = clamp(vW + 0.5 - abs(vD), 0.0, 1.0);                     // a soft edge half a pixel wide
     a *= 1.0 - uBreak * smoothstep(0.70, 0.78, n1(vSeed * 5.0 + vAlong * 0.9));   // the pen lifts now and then
     if (a < 0.004) discard;
-    gl_FragColor = vec4(mix(uInkDay, uInkNight, uNightK), a * uOpacity);
+    gl_FragColor = vec4(mix(uInkDay, mix(uInkNight, uHatchNight, uShadeInk), uInkK), a * uOpacity);   // marks that mean shade stay dark at night
     #include <colorspace_fragment>
   }`;
 const strokeMats = new Map();
-const strokeMat = ({ width = 0.85, breaks = 0, over = 0.07, wob = 1.1, opacity = 1 } = {}) => {
-  const key = [width, breaks, over, wob, opacity].join();
+const strokeMat = ({ width = 0.85, breaks = 0, over = 0.07, wob = 1.1, opacity = 1, shade = false } = {}) => {
+  const key = [width, breaks, over, wob, opacity, shade].join();
   if (!strokeMats.has(key)) strokeMats.set(key, new THREE.ShaderMaterial({
-    uniforms: { ...shared, uWidth: { value: width }, uBreak: { value: breaks }, uOver: { value: over }, uWob: { value: wob }, uOpacity: { value: opacity } },
+    uniforms: { ...shared, uWidth: { value: width }, uBreak: { value: breaks }, uOver: { value: over }, uWob: { value: wob }, uOpacity: { value: opacity }, uShadeInk: { value: shade ? 1 : 0 } },
     vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   }));
   return strokeMats.get(key);
@@ -233,8 +272,7 @@ const strokes = (segs, opts) => {
     v += (n + 1) * 2;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(A, 3));   // unused by the shader; keeps three's bounds happy
-  g.setAttribute("aA", new THREE.Float32BufferAttribute(A, 3));
+  g.setAttribute("position", new THREE.Float32BufferAttribute(A, 3));
   g.setAttribute("aB", new THREE.Float32BufferAttribute(B, 3));
   for (const [name, arr] of [["aT", T], ["aSide", side], ["aSeed", seed], ["aLen", len]]) g.setAttribute(name, new THREE.Float32BufferAttribute(arr, 1));
   g.setIndex(index);
@@ -252,7 +290,7 @@ const chain = (pts) => { const s = []; for (let i = 0; i < pts.length - 1; i++) 
 
 /* round figures: a slightly larger ink shell behind the form draws its outline */
 const shellMat = new THREE.ShaderMaterial({
-  uniforms: { ...shared, uWidth: { value: 1.7 } },
+  uniforms: { ...shared, uWidth: { value: 1.45 } },
   side: THREE.BackSide,
   vertexShader: `
     uniform vec2 uRes; uniform float uWidth, uDpr;
@@ -267,17 +305,17 @@ const shellMat = new THREE.ShaderMaterial({
       gl_Position = c;
     }`,
   fragmentShader: `
-    uniform vec3 uInkDay, uInkNight; uniform float uNightK;
+    uniform vec3 uInkDay, uInkNight; uniform float uInkK;
     void main() {
-      gl_FragColor = vec4(mix(uInkDay, uInkNight, uNightK), 1.0);
+      gl_FragColor = vec4(mix(uInkDay, uInkNight, uInkK), 1.0);
       #include <colorspace_fragment>
     }`,
 });
-const shell = (mesh) => { const s = new THREE.Mesh(mesh.geometry, shellMat); s.frustumCulled = false; mesh.add(s); };
+const shell = (mesh, geometry = mesh.geometry) => { const s = new THREE.Mesh(geometry, shellMat); s.frustumCulled = false; mesh.add(s); };
 
 /* ---------- the ground and the far country ---------- */
 const SUN = [0.62, 0.3];   // where a shadow falls, per unit of height (x, z)
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), flat(["#f1e4c6", "#3a3956"], { tone: 0, polygonOffset: false, depthWrite: false }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), flat(["#f1e4c6", "#3a3956"], { tone: 0 }));
 ground.rotation.x = -Math.PI / 2;
 ground.renderOrder = -3;
 scene.add(ground);
@@ -290,15 +328,35 @@ const hull = pts => {
   for (const p of pts.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
   return lo.slice(0, -1).concat(up.slice(0, -1));
 };
-// a cast shadow: a flat darker shape on the ground, hatched along the light
+// a cast shadow: a flat darker shape on the ground, raked with pen lines that lie on the sand
+const shadowRnd = mulberry(23), RAKE = [Math.cos(0.96), Math.sin(0.96)], shadows = [];
 const shadowOf = (footprint, h, dist) => {
   const pts = hull([...footprint, ...footprint.map(([x, z]) => [x + h * SUN[0], z + h * SUN[1]])]);
   const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))),
-    flat(["#dccba6", "#2b2a44"], { tone: 0.44, angle: 1.22, dist: dist * 0.4, polygonOffset: false, depthWrite: false }));
+    flat(["#dccba6", "#2b2a44"], { tone: 0, shade: 0, polygonOffset: false, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.01;
   m.renderOrder = -2;
   scene.add(m);
+  // The pen lines are ruled on the page as seen from where the picture is composed (evenly spaced, leaning like
+  // the hatching on the walls), then laid down on the sand, so they stay put when the camera drifts.
+  const page = pts.map(([x, z]) => { const dz = CAM.z - z; return [(x - CAM.x) / dz, -CAM.y / dz]; });
+  const down = (q, o) => { const sx = RAKE[0] * q - RAKE[1] * o, sy = RAKE[1] * q + RAKE[0] * o, dz = -CAM.y / sy; return [CAM.x + sx * dz, 0.02, CAM.z - dz]; };
+  const across = ([x, y]) => -RAKE[1] * x + RAKE[0] * y, along = ([x, y]) => RAKE[0] * x + RAKE[1] * y;
+  const lo = Math.min(...page.map(across)), hi = Math.max(...page.map(across)), gap = 0.0095, segs = [];
+  // each line is cut where it leaves the shadow, starts and stops a little unevenly, and some are left out
+  for (let o = lo + gap * (0.3 + shadowRnd() * 0.5); o < hi; o += gap * (0.75 + shadowRnd() * 0.5)) {
+    const cut = [];
+    for (let i = 0; i < page.length; i++) {
+      const a = page[i], b = page[(i + 1) % page.length], da = across(a) - o, db = across(b) - o;
+      if ((da < 0) !== (db < 0)) { const t = da / (da - db); cut.push(along(a) + (along(b) - along(a)) * t); }
+    }
+    if (cut.length < 2 || shadowRnd() < 0.1) continue;
+    const a0 = Math.min(...cut), a1 = Math.max(...cut), len = a1 - a0;
+    segs.push(...down(a0 + len * shadowRnd() * 0.12, o), ...down(a1 - len * shadowRnd() * 0.3, o));
+  }
+  scene.add(strokes(segs, { width: 0.42, over: 0, wob: 0.5, breaks: 0.3, shade: true }));
+  shadows.push(pts);
   return m;
 };
 
@@ -310,9 +368,9 @@ const range = (pts, z, colours, lineOpts) => {
   scene.add(m);
 };
 range([[-900, 0], [-900, 30], [-640, 30], [-600, 52], [-380, 52], [-350, 38], [-120, 38], [-90, 64], [150, 64], [185, 44], [420, 44], [450, 26], [900, 26], [900, 0]],
-  -620, ["#cfe0e2", "#46528a"], { width: 1.1, over: 0, wob: 0.8, breaks: 0 });
+  -620, ["#cfe0e2", "#46528a"], { width: 0.45, over: 0, wob: 0.6, breaks: 0.2, opacity: 0.7 });
 range([[-700, 0], [-700, 16], [-430, 16], [-400, 34], [-250, 34], [-225, 22], [60, 22], [95, 46], [260, 46], [290, 30], [520, 30], [545, 14], [700, 14], [700, 0]],
-  -400, ["#a9c0d2", "#39446f"], { width: 1.5, over: 0, wob: 0.9, breaks: 0 });
+  -400, ["#a9c0d2", "#39446f"], { width: 0.6, over: 0, wob: 0.7, breaks: 0.15, opacity: 0.85 });
 
 /* ---------- a standing stone: tapered, leaning, older than it looks ---------- */
 const standingStone = ({ x, z, w, d, h, lean = 0, taper = 0.84, turn = 0, marks = true }) => {
@@ -361,7 +419,7 @@ standingStone({ x: 5.5, z: -52, w: 2.6, d: 2.2, h: 7.4, lean: 0.1, turn: 0.05, m
   g.rotation.y = TURN;
   scene.add(g);
   const W = 5.4, D = 4.4, BASE = 1.1, WALL = 5.6, RIDGE = 8.1, x0 = -W / 2, x1 = W / 2, z1 = D / 2;
-  const wall = { width: 0.95, over: 0.08, wob: 1.1 }, fine = { width: 0.55, over: 0.03, wob: 0.8, breaks: 0.35 };
+  const wall = { width: 0.95, over: 0.08, wob: 1.1 }, fine = { width: 0.42, over: 0.03, wob: 0.8, breaks: 0.45 };
   const stone = outline(new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, BASE, D + 0.2), flat(["#dfeaf0", "#5a66a0"], { dist, fade: 1.2 })), wall);
   stone.position.y = BASE / 2;
   const wood = outline(new THREE.Mesh(new THREE.BoxGeometry(W, WALL - BASE, D), flat(["#f8dcbb", "#b88d8f"], { dist, fade: 4.5 })), wall);
@@ -385,8 +443,8 @@ standingStone({ x: 5.5, z: -52, w: 2.6, d: 2.2, h: 7.4, lean: 0.1, turn: 0.05, m
   for (let x = x0 - 0.1; x < x1 + 0.3; x += 0.45) { const [ya, za] = slope(0.04), [yb, zb] = slope(0.97); s.push(x, ya, za, x, yb, zb); }
   g.add(strokes(s, fine));
   const frames = [], panes = [];
-  const pane = (cx, cy, w, h, colours) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat(colours, { tone: 0, shade: 0, polygonOffset: false, dist }));
+  const pane = (cx, cy, w, h, colours, tone = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat(colours, { tone, shade: 0, polygonOffset: false, dist: tone ? dist / 1.5 : dist }));
     m.position.set(cx, cy, z1 + 0.04);
     g.add(m);
     panes.push(m);
@@ -398,21 +456,40 @@ standingStone({ x: 5.5, z: -52, w: 2.6, d: 2.2, h: 7.4, lean: 0.1, turn: 0.05, m
     const [a, b, c, d, z] = pane(cx, cy, w, h, ["#fdfcfa", "#f6d98a"]);   // lit from inside at night
     frames.push(cx, c, z, cx, d, z, a, cy, z, b, cy, z);
   }
-  pane(-0.9, BASE + 1.0, 0.95, 2.0, ["#c3d4df", "#39446f"]);
-  panes[panes.length - 1].material.userData.dist *= 1.7;        // finer marks in the small doorway
-  panes[panes.length - 1].material.uniforms.uTone.value = 0.9;   // the dark doorway: the one place the hatching crosses
+  pane(-0.9, BASE + 1.0, 0.95, 2.0, ["#c3d4df", "#39446f"], 0.9);   // the dark doorway: the one place the hatching crosses, in finer marks
   g.add(strokes(frames, { width: 0.75, over: 0.04, wob: 0.6 }));
   const c = Math.cos(TURN), sn = Math.sin(TURN);
   shadowOf([[x0, -D / 2], [x1, -D / 2], [x1, D / 2], [x0, D / 2]].map(([a, b]) => [X + a * c + b * sn, Z - a * sn + b * c]), RIDGE * 0.9, dist);
 }
 
 /* ---------- the wanderer ---------- */
-const origin = new THREE.Vector3();
-const wanderer = makeWanderer({ flat: (spec) => flat(spec, { bill: true, origin, dist: 17, angle: 1.05, fade: 0.01 }), reduceMotion });
-for (const m of wanderer.solids) shell(m);
+// a small figure carries no hatching: two flat tones and a firm outline read better at this size
+const wanderer = makeWanderer({ flat: (spec) => flat(spec, { tone: 0, polygonOffset: false }), reduceMotion });
+for (const m of wanderer.solids) {
+  const type = m.geometry.type;
+  if (type === "BoxGeometry" || type === "ConeGeometry") continue;      // hard-edged bits splinter a shell; they are small and dark enough without
+  if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
+  if (type !== "LatheGeometry") { shell(m); continue; }
+  // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
+  // geometry: the same (animated) points, hem normals bent downward, and a cap across the hem ring.
+  const g = m.geometry, n = g.parameters.points.length, segs = g.parameters.segments;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", g.attributes.position);
+  const nrm = g.attributes.normal.clone();
+  for (let i = 0; i <= segs; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(nrm, i * n);
+    v.y -= 1.2; v.normalize();
+    nrm.setXYZ(i * n, v.x, v.y, v.z);
+  }
+  sg.setAttribute("normal", nrm);
+  const idx = Array.from(g.index.array);
+  for (let i = 1; i < segs - 1; i++) idx.push(0, n * (i + 1), n * i);
+  sg.setIndex(idx);
+  shell(m, sg);
+}
 scene.add(wanderer.group);
 {
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), flat(["#dccba6", "#2b2a44"], { tone: 0.44, angle: 1.22, dist: 7, polygonOffset: false, depthWrite: false }));
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), flat(["#dccba6", "#2b2a44"], { tone: 0, shade: 0, polygonOffset: false, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2;
   sh.rotation.z = -Math.atan2(SUN[1], SUN[0]);
   sh.scale.set(1.9, 0.6, 1);
@@ -424,23 +501,30 @@ scene.add(wanderer.group);
 /* ---------- the pen on the sand: flecks, pebbles, a few dots near the things that stand there ---------- */
 {
   const rnd = mulberry(5), s = [], dots = [];
-  const fleck = (x, z) => { const l = 0.25 + rnd() * 0.9; s.push(x, 0.02, z, x + l, 0.02, z + (rnd() - 0.5) * 0.04); if (rnd() > 0.6) s.push(x + l * 0.3, 0.02, z + 0.22, x + l * 0.85, 0.02, z + 0.22); };
-  for (let i = 0; i < 150; i++) { const z = 8 - Math.pow(rnd(), 1.6) * 150; fleck((rnd() - 0.5) * (50 - z * 1.2), z); }
+  const fleck = (x, z) => { const l = 0.25 + rnd() * (z > 0 ? 0.45 : 0.9); s.push(x, 0.02, z, x + l, 0.02, z + (rnd() - 0.5) * 0.04); if (rnd() > 0.6) s.push(x + l * 0.3, 0.02, z + 0.22, x + l * 0.85, 0.02, z + 0.22); };
+  // (not inside a cast shadow: its own pen lines are enough there)
+  const inside = (poly, x, z) => poly.every((a, i) => { const b = poly[(i + 1) % poly.length]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
+  for (let i = 0; i < 150; i++) {
+    const z = 3 - Math.pow(rnd(), 1.6) * 145, x = (rnd() - 0.5) * (50 - z * 1.2);
+    if (!shadows.some(poly => inside(poly, x, z) || inside(poly, x + 0.6, z))) fleck(x, z);
+  }
   // stipple gathers at the foot of things, on their shadow side
   const cluster = (cx, cz, r, n) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.pow(rnd(), 0.7) * r, x = cx + Math.cos(a) * q * 1.6, z = cz + Math.sin(a) * q * 0.7; dots.push(x, 0.02, z, x + 0.05, 0.02, z); } };
-  cluster(-4.2, -4.6, 1.8, 34); cluster(11.5, -7.5, 2.2, 36); cluster(-1.4, -2.6, 0.9, 14); cluster(1.5, 1.2, 1.3, 12);
-  scene.add(strokes(s, { width: 0.6, over: 0, wob: 0.5, opacity: 0.55 }));
-  scene.add(strokes(dots, { width: 0.8, over: 0.02, wob: 0, opacity: 0.8 }));
+  cluster(-4.2, -4.6, 1.8, 34); cluster(11.5, -7.5, 2.2, 36); cluster(-1.4, -2.6, 0.9, 14);
+  scene.add(strokes(s, { width: 0.4, over: 0, wob: 0.5 }));
+  scene.add(strokes(dots, { width: 0.8, over: 0.02, wob: 0, opacity: 0.8, shade: true }));
   // a pebble or two: small closed shapes with a shadow dash
-  for (const [x, z, r] of [[2.8, 3.2, 0.22], [-3.2, 4.6, 0.16], [4.4, -1.5, 0.2], [-8.5, 1.5, 0.26]]) {
-    const pts = []; for (let i = 0; i <= 7; i++) { const a = i / 7 * 6.283; pts.push([x + Math.cos(a) * r * (0.8 + rnd() * 0.4), 0.02, z + Math.sin(a) * r * 0.45]); }
-    scene.add(strokes([...chain(pts), x + r * 0.9, 0.02, z + r * 0.35, x + r * 2.2, 0.02, z + r * 0.5], { width: 0.6, over: 0.01, wob: 0.3 }));
+  for (const [x, z, r] of [[2.8, 1.6, 0.22], [-3.4, 2.5, 0.16], [4.4, -1.5, 0.2], [-8.5, 1.5, 0.26]]) {
+    const pts = []; for (let i = 0; i <= 6; i++) { const a = i / 7 * 6.283; pts.push([x + Math.cos(a) * r * (0.8 + rnd() * 0.4), 0.02, z + Math.sin(a) * r * 0.45]); }
+    scene.add(strokes([...chain(pts), x + r * 0.9, 0.02, z + r * 0.35, x + r * 2.2, 0.02, z + r * 0.5], { width: 0.4, over: 0.01, wob: 0.3 }));
   }
 }
 
 /* ---------- sizing ---------- */
 const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+let pull = 1;   // on tall phone screens the camera steps back until the whole corner fits
 const resize = () => {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // also follows browser zoom and a move to another screen
   const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -449,9 +533,14 @@ const resize = () => {
   camera.updateProjectionMatrix();
   shared.uRes.value.set(w * dpr, h * dpr);
   shared.uDpr.value = dpr;
-  // keep the hand marks the same size on the page, however far away the thing is
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  for (const m of fills) m.uniforms.uScale.value = 2.1 * h / (1024 * t * m.userData.dist);
+  pull = Math.max(1, 0.53 / (t * camera.aspect));
+  shared.uHome.value.set(CAM.x, CAM.y, CAM.z * pull);
+  // keep the hand marks the same size on the page, however far away the thing is
+  for (const m of fills) {
+    m.uniforms.uScale.value = 2.1 * h / (1024 * t * m.userData.dist * pull);
+    m.polygonOffsetFactor = m.polygonOffsetUnits = 2 * dpr;
+  }
 };
 addEventListener("resize", resize);
 resize();
@@ -478,9 +567,10 @@ const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; t += dt;
   shared.uNightK.value += ((night ? 1 : 0) - shared.uNightK.value) * (1 - Math.exp(-dt * 2.2));
+  shared.uInkK.value = THREE.MathUtils.smoothstep(shared.uNightK.value, 0.42, 0.58);
   shared.uBoil.value = boil ? Math.floor(t * 2) % 3 : 0;
   if (drift) camT += dt;
-  camera.position.set(CAM.x + Math.sin(camT * 0.22) * 3.2, CAM.y, CAM.z + Math.cos(camT * 0.17) * 1.6 - 1.6);
+  camera.position.set(CAM.x + Math.sin(camT * 0.22) * 3.2 / pull, CAM.y, CAM.z * pull + Math.cos(camT * 0.17) * 1.6 - 1.6);
   // the wanderer strolls a slow loop in front of the stone
   let dx = 0, dz = 0, moved = 0;
   if (walking) {
@@ -489,7 +579,6 @@ const frame = (now) => {
     dx = nx - pos.x; dz = nz - pos.z; moved = Math.hypot(dx, dz);
     pos.x = nx; pos.z = nz;
   }
-  origin.copy(pos);
   wanderer.update(dt, t, walking && moved > 1e-5, dx, dz, moved);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
