@@ -31,7 +31,7 @@ const SIGNS = [
 ];
 
 export const makeStones = (kit, projects) => {
-  const { scene, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, CAM_Y, reduceMotion } = kit;
+  const { scene, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion } = kit;
 
   /* ---------- where they stand ---------- */
   // projects first: by their `stone` number if they have one, the rest in order (1 = front right, 2 = front left, 3 = the next one back on the right…)
@@ -71,8 +71,8 @@ export const makeStones = (kit, projects) => {
   /* ---------- one stone ----------
      A stone is a block with four corners on the ground and four on top. The top is narrower (taper), may be
      pushed sideways (lean) and each upright edge may be cut short (cut: 1 = full height), which gives slanted and broken tops. */
-  const pos = [], nor = [], org = [], day = [], night = [], info = [], owner = [];
-  const inkSegs = [], inkFronts = [], fineSegs = [], fineFronts = [], goldSegs = [], goldFronts = [], dotSegs = [], dotFronts = [];
+  const pos = [], nor = [], org = [], day = [], night = [], info = [], owner = [], faceFront = [];
+  const inkSegs = [], inkFronts = [], fineSegs = [], fineFronts = [], dotSegs = [], dotFronts = [];
   const shPos = [], shOrg = [], shCast = [];
   const bodies = [];
   const v = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -95,7 +95,7 @@ export const makeStones = (kit, projects) => {
     const o = [cx, 0, cz], front = Math.max(...base.map(p => p[2]), ...top.map(p => p[2])) + 0.05;
     const tri = (a, b, d, n, col) => {
       for (const p of [a, b, d]) { pos.push(...p); nor.push(...n); org.push(...o); day.push(col.day.r, col.day.g, col.day.b); night.push(col.night.r, col.night.g, col.night.b); info.push(front, id, col.swap); }
-      owner.push(stone);
+      owner.push(stone); faceFront.push(front);
     };
     // sides: front, right, back, left. A face turned from the light is the darker tone (the pen hatches it); the others keep the colours of their row
     const lit = side > 0 ? [PEACH, LAV, PEACH, LT] : [LT, LAV, LT, LAV];
@@ -113,13 +113,13 @@ export const makeStones = (kit, projects) => {
       for (const [a, b, d] of fold.slice(0, 2)) { const n = unit(cross(sub(top[b], top[a]), sub(top[d], top[a]))); tri(top[a], top[b], top[d], n, dot(n, [L.x, L.y, L.z]) < 0 ? LAV : LT); }
       ridge = fold[2];
     }
-    // outline: every edge but the one along the ground at the back; the top's back edge only where you can look down on it
-    const low = Math.min(...top.map(p => p[1])) < CAM_Y + 1.2, segs = gold ? goldSegs : inkSegs, fr = gold ? goldFronts : inkFronts;
+    // outline: every edge but the one along the ground at the back. (The top's back edge is hidden by the stone itself
+    // while that stands taller than you; it has to be there for a low stone, a leaning one, and any stone that sinks.)
+    const own = gold && (stone.gold ||= { segs: [], fronts: [] }), segs = own ? own.segs : inkSegs, fr = own ? own.fronts : inkFronts;
     const edge = (a, b) => { segs.push(...a, ...b); fr.push(front); };
     edge(base[3], base[0]); edge(base[0], base[1]); edge(base[1], base[2]);
     for (let i = 0; i < 4; i++) edge(base[i], top[i]);
-    edge(top[3], top[0]); edge(top[0], top[1]); edge(top[1], top[2]);
-    if (low) edge(top[2], top[3]);
+    edge(top[3], top[0]); edge(top[0], top[1]); edge(top[1], top[2]); edge(top[2], top[3]);
     if (ridge) edge(top[ridge[0]], top[ridge[1]]);
     // its shadow, falling to the right: the foot and the top laid on the ground. Each point remembers how far the sun
     // carried it, so the shadow can draw in under the stone when that sinks away
@@ -131,7 +131,9 @@ export const makeStones = (kit, projects) => {
       const t = 0.04 + hash(id, d, 11) * 0.22, dx = x0 + hash(id, d, 12) * (x1 - x0) + t * h * SUN[0], dz = z0 + hash(id, d, 13) * (z1 - z0) + t * h * SUN[1];
       if (dx > x1 + 0.1 || dz > z1 + 0.1) { dotSegs.push(dx, 0.02, dz, dx + 0.07, 0.02, dz); dotFronts.push(front); }
     }
-    const b = { id, base, top, front, h, box: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } };
+    // what you can't walk through: the foot, and as far as the stone hangs over it up to the height of your head
+    const reach = base.map((p, i) => v(p, top[i], Math.min(1, 2.1 / Math.max(top[i][1], 0.01)))), ax = [...bx, ...reach.map(p => p[0])], az = [...bz, ...reach.map(p => p[2])];
+    const b = { id, base, top, front, h, box: { minX: Math.min(...ax), maxX: Math.max(...ax), minZ: Math.min(...az), maxZ: Math.max(...az) } };
     bodies.push(b);
     return b;
   };
@@ -168,7 +170,7 @@ export const makeStones = (kit, projects) => {
     }
     if (kind === "leaning") return tilted({ w: 2.4 + r(1) * 0.9, d: 2.1 + r(2) * 0.7, h: 4.6 + r(3) * 2.0, taper: 0.8 + r(4) * 0.12, yaw: (r(5) - 0.5) * 0.5 }, 0.15 + r(7) * 0.11, toward);
     if (kind === "broken") {
-      const at = 0.3 + r(6) * 0.22, hi = Math.floor(r(7) * 4), cut = [0, 1, 2, 3].map(j => at + (j === hi ? 0.24 : j === (hi + 2) % 4 ? -0.07 : (hash(i, j, 72) - 0.5) * 0.08));
+      const at = 0.3 + r(6) * 0.22, hi = Math.floor(r(7) * 4) % 2, cut = [0, 1, 2, 3].map(j => at + (j === hi ? 0.24 : j === (hi + 2) % 4 ? -0.07 : (hash(i, j, 72) - 0.5) * 0.08));
       return { w: 2.5 + r(1) * 0.9, d: 2.3 + r(2) * 0.8, h: 5.5 + r(3) * 2, taper: 0.84, yaw: (r(5) - 0.5) * 0.5, lean: [0, 0], cut };
     }
     if (kind === "slab") return tilted({ w: 3.0 + r(1) * 1.2, d: 1.1 + r(2) * 0.5, h: 2.5 + r(3) * 1.1, taper: 0.9, yaw: (r(5) - 0.5) * 0.7 }, 0.4 + r(7) * 0.16, toward);   // half sunk, tipped far over
@@ -230,20 +232,24 @@ export const makeStones = (kit, projects) => {
   scene.add(pen.strokes(inkSegs, inkLine("ink", 1.9, { ...OUTLINE, whole: true }), { fronts: inkFronts }));
   scene.add(pen.strokes(fineSegs, inkLine("ink", 1.2, { ...FINE, whole: true }), { fronts: fineFronts }));
   scene.add(pen.strokes(dotSegs, inkLine(SHADE_INK, 1.7, { over: 0.02, wob: 0, opacity: 0.8, whole: true }), { fronts: dotFronts }));
-  const goldMat = inkLine(GOLD, 2.3, { over: 0.05, wob: 0.8, whole: true });
-  if (goldSegs.length) scene.add(pen.strokes(goldSegs, goldMat, { fronts: goldFronts }));
 
   /* ---------- the light of the gold stones: drawn, not blurred ----------
      a pale patch on the ground with a rim of short dashes, and a crown of short rays around the top */
-  const rayMat = inkLine(GOLD, 1.7, { over: 0, wob: 0.4 }), poolMat = tint(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), GOLD);
+  const POOL = "light-dark(#f2cf7a,#ffd27a)";   // the patch of light: by night a brighter gold than the outline's, so it reads as light on dark ground
+  const nightGain = () => 1 + 1.1 * pen.shared.uPenNight.value;
   for (const s of stones.filter(s => s.active)) {
+    // each gold stone has its own outline and its own light, so one can flare up while the others go on breathing
+    s.lineMat = inkLine(GOLD, 2.3, { over: 0.05, wob: 0.8, whole: true });
+    scene.add(pen.strokes(s.gold.segs, s.lineMat, { fronts: s.gold.fronts }));
+    s.rayMat = inkLine(GOLD, 1.7, { over: 0, wob: 0.4 });
+    s.poolMat = tint(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), POOL);
     const b = s.body, w = b.box.maxX - b.box.minX, cx = (b.box.minX + b.box.maxX) / 2, cz = (b.box.minZ + b.box.maxZ) / 2;
     const rays = [];
     for (let j = 0; j < 9; j++) {
       const a = 0.1 + (j / 8) * (Math.PI - 0.2), r0 = w * 0.5 + 0.7, r1 = r0 + (j % 2 ? 0.55 : 1.05);
       rays.push(Math.cos(a) * r0 * 1.3, Math.sin(a) * r0 * 0.85, 0, Math.cos(a) * r1 * 1.3, Math.sin(a) * r1 * 0.85, 0);
     }
-    s.rays = pen.strokes(rays, rayMat);
+    s.rays = pen.strokes(rays, s.rayMat);
     s.rays.position.set(s.top.x, s.h + 0.1, b.box.maxZ + 0.05);
     const rx = w * 1.85, rz = w * 1.2, rim = [], dashes = [], N = 26;
     for (let j = 0; j < N; j++) {
@@ -252,11 +258,11 @@ export const makeStones = (kit, projects) => {
       const d0 = 1.1 + hash(s.id, j, 32) * 0.05, d1 = d0 + 0.1 + hash(s.id, j, 33) * 0.12, am = a + Math.PI / N;
       dashes.push(Math.cos(am) * rx * d0, 0, -Math.sin(am) * rz * d0, Math.cos(am) * rx * d1, 0, -Math.sin(am) * rz * d1);
     }
-    const pool = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(rim)), poolMat);
+    const pool = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(new THREE.CatmullRomCurve3(rim.map(p => new THREE.Vector3(p.x, p.y, 0)), true).getPoints(104).map(p => new THREE.Vector2(p.x, p.y)))), s.poolMat);
     pool.rotation.x = -Math.PI / 2;
     pool.renderOrder = -0.9;   // on the ground, under the shadows and every line
     s.pool = new THREE.Group();
-    s.pool.add(pool, pen.strokes(dashes, rayMat));
+    s.pool.add(pool, pen.strokes(dashes, s.rayMat));
     s.pool.position.set(cx - s.side * 0.5, 0.015, cz + 0.4);
     scene.add(s.rays, s.pool);
   }
@@ -265,19 +271,22 @@ export const makeStones = (kit, projects) => {
   return {
     stones, obstacles, mesh,
     endZ: rowZ[rowZ.length - 1],
-    // which stone a hit on the shape belongs to
+    // which stone a hit on the shape belongs to, and the front of the very block that was hit (a stone, or the piece broken off it)
     at: (faceIndex) => owner[faceIndex],
-    // every frame: the gold stones breathe; `cut` is where the lens begins to look past things
-    frame: (pulse, cut) => {
-      if (lit) return;
-      rayMat.opacity = 0.5 + 0.4 * pulse;
-      poolMat.opacity = 0.2 + 0.14 * pulse;
-      goldMat.opacity = 0.7 + 0.3 * pulse;
-      for (const s of stones) if (s.rays) {
+    frontAt: (faceIndex) => faceFront[faceIndex],
+    fronts: [...new Set(faceFront)],   // one for every block
+    // every frame: the gold stones breathe; `cut` is where the lens begins to look past things;
+    // `quiet` is a stone with a word floating over it, which puts its rays away so the word can be read
+    frame: (pulse, cut, quiet = null) => {
+      for (const s of stones) if (s.rays && s !== lit) {
+        s.lineMat.opacity = 0.7 + 0.3 * pulse;
+        s.rayMat.opacity = 0.5 + 0.4 * pulse;
+        s.poolMat.opacity = (0.2 + 0.14 * pulse) * nightGain();
         // a stone that sinks away (see pen.js, PEN_SINK) takes its light down with it
         let up = THREE.MathUtils.clamp((cut - s.front) / 2.5, 0, 1);
         up = up * up * (3 - 2 * up);
-        s.rays.visible = s.pool.visible = up > 0.001;
+        s.pool.visible = up > 0.001;
+        s.rays.visible = s.pool.visible && s !== quiet;
         s.rays.position.y = (s.h + 0.1) * up;
         s.rays.scale.setScalar(up * (reduceMotion ? 1 : 1 + 0.05 * pulse));
         s.pool.scale.setScalar(up);
@@ -287,8 +296,9 @@ export const makeStones = (kit, projects) => {
     glow: (s, e) => {
       lit = s;
       pen.light(s.id, e);
-      rayMat.opacity = goldMat.opacity = 1;
-      poolMat.opacity = 0.34 + 0.5 * e;
+      s.rays.visible = true;
+      s.lineMat.opacity = s.rayMat.opacity = 1;
+      s.poolMat.opacity = Math.min(1, (0.34 + 0.5 * e) * nightGain());
       s.rays.scale.setScalar(1 + 1.6 * e);
       s.pool.scale.setScalar(1 + 2 * e);
     },

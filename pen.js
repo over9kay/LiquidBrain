@@ -166,7 +166,7 @@ const HATCH_VERT_BEGIN = `
   #ifdef PEN_OWN
   transformed.y *= 1.0 - penGone;
   #else
-  transformed -= penCast.xyz * penGone;
+  transformed -= penCast.xyz * min(1.0, penGone / 0.9);   // the shadow is home a moment before the thing is down
   #endif
   #endif`;
 const HATCH_VERT = `
@@ -188,8 +188,12 @@ const HATCH_VERT = `
   vPenOwn = mix(penDay, penNight, mix(uPenNight, uPenQuick, penInfo.z));
   vPenId = penInfo.y;
   #endif
-  #if defined(PEN_OWN) || defined(PEN_CAST)
-  if (penGone > 0.999) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);   // all the way down: gone as one, never a slice of it
+  // all the way down: gone as one, never a slice of it. A shadow goes first, or a low stone would end as a dark patch
+  #ifdef PEN_OWN
+  if (penGone > 0.999) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+  #endif
+  #ifdef PEN_CAST
+  if (penGone > 0.9) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   #endif`;
 const HATCH_FRAG_PARS = `
   uniform sampler2D tPenHatch;
@@ -340,9 +344,9 @@ export const createPen = (renderer) => {
     m.userData.pen = { seed, sub, byPlace };
     return m;
   };
-  // new points for the same strokes (lines that move, or are rebuilt as you walk)
-  const setSegs = (m, segs) => {
-    const o = m.userData.pen, d = build(segs, o.seed, o.sub, o.byPlace), g = m.geometry, p = g.attributes.position, ix = g.index.array;
+  // new points for the same strokes (lines that move, or are rebuilt as you walk); fronts as for strokes()
+  const setSegs = (m, segs, fronts = null) => {
+    const o = m.userData.pen, d = build(segs, o.seed, o.sub, o.byPlace, fronts), g = m.geometry, p = g.attributes.position, ix = g.index.array;
     // the same number of points can still be other strokes: keep the buffers only when the strokes are cut the same way
     let keep = p.count * 3 === d.pos.length && ix.length === d.index.length;
     for (let i = 0; keep && i < ix.length; i++) keep = ix[i] === d.index[i];
@@ -352,6 +356,7 @@ export const createPen = (renderer) => {
     g.attributes.aT.array.set(d.T); g.attributes.aT.needsUpdate = true;
     g.attributes.aLen.array.set(d.len); g.attributes.aLen.needsUpdate = true;
     if (o.byPlace) { g.attributes.aSeed.array.set(d.sd); g.attributes.aSeed.needsUpdate = true; }
+    if (fronts && g.attributes.aFront) { g.attributes.aFront.array.set(d.fr); g.attributes.aFront.needsUpdate = true; }
   };
 
   /* ---------- shells: the outline of a round figure ---------- */
@@ -387,17 +392,15 @@ export const createPen = (renderer) => {
      marks: carry pen marks; tone: a fixed darkness 0..1, or -1 = only where the light doesn't reach;
      angle: the lean of the strokes on the page; fade: the height over which the marks thin out;
      scale: bigger = finer marks; round: shade the unlit side a tone darker (for round figures);
-     origin: the mesh holds many things, each vertex says where its thing sits (attribute penOrigin), so every one keeps its own marks;
-     own: as origin, and each vertex also brings its colours and its thing's front and number (penDay, penNight, penInfo):
-          one material then draws things of many colours, lets a thing sink away whole when it comes too close (setCut) and can light one up (light);
-     cast: as origin, for the shadows of such things (attribute penCast): each draws in under its thing as that sinks */
-  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, origin = false, own = false, cast = false } = {}) => {
-    const opts = { marks, tone, angle, fade, scale, round, origin, own, cast };
-    mat.userData.pen = opts;
+     own: the mesh holds many things. Each vertex says where its thing sits (attribute penOrigin), so every one keeps its own marks,
+          and brings its colours and its thing's front and number (penDay, penNight, penInfo): one material then draws things
+          of many colours, lets a thing sink away whole when it comes too close (setCut) and can light one up (light);
+     cast: for the shadows of such things (attributes penOrigin, penCast): each draws in under its thing as that sinks */
+  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false } = {}) => {
     mat.defines = { ...(mat.defines || {}) };
     if (marks) mat.defines.PEN_MARKS = ""; else delete mat.defines.PEN_MARKS;
     if (round) mat.defines.PEN_ROUND = ""; else delete mat.defines.PEN_ROUND;
-    if (origin || own || cast) mat.defines.PEN_ORIGIN = ""; else delete mat.defines.PEN_ORIGIN;
+    if (own || cast) mat.defines.PEN_ORIGIN = ""; else delete mat.defines.PEN_ORIGIN;
     if (own) mat.defines.PEN_OWN = ""; else delete mat.defines.PEN_OWN;
     if (cast && !own) mat.defines.PEN_CAST = ""; else delete mat.defines.PEN_CAST;
     if (own || cast) mat.defines.PEN_SINK = "2.5"; else delete mat.defines.PEN_SINK;
@@ -414,9 +417,6 @@ export const createPen = (renderer) => {
     mat.needsUpdate = true;
     return mat;
   };
-  // a copy of a material keeps its colour but not its pen: give it back
-  const rehatch = (copy, from) => (from.userData.pen ? hatch(copy, from.userData.pen) : copy);
-
   const setSize = (w, h, dpr) => {
     shared.uRes.value.set(w * dpr, h * dpr);
     shared.uPenRes.value.set(w * dpr, h * dpr);
@@ -429,5 +429,5 @@ export const createPen = (renderer) => {
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, rehatch, setSize, setNight, setCut, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, light };
 };

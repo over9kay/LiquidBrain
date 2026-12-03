@@ -54,8 +54,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
 // the pen (pen.js): every outline is a stroke of its own, shade sides and shadows carry hand hatching
 const pen = createPen(renderer);
-// near clip, like a game engine's: solid things (stones, the trunk, the cottage) closer to the lens
-// than NEAR_CLIP are cut away, so nothing you walk past can block the view of the walker.
+// near clip, like a game engine's: the trunk and the cottage are cut away where they come closer to the lens
+// than this plane, so nothing you walk past can block the view of the walker. The stones are not cut:
+// they sink into the ground whole as the plane reaches them (pen.setCut, and stones.js).
 // The camera always looks straight north, so one plane facing north does it; the ground isn't clipped.
 renderer.localClippingEnabled = true;
 const nearClip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
@@ -229,7 +230,7 @@ let markerAge = 9;
 /* ---------- moving around ---------- */
 const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
 const R = 0.45; // walker radius
-let path = [], onArrive = null, stuckFor = 0;
+let path = [], onArrive = null, stuckFor = 0, detours = 0;
 
 const obstacles = [...avenue.obstacles, tree, cottage, dryTree, stranger];
 const pushOut = (p) => {
@@ -244,28 +245,58 @@ const pushOut = (p) => {
   }
   return null;
 };
+// a saved place may lie inside something (the boxes change when the stones do): step out of it before the first frame
+pushOut(walker.position);
 const clampBounds = p => {
   p.x = THREE.MathUtils.clamp(p.x, BOUNDS.minX, BOUNDS.maxX);
   p.z = THREE.MathUtils.clamp(p.z, BOUNDS.minZ, BOUNDS.maxZ);
   return p;
 };
-const walkTo = (pt, then = null) => {
+const walkTo = (pt, then = null, same = false) => {
   const t = clampBounds(new THREE.Vector3(pt.x, 0, pt.z));
   pushOut(t);
-  path = [t];
   onArrive = then;
+  // the same walk with its goal moved (holding the pointer down): keep the way round and what is known of being stuck
+  if (same && path.length) { path[path.length - 1] = t; return; }
+  path = [t];
   stuckFor = 0;
+  detours = 0;
 };
-const detour = (s, target) => {
-  const b = s.box, m = R + 0.35;
-  const corners = [[b.minX - m, b.minZ - m], [b.maxX + m, b.minZ - m], [b.maxX + m, b.maxZ + m], [b.minX - m, b.maxZ + m]];
-  const p = walker.position;
-  let best = null, bestD = Infinity;
-  for (const [x, z] of corners) {
-    const d = Math.hypot(x - p.x, z - p.z) + Math.hypot(target.x - x, target.z - z);
-    if (d < bestD) { bestD = d; best = new THREE.Vector3(x, 0, z); }
+// does the straight way from a to b pass through a box (grown by g)?
+const crosses = (b, g, ax, az, bx, bz) => {
+  let t0 = 0, t1 = 1;
+  for (const [a, d, lo, hi] of [[ax, bx - ax, b.minX - g, b.maxX + g], [az, bz - az, b.minZ - g, b.maxZ + g]]) {
+    if (Math.abs(d) < 1e-9) { if (a <= lo || a >= hi) return false; continue; }
+    const u = (lo - a) / d, w = (hi - a) / d;
+    t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w));
+    if (t0 >= t1) return false;
   }
-  path.unshift(best);
+  return true;
+};
+const blocked = (x, z, but) => obstacles.some(o => o !== but && x > o.box.minX - R && x < o.box.maxX + R && z > o.box.minZ - R && z < o.box.maxZ + R);
+// the way round something that stands in the way: along its corners, in whichever direction is shorter,
+// until the goal can be seen. A corner that lies inside another thing is no way round.
+const detour = (s, target) => {
+  const b = s.box, m = R + 0.35, p = walker.position;
+  const corners = [[b.minX - m, b.minZ - m], [b.maxX + m, b.minZ - m], [b.maxX + m, b.maxZ + m], [b.minX - m, b.maxZ + m]];
+  let best = null, bestD = Infinity;
+  for (let i = 0; i < 4; i++) for (const turn of [1, 3]) {
+    if (crosses(b, R - 0.02, p.x, p.z, corners[i][0], corners[i][1])) continue;
+    const way = [];
+    let d = 0, x = p.x, z = p.z, ok = false;
+    for (let n = 0, j = i; n < 4 && !ok; n++, j = (j + turn) % 4) {
+      const [cx, cz] = corners[j];
+      if (blocked(cx, cz, s)) break;
+      way.push(new THREE.Vector3(cx, 0, cz));
+      d += Math.hypot(cx - x, cz - z); x = cx; z = cz;
+      ok = !crosses(b, R - 0.02, x, z, target.x, target.z);
+    }
+    d += Math.hypot(target.x - x, target.z - z);
+    if (ok && d < bestD) { bestD = d; best = way; }
+  }
+  // no way round, or still going in circles: stop here, as near as you got
+  if (!best || ++detours > 12) { const f = onArrive; path = []; onArrive = null; if (f) f(); return; }
+  path = [...best, target];
 };
 
 const step = (dt) => {
@@ -294,16 +325,32 @@ const step = (dt) => {
 };
 
 /* ---------- picking ---------- */
-const ray = new THREE.Raycaster();
+const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const meshes = [avenue.mesh, tree.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
+// how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
+const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
+// where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
+const wordAt = (s) => { v3.copy(s.top); if (s.body) v3.y *= 1 - sunk(s.front); return v3.project(camera); };
 const pick = (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  // ignore anything the near clip has cut away, and any stone that has sunk out of the way (it is invisible, so it shouldn't catch clicks)
-  const hit = ray.intersectObjects(meshes, false).find(h => h.object === avenue.mesh ? avenue.at(h.faceIndex).front < nearClip.constant - 1.2 : h.point.z <= nearClip.constant);
+  // ignore anything the near clip has cut away, and every block of stone that is on its way down…
+  let hit = ray.intersectObjects(meshes, false).find(h => h.object === avenue.mesh ? sunk(avenue.frontAt(h.faceIndex)) === 0 : h.point.z <= nearClip.constant);
+  // …those are tested as they are drawn: squashing a block toward the ground is the same as stretching the ray upward
+  for (const front of avenue.fronts) {
+    const g = sunk(front);
+    if (g === 0 || g > 0.97) continue;
+    ray2.ray.copy(ray.ray);
+    ray2.ray.origin.y /= 1 - g; ray2.ray.direction.y /= 1 - g; ray2.ray.direction.normalize();
+    const q = ray2.intersectObject(avenue.mesh, false).find(q => avenue.frontAt(q.faceIndex) === front);
+    if (!q) continue;
+    q.point.y *= 1 - g;
+    q.distance = q.point.distanceTo(ray.ray.origin);
+    if (!hit || q.distance < hit.distance) hit = q;
+  }
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
@@ -408,7 +455,7 @@ const followHold = (now) => {
   if (!pt || pt.distanceTo(camera.position) > 600) return;
   held.used = true;
   hint.classList.add("gone");
-  walkTo(pt);
+  walkTo(pt, null, true);
 };
 
 renderer.domElement.addEventListener("click", e => {
@@ -637,10 +684,6 @@ const frame = (now) => {
   v3.set(camera.position.x, 0, camera.position.z + land.MESA_Z).project(camera);
   stage.style.setProperty("--horizon", `${((1 - v3.y) / 2 * 100).toFixed(2)}%`);
 
-  const pulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
-  avenue.frame(pulse, nearClip.constant);
-  glowUp(dt);
-
   sky.frame(t);
 
   markerAge += dt;
@@ -657,16 +700,21 @@ const frame = (now) => {
   }
   if (tagUntil && now > tagUntil) { tagUntil = 0; hideTag(); }
   if (askStone) {
-    v3.copy(askStone.top).project(camera);
+    wordAt(askStone);
     const W = stage.clientWidth, H = stage.clientHeight, aw = ask.offsetWidth / 2;
     ask.style.left = `${THREE.MathUtils.clamp((v3.x + 1) / 2 * W, aw + 12, W - aw - 12)}px`;
     ask.style.top = `${THREE.MathUtils.clamp((1 - v3.y) / 2 * H, ask.offsetHeight + 80, H - 20)}px`;
   }
   if (tagStone) {
-    v3.copy(tagStone.top).project(camera);
+    wordAt(tagStone);
     tag.style.left = `${((v3.x + 1) / 2) * stage.clientWidth}px`;
     tag.style.top = `${((1 - v3.y) / 2) * stage.clientHeight}px`;
   }
+
+  // last, when it is settled which stone has a word over it: that one puts its rays away
+  const pulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
+  avenue.frame(pulse, nearClip.constant, askStone || tagStone);
+  glowUp(dt);
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

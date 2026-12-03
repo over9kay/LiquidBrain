@@ -77,14 +77,27 @@ export const makeGround = (kit) => {
   const rocks = new THREE.Mesh(new THREE.BufferGeometry(), flat("lav-lt"));
   rocks.geometry.setAttribute("position", new THREE.BufferAttribute(rockPos, 3));
   rocks.frustumCulled = false;
+  // what stands up from the ground sinks into it as the lens comes close (like the big stones, pen.js PEN_SINK): right before the lens it would be huge
+  rocks.material.onBeforeCompile = (sh) => {
+    sh.uniforms.uPenCut = pen.shared.uPenCut;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPenCut;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat gone = clamp((position.z - uPenCut) / 2.5 + 1.0, 0.0, 1.0); transformed.y *= 1.0 - gone * gone * (3.0 - 2.0 * gone);");
+  };
   scene.add(rocks);
   let rockN = 0;
 
   const small = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7 }), { byPlace: true });
   small.material.depthWrite = false;   // most of them lie flat on the ground: two marks close together must not cut pieces out of each other
+  // the strokes of a thing that stands up (a stone's outline and its dash of shadow, the blades of a tuft) are a set of their own:
+  // each carries the place of its thing and sinks with it
+  const tall = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7, whole: true }), { byPlace: true });
+  tall.material.depthWrite = false;
+  scene.add(tall);
+  const tallSegs = [], tallFronts = [];
   const drawSmall = layer(small, TILE, TILE_R, (gx, gz, segs) => {
     const spot = (c) => [(gx + hash(gx, gz, c)) * TILE, (gz + hash(gx, gz, c + 1)) * TILE];
     const path = (pts) => { for (let i = 0; i + 1 < pts.length; i++) segs.push(...pts[i], ...pts[i + 1]); };
+    const up = (pts, front) => { for (let i = 0; i + 1 < pts.length; i++) { tallSegs.push(...pts[i], ...pts[i + 1]); tallFronts.push(front); } };
     // pebble marks: a short dash, sometimes two
     for (let m = 0; m < MARKS; m++) {
       const [x, z] = spot(m * 3);
@@ -99,10 +112,10 @@ export const makeGround = (kit) => {
       const w = 0.5 + r(0) * 0.8, h = w * (0.4 + r(1) * 0.3), sk = (r(2) - 0.5) * 0.3;
       if (onAvenue(x - w, x + w + 1, z)) continue;
       const shape = [[x - w / 2, 0, z], [x - w * (0.38 - sk), h * 0.78, z], [x + w * sk, h, z], [x + w * (0.34 + sk), h * 0.7, z], [x + w / 2, 0, z]];
-      path(shape);
+      up(shape, z);
       if (rockN < ROCK_MAX) { for (let i = 1; i < 4; i++) rockPos.set([...shape[0], ...shape[i + 1], ...shape[i]], rockN * 27 + (i - 1) * 9); rockN++; }
-      segs.push(x + w * 0.55, 0.02, z + 0.06, x + w * 0.55 + h * 1.5, 0.02, z + 0.06 + h * 0.5);
-      if (r(3) > 0.5) segs.push(x + w * 0.05, h * 0.3, z + 0.01, x + w * 0.2, h * 0.62, z + 0.01);   // a crease on its shade side
+      up([[x + w * 0.55, 0.02, z + 0.06], [x + w * 0.55 + h * 1.5, 0.02, z + 0.06 + h * 0.5]], z);   // its dash of shadow goes down with it
+      if (r(3) > 0.5) up([[x + w * 0.05, h * 0.3, z + 0.01], [x + w * 0.2, h * 0.62, z + 0.01]], z);   // a crease on its shade side
     }
     // dry tufts: a few stiff blades fanning out of one root
     for (let m = 0, n = count(TUFTS, gx, gz, 200); m < n; m++) {
@@ -111,7 +124,7 @@ export const makeGround = (kit) => {
       const blades = 4 + Math.floor(r(0) * 3);
       for (let b = 0; b < blades; b++) {
         const a = (b / (blades - 1) - 0.5) * 1.5 + (r(1 + b) - 0.5) * 0.25, len = 0.35 + r(8 + b) * 0.5, bx = x + (b / (blades - 1) - 0.5) * 0.22;
-        path([[bx, 0, z], [bx + Math.sin(a) * len * 0.5, Math.cos(a) * len * 0.55, z], [bx + Math.sin(a * 1.35) * len, Math.cos(a * 1.35) * len, z]]);
+        up([[bx, 0, z], [bx + Math.sin(a) * len * 0.5, Math.cos(a) * len * 0.55, z], [bx + Math.sin(a * 1.35) * len, Math.cos(a * 1.35) * len, z]], z);
       }
     }
     // cracks in the dry ground: a crooked line with a short branch
@@ -125,7 +138,10 @@ export const makeGround = (kit) => {
       const from = pts[2];
       segs.push(...from, from[0] + 0.5 + r(9) * 0.6, 0.02, from[2] + (r(10) < 0.5 ? -0.5 : 0.5));
     }
-  }, () => { rocks.geometry.setDrawRange(0, rockN * 9); rocks.geometry.attributes.position.needsUpdate = true; rockN = 0; });
+  }, () => {
+    pen.setSegs(tall, tallSegs, tallFronts); tallSegs.length = 0; tallFronts.length = 0;
+    rocks.geometry.setDrawRange(0, rockN * 9); rocks.geometry.attributes.position.needsUpdate = true; rockN = 0;
+  });
 
   // dune lines: low, bowed, broken lines across your way; under some of them a second line runs off at a slant, the foot of the drift.
   // Seen flat across the plain they are what gives it depth: they crowd together toward the horizon
