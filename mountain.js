@@ -2,10 +2,11 @@
    MOUNTAIN — the wall at the north end, its gate and its torch.
 
    Far beyond the last stones stands a mountain: a long band of cliffs
-   across the whole north, and in the middle a stepped massif in three
-   flat layers, one behind the other. From the start it is a pale shape
-   with a dark cleft at the end of the avenue; follow the stones north
-   and it grows and gains colour until the wall fills the whole view.
+   across the whole north, in the middle a tower of rock with a stepped
+   massif behind it, and behind that the peak itself: three flat layers,
+   one behind the other. From the start it is a pale shape with a dark
+   cleft at the end of the avenue; follow the stones north and it grows
+   and gains colour until the wall fills the whole view.
 
    At the foot of the cleft, between two carved posts and above three
    worn steps, a blue torch burns. Its light is drawn: a pale patch on
@@ -24,11 +25,13 @@ const WALL_BACK = 6;            // the wall stands this far north of the last st
 const WALL_HALF = 8000;         // how far the cliffs run to either side: they must still be there when you look north from the far corners of the plain
 const CLIFF = 46;               // height of the long band of cliffs, give or take
 const SLOPE = 0.2;              // how much the side of a block leans (0 = upright)
-/* the massif in the middle: three rows of blocks [from x, to x, height], west to east. The gate is cut into the middle block of the tower */
-const TOWER = [[-196, -150, 82], [-150, -112, 108], [-112, -56, 132], [-56, 66, 156], [66, 94, 138], [94, 160, 112], [160, 214, 80]];   // in the wall itself
-const MASSIF = [[-650, -560, 60], [-560, -516, 84], [-516, -430, 112], [-430, -396, 140], [-396, -330, 170], [-330, -150, 212], [-150, -70, 198], [-70, 84, 186],
-  [84, 120, 200], [120, 220, 160], [220, 250, 134], [250, 340, 118], [340, 430, 88], [430, 462, 104], [462, 540, 56]];                 // behind it: its bulk lies to the west of the gate
-const SUMMIT = [[-420, -360, 150], [-360, -318, 200], [-318, -276, 236], [-276, -140, 280], [-140, -104, 262], [-104, -10, 240], [-10, 30, 216], [30, 130, 196], [130, 170, 160]];   // behind that
+/* the massif in the middle: two rows of blocks [from x, to x, height], west to east. The gate is cut into the tall block of the tower */
+const TOWER = [[-206, -152, 76], [-152, -120, 116], [-120, -56, 98], [-56, 66, 156], [66, 102, 132], [102, 170, 94], [170, 214, 70]];   // in the wall itself
+const MASSIF = [[-664, -584, 56], [-584, -544, 98], [-544, -468, 72], [-468, -432, 130], [-432, -338, 152], [-338, -296, 196], [-296, -150, 216], [-150, -70, 176], [-70, 84, 188],
+  [84, 122, 204], [122, 212, 162], [212, 238, 118], [238, 332, 138], [332, 424, 82], [424, 458, 108], [458, 540, 52]];                 // behind it: its bulk lies to the west of the gate
+/* and behind that the peak: its skyline point by point [x, height], from its west foot to its east foot */
+const PEAK = [[-730, 0], [-650, 66], [-606, 92], [-560, 100], [-516, 152], [-468, 178], [-436, 236], [-412, 244], [-388, 226], [-334, 292], [-290, 326], [-252, 352], [-226, 342],
+  [-192, 300], [-160, 264], [-112, 252], [-58, 230], [-18, 240], [12, 244], [52, 206], [92, 180], [150, 170], [204, 130], [262, 110], [330, 58], [404, 0]];
 const BEHIND = [0, 46, 130];    // how far behind the wall each of the three rows stands
 const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dark cleft (half its width at the foot, its height) and the shaded recess around it
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
@@ -36,7 +39,7 @@ const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands 
    the haze the mountain pales into with distance, and the torch's light where it falls on rock and ground */
 const ROCK = { lit: "light-dark(#b3c7d8,#3a4672)", shade: "light-dark(#8fa7c2,#2c365e)", dark: "light-dark(#46527c,#151a36)", haze: "light-dark(#eef1ee,#6f6594)", light: "light-dark(#e4edff,#8fb0ff)" };
 const AIR = { near: 260, far: 1900, most: 0.3, back: 0.5 };   // from `far` away the mountain has paled by `most` (0–1); nearer than `near` not at all; the rows behind pale more (back)
-const LIGHT = { wall: 10.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
+const LIGHT = { wall: 12.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
 const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as a spark at least this big (CSS pixels from its middle to a tip)
 const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
@@ -54,9 +57,11 @@ export const makeMountain = (kit) => {
   /* ---------- the rock: every flat shape goes into one mesh, each corner with its tone ---------- */
   const LIT = 0, SHADE = 1, DARK = 2, GROUND = 3;
   const pos = [], info = [], out = [];
-  // glow: how much of the torch's light falls here; back: 0–2, the row it belongs to; grow: the point the shape breathes away from (the rim of the light)
+  // glow: how much of the torch's light falls here; back: 0–2, the row it belongs to;
+  // grow: the point the shape breathes away from (the rim of the light), or a rule that gives that point for each corner
   const corner = (x, y, z, tone, glow, back, grow) => {
     pos.push(x, y, z); info.push(tone, glow, back);
+    if (typeof grow === "function") grow = grow(x, y);
     if (grow) out.push(x - grow[0], y - grow[1], z - grow[2]); else out.push(0, 0, 0);
   };
   // a flat shape standing in the wall at depth z, given as its outline [x, y]
@@ -89,41 +94,56 @@ export const makeMountain = (kit) => {
   };
   // the rock lies in beds: the height of the line between two of them at x. It rises and falls a little along the wall
   const bed = (c, x) => BEDS[c] + 1.1 * Math.sin(x * 0.027 + c * 2.1) + 0.6 * Math.sin(x * 0.071 + c);
-  const run = (a, b) => Math.min(Math.abs(a - b) * SLOPE, 14);   // how far the side between two blocks leans over
-  // one row: its skyline, a strip of shade down the east side of every block that stands above its neighbour,
+  // one row of blocks: its skyline, shade down the east side of every block that stands above its neighbour,
   // a line of shade under its cap, and the long lines between the blocks
   const row = (blocks, z, back, seed, ledges) => {
     const sky = [];
-    // no top is quite level: each block's east corner sits a little higher or lower than its west one
-    const tops = blocks.map(([, , h], i) => [h, h * (1 + (hash(seed, i, 6) - 0.5) * 0.026)]);
+    // no top is a ruled line: each block's east corner sits a little higher or lower than its west one,
+    // and many tops are two slabs with a small step between them (kind 1: the east one lies lower; -1: the west one)
+    const tops = blocks.map(([x0, x1, h], i) => {
+      const r = (c) => hash(seed, i, c), hr = h * (1 + (r(6) - 0.5) * 0.026);
+      const kind = (ledges && x0 < 0 && x1 > 0) || x1 - x0 < 44 ? 0 : r(9) < 0.32 ? 1 : r(9) < 0.58 ? -1 : 0;   // the gate's own block stays whole
+      const s = kind ? Math.min(13, Math.max(2.5, h * (0.035 + r(11) * 0.035))) : 0;
+      return { h, hr, kind, s, at: 0.28 + r(12) * 0.44, w: h - (kind < 0 ? s : 0), e: hr - (kind > 0 ? s : 0) };
+    });
+    // how far the side between two blocks leans over: no two sides alike, some nearly upright
+    const run = (a, b, i) => Math.min(Math.abs(a - b) * SLOPE * (0.3 + hash(seed, i, 8) * 1.4), 14);
     blocks.forEach(([x0, x1], i) => {
-      const prev = blocks[i - 1], next = blocks[i + 1], r = (c) => hash(seed, i, c), [h, hr] = tops[i];
-      const hp = prev ? tops[i - 1][1] : 0, hn = next ? tops[i + 1][0] : 0, rl = run(hp, h), rr = run(hr, hn);
+      const prev = blocks[i - 1], next = blocks[i + 1], r = (c) => hash(seed, i, c), T = tops[i], h = T.w, hr = T.e;
+      const hp = prev ? tops[i - 1].e : 0, hn = next ? tops[i + 1].w : 0, rl = run(hp, h, i), rr = run(hr, hn, i + 1);
       const left = x0 + (prev ? rl / 2 : 0), right = x1 - (next ? rr / 2 : 0), foot = x1 + (next ? rr / 2 : rr);
+      const top = [[left, h]], mid = left + (right - left) * T.at;
+      if (T.kind) { const hm = T.h + (T.hr - T.h) * T.at - (T.kind < 0 ? T.s : 0); top.push([mid, hm], [mid + T.s * 0.25, hm - T.kind * T.s]); }
+      top.push([right, hr]);
+      const topAt = (x) => {
+        let j = 0;
+        while (j < top.length - 2 && x > top[j + 1][0]) j++;
+        return top[j][1] + (top[j + 1][1] - top[j][1]) * Math.min(1, Math.max(0, (x - top[j][0]) / (top[j + 1][0] - top[j][0])));
+      };
       if (!prev) sky.push([x0 - rl, 0]);
-      sky.push([left, h], [right, hr]);
+      sky.push(...top);
       if (!next) sky.push([foot, 0]);
       // the leaning side between two blocks belongs to the higher one
-      shape([...(!prev ? [[x0 - rl, 0]] : hp < h ? [[x0 - rl / 2, 0], [x0 - rl / 2, hp]] : [[left, 0]]), [left, h], [right, hr], ...(!next ? [[foot, 0]] : hn < hr ? [[foot, hn], [foot, 0]] : [[right, 0]])], z, LIT, { back });
-      const t = Math.min(34, Math.max(5, (x1 - x0) * 0.14)), cap = Math.min(12, Math.max(3, h * (0.05 + r(7) * 0.05))), thin = Math.min(1.7, Math.max(0.7, h * 0.012));
-      const topAt = (x) => h + (hr - h) * (x - left) / (right - left);
+      shape([...(!prev ? [[x0 - rl, 0]] : hp < h ? [[x0 - rl / 2, 0], [x0 - rl / 2, hp]] : [[left, 0]]), ...top, ...(!next ? [[foot, 0]] : hn < hr ? [[foot, hn], [foot, 0]] : [[right, 0]])], z, LIT, { back });
+      const t = Math.min(34, Math.max(5, (x1 - x0) * (0.1 + r(13) * 0.09))), cap = Math.min(12, Math.max(3, T.h * (0.05 + r(7) * 0.05))), thin = Math.min(1.7, Math.max(0.7, T.h * 0.012));
       let end = right - 1;
       if (hr > hn) {
-        // its east side is turned from the light
-        shape([[right - t, topAt(right - t)], [right, hr], [foot, hn], ...(hn > 0 ? [[foot, 0]] : []), [Math.min(right - t + SLOPE * h, foot - 2), 0]], z, SHADE, { back });
-        end = right - t + SLOPE * cap;
+        // its east side is turned from the light: a strip of shade whose inner edge wanders, as the rock does
+        const in0 = right - t, in1 = Math.min(in0 + SLOPE * hr, foot - 2), at = (k, c) => Math.min(in0 + (in1 - in0) * k + (r(c) - 0.5) * t * 0.5, foot - 2);
+        shape([[in0, topAt(in0)], ...top.filter((q) => q[0] > in0 && q[0] < right), [right, hr], [foot, hn], ...(hn > 0 ? [[foot, 0]] : []), [in1, 0], [at(0.62, 14), hr * 0.3], [at(0.3, 15), hr * 0.64]], z, SHADE, { back });
+        end = in0 + (at(0.3, 15) - in0) * (cap / (hr * 0.36));
         if (next) path(structure, [[foot, hn], [foot + (r(1) - 0.5) * 2, hn * 0.5], [foot, 2 + r(2) * 5]], z);
       } else {
         // the west side of the higher block next to it runs on down as a crack, and stops short of the ground
         const y1 = hr * (0.3 + r(2) * 0.3);
         path(structure, [[right, hr], [right - SLOPE * hr * 0.3, hr * 0.7 + (r(1) - 0.5) * 3], [right - SLOPE * (hr - y1) * 0.8, y1]], z);
       }
-      // the shadow under the cap rock: one thin band, the pen lifted once
-      const a = left + 1.5 + (h > hp ? 0 : 3), gap = a + (end - a) * (0.25 + r(3) * 0.5), lift = 2 + r(4) * 7;
+      // the shadow under the cap rock: a thin band, the pen lifted once (at the step, where the top has one)
+      const a = left + 1.5 + (h > hp ? 0 : 3), gap = T.kind ? mid - 2 : a + (end - a) * (0.25 + r(3) * 0.5), lift = T.kind ? 4 + T.s * 0.25 : 2 + r(4) * 7;
       for (const [u, v] of [[a, gap], [gap + lift, end]]) if (v - u > 6) shape([[u, topAt(u) - cap], [v, topAt(v) - cap], [v - 1.2, topAt(v) - cap - thin], [u + 2.5, topAt(u) - cap - thin]], z, SHADE, { back });
       // a few cracks run down from under the cap, none like the other
       for (let c = 0, n = Math.floor((x1 - x0) / 70 + r(5) * 1.3); c < n; c++) {
-        const cx = a + (end - a) * (c + 0.15 + r(10 + c) * 0.7) / n, len = (h - cap) * (0.1 + r(20 + c) * r(25 + c) * 0.7), y = topAt(cx) - cap - thin;
+        const cx = a + (end - a) * (c + 0.15 + r(10 + c) * 0.7) / n, len = (T.h - cap) * (0.1 + r(20 + c) * r(25 + c) * 0.7), y = topAt(cx) - cap - thin;
         if (ledges && Math.abs(cx) < GATE.alcove + 4) continue;   // none across the gate
         path(structure, [[cx, y], [cx + (r(30 + c) - 0.5) * 2.4, y - len * 0.5], [cx + (r(40 + c) - 0.5) * 1.6, y - len]], z);
       }
@@ -131,7 +151,7 @@ export const makeMountain = (kit) => {
       // ledges: a broken line across part of the block, and the thin shadow it throws on the rock below
       for (let c = 0; c < 2; c++) {
         const y = c === 0 ? 4 + r(50) * 7 : 15 + r(51) * 16, u = a + (end - a) * r(52 + c) * 0.5, v = Math.min(end - 2, u + 10 + r(54 + c) * 36), d = 0.4 + r(56 + c) * 0.4;
-        if (y > h - cap - 6 || v - u < 10 || (u < GATE.alcove + 3 && v > -GATE.alcove - 3)) continue;
+        if (y > Math.min(h, hr) - cap - 6 || v - u < 10 || (u < GATE.alcove + 3 && v > -GATE.alcove - 3)) continue;
         const sag = (r(58 + c) - 0.5) * 1.2;
         shape([[u, y], [v, y + sag], [v - 1.5, y + sag - d], [u + 3, y - d * 0.8]], z, SHADE);
         path(structure, [[u - 1, y], [(u + v) / 2, y + sag * 0.5 + 0.15], [v + 0.5, y + sag]], z);
@@ -139,15 +159,30 @@ export const makeMountain = (kit) => {
     });
     path(contour, sky, z);
   };
+  // a row that is a ridge of peaks, its skyline given point by point: from every summit a crooked ridge runs down toward you,
+  // and the face east of it, down to the next saddle, lies in shade
+  const ridge = (pts, z, back, seed) => {
+    shape(pts, z, LIT, { back });
+    path(contour, pts, z);
+    for (let p = 1; p + 1 < pts.length; p++) {
+      if (pts[p][1] <= pts[p - 1][1] || pts[p][1] < pts[p + 1][1]) continue;   // not a summit
+      let e = p;
+      while (e + 1 < pts.length && pts[e + 1][1] < pts[e][1]) e++;
+      const [ax, ay] = pts[p], ex = pts[e][0], r = (c) => hash(seed, p, c), fx = ax + (ex - ax) * (0.3 + r(0) * 0.15);
+      const down = [[ax + (fx - ax) * 0.25 + (r(1) - 0.2) * ay * 0.05, ay * 0.72], [ax + (fx - ax) * 0.5 - r(2) * ay * 0.04, ay * 0.46], [ax + (fx - ax) * 0.8 + r(3) * ay * 0.03, ay * 0.2], [fx, 0]];
+      shape([...pts.slice(p, e + 1), ...(pts[e][1] > 0 ? [[ex, 0]] : []), ...down.slice().reverse()], z, SHADE, { back });
+      path(structure, [pts[p], down[0], down[1], down[2]], z);
+    }
+  };
   const front = [...cliffs(-WALL_HALF, TOWER[0][0], 5), ...TOWER, ...cliffs(TOWER[TOWER.length - 1][1], WALL_HALF, 6)];
   row(front, WALL_Z, 0, 21, true);
   row(MASSIF, WALL_Z - BEHIND[1], 1, 22, false);
-  row(SUMMIT, WALL_Z - BEHIND[2], 2, 23, false);
+  ridge(PEAK, WALL_Z - BEHIND[2], 2, 23);
   // how much face the wall has at x, from the ground to under its cap: nothing may be drawn on it higher than this
   const face = (x) => {
     let a = 0, b = front.length - 1;
     while (a < b) { const m = (a + b) >> 1; if (front[m][1] < x) a = m + 1; else b = m; }
-    return front[a][2] * 0.86 - 4;
+    return front[a][2] * 0.84 - 4;
   };
   // along the part of the wall you can walk up to: small overhangs with a wedge of shadow under each, and a broken line where rock meets ground
   for (let i = -NEAR_HALF / 22; i < NEAR_HALF / 22; i++) {
@@ -156,9 +191,9 @@ export const makeMountain = (kit) => {
     shape([[x, y], [x + len, y + sag], [x + len - 0.7, y + sag - d], [x + 1.1, y - d * 0.7]], WALL_Z, SHADE);
     path(structure, [[x - 0.6, y], [x + len * 0.5, y + sag * 0.5 + 0.08], [x + len + 0.4, y + sag]], WALL_Z);
   }
-  // here and there a bed hangs over the one below it: a wider piece of shade under its line, cut off at a slant
+  // here and there a bed hangs over the one below it: a long thin wedge of shade under its line, cut off at a slant
   for (let i = -NEAR_HALF / 120; i < NEAR_HALF / 120; i++) {
-    const r = (c) => hash(i, 33, c), x = (i + r(0) * 0.7) * 120, w = 9 + r(1) * 10, c = 1 + Math.floor(r(2) * (BEDS.length - 1)), deep = (BEDS[c] - BEDS[c - 1]) * (0.16 + r(3) * 0.2);
+    const r = (c) => hash(i, 33, c), x = (i + r(0) * 0.7) * 120, w = 12 + r(1) * 14, c = 1 + Math.floor(r(2) * (BEDS.length - 1)), deep = (BEDS[c] - BEDS[c - 1]) * (0.07 + r(3) * 0.09);
     if (Math.abs(x + w / 2) < GATE.alcove + w || BEDS[c] + 2 > Math.min(face(x), face(x + w))) continue;
     const hang = [[x, bed(c, x)], [x + w, bed(c, x + w)], [x + w - 1 - r(4) * 2, bed(c, x + w) - deep * 0.7], [x + w * (0.2 + r(5) * 0.2), bed(c, x) - deep]];
     shape(hang, WALL_Z, SHADE);
@@ -172,7 +207,7 @@ export const makeMountain = (kit) => {
   // a round that is not quite round: the edge of a patch of light
   const round = (rx, ry, seed, n = 56) => Array.from({ length: n }, (_, j) => {
     const a = (j / n) * Math.PI * 2, p = (c) => hash(seed, c, 61) * 6.28;
-    const k = 1 + 0.05 * Math.sin(3 * a + p(1)) + 0.035 * Math.sin(5 * a + p(2)) + 0.02 * Math.sin(9 * a + p(3));
+    const k = 1 + 0.022 * Math.sin(3 * a + p(1)) + 0.016 * Math.sin(5 * a + p(2)) + 0.012 * Math.sin(9 * a + p(3));
     return [Math.cos(a) * rx * k, Math.sin(a) * ry * k];
   });
 
@@ -188,10 +223,21 @@ export const makeMountain = (kit) => {
     shape(sliver, z, LIT);
     path(structure, [sliver[3], sliver[0]], z);
 
-    // the torch's light on the rock: two rounds drawn by an unsteady hand, one inside the other, cut off by the ground
-    const grow = [FLAME.x, FLAME.y, z];
-    shape(round(LIGHT.wall, LIGHT.wall, 1).map(([x, y]) => [FLAME.x + x, Math.max(0, FLAME.y + y)]), z, SHADE, { glow: 0.5, grow });
-    shape(round(LIGHT.wall * 0.6, LIGHT.wall * 0.6, 2).map(([x, y]) => [FLAME.x + x, Math.max(0, FLAME.y + y)]), z, SHADE, { glow: 1, grow });
+    // the torch's light on the rock: two rounds drawn by an unsteady hand, one inside the other, cut off by the ground.
+    // The outer one reaches past the recess onto the sunlit face, so it is laid twice: whole on the lit tone, and the part inside the recess on the shade tone.
+    // (Where a round is cut off, by the ground or by the edge of the recess, its corners only slide along the cut as the light breathes)
+    const inL = -A, inR = A - 2.2;
+    const grow = (x, y) => [x === inL || x === inR ? x : FLAME.x, y <= 0 ? y : FLAME.y, z];
+    const lightOn = (r, seed) => round(r, r, seed).map(([x, y]) => [FLAME.x + x, Math.max(0, FLAME.y + y)]);
+    // what is left of an outline on one side of an upright line
+    const cut = (pts, x0, east) => pts.flatMap((p, i) => {
+      const q = pts[(i + 1) % pts.length], pin = east ? p[0] >= x0 : p[0] <= x0, qin = east ? q[0] >= x0 : q[0] <= x0;
+      return [...(pin ? [p] : []), ...(pin !== qin ? [[x0, p[1] + (q[1] - p[1]) * (x0 - p[0]) / (q[0] - p[0])]] : [])];
+    });
+    const wide = lightOn(LIGHT.wall, 1);
+    shape(wide, z, LIT, { glow: 0.5, grow });
+    shape(cut(cut(wide, inL, true), inR, false), z, SHADE, { glow: 0.5, grow });
+    shape(cut(cut(lightOn(LIGHT.wall * 0.6, 2), inL, true), inR, false), z, SHADE, { glow: 1, grow });
 
     // the cleft: a narrow gate at the foot, wider above it, then a crooked crack that closes high up in the recess
     const side = [[1, step], [1, 0.11], [0.8, 0.135], [1.3, 0.25], [1.6, 0.44], [1.35, 0.6], [0.9, 0.75], [0.6, 0.88]];
@@ -394,7 +440,7 @@ export const makeMountain = (kit) => {
     "अआइईउऊएऐओऔकखगघचछजझटठडढणतथदधनपफबभमयरलवशसह", // devanagari
   ];
   const whispers = [];
-  let nextWhisper = 0;
+  let nextWhisper = 0, whisperSide = 1;
   const whisper = () => {
     const set = [...SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)]];
     let word = "";
@@ -408,17 +454,21 @@ export const makeMountain = (kit) => {
     el.className = "whisper";
     el.textContent = word.trim();
     whisperBox.append(el);
-    const a = Math.random() * Math.PI * 2;
-    // each word starts in the flame and drifts up and away; where nothing may move it stands still a little way off and only fades
-    const from = new THREE.Vector3(FLAME.x + Math.cos(a) * 0.9, FLAME.y - 0.4 + Math.random() * 1.2, FLAME.z), drift = new THREE.Vector3((Math.random() - 0.5) * 12, 2 + Math.random() * 5, 0);
+    // each word comes out of the flame and drifts up and away, one to the left, the next to the right (held by the end that is nearer the flame),
+    // so the words don't lie on the flame or on each other; where nothing may move it stands still a little way off and only fades
+    whisperSide = -whisperSide;
+    const from = new THREE.Vector3(FLAME.x + whisperSide * Math.random() * 0.8, FLAME.y - 0.4 + Math.random() * 1.2, FLAME.z), drift = new THREE.Vector3(whisperSide * (2.5 + Math.random() * 6), 1.5 + Math.random() * 6, 0);
     if (reduceMotion) { from.addScaledVector(drift, 0.3 + Math.random() * 0.7); drift.set(0, 0, 0); }
-    whispers.push({ el, born: performance.now(), life: 3200 + Math.random() * 1800, from, drift });
+    whispers.push({ el, born: performance.now(), life: 3200 + Math.random() * 1800, from, drift, hold: whisperSide < 0 ? "-100%" : "0" });
   };
 
   let nightK = 0;
+  // like the ground and the stones, the rock goes from its pale day colours to its dark night ones quickly, in the middle of the dusk
+  // (the scene works that out and hands it to the pen); blended slowly it would stand pale on a ground that is already dark
   const night = (k) => {
     nightK = k;
-    for (const t of Object.values(tones)) t.now.lerpColors(t.day, t.night, k);
+    const quick = pen.shared.uPenQuick.value;
+    for (const t of Object.values(tones)) t.now.lerpColors(t.day, t.night, quick);
   };
   night(0);
   const fade = ([far, near], d) => smooth((far - d) / (far - near));
@@ -465,7 +515,7 @@ export const makeMountain = (kit) => {
       const w = whispers[i], k = (now - w.born) / w.life;
       if (k >= 1 || camDist >= HEAR + 40) { w.el.remove(); whispers.splice(i, 1); continue; }
       v3.copy(w.from).addScaledVector(w.drift, k).project(camera);
-      w.el.style.transform = `translate(${((v3.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v3.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
+      w.el.style.transform = `translate(${((v3.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v3.y) / 2 * H).toFixed(1)}px) translate(${w.hold}, -50%)`;
       w.el.style.opacity = (Math.min(1, k * 4, (1 - k) * 2.5) * 0.9).toFixed(2);
     }
   };

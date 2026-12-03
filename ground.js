@@ -24,7 +24,7 @@ const GROUND_LINE_W = 1.1, MARK_W = 1.2;   // the faintest lines of the plain
 /* the far ranges behind everything, from the nearest to the farthest.
    far: how far away it lies (it follows you, so this only sets the order and must stay under the camera's reach of 6000);
    tall: how high its tallest shapes stand, as a share of that distance (0.05 = 5 up for every 100 away); floor: the low land between the shapes, as a share of tall;
-   pale: how far its colour has gone over to the sky's at the horizon (0 = the mountain's blue, 1 = sky);
+   pale: how far its colour has gone over to the sky's at the horizon (0 = RANGE_TONE, 1 = sky);
    slide: how much it shifts against the others as you walk east or west (0 = not at all);
    line: its top contour: width, strength, how often the pen lifts;
    shapes: how many of each kind (table mesas, buttes, needles, far peaks); gap: the room between two shapes (least, and what chance adds), in units of its height;
@@ -34,11 +34,12 @@ const RANGES = [
   { far: 4700, tall: 0.062, floor: 0.16, pale: 0.42, slide: 0.00007, line: [1.3, 0.42, 0.25], shapes: [5, 2, 0, 0], gap: [1, 5], seed: 23 },
   { far: 5100, tall: 0.08, floor: 0.2, pale: 0.68, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
 ];
+const RANGE_TONE = "light-dark(#dfeaf0,#565b8e)";   // the colour a range would have with no air in between, by day and by night
 const RANGE_HALF = 9500, RANGE_FOOT = -80;   // how far a range reaches to either side, and how deep its foot is sunk under the horizon
 const GROUND = 9000;                          // the ground is a square this wide that follows you
 
 export const makeGround = (kit) => {
-  const { scene, pen, flat, mixTone, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
+  const { scene, pen, token, flat, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
   const ROCK_MAX = Math.ceil(ROCKS) * (2 * TILE_R + 1) ** 2;
 
   /* ---------- the ground and the far ranges (they follow the camera = feel endless) ---------- */
@@ -52,6 +53,9 @@ export const makeGround = (kit) => {
 
   /* the far ranges: mesas, buttes and far peaks that lie behind everything. They follow you like the ground does, so you never
      reach them; each one is paler than the one before it and slides a little less as you walk east or west */
+  // a colour as the page's stylesheet counts it (red, green, blue, 0–1), by day or by night
+  const css = (name, scheme) => new THREE.Color(token(name, scheme)).getRGB({}, THREE.SRGBColorSpace);
+  const between = (a, b, k) => ({ r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k });
   const ranges = RANGES.map((r, n) => {
     // a skyline drawn from west to east, one shape after another out of the fixed scatter: the same range every time
     const H = r.tall * r.far, floor = r.floor * H, pts = [[-RANGE_HALF, floor]];
@@ -102,14 +106,19 @@ export const makeGround = (kit) => {
     }
     const g = new THREE.Group(), geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
-    const fill = new THREE.Mesh(geo, flat(mixTone("lav-lt", "sky-low", r.pale)));
+    // its colour is not handed to the scene's tint(): it is blended below exactly as the page blends the sky behind it
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
     fill.frustumCulled = false;
     fill.renderOrder = -1.1 - 0.05 * n;   // before the ground, which then covers their feet
     // far lines are divided coarsely: they are small on the page, and a waver every few pixels would fray them
     g.add(fill, lines(segs, inkLine("ink", r.line[0], { over: 0, wob: 0.5, breaks: r.line[2], opacity: r.line[1] }), { sub: 0.012 }));
     far.add(g);
-    return { g, slide: r.slide * r.far };
+    return { g, fill, slide: r.slide * r.far, day: between(css(RANGE_TONE, "light"), css("sky-low", "light"), r.pale), night: between(css(RANGE_TONE, "dark"), css("sky-low", "dark"), r.pale) };
   });
+  // the scene turns most pale things dark quickly in the middle of the dusk; the sky itself goes over slowly and evenly.
+  // The ranges belong to the sky: they go with it, so each stays as near to the sky's colour as it is by day
+  const night = (k) => { for (const r of ranges) { const c = between(r.day, r.night, k); r.fill.material.color.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace); } };
+  night(0);
   // scene.js ends the sky's colours where the land begins: at the far edge of the ground
   const MESA_Z = -GROUND / 2;
 
@@ -228,7 +237,7 @@ export const makeGround = (kit) => {
   });
 
   return {
-    far, MESA_Z,
+    far, MESA_Z, night,
     // every frame, with the spot the camera looks at
     update: (cx, cz) => {
       drawSmall(cx, cz); drawDunes(cx, cz);
