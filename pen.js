@@ -77,8 +77,8 @@ const STROKE_VERT = `
   attribute vec3 aDir;                     // which way the stroke runs at this point
   attribute float aT, aSide, aSeed, aLen;  // aT: 0..1 along the stroke; aLen: its length (negative for a closed loop)
   uniform vec2 uRes;
-  uniform float uWidth, uDpr, uOver, uWob, uRef, uFixed;
-  varying float vD, vW, vAlong, vSeed;
+  uniform float uWidth, uDpr, uOver, uWob, uRef, uSky, uFixed;
+  varying float vD, vW, vPw, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
   void main() {
@@ -94,7 +94,7 @@ const STROKE_VERT = `
     vec2 dir = (dc.xy * c.w - c.xy * dc.w) * uRes;
     dir = normalize(dir + vec2(1e-7, 0.0));
     vec2 n = vec2(-dir.y, dir.x);
-    float near = mix(clamp(uRef / max(c.w, 0.01), 0.42, 1.5), 1.0, uFixed);     // heavier near, finer far
+    float near = mix(clamp(uRef / max(c.w, 0.01), 0.42, 1.5), uSky, uFixed);    // heavier near, finer far
     float open = 0.74 + 0.52 * n1(aSeed * 13.0 + aT * len * 0.6);               // the line swells and thins along its way
     float ring = 1.0 + 0.2 * sin(6.2832 * (aT * max(1.0, floor(len * 0.12)) + h1(aSeed)));
     float ends = smoothstep(0.0, 0.08, aT) * smoothstep(0.0, 0.08, 1.0 - aT);
@@ -102,17 +102,22 @@ const STROKE_VERT = `
     float wob = (n1(aSeed * 29.0 + aT * len * 0.4) - 0.5) * 2.0 * uWob * uDpr * near * sin(3.14159 * aT) * (1.0 - loop);
     c.xy += n * (aSide * (w + 1.0) + wob) / (uRes * 0.5) * c.w;
     gl_Position = c;
-    vD = aSide * (w + 1.0); vW = w; vAlong = aT * len; vSeed = aSeed;
+    // the distance from the middle of the line is measured on the page: carried times w and divided again per pixel,
+    // it runs evenly across the page even along a line that leads away into the distance
+    vD = aSide * (w + 1.0) * c.w; vW = w * c.w; vPw = c.w; vAlong = aT * len; vSeed = aSeed;
   }`;
 const STROKE_FRAG = `
   #include <clipping_planes_pars_fragment>
   uniform vec3 uInk; uniform float uBreak, uOpacity;
-  varying float vD, vW, vAlong, vSeed;
+  varying float vD, vW, vPw, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
   void main() {
     #include <clipping_planes_fragment>
-    float a = clamp(vW + 0.5 - abs(vD), 0.0, 1.0);                                // a soft edge half a pixel wide
+    float d = abs(vD) / vPw, w = vW / vPw;
+    // how much of this pixel the line covers: a soft edge half a pixel wide, and a line finer than a pixel
+    // is drawn lighter instead of breaking into dots
+    float a = clamp(w + 0.5 - d, 0.0, clamp(2.0 * w, 0.0, 1.0));
     a *= 1.0 - uBreak * smoothstep(0.70, 0.78, n1(vSeed * 5.0 + vAlong * 0.9));   // the pen lifts now and then
     a *= uOpacity;
     if (a < 0.004) discard;
@@ -183,7 +188,7 @@ export const createPen = (renderer) => {
   const ink = new THREE.Color("#2b2521");        // outlines of round figures; the scene keeps it in step with day and night
   const hatchInk = new THREE.Color("#2b2521");   // the hatching's ink: stays dark at night
   const shared = {
-    uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uRef: { value: 34 },
+    uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uRef: { value: 34 }, uSky: { value: 1 },
     uPenRes: { value: new THREE.Vector2(1, 1) }, uPenDpr: { value: 1 }, uPenNight: { value: 0 },
     uPenInk: { value: hatchInk }, uPenL: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() },
     tPenHatch: { value: makeHatch(renderer) },
@@ -192,10 +197,10 @@ export const createPen = (renderer) => {
   /* ---------- strokes ---------- */
   /* width: in CSS pixels, at the distance where things are drawn full weight (uRef);
      over: how far the pen may run past an end; wob: how much the line wavers; breaks: how often the pen lifts;
-     fixed: the same weight at any distance (for the sky) */
+     fixed: the same weight at any distance (for the sky; shared.uSky scales those lines with the size of the sky's drawing) */
   const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false } = {}) => {
     const u = {
-      uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef,
+      uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky,
       uInk: { value: new THREE.Color("#2b2521") }, uWidth: { value: width }, uOver: { value: over }, uWob: { value: wob },
       uBreak: { value: breaks }, uOpacity: { value: opacity }, uFixed: { value: fixed ? 1 : 0 },
     };
@@ -212,8 +217,9 @@ export const createPen = (renderer) => {
   let seedBase = 1;
   const same = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-4 * (1 + Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]));
   /* segs: flat list of pairs of points [ax, ay, az, bx, by, bz, …]. Pairs that follow on from each other
-     without a sharp corner become one stroke; a sharp corner starts a new one. */
-  const build = (segs, seed, sub) => {
+     without a sharp corner become one stroke; a sharp corner starts a new one.
+     byPlace: a stroke's own hand (swell, waver) comes from where it starts, not from its place in the list. */
+  const build = (segs, seed, sub, byPlace) => {
     const runs = [];
     let cur = null;
     for (let i = 0; i + 5 < segs.length; i += 6) {
@@ -231,7 +237,7 @@ export const createPen = (renderer) => {
       const m = r.dirs.length, total = r.lens.reduce((x, y) => x + y, 0), f = r.dirs[0], l = r.dirs[m - 1];
       const loop = m > 2 && same(r.pts[0], r.pts[m]) && f[0] * l[0] + f[1] * l[1] + f[2] * l[2] > 0.64;
       const mid = (p, q) => { const x = p[0] + q[0], y = p[1] + q[1], z = p[2] + q[2], n = Math.hypot(x, y, z) || 1; return [x / n, y / n, z / n]; };
-      const s = seed + ri * 0.618, first = v;
+      const p0 = r.pts[0], s = seed + (byPlace ? (Math.abs(p0[0] * 12.9898 + p0[1] * 37.719 + p0[2] * 78.233) % 289) * 0.618 : ri * 0.618), first = v;
       let along = 0;
       const put = (p, d) => { for (const k of [-1, 1]) { pos.push(p[0], p[1], p[2]); dir.push(d[0], d[1], d[2]); T.push(along / total); side.push(k); sd.push(s); len.push(loop ? -total : total); } v += 2; };
       put(r.pts[0], loop ? mid(l, f) : f);
@@ -256,24 +262,29 @@ export const createPen = (renderer) => {
     g.setAttribute("aLen", new THREE.Float32BufferAttribute(d.len, 1));
     g.setIndex(d.index);
   };
-  /* sub: how finely a straight piece is divided (per unit of length), so it can waver; 0 for lines that are re-set every frame */
-  const strokes = (segs, mat, { sub = 1.2 } = {}) => {
+  /* sub: how finely a straight piece is divided (per unit of length), so it can waver; 0 for lines that are re-set every frame.
+     byPlace: for a set of strokes that is rebuilt as you walk, so each stroke looks the same whenever it comes back */
+  const strokes = (segs, mat, { sub = 1.2, byPlace = false } = {}) => {
     const g = new THREE.BufferGeometry(), seed = (seedBase += 7.31);
-    fill(g, build(segs, seed, sub));
+    fill(g, build(segs, seed, sub, byPlace));
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false;       // a ribbon is wider on screen than its points say
     m.renderOrder = -0.5;          // after the ground and the shadows, before glows and other see-through things
-    m.userData.pen = { seed, sub };
+    m.userData.pen = { seed, sub, byPlace };
     return m;
   };
   // new points for the same strokes (lines that move, or are rebuilt as you walk)
   const setSegs = (m, segs) => {
-    const d = build(segs, m.userData.pen.seed, m.userData.pen.sub), g = m.geometry, p = g.attributes.position;
-    if (p.count * 3 !== d.pos.length) { g.dispose(); m.geometry = new THREE.BufferGeometry(); fill(m.geometry, d); return; }
+    const o = m.userData.pen, d = build(segs, o.seed, o.sub, o.byPlace), g = m.geometry, p = g.attributes.position, ix = g.index.array;
+    // the same number of points can still be other strokes: keep the buffers only when the strokes are cut the same way
+    let keep = p.count * 3 === d.pos.length && ix.length === d.index.length;
+    for (let i = 0; keep && i < ix.length; i++) keep = ix[i] === d.index[i];
+    if (!keep) { g.dispose(); m.geometry = new THREE.BufferGeometry(); fill(m.geometry, d); return; }
     p.array.set(d.pos); p.needsUpdate = true;
     g.attributes.aDir.array.set(d.dir); g.attributes.aDir.needsUpdate = true;
     g.attributes.aT.array.set(d.T); g.attributes.aT.needsUpdate = true;
     g.attributes.aLen.array.set(d.len); g.attributes.aLen.needsUpdate = true;
+    if (o.byPlace) { g.attributes.aSeed.array.set(d.sd); g.attributes.aSeed.needsUpdate = true; }
   };
 
   /* ---------- shells: the outline of a round figure ---------- */
@@ -300,7 +311,7 @@ export const createPen = (renderer) => {
   });
   const shell = (mesh, geometry = mesh.geometry) => {
     const s = new THREE.Mesh(geometry, shellMat);
-    s.frustumCulled = false;
+    s.frustumCulled = mesh.frustumCulled;   // off screen with its figure
     mesh.add(s);
     return s;
   };
