@@ -56,7 +56,7 @@ const STARS = {
 };
 // the few large stars, drawn as pen marks: x, y (as for the clouds; the stars stand still) and the length of the long stroke from the middle, in pixels
 const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [1.5, 0.66, 6]];
-const PLANET_AT = 4000;    // how far away the planet is drawn: behind the mountain from anywhere on the plain, before the far ranges and the clouds
+const PLANET_AT = 5400;    // how far away the planet is drawn: behind the mountain and the far ranges from anywhere on the plain, before the clouds
 const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
 
 export const makeSky = (kit) => {
@@ -272,6 +272,7 @@ export const makeSky = (kit) => {
   const ringCos = Math.cos(TILT), ringSin = Math.sin(TILT);
   let hush = 1, lineNow = CLOUD.lineOpacity[0];   // the pen lines' strength: how much words in the sky hold them back, and what day or night gives them
   const api = {
+    far,   // the clouds and the stars (the map editor, whose camera looks down, puts them away)
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {
       placed = horizon;

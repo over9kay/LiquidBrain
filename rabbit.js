@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { makeRabbit } from "./characters.js";
 
 export const makeRabbitAndTree = (kit) => {
-  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN, FINE, progress, reduceMotion, placed } = kit;
+  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, FINE, progress, reduceMotion, placed } = kit;
   const TREE = { x: -430, z: -380, w: 2.6, h: 3.8 };   // ~95 s walk from where the rabbit sits
   const BUNNY_START = { x: -75, z: -12 };
   const SHY = 7.5;          // how close you can get before it runs
@@ -49,8 +49,10 @@ export const makeRabbitAndTree = (kit) => {
     g.add(lines(segs, inkLine("ink")), lines(bark, inkLine("ink", 1.2, FINE)));
     clip(g);
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([bx, bz]) => { const p = world(bx, 0, bz); return [p.x, p.z]; });
-    scene.add(groundPoly(hull([...base, ...corners.map(([bx, bz]) => { const p = world(bx, h, bz); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat));
+    const shadow = groundPoly(hull([...base, ...corners.map(([bx, bz]) => { const p = world(bx, h, bz); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat);
+    scene.add(shadow);
     const bx = base.map(p => p[0]), bz = base.map(p => p[1]);
+    sinks(g, Math.max(...bz), [shadow]);   // it goes into the ground before the lens would cut it open
     const obj = { tree: true, mesh, box: { minX: Math.min(...bx), maxX: Math.max(...bx), minZ: Math.min(...bz), maxZ: Math.max(...bz) }, top: world(x, h + 0.6, z), door: world(x + 0.15, 0, z1 + 0.5) };
     obj.editable = { id: "rabbit-tree", label: "Hollow trunk (the rabbit's)", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [w * at.sx, h * at.sy, w * at.sz], can: "move turn size" };
     mesh.userData.tree = obj;

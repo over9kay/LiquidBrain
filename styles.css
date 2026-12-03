@@ -130,8 +130,13 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .hint{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;z-index:2;
   font-size:18px;opacity:.85;white-space:nowrap;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .8s}
 .hint.gone{opacity:0}
+/* a low, wide screen (a phone held sideways): the walker stands where the hint would be, so it moves into the corner */
+@media (max-height:480px){.hint{left:max(16px,env(safe-area-inset-left));bottom:12px;transform:none;text-align:left;max-width:calc(100% - 140px)}}
+/* at the mountain's gate the dark cleft rises behind the title and the menu: there the words get a pale edge, as lettering over a dark panel does */
+.home .top a{transition:text-shadow .8s}
+.home.at-gate .top a{text-shadow:1.5px 0 0 var(--lav-lt),-1.5px 0 0 var(--lav-lt),0 1.5px 0 var(--lav-lt),0 -1.5px 0 var(--lav-lt),1px 1px 0 var(--lav-lt),-1px 1px 0 var(--lav-lt),1px -1px 0 var(--lav-lt),-1px -1px 0 var(--lav-lt)}
 .tag{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 18px));pointer-events:none;padding:0;
-  display:flex;flex-direction:column;gap:3px;max-width:min(300px,80vw);text-align:center;animation-duration:6s,.6s}
+  display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(300px,80vw);text-align:center;animation-duration:6s,.6s}
 .tag[hidden]{display:none}
 .tag b{font:italic 500 25px/1.1 "Cormorant Garamond",Georgia,serif;letter-spacing:.08em}
 .tag span{opacity:.8}

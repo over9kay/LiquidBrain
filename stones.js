@@ -27,7 +27,7 @@ const POOL_CORE = "#ffe7ab";  // the paler light close around the stone's foot a
 const POOL_CORE_SIZE = 0.56;  // …how far it reaches, as a share of the whole patch…
 const POOL_CORE_GLOW = 0.8;   // …and how solid it is, as a share of the patch's own
 const RAYS_NIGHT = 1.15;      // how much longer the rays around the top are at night; a second ring of rays grows out between them then
-const CROWN_NEAR = [8, 20];  // the rays fade as the lens comes close to a gold stone: gone at the first distance, whole at the second
+const CROWN_HIGH = [0.36, 0.5];  // close to the lens a gold stone stands tall, and its rays would lie across the planet and the menu: they fade as their tips climb the screen (0 = the middle, 1 = the top edge)
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
 const arc = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
@@ -41,7 +41,7 @@ const SIGNS = [
 ];
 
 export const makeStones = (kit, projects) => {
-  const { scene, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, placed } = kit;
+  const { scene, camera, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, placed } = kit;
 
   /* ---------- where they stand ---------- */
   // projects first: by their `stone` number if they have one, the rest in order (1 = front right, 2 = front left, 3 = the next one back on the right…)
@@ -296,6 +296,7 @@ export const makeStones = (kit, projects) => {
       rays.push(Math.cos(a) * r0 * 1.3, Math.sin(a) * r0 * 0.85, 0, Math.cos(a) * r1 * 1.3, Math.sin(a) * r1 * 0.85, 0);
     }
     s.rays = pen.strokes(rays, s.crownMat);
+    s.reach = (w * 0.5 + 2.75) * 0.85;   // how far above the stone's top the rays end
     s.rays.position.set(s.top.x, s.h + 0.1, b.box.maxZ + 0.05);
     // that ring is part of the same set of strokes, so it costs nothing more to draw: by day it is left out, and at dusk each
     // of its rays grows out from its inner end. The pen's points know where they lie along their stroke
@@ -335,6 +336,7 @@ export const makeStones = (kit, projects) => {
   }
 
   let lit = null;
+  const TIP = new THREE.Vector3();
   return {
     stones, obstacles, mesh, editables,
     endZ: rowZ[rowZ.length - 1],
@@ -351,7 +353,8 @@ export const makeStones = (kit, projects) => {
         s.lineMat.opacity = mix(0.7 + 0.3 * pulse, 1, n);
         s.rayMat.opacity = mix(0.5 + 0.4 * pulse, 0.7 + 0.3 * pulse, n);
         // close to the lens a stone stands tall in the picture, and its rays would lie across the planet and the menu: there they fade
-        s.crownMat.opacity = s.rayMat.opacity * THREE.MathUtils.smoothstep(cut - s.front, CROWN_NEAR[0], CROWN_NEAR[1]);
+        const tip = TIP.set(s.top.x, s.h + 0.1 + s.reach * mix(1, RAYS_NIGHT, n), s.front).project(camera).y;
+        s.crownMat.opacity = s.rayMat.opacity * (1 - THREE.MathUtils.smoothstep(tip, CROWN_HIGH[0], CROWN_HIGH[1]));
         growRing(s.ring, THREE.MathUtils.smoothstep(n, 0.3, 0.8));   // the second ring grows out as the plain darkens
         showCore(s.core, n * POOL_CORE_GLOW);
         s.poolMat.opacity = mix(0.2 + 0.14 * pulse, POOL_NIGHT_GLOW + 0.1 * pulse, n);

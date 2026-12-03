@@ -43,7 +43,7 @@ const LIGHT = { wall: 12.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath:
 const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as a spark at least this big (CSS pixels from its middle to a tip)
 const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
-const HEAR = 220;               // the whispers begin this close to the wall
+const HEAR = 120;               // the whispers begin this close to the wall
 const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300], fine: [300, 110] };   // each set of lines comes in between these two distances (the contour is always there, and only gains weight)
 
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -442,8 +442,9 @@ export const makeMountain = (kit) => {
     "अआइईउऊएऐओऔकखगघचछजझटठडढणतथदधनपफबभमयरलवशसह", // devanagari
   ];
   const whispers = [];
-  let nextWhisper = 0, whisperSide = 1;
-  const whisper = () => {
+  let nextWhisper = 0, whisperSide = 1, atGate = false;
+  // half: how much of the wall the picture shows to either side of the flame
+  const whisper = (half) => {
     const set = [...SCRIPTS[Math.floor(Math.random() * SCRIPTS.length)]];
     let word = "";
     const n = 2 + Math.floor(Math.random() * 3);
@@ -458,19 +459,21 @@ export const makeMountain = (kit) => {
     whisperBox.append(el);
     // each word comes out of the flame and drifts up and away, one to the left, the next to the right (held by the end that is nearer the flame),
     // so the words don't lie on the flame or on each other; where nothing may move it stands still a little way off and only fades
+    // On a narrow screen there is no room beside the flame: there a word rises over it, held by its middle, and drifts up
     whisperSide = -whisperSide;
-    const from = new THREE.Vector3(FLAME.x + whisperSide * Math.random() * 0.8, FLAME.y - 0.4 + Math.random() * 1.2, FLAME.z), drift = new THREE.Vector3(whisperSide * (2.5 + Math.random() * 6), 1.5 + Math.random() * 6, 0);
+    const narrow = half < 14, out = narrow ? 0.15 * half : Math.max(2.5, Math.min(8.5, 0.75 * half - 8));
+    const from = narrow ? new THREE.Vector3(FLAME.x + whisperSide * Math.random() * 0.6, FLAME.y + 1.6 + Math.random() * 1.6, FLAME.z) : new THREE.Vector3(FLAME.x + whisperSide * Math.random() * 0.8, FLAME.y - 0.4 + Math.random() * 1.2, FLAME.z);
+    const drift = new THREE.Vector3(whisperSide * (narrow ? Math.random() * out : 2.5 + Math.random() * (out - 2.5)), (narrow ? 2.5 : 1.5) + Math.random() * 6, 0);
     if (reduceMotion) { from.addScaledVector(drift, 0.3 + Math.random() * 0.7); drift.set(0, 0, 0); }
-    whispers.push({ el, born: performance.now(), life: 3200 + Math.random() * 1800, from, drift, hold: whisperSide < 0 ? "-100%" : "0" });
+    whispers.push({ el, born: performance.now(), life: 3200 + Math.random() * 1800, from, drift, hold: narrow ? "-50%" : whisperSide < 0 ? "-100%" : "0" });
   };
 
   let nightK = 0;
-  // the rock goes half with the sky, which darkens slowly through the whole dusk, and half with the ground and the stones, which change
-  // quickly in the middle of it (the scene works that out and hands it to the pen): all with the sky, it would stand pale on a ground
-  // that is already dark; all with the ground, the place the avenue leads to would have no dusk at all
+  // like the ground and the stones, the rock goes from its pale day colours to its dark night ones quickly, in the middle of the dusk
+  // (the scene works that out and hands it to the pen); blended slowly it would stand pale on a ground that is already dark
   const night = (k) => {
     nightK = k;
-    const quick = 0.5 * (k + pen.shared.uPenQuick.value);
+    const quick = pen.shared.uPenQuick.value;
     for (const t of Object.values(tones)) t.now.lerpColors(t.day, t.night, quick);
   };
   night(0);
@@ -510,8 +513,10 @@ export const makeMountain = (kit) => {
     spark.scale.setScalar(px * (reduceMotion ? 1 : 0.92 + 0.16 * still));
     spark.material.opacity = far * (0.75 + 0.25 * nightK);
     // whispers only when you are close enough to hear them
+    // close to the gate the dark cleft rises behind the title and the menu: the page gives those words a pale edge there (styles.css)
+    if ((camDist < 90) !== atGate) { atGate = camDist < 90; document.documentElement.classList.toggle("at-gate", atGate); }
     if (camDist < HEAR && now > nextWhisper) {
-      whisper();
+      whisper(camDist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
       nextWhisper = now + (reduceMotion ? 2600 : 700 + Math.random() * 1300);
     }
     for (let i = whispers.length - 1; i >= 0; i--) {

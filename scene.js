@@ -34,9 +34,11 @@ const WALK_SPEED = 5.5;    // units per second
    near: how far behind, while you stand or walk away from it. far: it draws back while you walk toward it, so you see where you are going.
    y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees.
    start: where a new game begins (z), far enough south for the front pair of stones, the gold one among them, to stand in the opening
-   picture; a tall screen is narrow, so there the game begins further south and with the lens drawn back, until you walk */
-const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 26 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66, start: 46, opensFar: true } };
-let lens = LENS.wide;      // set in resize()
+   picture; a tall screen is narrow, so there the game begins further south and with the lens drawn back, until you walk.
+   A tall screen also opens the lens wider (fov), to keep some width in the picture */
+const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 26 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66, start: 46 } };
+const LENS_MIX = [0.8, 1.2];   // width / height of the screen: the tall lens up to the first, the wide lens from the second, a mix between
+const lens = { ...LENS.wide };   // the lens in use: resize() mixes it from the two, so a window dragged narrower changes the picture little by little
 let camBack = 0;           // how far behind the walker it is: set in resize(), eased in frame()
 const GOLD = "#f2cf7a";
 
@@ -68,6 +70,11 @@ renderer.localClippingEnabled = true;
 const nearClip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 const clipped = [];
 const clip = (obj) => { obj.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.clippingPlanes = [nearClip]; clipped.push(m); } }); return obj; };
+// with the lens close behind the walker, a house or a tree that comes between them would be cut into floating strips by that plane.
+// So, like the stones, such a thing sinks into the ground whole before the plane reaches it (south: its side nearest the lens;
+// over: the last stretch of the way in which it goes down; shadows: what it casts on the ground, which goes with it)
+const sinking = [];
+const sinks = (group, south, shadows = [], over = 2.5) => { sinking.push({ group, south, shadows, over, y: group.scale.y }); };
 stage.prepend(renderer.domElement);
 
 /* ---------- colours come from the site's CSS tokens (light + dark) ---------- */
@@ -81,11 +88,8 @@ const token = (name, scheme = "light") => {
   probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`;
   return getComputedStyle(probe).color;
 };
-// a colour between two of the tokens (k: 0 = a, 1 = b), by day and by night: for things that pale with distance
-const mixTone = (a, b, k) => ({ day: new THREE.Color(token(a, "light")).lerp(new THREE.Color(token(b, "light")), k), night: new THREE.Color(token(a, "dark")).lerp(new THREE.Color(token(b, "dark")), k) });
-// name: a token, a CSS colour, or a pair of colours from mixTone
 const tint = (mat, name) => {
-  const e = typeof name === "string" ? { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) } : { mat, day: name.day.clone(), night: name.night.clone() };
+  const e = { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) };
   // ink turns from dark to light at night; blending it slowly would make every line fade out at dusk,
   // so colours that swap from dark to light (or back) change quickly in the middle of the dusk instead
   e.swap = Math.abs(e.day.getHSL({}).l - e.night.getHSL({}).l) > 0.45;
@@ -159,7 +163,7 @@ const SUN = [0.6, 0.3]; // shadow direction per unit of height (x, z)
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, mixTone, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
   SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ---------- */
@@ -604,13 +608,12 @@ const resize = () => {
   renderer.setSize(w, h, false);
   pen.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
-  const was = lens;
-  lens = aspect < 0.8 ? LENS.tall : LENS.wide;
+  const wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]), back = camBack ? (camBack - lens.near) / (lens.far - lens.near) : 0;
+  for (const key of ["near", "far", "y", "horizon", "fov", "start"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
   // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
   if (fresh && !camBack) walker.position.z = lens.start;
-  if (lens !== was || !camBack) camBack = walker.position.z > LENS.wide.start + 60 || (fresh && !camBack && lens.opensFar) ? lens.far : lens.near;
-  // a tall screen opens the lens wider, top to bottom, to keep some width in the picture
-  camera.fov = Math.min(lens.fov, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
+  camBack = camBack ? lens.near + back * (lens.far - lens.near) : walker.position.z > LENS.wide.start + 60 || (fresh && wide < 0.5) ? lens.far : lens.near;
+  camera.fov = lens.fov;
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
   camera.setViewOffset(w, h, 0, -(lens.horizon - 0.5) * h, w, h);
   camera.updateProjectionMatrix();
@@ -696,7 +699,7 @@ const frame = (now) => {
 
   // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 30% of the way to the side of the picture
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.3 * half;
+  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.45 * half;
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
   // It also draws back while a stone asks its question, so the stone and the words over it stand in clear sky
   if (askStone || (moving && lastMove.moved > 0)) {
@@ -708,6 +711,14 @@ const frame = (now) => {
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3));
   land.far.position.set(camera.position.x, 0, camera.position.z);
   nearClip.constant = camera.position.z - camBack * 0.55;
+  for (let i = sinking.length - 1; i >= 0; i--) {
+    const s = sinking[i];
+    if (!s.group.parent) { sinking.splice(i, 1); continue; }   // taken away (the map editor builds things anew)
+    const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
+    s.group.scale.y = s.y * Math.max(0.001, 1 - gone);
+    s.group.visible = gone < 0.999;
+    for (const sh of s.shadows) sh.visible = gone < 0.5;
+  }
   pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
   land.update(camera.position.x, camera.position.z - camBack);
 
@@ -740,7 +751,10 @@ const frame = (now) => {
   }
   if (tagStone) {
     wordAt(tagStone);
-    const tx = ((v3.x + 1) / 2) * stage.clientWidth;
+    const tw = tag.offsetWidth / 2, keepIn = (x) => THREE.MathUtils.clamp(x, Math.min(tw + 12, stage.clientWidth / 2), Math.max(stage.clientWidth - tw - 12, stage.clientWidth / 2));
+    let tx = ((v3.x + 1) / 2) * stage.clientWidth;
+    if (tagStone.above && Math.abs(keepIn(tx) - tx) > 6) tx = ((v3.copy(tagStone.above).project(camera).x + 1) / 2) * stage.clientWidth;   // no room beside it: the note goes above
+    tx = keepIn(tx);
     tag.style.left = `${tx}px`;
     tag.style.top = `${offPlanet(tag, tx, Math.max(tag.offsetHeight + 70, ((1 - v3.y) / 2) * stage.clientHeight))}px`;   // a tall stone's top can be out of the picture: its name stays in
   }

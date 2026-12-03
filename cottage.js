@@ -28,7 +28,7 @@ const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
-  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, placed } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, placed } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
     const g = new THREE.Group(), at = placed("cottage");   // layout.js may have moved, turned or resized it
@@ -187,14 +187,18 @@ export const makeCottage = (kit) => {
     const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
     // long shadow falling right
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([x, z]) => { const p = world(x, 0, z); return [p.x, p.z]; });
-    scene.add(groundPoly(hull([...base, ...corners.map(([x, z]) => { const p = world(x, RIDGE, z); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat));
-    const southWall = Math.max(...base.map(p => p[1]));   // the wall nearest the lens, wherever the house was put
+    const shadow = groundPoly(hull([...base, ...corners.map(([x, z]) => { const p = world(x, RIDGE, z); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat);
+    scene.add(shadow);
     // what you can't walk through: the house, its steps and the fence, wherever they were put
     const feet = [[x0 - 0.3, z0], [x1 + 1.4, z0], [x1 + 1.4, z1 + 1.9], [x0 - 0.3, z1 + 1.9]].map(([x, z]) => world(x, 0, z));
+    // the house goes into the ground whole before the lens, close behind you, would cut it into strips; its light and its shadow go with it
+    const southStep = Math.max(...feet.map(p => p.z));
+    sinks(g, southStep, [shadow], 4);
     return {
       meshes: [wood, stone, roof, chimney, ...steps],
       box: { minX: Math.min(...feet.map(p => p.x)), maxX: Math.max(...feet.map(p => p.x)), minZ: Math.min(...feet.map(p => p.z)), maxZ: Math.max(...feet.map(p => p.z)) },
-      top: world(0, RIDGE + 1.6, 0),
+      top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
+      above: world(0, RIDGE + 1.7, 0), // … and over the chimney where a narrow screen has no room beside it
       front: world(-2.4, 0, z1 + 3.2),
       editables: [{ id: "cottage", label: "Cottage", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [W * at.sx, RIDGE * at.sy, D * at.sz], can: "move turn size" }],
       // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
@@ -212,7 +216,7 @@ export const makeCottage = (kit) => {
       },
       // every frame: the light on the ground follows the dusk and the lens, and the smoke curls (it stands still for those who asked for less motion)
       frame: (t) => {
-        const shows = lit * dark * smooth((pen.shared.uPenCut.value - southWall) / 4);
+        const shows = lit * dark * smooth((pen.shared.uPenCut.value - southStep) / 4);
         spillMat.opacity = SPILL_STRENGTH * shows;
         spill.visible = shows > 0.004;
         if (!smoke) return;

@@ -179,7 +179,7 @@ export const makeGround = (kit) => {
     for (let m = 0; m < MARKS; m++) {
       const [x, z] = spot(m * 3);
       const r = hash(gx, gz, m * 3 + 2), len = 0.5 + r * 1.4;
-      if (onAvenue(x, x, z, 12)) continue;
+      if (onAvenue(x, x, z, 40)) continue;
       segs.push(x, 0.02, z, x + len, 0.02, z);
       if (r > 0.6) segs.push(x + len * 0.3, 0.02, z + 0.35, x + len * 0.9, 0.02, z + 0.35);
     }
