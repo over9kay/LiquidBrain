@@ -321,6 +321,32 @@ export const makeMountain = (kit) => {
   rock.frustumCulled = false;
   scene.add(rock);
 
+  // The stars are dots on the sky's backdrop, and that hangs 1000 before the lens (sky.js): from further away than that they would
+  // shine through the mountain. So by night, from far away, the mountain's shape is laid once more — no colour, only into the
+  // picture's sense of what is before what — as if it stood just before that backdrop. It comes after the mountain's own lines
+  // and flame and before the stars; whatever is nearer than the backdrop is untouched by it
+  const SKY_AT = 1030;
+  const starShade = new THREE.Mesh(rockGeo, new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, colorWrite: false,
+    vertexShader: `
+      varying float vSky;
+      void main() {
+        vec4 sky = projectionMatrix * vec4(0.0, 0.0, -${SKY_AT.toFixed(1)}, 1.0);
+        vSky = sky.z / sky.w * 0.5 + 0.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying float vSky;
+      void main() {
+        gl_FragDepth = min(gl_FragCoord.z, vSky);
+        gl_FragColor = vec4(0.0);
+      }`,
+  }));
+  starShade.frustumCulled = false;
+  starShade.renderOrder = -0.25;
+  starShade.visible = false;
+  scene.add(starShade);
+
   // the skylines and the edges of the gate are firm lines that show from the start; what is on the faces is finer and comes in as you get closer.
   // Long far lines are divided coarsely: they are small on the page, and a waver every few pixels would fray them
   const sets = {
@@ -386,6 +412,7 @@ export const makeMountain = (kit) => {
   const inner = new THREE.Mesh(drop(0.46, 1.27), tint(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), PALE));
   const flame = new THREE.Group();
   inner.position.z = 0.02;
+  outer.renderOrder = inner.renderOrder = -0.3;   // after the lines, before the stars' shade above
   flame.add(outer, inner);
   flame.position.set(FLAME.x, TORCH_Y - 0.04, FLAME.z);
   scene.add(flame);
@@ -421,6 +448,7 @@ export const makeMountain = (kit) => {
   for (let j = 0; j < 8; j++) { const a = (j / 8) * Math.PI * 2, r = j % 2 ? 0.26 : j % 4 ? 0.72 : 1; star[j ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
   const spark = new THREE.Mesh(new THREE.ShapeGeometry(star), tint(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), "light-dark(#5f82d8,#cfe0ff)"));
   spark.position.set(FLAME.x, FLAME.y, WALL_Z + 4.5);
+  spark.renderOrder = -0.3;
   scene.add(spark);
 
   /* ---------- the whispers: words in strange letters drift out of the flame and fade ---------- */
@@ -485,6 +513,7 @@ export const makeMountain = (kit) => {
       sets[k].material.opacity = o * most;
     }
     if (sets.fine.visible) drawFine(camera.position.x);
+    starShade.visible = nightK > 0.4 && camDist + BEHIND[2] > SKY_AT - 40;
     // flame: a restless, uneven flicker; where nothing may move it stands still
     const f = 0.5 + 0.25 * Math.sin(t * 13.1) + 0.15 * Math.sin(t * 23.7 + 1.3) + 0.1 * Math.sin(t * 41.3 + 0.4);
     const still = reduceMotion ? 0.5 : f, breath = reduceMotion ? 0.5 : 0.5 + 0.3 * Math.sin(t * 5.1) + 0.2 * Math.sin(t * 8.3 + 2);
