@@ -285,11 +285,16 @@ export const makeSky = (kit) => {
       const lift = 2 * (horizon - 0.5) * halfH; // undo the lens shift for things placed by screen position
       // the planet has its place (px, py: from the middle of the screen, 1 = the edge), but gives way to the words:
       // on a low, wide screen (a phone held sideways) it would sit on the menu, and moves left until it is clear of it;
-      // on a very narrow one the menu wraps onto a second line, and the planet moves down from under it
-      let px = aspect < 1 ? 0.3 : 0.42, py = aspect < 1 ? 0.62 : 0.66;
+      // where there is no room to the left either (a small phone held sideways), or on a very narrow screen whose menu
+      // wraps onto a second line, the planet moves down from under the words instead
+      let px = aspect < 1 ? 0.3 : 0.42, py = aspect < 1 ? 0.62 : 0.66, down = aspect < 1;
       const rPx = r / halfW * W / 2, top = (1 - py) * H / 2 - rPx, cx = (1 + px) * W / 2;
-      if (aspect >= 1) { for (const b of words) if (b.left > W / 2 && b.left - 14 < cx + rPx && b.bottom - 8 > top) px = Math.min(px, Math.max(0.12, (b.left - 14 - rPx * 2) / (W / 2) - 1)); }
-      else for (const b of words) {
+      if (!down) {
+        let left = px;
+        for (const b of words) if (b.left > W / 2 && b.left - 14 < cx + rPx && b.bottom - 8 > top) left = Math.min(left, (b.left - 14 - rPx * 2) / (W / 2) - 1);
+        if (left >= 0.12) px = left; else down = true;
+      }
+      if (down) for (const b of words) {
         if (b.right < cx - 1.95 * rPx - 8 || b.left > cx + 1.95 * rPx + 8) continue;   // beside the ring: nothing to do
         // a word over the planet itself needs its whole height, one over the ring only the ring's
         const room = b.right > cx - rPx - 8 && b.left < cx + rPx + 8 ? rPx : 0.5 * rPx;

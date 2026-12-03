@@ -34,9 +34,10 @@ const WALK_SPEED = 5.5;    // units per second
    near: how far behind, while you stand or walk away from it. far: it draws back while you walk toward it, so you see where you are going.
    y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees.
    start: where a new game begins (z), far enough south for the front pair of stones, the gold one among them, to stand in the opening
-   picture; a tall screen is narrow, so there the game begins further south and with the lens drawn back, until you walk.
+   picture; a tall screen is narrow, so there the game begins further south. side: out on the plain the lens keeps toward the avenue
+   by this share of half the picture; a narrow screen has less to spare, or what you walk up to would stand outside it.
    A tall screen also opens the lens wider (fov), to keep some width in the picture */
-const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 26 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66, start: 46 } };
+const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 26, side: 0.45 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66, start: 58, side: 0.2 } };
 const LENS_MIX = [0.8, 1.2];   // width / height of the screen: the tall lens up to the first, the wide lens from the second, a mix between
 const lens = { ...LENS.wide };   // the lens in use: resize() mixes it from the two, so a window dragged narrower changes the picture little by little
 let camBack = 0;           // how far behind the walker it is: set in resize(), eased in frame()
@@ -609,10 +610,10 @@ const resize = () => {
   pen.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
   const wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]), back = camBack ? (camBack - lens.near) / (lens.far - lens.near) : 0;
-  for (const key of ["near", "far", "y", "horizon", "fov", "start"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
+  for (const key of ["near", "far", "y", "horizon", "fov", "start", "side"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
   // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
   if (fresh && !camBack) walker.position.z = lens.start;
-  camBack = camBack ? lens.near + back * (lens.far - lens.near) : walker.position.z > LENS.wide.start + 60 || (fresh && wide < 0.5) ? lens.far : lens.near;
+  camBack = camBack ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
   camera.fov = lens.fov;
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
   camera.setViewOffset(w, h, 0, -(lens.horizon - 0.5) * h, w, h);
@@ -699,7 +700,7 @@ const frame = (now) => {
 
   // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 30% of the way to the side of the picture
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.45 * half;
+  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * lens.side * half;
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
   // It also draws back while a stone asks its question, so the stone and the words over it stand in clear sky
   if (askStone || (moving && lastMove.moved > 0)) {
