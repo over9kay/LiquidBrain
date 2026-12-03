@@ -348,7 +348,7 @@ export const makeMountain = (kit) => {
           if (!(x < GATE.alcove && x1 > -GATE.alcove) && BEDS[c] + 2 < Math.min(face(x), face(x1))) for (let u = x; u < x1 - 0.01; u += d) segs.push(u, bed(c, u), z, Math.min(x1, u + d), bed(c, Math.min(x1, u + d)), z);
           x = x1 + 3 + r(301 + c * 40 + k * 2) * 11;
         }
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < 2; k++) {
           const x = (g + r(500 + c * 20 + k * 3)) * FINE_TILE, top = bed(c, x), low = c ? bed(c - 1, x) : 0, part = 0.55 + r(501 + c * 20 + k * 3) * 0.45, lean = (r(502 + c * 20 + k * 3) - 0.5) * 1.4;
           if (Math.abs(x) < GATE.alcove + 1 || BEDS[c] + 2 > face(x)) continue;
           segs.push(x, top, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean, top - (top - low) * part, z);

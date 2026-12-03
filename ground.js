@@ -30,9 +30,9 @@ const GROUND_LINE_W = 1.1, MARK_W = 1.2;   // the faintest lines of the plain
    shapes: how many of each kind (table mesas, buttes, needles, far peaks); gap: the room between two shapes (least, and what chance adds), in units of its height;
    seed: any whole number: another one gives another skyline */
 const RANGES = [
-  { far: 4300, tall: 0.05, floor: 0, pale: 0.14, slide: 0.00011, line: [1.5, 0.6, 0.15], shapes: [2, 3, 2, 0], gap: [2, 9], seed: 11 },
-  { far: 4700, tall: 0.062, floor: 0.16, pale: 0.42, slide: 0.00007, line: [1.3, 0.42, 0.25], shapes: [5, 2, 0, 0], gap: [1, 5], seed: 23 },
-  { far: 5100, tall: 0.08, floor: 0.2, pale: 0.68, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
+  { far: 4300, tall: 0.058, floor: 0, pale: 0.14, slide: 0.00011, line: [1.5, 0.6, 0.15], shapes: [2, 3, 2, 0], gap: [2, 9], seed: 11 },
+  { far: 4700, tall: 0.072, floor: 0.16, pale: 0.42, slide: 0.00007, line: [1.3, 0.42, 0.25], shapes: [5, 2, 0, 0], gap: [1, 5], seed: 23 },
+  { far: 5100, tall: 0.09, floor: 0.2, pale: 0.68, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
 ];
 const RANGE_TONE = "light-dark(#dfeaf0,#565b8e)";   // the colour a range would have with no air in between, by day and by night
 const RANGE_HALF = 9500, RANGE_FOOT = -80;   // how far a range reaches to either side, and how deep its foot is sunk under the horizon
@@ -70,7 +70,7 @@ export const makeGround = (kit) => {
       const h = H * (0.45 + 0.55 * rnd(3)), lean = 0.94 + rnd(5) * 0.06;
       if (kind === 0) {
         // a table mesa: a skirt of fallen rock, steep sides, a flat top that tilts a little, and often a lower shoulder on one side
-        const w = h * (2.6 + rnd(6) * 4.5), s = h * (0.08 + rnd(7) * 0.1), sh = rnd(8), shW = w * (0.16 + rnd(9) * 0.14), shH = h * (0.5 + rnd(10) * 0.2);
+        const w = h * (2.4 + rnd(6) * 3.2), s = h * (0.08 + rnd(7) * 0.1), sh = rnd(8), shW = w * (0.16 + rnd(9) * 0.14), shH = h * (0.5 + rnd(10) * 0.2);
         const skirt = h * (0.22 + rnd(14) * 0.2), foot = h * (0.2 + rnd(15) * 0.14);
         to(x + skirt, floor + foot);
         if (sh < 0.36) { to(x + skirt + s * 0.6, shH); to(x + skirt + shW, shH * lean); to(x + skirt + shW + s * 0.5, h); } else to(x + skirt + s, h);
