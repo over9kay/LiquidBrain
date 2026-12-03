@@ -3,7 +3,7 @@
 Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
 ## What's where
-- `index.html` + `scene.js` — the homepage: a walkable 3D version of the dusk plain (three.js, bundled in `vendor/three/`, no CDN).
+- `index.html` + `scene.js` — the homepage: a walkable 3D version of the dusk plain (three.js, bundled in `vendor/three/`, no CDN). Each part of the world has a file of its own: `sky.js`, `stones.js`, `ground.js`, `mountain.js`, `cottage.js`, `stranger.js`, `rabbit.js`.
 - `work.html`, `play.html` — project lists with thumbnails, built by `lists.js`.
 - `about.html`, `impressum.html` — plain pages.
 - `projects.js` — **the one list of projects**. Everything above is built from it.
@@ -14,14 +14,14 @@ Open `projects.js` and add an entry to the list:
 - `section` "play" puts it on the Play page, "work" on the Work page.
 - With a `url`, its monolith on the homepage glows gold and clicking it opens that page. Without one, the monolith just shows the name.
 - `thumb: "thumbs/my-game.png"` uses your own thumbnail image instead of the little drawing.
-- Projects fill the monoliths in list order (1 = front right, 2 = front left, …). Use `stone: 5` to pick a specific one.
+- Projects fill the monoliths in list order (1 = front right, 2 = front left, …). Use `stone: 5` to pick a specific one. The old, empty stones stand behind the projects' rows and move back by themselves as you add projects.
 
 ## Add a web game
 1. Make a folder: games/my-game/ with an index.html inside (Unity WebGL builds work too: copy the whole build folder there).
 2. Add an entry to `projects.js` with section: "play" and url: "games/my-game/".
 
 ## The homepage sky
-The planet turns, its ring spins and the wind lines drift (see the "loop" section at the end of `scene.js`). Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
+The planet turns, its ring spins and the wind lines drift (see `sky.js`). Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
 
 ## Try it locally
 The pages use JavaScript modules, which browsers don't load from a double-clicked file. Run a tiny server in this folder, e.g. `python3 -m http.server`, and open http://localhost:8000.
