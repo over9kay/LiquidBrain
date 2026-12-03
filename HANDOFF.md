@@ -21,10 +21,9 @@ The portfolio and web-game hub of **Liquid Brain** (Kay Hrastnik), a game develo
 - **Day and night:** in-game time drives the palette. The first 10 minutes are day (the light tokens), the next 10 night (the dark tokens plus stars), and so on, with a 40 s dusk/dawn (`DAY`, `DUSK`, `setNight`). Every tinted colour stores both versions; ink swaps quickly mid-dusk so lines never fade out. On the homepage this replaces following the system dark mode; the other pages still follow it.
 - **Cottage** now stands at x 240, out of the starting view. Its front details sit in separate depth layers and the camera's near plane is 1, which stopped the window and door lines flickering.
 - **The stranger:** about 45 s walk south (toward the camera) stands a dead desert tree (`DRY`) with a figure in its shadow (`STRANGER`): a standing shadow drawn by a shader on a flat card, a cloaked outline with crawling edges, full of triangles, circles and bars that slowly drift and turn. He has no face and no ink outline; his arm is part of the same shape (`uReach`). Both are flat cut-outs facing the camera, like the rabbit, and stay hidden behind the near clip until you're close. Within `MEET_NEAR` he reaches out and the words appear one by one (`#meet` in `index.html`): "my embrace is final." … "life is eternal." Embrace him and the walker sinks into the tree's shadow, the tree leafs out, the screen goes white (`.whiteout`) and `newGame()` clears the save and reloads. "Turn away" hides the words until you leave and come back.
-- **Ink renderer (`ink.js`):** the scene renders into a texture plus a "shape" pass (normals and 1/distance of solid blocks on layer 0), and a full-screen shader draws ink where the surface turns or the distance jumps, wobbling a little 5 times a second, with vertical hatching on faces turned away from the light and a faint paper grain. Only plain stones, the hollow trunk and the cottage blocks are on `LAYER_SOLID`; everything else is `LAYER_DRAWN` (hand lines, shadows, glows, sky, cut-outs, gold stones). Where the renderer runs, the hand-drawn box edges are skipped (`inked`); without WebGL2 float buffers it falls back to the old direct render with all hand lines. Blending now happens in linear colour, so semi-transparent dark things look lighter than before; keep them mostly opaque.
-- **Characters (`characters.js`):** the walker is a small cloaked 3D wanderer (pale cloak, red hood and scarf, bedroll) and the rabbit a round 3D rabbit. They have no lines of their own; they sit on `LAYER_SOLID` and the ink renderer outlines them. `makeWanderer().update()` drives the walk cycle (leg swing, bob, lean, cloak hem trailing and fluttering, scarf tail, head looking around after standing 2.5 s, breathing); `makeRabbit().update()` does the hop stretch, ear flicks, nose twitch and look-around. Both turn to face where they move.
+- **The pen (`pen.js`):** how the homepage is inked. Nothing is a filter over the finished picture; the scene is drawn once per frame with the browser's own anti-aliasing. (1) *Strokes*: every line is a thin ribbon built from points (`pen.strokes(segs, material)`, wrapped as `lines()` / `inkLine()` in `scene.js`). It swells and thins, tapers at its ends, sometimes runs a little past a corner, and is heavier near and finer far (and a little finer overall on tall phone screens, where the lens is wider: `resize()` sets `pen.shared.uRef` and `uSky`). A line finer than one pixel is drawn lighter, never broken into dots. Pairs of points that follow on without a sharp corner become one stroke. Widths are CSS pixels at full weight; `OUTLINE` and `FINE` in `scene.js` are the two usual pens, `SKY` is for the backdrop. (2) *Shells*: the wanderer and the rabbit get their outline from a slightly larger ink shape behind each rounded part (`pen.shell`). (3) *Hatching*: a sheet of pen marks is drawn once at load; `pen.hatch(material, …)` lets a flat material show it. `shaded()` faces are hatched only where the light (from the left) doesn't reach, `hollow()` is the crossed hatching of the doorway and the trunk's hollow, and cast shadows use `SHADOW_PEN`. The marks keep pen size on the page and are pinned to the thing they belong to, so they travel with it and never shimmer. Lines hold still; nothing is redrawn over time. Two things to know when adding lines: a line that leads away from the viewer (like the avenue's ground lines) must be given in short pieces, and a set of strokes that is rebuilt as you walk (the pebble marks) takes `{ byPlace: true }` so each stroke looks the same whenever it comes back. `style-test.html` is the first trial of this look and is not linked from the site.
+- **Characters (`characters.js`):** the walker is a small cloaked 3D wanderer (pale cloak, red hood and scarf, bedroll) and the rabbit a round 3D rabbit. They are drawn in two flat tones (`figure()` in `scene.js`) and outlined by ink shells; the small hard-edged bits (boots, hood tip, scarf tail) go without. `makeWanderer().update()` drives the walk cycle (leg swing, bob, lean, cloak hem trailing and fluttering, scarf tail, head looking around after standing 2.5 s, breathing); `makeRabbit().update()` does the hop stretch, ear flicks, nose twitch and look-around. Both turn to face where they move.
 - **Homepage palette:** `index.html` has `class="home"` on `<html>`, and `:root.home` in `styles.css` overrides the colour tokens for the scene: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground, cool blue-grey shade, coral accents. The dark half of each `light-dark()` pair is the night. Work, Play, About and Impressum keep the original dusk-rose tokens.
-- Line materials are double-sided, so mirrored cut-outs (rabbit, stranger) keep their ink lines.
 - **Work / Play (`work.html`, `play.html`):** card lists built from `projects.js` by `lists.js`.
 - **About, Impressum & Datenschutz:** plain pages. The Impressum is in German.
 - **Games:** each in its own folder under `games/`.
@@ -39,13 +38,16 @@ Contact email used on the site: **liquidbraindesign@gmail.com**.
 ```
 index.html                 Homepage shell (header, 3D stage, hint, fallback links)
 scene.js                   The 3D scene: sky, planet, wind, monoliths, walking, picking
+pen.js                     The homepage's pen: strokes, ink shells, hatching
+characters.js              The wanderer and the rabbit
+style-test.html, .js       First trial of the pen look (not linked, noindex)
 projects.js                THE one list of projects — homepage stones + Work/Play cards
 lists.js                   Builds Work/Play cards and their inked thumbnails
 work.html, play.html       Card pages
 about.html, impressum.html Plain pages
 styles.css                 Shared styles + colour tokens
 games/<slug>/index.html    One folder per web game
-vendor/three/              three.js + fat-line helpers (don't edit)
+vendor/three/              three.js (don't edit)
 wrangler.jsonc             Cloudflare config: serves the repo root as static assets
 .assetsignore              Files that are not published (README, HANDOFF, config…)
 ```
@@ -100,8 +102,8 @@ Rules:
 - **Dark mode** is the same scene at night. Every token has a dark value via `light-dark()`. Text on peach or rose fills is always `#23201d`, in both modes.
 
 ### Line
-- One line weight everywhere: **1.4px** (`--line`), in `--ink`. Panel borders, illustrations and buttons all use the same pen.
-- Lines are even and clean, with `stroke-linejoin: round` and no sketchy or textured strokes.
+- On the pages, one line weight everywhere: **1.4px** (`--line`), in `--ink`. Panel borders, thumbnails and buttons all use the same pen, with `stroke-linejoin: round`.
+- On the homepage the line is a pen stroke (`pen.js`): firm outlines around solid things, a thinner broken line for surface detail, heavier near and finer far. Lines stay clean and hold still; no scribble, no texture, no flicker.
 - Thin ink lines can also stand alone as detail: cloud strokes, cracks in stone, rain, ripples. Use them sparingly.
 
 ### Panels (the main layout device)
@@ -113,7 +115,7 @@ Rules:
 - The empty "Next game" panel uses faint diagonal hatching. Reuse that for any empty or "coming soon" state.
 
 ### Illustrations
-- The homepage is a **three.js scene** (`scene.js`) drawn in the same rules: flat unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as fat lines (`LineSegments2`, 1.4px), no lighting, no textures, no shadows except flat shadow shapes. Colours come from the CSS tokens, so dark mode carries over.
+- The homepage is a **three.js scene** (`scene.js`) drawn in the same rules: flat unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as pen strokes (`pen.js`), hand hatching only on shade sides and cast shadows, no lighting, no shadows except flat shadow shapes. Colours come from the CSS tokens, so dark mode carries over.
 - Card thumbnails on Work and Play are **inline SVG generated in code** (`arts` in `lists.js`). Fills use `style="fill:var(--token)"`, strokes use `currentColor` (= ink).
 - The style is simple geometric forms with clear perspective (one vanishing point), flat fills, ink outlines, a cast shadow and one small human figure or object for scale.
 - Favour **big empty space**: sky takes at least half of a scene, and the ground is a flat ochre plane.

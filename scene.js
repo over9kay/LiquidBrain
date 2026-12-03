@@ -4,12 +4,9 @@
    projects.js: gold ones open their page, the rest are placeholders.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { LineSegments2 } from "./vendor/three/lines/LineSegments2.js";
-import { LineSegmentsGeometry } from "./vendor/three/lines/LineSegmentsGeometry.js";
-import { LineMaterial } from "./vendor/three/lines/LineMaterial.js";
 import { projects } from "./projects.js";
 import { progress, returning, save, reset } from "./progress.js";
-import { createInk, LAYER_SOLID, LAYER_DRAWN } from "./ink.js";
+import { createPen } from "./pen.js";
 import { makeWanderer, makeRabbit } from "./characters.js";
 
 /* layout — tweak freely */
@@ -43,10 +40,8 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
-// the comic-ink renderer (ink.js): outlines solid shapes by itself, so where it runs
-// the hand-drawn box edges below are left out. Without it (old devices) they stay.
-const ink = createInk(renderer, { reduceMotion });
-const inked = !!ink;
+// the pen (pen.js): every outline is a stroke of its own, shade sides and shadows carry hand hatching
+const pen = createPen(renderer);
 // near clip, like a game engine's: solid things (stones, the trunk, the cottage) closer to the lens
 // than NEAR_CLIP are cut away, so nothing you walk past can block the view of the walker.
 // The camera always looks straight north, so one plane facing north does it; the ground isn't clipped.
@@ -78,20 +73,21 @@ const tint = (mat, name) => {
 };
 
 const flat = (name, extra = {}) => tint(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra }), name);
-const lineMats = [];
-const inkLine = (name, width = 1.4, extra = {}) => {
-  // double-sided, so lines still draw on things mirrored to face the other way (the rabbit, the stranger)
-  const m = new LineMaterial({ linewidth: width, side: THREE.DoubleSide, ...extra });
-  lineMats.push(m);
-  return tint(m, name);
-};
-const lines = (segs, mat) => {
-  const g = new LineSegmentsGeometry();
-  g.setPositions(segs);
-  const l = new LineSegments2(g, mat);
-  l.computeLineDistances?.();
-  return l;
-};
+// a face that is hatched where the light (from the left) doesn't reach it
+const shaded = (name, extra) => pen.hatch(flat(name, extra));
+// a dark opening (a doorway, a hollow): the one place the hatching crosses
+const hollow = (name, extra) => pen.hatch(flat(name, extra), { tone: 0.9, scale: 1.4 });
+// round figures: two flat tones and no marks
+const figure = (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true });
+// ink for marks that mean shade: it stays dark at night
+const SHADE_INK = "light-dark(#2b2521, #141c3a)";
+/* lines: width is in CSS pixels at full weight (things further away are drawn finer).
+   OUTLINE is the firm line around solid things, FINE the thin broken one for surface detail. */
+const OUTLINE = { over: 0.09, wob: 1.2 }, FINE = { over: 0.02, wob: 0.7, breaks: 0.35 };
+const inkLine = (name, width = 1.9, extra = OUTLINE) => tint(pen.strokeMat({ width, ...extra }), name);
+const lines = (segs, mat, opts) => pen.strokes(segs, mat, opts);
+// the faintest lines of the plain: its converging lines and the pebble marks
+const GROUND_LINE_W = 1.1, MARK_W = 1.2;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 1, 6000); // near 1, not 0.1: much finer depth, so close lines don't flicker
@@ -115,19 +111,21 @@ mesaMesh.position.z = MESA_Z;
 far.add(mesaMesh);
 const mesaSegs = [];
 for (let i = 1; i < mesa.length - 2; i++) mesaSegs.push(mesa[i][0], mesa[i][1] - 4, MESA_Z + 0.5, mesa[i + 1][0], mesa[i + 1][1] - 4, MESA_Z + 0.5);
-far.add(lines(mesaSegs, inkLine("ink")));
+// far lines are divided coarsely: they are small on the page, and a waver every few pixels would fray them
+far.add(lines(mesaSegs, inkLine("ink", 1.3, { over: 0, wob: 0.7, breaks: 0.15, opacity: 0.85 }), { sub: 0.03 }));
 
-// the converging lines on the ground are world-fixed
+// the converging lines on the ground are world-fixed. They lead away from you, so they are laid in short pieces:
+// a long piece that runs from your feet into the distance cannot keep an even weight
 const groundSegs = [];
-for (const x of [-210, -84, -38, -7, 7, 38, 84, 210]) groundSegs.push(x, 0.01, WORLD + 60, x, 0.01, -WORLD - 200);
-scene.add(lines(groundSegs, inkLine("ink", 1, { transparent: true, opacity: 0.4 })));
+for (const x of [-210, -84, -38, -7, 7, 38, 84, 210]) for (let z = WORLD + 60; z > -WORLD - 200; z -= 80) groundSegs.push(x, 0.01, z, x, 0.01, Math.max(z - 80, -WORLD - 200));
+scene.add(lines(groundSegs, inkLine("ink", GROUND_LINE_W, { over: 0, wob: 0, opacity: 0.4 }), { sub: 0.15 }));
 
 // little ink marks (pebbles, cracks) scattered over the plain. Only the tiles around the camera
 // are built, from a fixed pattern, so the plain looks the same each time you pass.
 const TILE = 80, TILE_R = 3, MARKS_PER_TILE = 12;
 const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const marks = lines([0, 0, 0, 0, 0, 0], inkLine("ink", 1.1, { transparent: true, opacity: 0.32 }));
-marks.frustumCulled = false;
+const marks = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7 }), { byPlace: true });
+marks.material.depthWrite = false;   // they lie flat on the ground: two marks close together must not cut pieces out of each other
 scene.add(marks);
 let markTile = null;
 const buildMarks = (cx, cz) => {
@@ -145,9 +143,7 @@ const buildMarks = (cx, cz) => {
       if (r > 0.6) segs.push(x + len * 0.3, 0.02, z + 0.35, x + len * 0.9, 0.02, z + 0.35);
     }
   }
-  marks.geometry.dispose();
-  marks.geometry = new LineSegmentsGeometry();
-  marks.geometry.setPositions(segs);
+  pen.setSegs(marks, segs);
 };
 
 /* ---------- sky: planet, ring, wisps — fixed to the view like a painted backdrop ---------- */
@@ -163,11 +159,9 @@ const circleSegs = (rx, ry, n = 96, rot = 0, oy = 0) => {
   return s;
 };
 // in-place updates for lines that move every frame (keeps the segment count fixed)
-const setSegs = (l, arr) => {
-  const buf = l.geometry.attributes.instanceStart.data;
-  buf.array.set(arr);
-  buf.needsUpdate = true;
-};
+const setSegs = (l, arr) => pen.setSegs(l, arr);
+// the sky is a backdrop: its lines keep one weight, and hold their place exactly
+const SKY = { fixed: true, over: 0, wob: 0 };
 
 const TILT = -0.14; // the planet's axis and ring lean the same way, as in the drawing
 const planet = new THREE.Group();
@@ -199,24 +193,27 @@ const planetFace = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.Sha
     }`,
 }));
 planet.add(planetFace);
-planet.add(lines(circleSegs(1, 1), inkLine("ink")));
+planet.add(lines(circleSegs(1, 1), inkLine("ink", 1.9, SKY)));
 // ring: a solid outer ellipse and an inner row of dashes that orbit; the far half tucks behind the planet
 const RING_N = 128, DASH_N = 26;
 const ringPoint = (a, rx, ry, tilt) => {
   const x = Math.cos(a) * rx, y = Math.sin(a) * ry, c = Math.cos(tilt), s = Math.sin(tilt);
   return [x * c - y * s, x * s + y * c + 0.06, -Math.sin(a) * 0.3];
 };
-const ring = lines(new Array(RING_N * 6).fill(0), inkLine("ink"));
-const dashes = lines(new Array(DASH_N * 6).fill(0), inkLine("ink", 1.2));
-ring.frustumCulled = dashes.frustumCulled = false;
+const ring = lines([], inkLine("ink", 1.6, SKY), { sub: 0 });
+const dashes = lines([], inkLine("ink", 1.5, SKY), { sub: 0 });
 planet.add(ring, dashes);
 const ringArr = new Float32Array(RING_N * 6), dashArr = new Float32Array(DASH_N * 6);
+// the outer ellipse is drawn once and the whole line leans; only the dashes are re-set as they orbit
+for (let i = 0; i < RING_N; i++) {
+  ringArr.set(ringPoint((i / RING_N) * Math.PI * 2, 1.95, 0.27, 0), i * 6);
+  ringArr.set(ringPoint(((i + 1) / RING_N) * Math.PI * 2, 1.95, 0.27, 0), i * 6 + 3);
+}
+for (let i = 1; i < ringArr.length; i += 3) ringArr[i] -= 0.06;   // the line itself carries ringPoint's lift
+setSegs(ring, ringArr);
+ring.position.y = 0.06;
 const turnRing = (spin, tilt) => {
-  for (let i = 0; i < RING_N; i++) {
-    ringArr.set(ringPoint((i / RING_N) * Math.PI * 2, 1.95, 0.27, tilt), i * 6);
-    ringArr.set(ringPoint(((i + 1) / RING_N) * Math.PI * 2, 1.95, 0.27, tilt), i * 6 + 3);
-  }
-  setSegs(ring, ringArr);
+  ring.rotation.z = tilt;
   for (let i = 0; i < DASH_N; i++) {
     const a = (i / DASH_N) * Math.PI * 2 + spin;
     dashArr.set(ringPoint(a, 1.7, 0.235, tilt), i * 6);
@@ -249,8 +246,7 @@ const gust = (w, t, first) => {
 const WISP_SEGS = 8;
 const wisps = new THREE.Group();
 for (const w of WISPS) {
-  w.line = lines(new Array(WISP_SEGS * 6).fill(0), inkLine("ink", 1.4, { transparent: true, opacity: 0 }));
-  w.line.frustumCulled = false;
+  w.line = lines([], inkLine("ink", 1.4, { ...SKY, opacity: 0 }), { sub: 0 });
   w.arr = new Float32Array(WISP_SEGS * 6);
   wisps.add(w.line);
 }
@@ -297,19 +293,21 @@ sky.add(stars);
 /* ---------- monoliths ---------- */
 const stones = [];          // { mesh, box, project, side, top }
 const stoneMats = {
-  right: [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")],
-  left: [flat("lav"), flat("lav"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")],
+  right: [shaded("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")],
+  left: [shaded("lav"), flat("lav"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")],
 };
 const slots = new Array(PAIRS * 2).fill(null);
 for (const p of projects.filter(p => p.stone)) if (p.stone >= 1 && p.stone <= slots.length && !slots[p.stone - 1]) slots[p.stone - 1] = p;
 for (const p of projects.filter(p => !slots.includes(p))) { const i = slots.indexOf(null); if (i >= 0) slots[i] = p; }
 
-const inkSegs = [], goldSegs = [];
+const inkSegs = [], fineSegs = [], dotSegs = [], goldSegs = [];
 const boxEdges = (x0, x1, y0, y1, z0, z1) => {
   const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
   return [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].flatMap(([a, b]) => [...c[a], ...c[b]]);
 };
-const shadowMat = flat("ochre-dk", { side: THREE.DoubleSide, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
+// cast shadows: a flat darker shape raked with pen strokes
+const SHADOW_PEN = { tone: 0.44, angle: -1.02, scale: 1.7 };
+const shadowMat = pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), SHADOW_PEN);
 const hull = pts => {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -319,10 +317,13 @@ const hull = pts => {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 };
 const groundPoly = (pts, mat, y = 0.02) => {
-  // pts are [x, z]; shape lives in x/-z so it lies flat after rotating
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))), mat);
+  // pts are [x, z]; shape lives in x/-z so it lies flat after rotating. The shape is built around its
+  // first point and the mesh placed there, so each shadow has a place of its own (its hatching is pinned to it)
+  const [ox, oz] = pts[0];
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - ox, -(z - oz))))), mat);
   m.rotation.x = -Math.PI / 2;
-  m.position.y = y;
+  m.position.set(ox, y, oz);
+  m.renderOrder = -0.8;   // under every line
   return m;
 };
 const SUN = [0.6, 0.3]; // shadow direction per unit of height (x, z)
@@ -356,11 +357,16 @@ slots.forEach((project, i) => {
   mesh.position.set((x0 + x1) / 2, h / 2, z);
   scene.add(mesh);
   const active = !!(project && project.url);
-  if (active) goldSegs.push(...boxEdges(x0, x1, 0, h, z0, z1));
-  else if (!inked) inkSegs.push(...boxEdges(x0, x1, 0, h, z0, z1));
+  // every edge but the two at the back, top and bottom: you always look north from below a stone's top, so they are never seen
+  { const e = boxEdges(x0, x1, 0, h, z0, z1); e.splice(12, 6); e.splice(0, 6); (active ? goldSegs : inkSegs).push(...e); }
   // the little carved notches on the front face
   const nx = x0 + STONE_W * 0.2;
-  inkSegs.push(nx, h * 0.82, z1 + 0.01, nx, h * 0.7, z1 + 0.01, nx, h * 0.5, z1 + 0.01, nx, h * 0.45, z1 + 0.01);
+  fineSegs.push(nx, h * 0.82, z1 + 0.01, nx, h * 0.7, z1 + 0.01, nx, h * 0.5, z1 + 0.01, nx, h * 0.45, z1 + 0.01);
+  // a few dots of stipple where the shadow leaves the foot of the stone
+  for (let d = 0; d < 7; d++) {
+    const t = 0.04 + hash(i, d, 11) * 0.22, dx = x0 + hash(i, d, 12) * STONE_W + t * h * SUN[0], dz = z0 + hash(i, d, 13) * STONE_W + t * h * SUN[1];
+    if (dx > x1 + 0.1 || dz > z1 + 0.1) dotSegs.push(dx, 0.02, dz, dx + 0.07, 0.02, dz);
+  }
   // long shadow falling right
   const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   scene.add(groundPoly(hull([...base, ...base.map(([x, zz]) => [x + h * SUN[0], zz + h * SUN[1]])]), shadowMat));
@@ -382,9 +388,11 @@ slots.forEach((project, i) => {
   }
 });
 scene.add(clip(lines(inkSegs, inkLine("ink"))));
+scene.add(clip(lines(fineSegs, inkLine("ink", 1.2, FINE))));
+scene.add(lines(dotSegs, inkLine(SHADE_INK, 1.7, { over: 0.02, wob: 0, opacity: 0.8 })));
 for (const st of stones) clip(st.mesh);
 for (const gl of glows) clip(gl);
-const goldMat = inkLine(GOLD, 1.8, { transparent: true });
+const goldMat = inkLine(GOLD, 2.3, { over: 0.05, wob: 0.8 });
 if (goldSegs.length) scene.add(clip(lines(goldSegs, goldMat)));
 
 
@@ -399,8 +407,8 @@ const ridge = [[-2400, 0], [-2400, 60], [-1500, 60], [-1420, 95], [-900, 95], [-
   const wall = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(ridge.map(([x, y]) => new THREE.Vector2(x, y)))), flat("lav"));
   wall.position.z = WALL_Z;
   scene.add(wall);
-  const segs = [];
-  for (let i = 1; i < ridge.length - 2; i++) segs.push(ridge[i][0], ridge[i][1], WALL_Z + 0.3, ridge[i + 1][0], ridge[i + 1][1], WALL_Z + 0.3);
+  const top = [], segs = [];
+  for (let i = 1; i < ridge.length - 2; i++) top.push(ridge[i][0], ridge[i][1], WALL_Z + 0.3, ridge[i + 1][0], ridge[i + 1][1], WALL_Z + 0.3);
   // strata and cracks, so the face still reads as rock when you stand right in front of it
   for (let k = 0; k < 38; k++) {
     const x = (hash(k, 7, 1) - 0.5) * 520, y = 3 + hash(k, 7, 2) * 70, len = 3 + hash(k, 7, 3) * 14;
@@ -411,7 +419,9 @@ const ridge = [[-2400, 0], [-2400, 60], [-1500, 60], [-1420, 95], [-900, 95], [-
     if (Math.abs(x) < 4) continue;
     segs.push(x, y, WALL_Z + 0.3, x + (hash(k, 9, 4) - 0.5) * 2, y + l, WALL_Z + 0.3);
   }
-  scene.add(lines(segs, inkLine("ink", 1.2, { transparent: true, opacity: 0.45 })));
+  // the long contour is divided coarsely (see the mesa); the short marks on the face keep their taper and waver
+  const rock = inkLine("ink", 1.5, { over: 0, wob: 0.8, breaks: 0.2, opacity: 0.5 });
+  scene.add(lines(top, rock, { sub: 0.03 }), lines(segs, rock));
 }
 
 const torch = (() => {
@@ -420,7 +430,7 @@ const torch = (() => {
   g.scale.setScalar(2.3); // big enough to read above the walker's head
   scene.add(g);
   // an iron bracket on the rock
-  g.add(lines([0, 1.6, 0, 0, 2.7, 0, -0.28, 2.7, 0, 0.28, 2.7, 0, -0.28, 2.7, 0, -0.18, 2.95, 0, 0.28, 2.7, 0, 0.18, 2.95, 0, -0.18, 2.95, 0, 0.18, 2.95, 0, -0.2, 1.6, 0, 0.2, 1.6, 0], inkLine("ink", 1.6)));
+  g.add(lines([0, 1.6, 0, 0, 2.7, 0, -0.28, 2.7, 0, 0.28, 2.7, 0, -0.28, 2.7, 0, -0.18, 2.95, 0, 0.28, 2.7, 0, 0.18, 2.95, 0, -0.18, 2.95, 0, 0.18, 2.95, 0, -0.2, 1.6, 0, 0.2, 1.6, 0], inkLine("ink", 2.1, { over: 0.03, wob: 0.6 })));
   const drop = (w, h) => {
     const sh = new THREE.Shape();
     sh.moveTo(0, h); sh.bezierCurveTo(w * 0.4, h * 0.55, w, h * 0.3, w * 0.55, 0.02);
@@ -514,21 +524,21 @@ const cottage = (() => {
   scene.add(g);
   const W = 6, D = 5, BASE = 1.3, WALL = 6.4, RIDGE = 9.2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
   // faces: +x, -x, top, bottom, front (+z), back. Light from the left: -x and front are lighter
-  const wood = new THREE.Mesh(new THREE.BoxGeometry(W, WALL - BASE, D), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")]);
+  const wood = new THREE.Mesh(new THREE.BoxGeometry(W, WALL - BASE, D), [shaded("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")]);
   wood.position.y = BASE + (WALL - BASE) / 2;
-  const stone = new THREE.Mesh(new THREE.BoxGeometry(W, BASE, D), [flat("lav"), flat("lav"), flat("lav"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(W, BASE, D), [shaded("lav"), flat("lav"), flat("lav"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
   stone.position.y = BASE / 2;
   // roof: a gable with the ridge running left–right, slopes facing you and away
   const gable = new THREE.Shape([new THREE.Vector2(z0 - 0.35, 0), new THREE.Vector2(z1 + 0.35, 0), new THREE.Vector2(0, RIDGE - WALL)]);
   const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: W + 0.5, bevelEnabled: false });
-  const roof = new THREE.Mesh(roofGeo, [flat("lav-lt"), flat("rose")]);
+  const roof = new THREE.Mesh(roofGeo, [shaded("lav-lt"), flat("rose")]);   // the gable end turned from the light is hatched
   roof.rotation.y = -Math.PI / 2;               // shape x → world z, extrusion → world -x
   roof.position.set(x1 + 0.25, WALL, 0);
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), [shaded("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
   chimney.position.set(0.6, RIDGE + 0.2, -0.3);
   const steps = [];
   for (let i = 0; i < 3; i++) {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.2, BASE / 3 * (i + 1), 0.55), [flat("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(1.6 - i * 0.2, BASE / 3 * (i + 1), 0.55), [shaded("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("lav-lt"), flat("lav-lt")]);
     st.position.set(-0.7, (BASE / 3 * (i + 1)) / 2, z1 + 1.55 - i * 0.55);
     steps.push(st);
   }
@@ -537,28 +547,24 @@ const cottage = (() => {
 
   // front details sit in clear layers so nothing fights for the same depth (that made them flicker):
   // wall at z1, plank lines +0.03, window panes and door +0.06, their frames +0.1
-  const f = z1 + 0.03, fp = z1 + 0.06, fl = z1 + 0.1, segs = [];
+  // three pens: the firm outline (segs), a thin broken one for planks and tin (fine), a steady one for frames (frames)
+  const f = z1 + 0.03, fp = z1 + 0.06, fl = z1 + 0.1, segs = [], fine = [], frames = [];
   const box = (a, b, c, d, e, h) => segs.push(...boxEdges(a, b, c, d, e, h));
   const ex0 = x0 - 0.25, ex1 = x1 + 0.25, ez0 = z0 - 0.35, ez1 = z1 + 0.35, ry = RIDGE;
-  if (!inked) {
-    box(x0, x1, 0, BASE, z0, z1);
-    box(x0, x1, BASE, WALL, z0, z1);
-    box(0.25, 0.95, RIDGE - 0.6, RIDGE + 1.0, -0.65, 0.05);
-    steps.forEach(st => { const p = st.position, sz = st.geometry.parameters; box(p.x - sz.width / 2, p.x + sz.width / 2, 0, sz.height, p.z - sz.depth / 2, p.z + sz.depth / 2); });
-    // roof outline: eaves, ridge and gable ends
-    segs.push(ex0, WALL, ez1, ex1, WALL, ez1, ex0, WALL, ez0, ex1, WALL, ez0, ex0, ry, 0, ex1, ry, 0);
-    for (const ex of [ex0, ex1]) segs.push(ex, WALL, ez1, ex, ry, 0, ex, WALL, ez0, ex, ry, 0, ex, WALL, ez0, ex, WALL, ez1);
-  }
-  // corrugated tin: lines running down the front slope, a few rust streaks
-  for (let x = ex0 + 0.35; x < ex1; x += 0.42) {
-    const k = (x - ex0) / (ex1 - ex0);
-    segs.push(x, ry - 0.04, 0.02, x, WALL + 0.04, ez1 - 0.02);
-  }
+  box(x0, x1, 0, BASE, z0, z1);
+  box(x0, x1, BASE, WALL, z0, z1);
+  box(0.25, 0.95, RIDGE - 0.6, RIDGE + 1.0, -0.65, 0.05);
+  steps.forEach(st => { const p = st.position, sz = st.geometry.parameters; box(p.x - sz.width / 2, p.x + sz.width / 2, 0, sz.height, p.z - sz.depth / 2, p.z + sz.depth / 2); });
+  // roof outline: eaves, ridge and gable ends
+  segs.push(ex0, WALL, ez1, ex1, WALL, ez1, ex0, WALL, ez0, ex1, WALL, ez0, ex0, ry, 0, ex1, ry, 0);
+  for (const ex of [ex0, ex1]) segs.push(ex, WALL, ez1, ex, ry, 0, ex, WALL, ez0, ex, ry, 0, ex, WALL, ez0, ex, WALL, ez1);
+  // corrugated tin: lines running down the front slope
+  for (let x = ex0 + 0.35; x < ex1; x += 0.42) fine.push(x, ry - 0.04, 0.02, x, WALL + 0.04, ez1 - 0.02);
   // planks on the wooden walls (front and left side)
-  for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) segs.push(x0, y, f, x1, y, f, x0 - 0.03, y, z0, x0 - 0.03, y, z1);
+  for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) fine.push(x0, y, f, x1, y, f, x0 - 0.03, y, z0, x0 - 0.03, y, z1);
   // windows: two upstairs, one below, one in the left side; a door up the steps
   const win = (cx, cy, w, h) => {
-    segs.push(cx - w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy + h / 2, fl,
+    frames.push(cx - w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy + h / 2, fl,
       cx + w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy - h / 2, fl,
       cx, cy - h / 2, fl, cx, cy + h / 2, fl, cx - w / 2, cy, fl, cx + w / 2, cy, fl);
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat("paper", { polygonOffset: false }));
@@ -568,17 +574,17 @@ const cottage = (() => {
   win(-1.85, 4.3, 1.0, 1.25);
   win(1.4, 4.3, 1.4, 1.25);
   win(1.4, 0.65, 0.9, 0.7);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), flat("lav", { polygonOffset: false }));
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), hollow("lav", { polygonOffset: false }));
   door.position.set(-0.6, BASE + 0.95, fp);
   g.add(door);
-  segs.push(-1.025, BASE, fl, -1.025, BASE + 1.9, fl, -1.025, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE, fl);
+  frames.push(-1.025, BASE, fl, -1.025, BASE + 1.9, fl, -1.025, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE, fl);
   // side window on the left wall
   const sw = x0 - 0.08;
-  segs.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
+  frames.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
   // a broken fence section leaning on the right side
   for (let i = 0; i < 4; i++) segs.push(x1 + 0.3 + i * 0.35, 0, z1 - 0.2 - i * 0.6, x1 + 0.05 + i * 0.35, 1.5, z1 - 0.5 - i * 0.6);
   segs.push(x1 + 0.2, 0.4, z1 - 0.25, x1 + 1.3, 0.4, z1 - 2.1, x1 + 0.15, 1.1, z1 - 0.4, x1 + 1.2, 1.1, z1 - 2.3);
-  g.add(lines(segs, inkLine("ink")));
+  g.add(lines(segs, inkLine("ink")), lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 })), lines(frames, inkLine("ink", 1.5, { over: 0.04, wob: 0.6 })));
   clip(g);
   // long shadow falling right
   const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x + COTTAGE.x, z + COTTAGE.z]);
@@ -635,11 +641,11 @@ const dryTree = (() => {
   ];
   const brSegs = [];
   for (const b of BR) brSegs.push(...chain(b, 0.01));
-  g.add(lines(brSegs, inkLine("ink", 2.2)));
+  g.add(lines(brSegs, inkLine("ink", 2.8, { over: 0.04, wob: 1.2 })));
   // roots
   g.add(lines([-0.6, 0.02, 0.1, -1.3, 0.02, 0.6, 0.85, 0.02, 0.1, 1.6, 0.02, 0.5, 0.2, 0.02, 0.1, 0.4, 0.02, 0.9], inkLine("ink")));
   // leaves, waiting at the branch tips: they only grow if you choose the embrace
-  const leafFill = flat("light-dark(#a3b27f, #6f7d5c)"), leafInk = inkLine("ink", 1.2);
+  const leafFill = flat("light-dark(#a3b27f, #6f7d5c)"), leafInk = inkLine("ink", 1.5, { over: 0, wob: 0 });
   const leaves = [];
   const tips = [[-2.7, 6.1], [-1.95, 6.75], [-0.95, 6.25], [3.3, 6.2], [2.55, 6.95], [1.6, 6.55], [0.0, 6.7], [0.85, 6.6], [-1.8, 5.8], [2.4, 6.0], [0.3, 5.9], [-2.2, 6.4], [2.9, 6.5], [-0.4, 6.9], [1.2, 7.0]];
   tips.forEach(([x, y], i) => {
@@ -664,7 +670,7 @@ const dryTree = (() => {
   // the crown's shadow, which fills in as the leaves come back
   const crownPts = tips.map(([x, y]) => [DRY.x + x + y * SUN[0], DRY.z + y * SUN[1]]);
   const crownShadow = groundPoly(hull(crownPts.flatMap(([x, z]) => [[x - 0.8, z - 0.5], [x + 0.8, z - 0.5], [x + 0.8, z + 0.5], [x - 0.8, z + 0.5]])),
-    flat("ochre-dk", { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), 0.025);
+    pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), SHADOW_PEN), 0.025);
   scene.add(crownShadow);
   clip(g);
   return {
@@ -776,13 +782,40 @@ const stranger = (() => {
 })();
 
 /* ---------- the walker ---------- */
-// the wanderer (characters.js): a small cloaked 3D figure; the ink renderer draws its outline
-const wanderer = makeWanderer({ flat, reduceMotion });
+// the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
+// behind each rounded part; the small hard-edged bits (boots, hood tip, scarf tail) are dark enough without.
+const wanderer = makeWanderer({ flat: figure, reduceMotion });
 const walker = wanderer.group;
 scene.add(walker);
+const walkerShells = [];
+for (const m of wanderer.solids) {
+  const type = m.geometry.type;
+  if (type === "BoxGeometry" || type === "ConeGeometry") continue;
+  if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
+  // a leg's outline is an open tube: the rounded ends of its own shape left a stray speck of ink on the cloak
+  if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) < 1) { walkerShells.push(pen.shell(m, new THREE.CylinderGeometry(0.065, 0.065, 0.5, 8, 1, true))); continue; }
+  if (type !== "LatheGeometry") { walkerShells.push(pen.shell(m)); continue; }
+  // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
+  // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
+  const g = m.geometry, n = g.parameters.points.length, segs = g.parameters.segments;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", g.attributes.position);
+  const nrm = g.attributes.normal.clone();
+  for (let i = 0; i <= segs; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(nrm, i * n);
+    v.y -= 1.2; v.normalize();
+    nrm.setXYZ(i * n, v.x, v.y, v.z);
+  }
+  sg.setAttribute("normal", nrm);
+  const idx = Array.from(g.index.array);
+  for (let i = 1; i < segs - 1; i++) idx.push(0, n * (i + 1), n * i);
+  sg.setIndex(idx);
+  walkerShells.push(pen.shell(m, sg));
+}
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), flat("ochre-dk", { transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = 0.02;
+shadow.renderOrder = -0.8;
 {
   // a long soft shadow falling the same way as the stones' shadows
   const len = 1.9 * Math.hypot(SUN[0], SUN[1]), ux = SUN[0] / Math.hypot(SUN[0], SUN[1]), uz = SUN[1] / Math.hypot(SUN[0], SUN[1]);
@@ -810,26 +843,26 @@ const BUNNY_SPEED = 9;
 const tree = (() => {
   const { x, z, w, h } = TREE, x0 = x - w / 2, x1 = x + w / 2, z0 = z - w / 2, z1 = z + w / 2;
   // faces: +x, -x, top, bottom, front (+z), back — lit from the left like the stones
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [flat("lav"), flat("ochre-dk"), flat("ochre"), flat("lav"), flat("ochre-dk"), flat("ochre-dk")]);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [shaded("lav"), flat("ochre-dk"), flat("ochre"), flat("lav"), flat("ochre-dk"), flat("ochre-dk")]);
   mesh.position.set(x, h / 2, z);
   scene.add(clip(mesh));
   // the dark hollow at the foot of the trunk, facing you
   const hole = new THREE.Shape();
   hole.moveTo(-0.5, 0); hole.lineTo(-0.5, 0.55); hole.absarc(0, 0.55, 0.5, Math.PI, 0, true); hole.lineTo(0.5, 0); hole.lineTo(-0.5, 0);
-  const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), flat("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const holeMesh = new THREE.Mesh(new THREE.ShapeGeometry(hole, 16), hollow("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   holeMesh.position.set(x + 0.15, 0, z1 + 0.01);
   scene.add(clip(holeMesh));
-  const segs = inked ? [] : boxEdges(x0, x1, 0, h, z0, z1);
+  const segs = boxEdges(x0, x1, 0, h, z0, z1), bark = [];
   const hp = hole.getPoints(16);
   for (let i = 0; i < hp.length - 1; i++) segs.push(x + 0.15 + hp[i].x, hp[i].y, z1 + 0.02, x + 0.15 + hp[i + 1].x, hp[i + 1].y, z1 + 0.02);
   // bark lines, a broken top and two bare branch stubs
-  segs.push(x0 + 0.45, 1.5, z1 + 0.02, x0 + 0.45, 3.2, z1 + 0.02, x1 - 0.4, 1.9, z1 + 0.02, x1 - 0.4, 3.5, z1 + 0.02, x0 + 1.1, 2.3, z1 + 0.02, x0 + 1.1, 3.0, z1 + 0.02);
+  bark.push(x0 + 0.45, 1.5, z1 + 0.02, x0 + 0.45, 3.2, z1 + 0.02, x1 - 0.4, 1.9, z1 + 0.02, x1 - 0.4, 3.5, z1 + 0.02, x0 + 1.1, 2.3, z1 + 0.02, x0 + 1.1, 3.0, z1 + 0.02);
   segs.push(x0, h, z1, x0 + 0.5, h + 0.45, z1, x0 + 0.5, h + 0.45, z1, x0 + 0.9, h, z1, x0 + 1.4, h, z1, x0 + 1.8, h + 0.3, z1, x0 + 1.8, h + 0.3, z1, x1, h, z1);
   segs.push(x0, h - 0.9, z, x0 - 1.1, h + 0.2, z, x0 - 0.7, h - 0.2, z, x0 - 0.9, h + 0.5, z);
   segs.push(x1, h - 1.4, z, x1 + 0.9, h - 0.5, z, x1 + 0.9, h - 0.5, z, x1 + 1.2, h - 0.6, z);
   // roots spreading on the ground
   segs.push(x0, 0.02, z1, x0 - 0.7, 0.02, z1 + 0.5, x1, 0.02, z1, x1 + 0.6, 0.02, z1 + 0.6, x1, 0.02, z0, x1 + 0.8, 0.02, z0 - 0.3);
-  scene.add(clip(lines(segs, inkLine("ink"))));
+  scene.add(clip(lines(segs, inkLine("ink"))), clip(lines(bark, inkLine("ink", 1.2, FINE))));
   const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   scene.add(groundPoly(hull([...base, ...base.map(([bx, bz]) => [bx + h * SUN[0], bz + h * SUN[1]])]), shadowMat));
   const obj = { tree: true, mesh, box: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }, top: new THREE.Vector3(x, h + 0.6, z), door: new THREE.Vector3(x + 0.15, 0, z1 + 0.5) };
@@ -838,11 +871,13 @@ const tree = (() => {
 })();
 
 const bunny = (() => {
-  const rabbit = makeRabbit({ flat, reduceMotion });
+  const rabbit = makeRabbit({ flat: figure, reduceMotion });
   const g = new THREE.Group(), art = rabbit.group;
   g.add(art);
+  for (const m of rabbit.solids) if (!(m.geometry.parameters.radius < 0.03)) pen.shell(m);   // every part but the eyes and nose gets an outline
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), flat("ochre-dk", { transparent: true, opacity: 0.7, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.scale.set(1.3, 0.55, 1); sh.position.set(0.12, 0.02, 0.05);
+  sh.renderOrder = -0.8;
   g.add(sh);
   g.position.set(BUNNY_START.x, 0, BUNNY_START.z);
   g.scale.setScalar(1.15);
@@ -902,7 +937,7 @@ const moveBunny = (dt, t) => {
 // circleSegs gives (x, y, 0); turn it into (x, 0, y) so it lies on the ground
 const ringSegs = circleSegs(0.45, 0.45, 40), flatRing = [];
 for (let i = 0; i < ringSegs.length; i += 3) flatRing.push(ringSegs[i], 0.03, ringSegs[i + 1]);
-const marker = lines(flatRing, inkLine("ink", 1.4, { transparent: true, opacity: 0 }));
+const marker = lines(flatRing, inkLine("ink", 1.6, { over: 0, wob: 0, opacity: 0 }));
 scene.add(marker);
 let markerAge = 9;
 
@@ -975,7 +1010,6 @@ const step = (dt) => {
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster();
-ray.layers.enableAll();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const meshes = [...stones.map(s => s.mesh), tree.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
@@ -1053,7 +1087,7 @@ const enter = (s) => {
   }
   // give this stone its own copies of the shared materials so only it glows
   s.baseMats = s.mesh.material;
-  s.mesh.material = s.baseMats.map(m => m.clone());
+  s.mesh.material = s.baseMats.map(m => pen.rehatch(m.clone(), m));
   lit = { s, t: 0, mats: s.mesh.material.map(m => ({ m, from: m.color.clone() })) };
   // the light starts where the stone stands on screen
   v3.copy(s.mesh.position).project(camera);
@@ -1196,7 +1230,7 @@ const meetFrame = (dt, now) => {
     const k = smooth(ending.t / 2.4);
     p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
     walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
-    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const m of wanderer.solids) m.layers.set(LAYER_DRAWN); }   // no more outline: only a fading shape
+    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; }   // no more outline: only a fading shape
     for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === shadow.material ? 0.75 : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
     const g = ending.t - 2.4;   // leaves come back
     for (const leaf of dryTree.leaves) {
@@ -1233,15 +1267,19 @@ addEventListener("pageshow", () => {
 const v3 = new THREE.Vector3();
 const resize = () => {
   const w = stage.clientWidth, h = stage.clientHeight, aspect = w / h;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));   // follows browser zoom; frame() calls in for a move to another screen
   renderer.setSize(w, h, false);
-  if (ink) ink.setSize(w, h, renderer.getPixelRatio());
+  pen.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
   // keep at least ~62° across on tall phone screens
   camera.fov = Math.min(78, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
   camera.setViewOffset(w, h, 0, -(HORIZON - 0.5) * h, w, h);
   camera.updateProjectionMatrix();
-  for (const m of lineMats) m.resolution.set(w, h);
+  // a wider lens (tall phone screens) draws everything smaller: the pen goes finer with it, part of the way
+  pen.shared.uRef.value = 34 * Math.sqrt(Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  // and the sky's lines follow the size of the planet on screen (117 px across half of it is full weight)
+  pen.shared.uSky.value = THREE.MathUtils.clamp(Math.sqrt(Math.min(1, aspect) * (aspect < 1 ? 0.3 : 0.26) * h / 234), 0.6, 1);
   // the backdrop sits at a fixed spot on screen
   const D = 1000, halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * aspect;
   const r = Math.min(halfH, halfW) * (aspect < 1 ? 0.3 : 0.26);
@@ -1278,6 +1316,7 @@ const setNight = (k) => {
   shownNight = k;
   const quick = smooth((k - 0.4) / 0.2);
   for (const e of tinted) e.mat.color.lerpColors(e.day, e.night, e.swap ? quick : k);
+  pen.setNight(k);
   // the sky gradient behind the canvas is CSS: blend its colours the same way
   SKY_VARS.forEach((n, i) => stage.style.setProperty(`--${n}`, `color-mix(in srgb, ${skyDay[i]} ${(100 - k * 100).toFixed(1)}%, ${skyNight[i]})`));
   // page text (menu, notes) flips to the dark palette once it is more night than day
@@ -1302,18 +1341,9 @@ const store = () => {
 addEventListener("pagehide", store);
 document.addEventListener("visibilitychange", () => { if (document.hidden) store(); });
 
-/* ---------- which things the ink pass outlines ----------
-   Everything starts as "already drawn" (lines, shadows, glows, cut-outs, the sky);
-   only the solid blocks are handed to the ink pass to outline and hatch. */
-scene.traverse(o => o.layers.set(LAYER_DRAWN));
-camera.layers.set(LAYER_SOLID);
-camera.layers.enable(LAYER_DRAWN);
-if (ink) {
-  ink.shapeMat.clippingPlanes = [nearClip];
-  const solid = [...stones.filter(s => !s.active).map(s => s.mesh), tree.mesh, ...cottage.meshes, ...wanderer.solids, ...bunny.rabbit.solids];
-  for (const m of solid) m.layers.set(LAYER_SOLID);
-}
-const inkColor = tint({ color: new THREE.Color() }, "ink");
+/* ---------- the pen's own inks follow day and night like every other colour ---------- */
+tint({ color: pen.ink }, "ink");
+tint({ color: pen.hatchInk }, SHADE_INK);
 
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
@@ -1323,6 +1353,7 @@ const frame = (now) => {
   last = now;
   t += dt;
   progress.playtime += dt;
+  if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   setNight(nightness(progress.playtime));
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = step(dt);
@@ -1360,6 +1391,7 @@ const frame = (now) => {
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
   marker.scale.setScalar(1 + markerAge * 0.4);
+  marker.visible = markerAge < 0.9;
 
   if (hoverEv) {
     const hit = pick(hoverEv);
@@ -1381,8 +1413,7 @@ const frame = (now) => {
     tag.style.top = `${((1 - v3.y) / 2) * stage.clientHeight}px`;
   }
 
-  if (ink) { ink.uniforms.uInk.value.copy(inkColor.color); ink.render(scene, camera, now); }
-  else renderer.render(scene, camera);
+  renderer.render(scene, camera);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
