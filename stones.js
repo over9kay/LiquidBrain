@@ -27,6 +27,7 @@ const POOL_CORE = "#ffe7ab";  // the paler light close around the stone's foot a
 const POOL_CORE_SIZE = 0.56;  // …how far it reaches, as a share of the whole patch…
 const POOL_CORE_GLOW = 0.8;   // …and how solid it is, as a share of the patch's own
 const RAYS_NIGHT = 1.15;      // how much longer the rays around the top are at night; a second ring of rays grows out between them then
+const CROWN_NEAR = [8, 20];  // the rays fade as the lens comes close to a gold stone: gone at the first distance, whole at the second
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
 const arc = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
@@ -280,7 +281,8 @@ export const makeStones = (kit, projects) => {
     // each gold stone has its own outline and its own light, so one can flare up while the others go on breathing
     s.lineMat = inkLine(`light-dark(${GOLD},${GOLD_LINE_NIGHT})`, 2.3, { over: 0.05, wob: 0.8, whole: true });
     scene.add(pen.strokes(s.gold.segs, s.lineMat, { fronts: s.gold.fronts }));
-    s.rayMat = inkLine(GOLD, 1.7, { over: 0, wob: 0.4 });
+    s.rayMat = inkLine(GOLD, 1.7, { over: 0, wob: 0.4 });     // the dashes round the light on the ground
+    s.crownMat = inkLine(GOLD, 1.7, { over: 0, wob: 0.4 });   // the rays over the stone: they have an ink of their own, to step back when you stand at the stone
     s.poolMat = tint(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false }), POOL);
     const b = s.body, w = b.box.maxX - b.box.minX, cx = (b.box.minX + b.box.maxX) / 2, cz = (b.box.minZ + b.box.maxZ) / 2;
     const rays = [];
@@ -293,7 +295,7 @@ export const makeStones = (kit, projects) => {
       const a = 0.1 + ((j + 0.5) / 8) * (Math.PI - 0.2), r0 = w * 0.5 + 1.95, r1 = r0 + (j % 2 ? 0.8 : 0.45);
       rays.push(Math.cos(a) * r0 * 1.3, Math.sin(a) * r0 * 0.85, 0, Math.cos(a) * r1 * 1.3, Math.sin(a) * r1 * 0.85, 0);
     }
-    s.rays = pen.strokes(rays, s.rayMat);
+    s.rays = pen.strokes(rays, s.crownMat);
     s.rays.position.set(s.top.x, s.h + 0.1, b.box.maxZ + 0.05);
     // that ring is part of the same set of strokes, so it costs nothing more to draw: by day it is left out, and at dusk each
     // of its rays grows out from its inner end. The pen's points know where they lie along their stroke
@@ -325,7 +327,7 @@ export const makeStones = (kit, projects) => {
     s.core = { tone: poolGeo.attributes.color, from: np, shown: 0 };
     const pool = new THREE.Mesh(poolGeo, s.poolMat);
     pool.rotation.x = -Math.PI / 2;
-    pool.renderOrder = -0.9;   // on the ground, under the shadows and every line
+    pool.renderOrder = -0.75;   // on the ground, under every line but over the shadows: by night the light fills the stone's own shadow
     s.pool = new THREE.Group();
     s.pool.add(pool, pen.strokes(dashes, s.rayMat));
     s.pool.position.set(cx - s.side * 0.5, 0.015, cz + 0.4);
@@ -348,6 +350,8 @@ export const makeStones = (kit, projects) => {
         // by night the outline burns steadily and the light on the ground is wider and stronger; the breathing is gentler in it
         s.lineMat.opacity = mix(0.7 + 0.3 * pulse, 1, n);
         s.rayMat.opacity = mix(0.5 + 0.4 * pulse, 0.7 + 0.3 * pulse, n);
+        // close to the lens a stone stands tall in the picture, and its rays would lie across the planet and the menu: there they fade
+        s.crownMat.opacity = s.rayMat.opacity * THREE.MathUtils.smoothstep(cut - s.front, CROWN_NEAR[0], CROWN_NEAR[1]);
         growRing(s.ring, THREE.MathUtils.smoothstep(n, 0.3, 0.8));   // the second ring grows out as the plain darkens
         showCore(s.core, n * POOL_CORE_GLOW);
         s.poolMat.opacity = mix(0.2 + 0.14 * pulse, POOL_NIGHT_GLOW + 0.1 * pulse, n);
@@ -367,7 +371,7 @@ export const makeStones = (kit, projects) => {
       pen.light(s.id, e);
       s.rays.visible = true;
       const n = nightK();
-      s.lineMat.opacity = s.rayMat.opacity = 1;
+      s.lineMat.opacity = s.rayMat.opacity = s.crownMat.opacity = 1;
       s.poolMat.opacity = Math.min(1, mix(0.34, POOL_NIGHT_GLOW + 0.1, n) + 0.5 * e);
       s.rays.scale.setScalar((1 + 1.6 * e) * mix(1, RAYS_NIGHT, n));
       s.pool.scale.setScalar((1 + 2 * e) * mix(1, POOL_NIGHT, n));

@@ -19,6 +19,7 @@ const CLOUD = {
      the sky's own colour shows). White by day, peach in the last light, then rose and plum, and a dark quiet band at night */
   tones: [[0, "#fffdf3", 0.56], [0.36, "#fbd0ac", 0.82], [0.62, "#d2949b", 0.8], [0.82, "#665080", 0.72], [1, "#1c2450", 0.5]],
   lineOpacity: [0.62, 0.3], // the pen line by day and by night
+  hush: 0.25,               // and how much of it is left while a name, a question or the stranger's words hang in the sky
   narrow: 0.7,             // on a phone the strip is pushed together to this, so more than one cloud is in view
   widest: 1.5,             // no screen sees more than this far to each side of the strip: a low, wide one sees longer clouds instead of more of them
   clear: 30,               // the highest cloud stays this many pixels below the title and the menu, however low the sky
@@ -55,6 +56,7 @@ const STARS = {
 };
 // the few large stars, drawn as pen marks: x, y (as for the clouds; the stars stand still) and the length of the long stroke from the middle, in pixels
 const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [1.5, 0.66, 6]];
+const PLANET_AT = 4000;    // how far away the planet is drawn: behind the mountain from anywhere on the plain, before the far ranges and the clouds
 const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
 
 export const makeSky = (kit) => {
@@ -164,7 +166,7 @@ export const makeSky = (kit) => {
       for (let i = 1; i <= 6; i++) { const d = 1 - Math.cos(i * Math.PI / 12); xs.push(a + Math.min(Ra, (b - a) / 2) * d, b - Math.min(Rb, (b - a) / 2) * d); }
       if (swell) for (let i = 1; i < 12; i++) xs.push(a + (b - a) * i / 12);
     }
-    for (let i = 2; i < (c.ink || []).length; i++) xs.push(c.ink[i] * L);
+    for (let i = 1; i < (c.ink || []).length; i++) xs.push(c.ink[i] * L);
     xs = xs.sort((p, q) => p - q).filter((x, i, arr) => i === 0 || x - arr[i - 1] > 1e-4);
     const x0 = (c.x - c.len / 2) * U, y0 = c.y * U;
     for (let i = 0; i + 1 < xs.length; i++) {
@@ -268,11 +270,12 @@ export const makeSky = (kit) => {
 
   let placed = 0.6;                   // where the horizon was at the last place()
   const ringCos = Math.cos(TILT), ringSin = Math.sin(TILT);
+  let hush = 1, lineNow = CLOUD.lineOpacity[0];   // the pen lines' strength: how much words in the sky hold them back, and what day or night gives them
   const api = {
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {
       placed = horizon;
-      const aspect = camera.aspect, D = 1000, halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * aspect;
+      const aspect = camera.aspect, D = PLANET_AT, halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * aspect;
       const W = stage.clientWidth, H = stage.clientHeight;
       // the title and the menu are page text over the picture: the sky keeps out of their way
       const words = [...document.querySelectorAll(".top a")].map(a => a.getBoundingClientRect());
@@ -292,6 +295,7 @@ export const makeSky = (kit) => {
         py = Math.min(py, 1 - (b.bottom + 8 + room) / (H / 2));
       }
       planet.position.set(px * halfW, py * halfH + lift, -D);
+      api.planet = { x: (1 + px) * W / 2, y: (1 - py) * H / 2, r: rPx };   // where it is on the page, for words that must keep off it
       // the strip of clouds and stars: one unit is the height of the sky. A narrow screen sees it pushed together a little,
       // so a phone has more than one cloud in view; a low, wide one sees it stretched, so its small sky is not crowded
       const skyH = 2 * horizon * halfH * (FAR / D), squeeze = THREE.MathUtils.clamp(0.45 + 0.4 * aspect, CLOUD.narrow, 1);
@@ -315,7 +319,10 @@ export const makeSky = (kit) => {
       look.needsUpdate = true;
     },
     // the sky keeps moving slowly: the planet turns, its ring spins and leans, the clouds drift
-    frame: (t) => {
+    // quiet: words hang in the sky just now, and the clouds' pen lines step back so none strikes through them
+    frame: (t, quiet = false) => {
+      const to = quiet ? CLOUD.hush : 1;
+      if (hush !== to) { hush = reduceMotion || Math.abs(to - hush) < 0.01 ? to : hush + (to - hush) * 0.08; cloudInk.material.opacity = lineNow * hush; }
       if (reduceMotion) return;
       planetU.uTurn.value = t * 0.09;
       turnRing(-t * 0.06, TILT + Math.sin(t * 0.12) * 0.025);
@@ -329,7 +336,8 @@ export const makeSky = (kit) => {
       const from = tones[i - 1], to = tones[i], u = THREE.MathUtils.clamp((k - from.at) / (to.at - from.at), 0, 1);
       cloudMat.color.lerpColors(from.colour, to.colour, u);
       cloudMat.opacity = THREE.MathUtils.lerp(from.solid, to.solid, u);
-      cloudInk.material.opacity = THREE.MathUtils.lerp(CLOUD.lineOpacity[0], CLOUD.lineOpacity[1], k);
+      lineNow = THREE.MathUtils.lerp(CLOUD.lineOpacity[0], CLOUD.lineOpacity[1], k);
+      cloudInk.material.opacity = lineNow * hush;
       const s = THREE.MathUtils.clamp((k - 0.4) / 0.6, 0, 1);
       starU.uOpacity.value = s * s * (3 - 2 * s) * STARS.opacity;
       stars.visible = k > 0.4;

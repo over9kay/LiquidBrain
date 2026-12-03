@@ -465,11 +465,12 @@ export const makeMountain = (kit) => {
   };
 
   let nightK = 0;
-  // like the ground and the stones, the rock goes from its pale day colours to its dark night ones quickly, in the middle of the dusk
-  // (the scene works that out and hands it to the pen); blended slowly it would stand pale on a ground that is already dark
+  // the rock goes half with the sky, which darkens slowly through the whole dusk, and half with the ground and the stones, which change
+  // quickly in the middle of it (the scene works that out and hands it to the pen): all with the sky, it would stand pale on a ground
+  // that is already dark; all with the ground, the place the avenue leads to would have no dusk at all
   const night = (k) => {
     nightK = k;
-    const quick = pen.shared.uPenQuick.value;
+    const quick = 0.5 * (k + pen.shared.uPenQuick.value);
     for (const t of Object.values(tones)) t.now.lerpColors(t.day, t.night, quick);
   };
   night(0);

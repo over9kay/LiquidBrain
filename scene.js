@@ -32,11 +32,12 @@ const STONE_W = 3.2;       // width and depth of a project's stone
 const WALK_SPEED = 5.5;    // units per second
 /* the lens, for wide screens and for tall ones (phones). It stands close behind the walker, so the walker is the subject;
    near: how far behind, while you stand or walk away from it. far: it draws back while you walk toward it, so you see where you are going.
-   y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees */
-const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66 } };
+   y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees.
+   start: where a new game begins (z), far enough south for the front pair of stones, the gold one among them, to stand in the opening
+   picture; a tall screen is narrow, so there the game begins further south and with the lens drawn back, until you walk */
+const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 26 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66, start: 46, opensFar: true } };
 let lens = LENS.wide;      // set in resize()
 let camBack = 0;           // how far behind the walker it is: set in resize(), eased in frame()
-const START_Z = 26;        // where a new game begins: far enough south for the front pair of stones to stand in the picture
 const GOLD = "#f2cf7a";
 
 const stage = document.getElementById("stage");
@@ -217,7 +218,8 @@ shadow.renderOrder = -0.8;
 }
 walker.add(shadow);
 const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
-walker.position.set(0, 0, START_Z);
+const fresh = !progress.walker;   // a new game: resize() puts the walker at the lens's start
+walker.position.set(0, 0, LENS.wide.start);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
 wanderer.update(0, 0, false, 0, 0, 0);
 
@@ -500,6 +502,14 @@ renderer.domElement.addEventListener("click", e => {
   markerAge = 0;
 });
 /* meeting the stranger: he reaches out, the words come, and you may take his embrace */
+// words that float in the sky keep off the planet: a block that would lie on it hangs just below it instead
+// (x, top: where the middle of its lower edge would be, 18 px under which the block's anchor sits: see .tag and .ask in styles.css)
+const offPlanet = (el, x, top) => {
+  const p = sky.planet;
+  if (!p) return top;
+  const hw = el.offsetWidth / 2, h = el.offsetHeight, nx = THREE.MathUtils.clamp(p.x, x - hw, x + hw), ny = THREE.MathUtils.clamp(p.y, top - 18 - h, top - 18);
+  return Math.hypot(nx - p.x, ny - p.y) < p.r + 10 ? p.y + p.r + 14 + h + 18 : top;
+};
 const meet = document.getElementById("meet"), meet1 = document.getElementById("meet-1"), meet2 = document.getElementById("meet-2");
 const meetChoice = document.getElementById("meet-choice");
 const MEET_NEAR = 6.5, MEET_FAR = 10;
@@ -547,8 +557,9 @@ const meetFrame = (dt, now) => {
     if (a > 4.0 && meetChoice.hidden) meetChoice.hidden = false;
     v3.copy(s.top).project(camera);
     const W = stage.clientWidth, H = stage.clientHeight, mw = meet.offsetWidth / 2;
-    meet.style.left = `${THREE.MathUtils.clamp((v3.x + 1) / 2 * W, mw + 12, W - mw - 12)}px`;
-    meet.style.top = `${THREE.MathUtils.clamp((1 - v3.y) / 2 * H, meet.offsetHeight + 80, H - 20)}px`;
+    const mx = THREE.MathUtils.clamp((v3.x + 1) / 2 * W, mw + 12, W - mw - 12);
+    meet.style.left = `${mx}px`;
+    meet.style.top = `${offPlanet(meet, mx, THREE.MathUtils.clamp((1 - v3.y) / 2 * H, meet.offsetHeight + 80, H - 20))}px`;
   }
   // the embrace: you sink into the tree's shadow, the tree leafs out, then everything goes white
   if (ending && ending.from) {
@@ -596,7 +607,8 @@ const resize = () => {
   const was = lens;
   lens = aspect < 0.8 ? LENS.tall : LENS.wide;
   // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
-  if (lens !== was || !camBack) camBack = walker.position.z > START_Z + 60 ? lens.far : lens.near;
+  if (fresh && !camBack) walker.position.z = lens.start;
+  if (lens !== was || !camBack) camBack = walker.position.z > LENS.wide.start + 60 || (fresh && !camBack && lens.opensFar) ? lens.far : lens.near;
   // a tall screen opens the lens wider, top to bottom, to keep some width in the picture
   camera.fov = Math.min(lens.fov, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
@@ -682,12 +694,13 @@ const frame = (now) => {
   meetFrame(dt, now);
   mountain.frame(t, now);
 
-  // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 45% of the way to the side of the picture
+  // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 30% of the way to the side of the picture
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.45 * half;
-  // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is
-  if (moving && lastMove.moved > 0) {
-    const south = smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
+  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.3 * half;
+  // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
+  // It also draws back while a stone asks its question, so the stone and the words over it stand in clear sky
+  if (askStone || (moving && lastMove.moved > 0)) {
+    const south = askStone ? 1 : smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
     camBack += (lens.near + (lens.far - lens.near) * south - camBack) * (1 - Math.exp(-dt * 1.1));
   }
   camTarget.set(wx - lag, lens.y, walker.position.z + camBack);
@@ -702,7 +715,7 @@ const frame = (now) => {
   v3.set(camera.position.x, 0, camera.position.z + land.MESA_Z).project(camera);
   stage.style.setProperty("--horizon", `${((1 - v3.y) / 2 * 100).toFixed(2)}%`);
 
-  sky.frame(t);
+  sky.frame(t, !!(askStone || tagStone || meeting));   // while a name, a question or the stranger's words hang in the sky, the clouds' pen lines step back
   if (cottage.frame) cottage.frame(t);
 
   markerAge += dt;
@@ -721,13 +734,15 @@ const frame = (now) => {
   if (askStone) {
     wordAt(askStone);
     const W = stage.clientWidth, H = stage.clientHeight, aw = ask.offsetWidth / 2;
-    ask.style.left = `${THREE.MathUtils.clamp((v3.x + 1) / 2 * W, aw + 12, W - aw - 12)}px`;
-    ask.style.top = `${THREE.MathUtils.clamp((1 - v3.y) / 2 * H, ask.offsetHeight + 80, H - 20)}px`;
+    const ax = THREE.MathUtils.clamp((v3.x + 1) / 2 * W, aw + 12, W - aw - 12);
+    ask.style.left = `${ax}px`;
+    ask.style.top = `${offPlanet(ask, ax, THREE.MathUtils.clamp((1 - v3.y) / 2 * H, ask.offsetHeight + 80, H - 20))}px`;
   }
   if (tagStone) {
     wordAt(tagStone);
-    tag.style.left = `${((v3.x + 1) / 2) * stage.clientWidth}px`;
-    tag.style.top = `${Math.max(tag.offsetHeight + 70, ((1 - v3.y) / 2) * stage.clientHeight)}px`;   // a tall stone's top can be out of the picture: its name stays in
+    const tx = ((v3.x + 1) / 2) * stage.clientWidth;
+    tag.style.left = `${tx}px`;
+    tag.style.top = `${offPlanet(tag, tx, Math.max(tag.offsetHeight + 70, ((1 - v3.y) / 2) * stage.clientHeight))}px`;   // a tall stone's top can be out of the picture: its name stays in
   }
 
   // last, when it is settled which stone has a word over it: that one puts its rays away
