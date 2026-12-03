@@ -125,6 +125,7 @@ scene.add(lines(groundSegs, inkLine("ink", GROUND_LINE_W, { over: 0, wob: 0, opa
 const TILE = 80, TILE_R = 3, MARKS_PER_TILE = 12;
 const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const marks = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7 }), { byPlace: true });
+marks.material.depthWrite = false;   // they lie flat on the ground: two marks close together must not cut pieces out of each other
 scene.add(marks);
 let markTile = null;
 const buildMarks = (cx, cz) => {
@@ -406,8 +407,8 @@ const ridge = [[-2400, 0], [-2400, 60], [-1500, 60], [-1420, 95], [-900, 95], [-
   const wall = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(ridge.map(([x, y]) => new THREE.Vector2(x, y)))), flat("lav"));
   wall.position.z = WALL_Z;
   scene.add(wall);
-  const segs = [];
-  for (let i = 1; i < ridge.length - 2; i++) segs.push(ridge[i][0], ridge[i][1], WALL_Z + 0.3, ridge[i + 1][0], ridge[i + 1][1], WALL_Z + 0.3);
+  const top = [], segs = [];
+  for (let i = 1; i < ridge.length - 2; i++) top.push(ridge[i][0], ridge[i][1], WALL_Z + 0.3, ridge[i + 1][0], ridge[i + 1][1], WALL_Z + 0.3);
   // strata and cracks, so the face still reads as rock when you stand right in front of it
   for (let k = 0; k < 38; k++) {
     const x = (hash(k, 7, 1) - 0.5) * 520, y = 3 + hash(k, 7, 2) * 70, len = 3 + hash(k, 7, 3) * 14;
@@ -418,7 +419,9 @@ const ridge = [[-2400, 0], [-2400, 60], [-1500, 60], [-1420, 95], [-900, 95], [-
     if (Math.abs(x) < 4) continue;
     segs.push(x, y, WALL_Z + 0.3, x + (hash(k, 9, 4) - 0.5) * 2, y + l, WALL_Z + 0.3);
   }
-  scene.add(lines(segs, inkLine("ink", 1.5, { over: 0, wob: 0.8, breaks: 0.2, opacity: 0.5 }), { sub: 0.03 }));
+  // the long contour is divided coarsely (see the mesa); the short marks on the face keep their taper and waver
+  const rock = inkLine("ink", 1.5, { over: 0, wob: 0.8, breaks: 0.2, opacity: 0.5 });
+  scene.add(lines(top, rock, { sub: 0.03 }), lines(segs, rock));
 }
 
 const torch = (() => {
