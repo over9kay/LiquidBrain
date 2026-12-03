@@ -11,14 +11,17 @@ const CLOUD = {
   strip: 5.6,              // the length of the strip of sky the clouds are laid out on; after this far they come round again
   thick: 0.024,            // how thick a band is, in sky heights, where a cloud does not say otherwise
   round: 2.8,              // how long a band's ends run out (1 = a round end, more = a longer, flatter one)
-  shoulder: 2.2,           // the same for the ends of a lobe or a step
+  shoulder: 2.6,           // the same for the ends of a lobe or a step
+  crown: 0.3,              // how much a lobe swells toward its middle (0 = a flat top, like a bar laid on the band)
+  uneven: 0.45,            // how unlike a cloud's two ends are (0 = every cloud the same both ways)
   line: 1.1,               // the pen line's width in pixels
-  day: "#fffdf3", dusk: "#f9cfb1", night: "#1c2450",   // the fill by day, in the middle of the dusk, and at night
-  duskAt: [0.4, 0.78],     // how far into the dusk (0..1) the clouds are at their warmest, and by when they have gone dark
-  opacity: [0.56, 0.5],    // how solid the fill is, by day and by night (it is see-through: the sky's own colour shows)
+  /* the fill through the dusk: how far into it (0 = day .. 1 = night), the colour, and how solid it is (it is see-through:
+     the sky's own colour shows). White by day, peach in the last light, then rose and plum, and a dark quiet band at night */
+  tones: [[0, "#fffdf3", 0.56], [0.36, "#fbd0ac", 0.82], [0.62, "#d2949b", 0.8], [0.82, "#665080", 0.72], [1, "#1c2450", 0.5]],
   lineOpacity: [0.62, 0.3], // the pen line by day and by night
-  narrow: 0.62,            // on a phone the strip is pushed together to this, so more than one cloud is in view
-  widest: 2.4,             // a very wide screen never sees more than this far to each side of the strip
+  narrow: 0.7,             // on a phone the strip is pushed together to this, so more than one cloud is in view
+  widest: 1.5,             // no screen sees more than this far to each side of the strip: a low, wide one sees longer clouds instead of more of them
+  clear: 30,               // the highest cloud stays this many pixels below the title and the menu, however low the sky
 };
 /* each cloud: x (its middle, in sky heights from the middle of the strip: -2.8 .. 2.8), y (0 = the horizon, 1 = the top of the screen),
    len (its length), h (its thickness; leave out for CLOUD.thick),
@@ -27,19 +30,19 @@ const CLOUD = {
    ink: where the pen line runs: "under" or "top", then pairs of from, to along its length */
 const CLOUDS = [
   // in view when the page opens (a phone sees x -0.6 .. 0.6)
-  { x: -0.72, y: 0.235, len: 0.95, h: 0.019, top: [[0.24, 0.66, 0.6]], under: [0.6, 1.07, 0.55], ink: ["under", 0.12, 0.5, 0.64, 0.9, 0.93, 0.97] },
+  { x: -0.72, y: 0.235, len: 0.95, h: 0.019, top: [[0.2, 0.58, 0.8]], under: [0.6, 1.07, 0.55], ink: ["under", 0.12, 0.5, 0.64, 0.9, 0.93, 0.97] },
   { x: -0.12, y: 0.43, len: 0.6, h: 0.022, top: [[0.14, 0.58, 0.6], [0.24, 0.44, 0.5]], ink: ["under", 0.34, 0.72, 0.76, 0.86] },
-  { x: 0.66, y: 0.36, len: 0.52, h: 0.02, top: [[0.4, 0.84, 0.6]], under: [-0.1, 0.36, 0.55], ink: ["under", -0.06, 0.3, 0.44, 0.66] },
+  { x: 0.66, y: 0.36, len: 0.52, h: 0.02, top: [[0.44, 0.86, 0.85]], under: [-0.1, 0.36, 0.55], ink: ["under", -0.06, 0.3, 0.44, 0.66] },
   { x: 1.02, y: 0.57, len: 0.74, h: 0.026, top: [[0.36, 0.8, 0.6], [0.5, 0.7, 0.45]], ink: ["under", 0.46, 0.8, 0.84, 0.9] },
   { x: -0.95, y: 0.69, len: 0.52, h: 0.024, top: [[0.16, 0.62, 0.6]], under: [0.5, 1.08, 0.5], ink: ["under", 0.26, 0.46, 0.56, 0.98] },
   { x: 0.42, y: 0.205, len: 0.8, h: 0.013, ink: ["top", 0.5, 0.84] },
   // further along the strip: these drift in later
   { x: -1.95, y: 0.3, len: 0.8, h: 0.02, top: [[0.44, 0.84, 0.6]], under: [-0.07, 0.3, 0.55], ink: ["under", -0.04, 0.26, 0.4, 0.74] },
-  { x: -1.62, y: 0.52, len: 0.46, h: 0.022, top: [[0.2, 0.64, 0.6]], ink: ["under", 0.3, 0.68, 0.73, 0.8] },
+  { x: -1.62, y: 0.52, len: 0.46, h: 0.022, top: [[0.26, 0.62, 0.9]], ink: ["under", 0.3, 0.68, 0.73, 0.8] },
   { x: -2.45, y: 0.44, len: 0.62, h: 0.024, top: [[0.26, 0.74, 0.6], [0.4, 0.62, 0.45]], ink: ["under", 0.2, 0.6, 0.64, 0.74] },
   { x: -2.6, y: 0.18, len: 0.9, h: 0.013, ink: ["top", 0.12, 0.5] },
-  { x: 1.8, y: 0.26, len: 0.9, h: 0.019, top: [[0.3, 0.7, 0.6]], under: [0.58, 1.06, 0.55], ink: ["under", 0.14, 0.5, 0.62, 0.9] },
-  { x: 2.35, y: 0.42, len: 0.56, h: 0.022, top: [[0.44, 0.86, 0.6]], ink: ["under", 0.24, 0.64, 0.68, 0.78] },
+  { x: 1.8, y: 0.26, len: 0.9, h: 0.019, top: [[0.36, 0.7, 0.8]], under: [0.58, 1.06, 0.55], ink: ["under", 0.14, 0.5, 0.62, 0.9] },
+  { x: 2.35, y: 0.42, len: 0.56, h: 0.022, top: [[0.4, 0.8, 0.75]], ink: ["under", 0.24, 0.64, 0.68, 0.78] },
   { x: 1.95, y: 0.66, len: 0.44, h: 0.024, top: [[0.22, 0.66, 0.6]], ink: ["under", 0.3, 0.7] },
   { x: -1.3, y: 0.15, len: 0.6, h: 0.012, ink: ["top", 0.2, 0.55] },
 ];
@@ -51,7 +54,7 @@ const STARS = {
   fullSky: 480,            // a sky lower than this many pixels shows fewer of them (down to 40%)
 };
 // the few large stars, drawn as pen marks: x, y on the strip (as for the clouds) and the length of the long stroke from the middle, in pixels
-const BIG_STARS = [[-0.38, 0.8, 7], [0.33, 0.47, 5], [-1.1, 0.5, 6], [1.22, 0.4, 6], [-0.75, 0.62, 4.5], [-1.9, 0.7, 6], [1.8, 0.75, 5], [2.2, 0.45, 6.5], [-2.3, 0.4, 5], [1.55, 0.62, 4.5]];
+const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [-1.9, 0.7, 8], [1.8, 0.75, 6], [2.2, 0.45, 8.5], [-2.3, 0.4, 6], [1.55, 0.62, 5.5]];
 const FAR = 5000;          // how far away the clouds and stars are drawn: behind the mountain from anywhere on the plain, inside the lens's reach (6000)
 
 export const makeSky = (kit) => {
@@ -137,51 +140,72 @@ export const makeSky = (kit) => {
      pen line along a part of the underside or the top only, never all the way round. */
   const U = 12;                       // the clouds are built 12 units to a sky height, so the pen's swell falls every few centimetres of line
   const quarter = (u) => { u = Math.min(1, Math.max(0, u)); return Math.sqrt(1 - (1 - u) * (1 - u)); };
-  // one layer of a cloud: from a to b it stands H high, rounded off over R at both ends
-  const rise = (x, [a, b, H, R]) => x < a - 1e-9 || x > b + 1e-9 ? 0 : H * quarter((x - a) / R) * quarter((b - x) / R);
+  // one layer of a cloud: from a to b it stands H high, rounded off over Ra at its left end and Rb at its right,
+  // and (a lobe) a little higher in the middle than at its shoulders, as a hand draws it
+  const rise = (x, [a, b, H, Ra, Rb, swell]) => {
+    if (x < a - 1e-9 || x > b + 1e-9) return 0;
+    const m = 2 * (x - a) / (b - a) - 1;
+    return H * quarter((x - a) / Ra) * quarter((b - x) / Rb) * (1 - swell * m * m);
+  };
   const fillPos = [], inkSegs = [];
-  for (const c of CLOUDS) {
+  let cloudTop = 0;                   // how high the highest cloud reaches, in sky heights (for place())
+  CLOUDS.forEach((c, ci) => {
     const L = c.len * U, h = (c.h || CLOUD.thick) * U;
-    const tops = [[0, L, h, h * CLOUD.round], ...(c.top || []).map(([f0, f1, k]) => [f0 * L, f1 * L, k * h, k * h * CLOUD.shoulder])];
-    const unders = c.under ? [[c.under[0] * L, c.under[1] * L, c.under[2] * h, c.under[2] * h * CLOUD.shoulder]] : [];
+    // no two clouds alike: one end runs out longer than the other, and the lobes lean the other way
+    const lean = (hash(ci, 3, 7) * 2 - 1) * CLOUD.uneven, R = h * CLOUD.round, S = CLOUD.shoulder;
+    const tops = [[0, L, h, R * (1 + lean), R * (1 - lean), 0], ...(c.top || []).map(([f0, f1, k]) => [f0 * L, f1 * L, k * h, k * h * S * (1 - lean), k * h * S * (1 + lean), CLOUD.crown])];
+    const unders = c.under ? [[c.under[0] * L, c.under[1] * L, c.under[2] * h, c.under[2] * h * S, c.under[2] * h * S, 0]] : [];
     const top = (x) => tops.reduce((s, l) => s + rise(x, l), 0);
     const bot = (x) => -unders.reduce((s, l) => Math.max(s, rise(x, l)), 0);
-    // where to measure it: closely where it rounds, hardly at all along the flats
+    // where to measure it: closely where it rounds, a few times along a lobe's swell, hardly at all along the flats
     let xs = [];
-    for (const [a, b, , R] of [...tops, ...unders]) {
+    for (const [a, b, , Ra, Rb, swell] of [...tops, ...unders]) {
       xs.push(a, b);
-      for (let i = 1; i <= 6; i++) { const d = Math.min(R, (b - a) / 2) * (1 - Math.cos(i * Math.PI / 12)); xs.push(a + d, b - d); }
+      for (let i = 1; i <= 6; i++) { const d = 1 - Math.cos(i * Math.PI / 12); xs.push(a + Math.min(Ra, (b - a) / 2) * d, b - Math.min(Rb, (b - a) / 2) * d); }
+      if (swell) for (let i = 1; i < 12; i++) xs.push(a + (b - a) * i / 12);
     }
     for (let i = 2; i < (c.ink || []).length; i++) xs.push(c.ink[i] * L);
     xs = xs.sort((p, q) => p - q).filter((x, i, arr) => i === 0 || x - arr[i - 1] > 1e-4);
-    // the same cloud three times, a whole strip apart: as the strip drifts by, one of them is always where the last one left
-    for (const turn of [-1, 0, 1]) {
-      const x0 = (c.x - c.len / 2 + turn * CLOUD.strip) * U, y0 = c.y * U;
-      for (let i = 0; i + 1 < xs.length; i++) {
-        const a = xs[i], b = xs[i + 1];
-        fillPos.push(x0 + a, y0 + bot(a), 0, x0 + b, y0 + bot(b), 0, x0 + b, y0 + top(b), 0, x0 + a, y0 + bot(a), 0, x0 + b, y0 + top(b), 0, x0 + a, y0 + top(a), 0);
-      }
-      // the pen line: c.ink = [side, from, to, from, to, …] along the cloud's length
-      if (c.ink) for (let r = 1; r + 1 < c.ink.length; r += 2) {
-        const edge = c.ink[0] === "top" ? top : bot, run = xs.filter(x => x >= c.ink[r] * L - 1e-4 && x <= c.ink[r + 1] * L + 1e-4);
-        for (let i = 0; i + 1 < run.length; i++) inkSegs.push(x0 + run[i], y0 + edge(run[i]), 0, x0 + run[i + 1], y0 + edge(run[i + 1]), 0);
-      }
+    const x0 = (c.x - c.len / 2) * U, y0 = c.y * U;
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const a = xs[i], b = xs[i + 1];
+      fillPos.push(x0 + a, y0 + bot(a), 0, x0 + b, y0 + bot(b), 0, x0 + b, y0 + top(b), 0, x0 + a, y0 + bot(a), 0, x0 + b, y0 + top(b), 0, x0 + a, y0 + top(a), 0);
+      cloudTop = Math.max(cloudTop, (y0 + top(a)) / U);
     }
-  }
+    // the pen line: c.ink = [side, from, to, from, to, …] along the cloud's length
+    if (c.ink) for (let r = 1; r + 1 < c.ink.length; r += 2) {
+      const edge = c.ink[0] === "top" ? top : bot, run = xs.filter(x => x >= c.ink[r] * L - 1e-4 && x <= c.ink[r + 1] * L + 1e-4);
+      for (let i = 0; i + 1 < run.length; i++) inkSegs.push(x0 + run[i], y0 + edge(run[i]), 0, x0 + run[i + 1], y0 + edge(run[i + 1]), 0);
+    }
+  });
+  // the same strip three times, one after the other: as it drifts by, one of them is always where the last one left.
+  // They are exact copies, each pen stroke with its swell, so nothing changes at the moment the strip comes round
+  const thrice = (g) => {
+    const out = new THREE.BufferGeometry(), n = g.attributes.position.count;
+    for (const [name, at] of Object.entries(g.attributes)) {
+      const arr = new Float32Array(at.array.length * 3);
+      for (let k = 0; k < 3; k++) arr.set(at.array, k * at.array.length);
+      if (name === "position") for (let i = 0; i < arr.length; i += 3) arr[i] += (Math.floor(i / 3 / n) - 1) * CLOUD.strip * U;
+      out.setAttribute(name, new THREE.BufferAttribute(arr, at.itemSize));
+    }
+    if (g.index) { const ix = []; for (let k = 0; k < 3; k++) for (const v of g.index.array) ix.push(v + k * n); out.setIndex(ix); }
+    g.dispose();
+    return out;
+  };
   const drift = new THREE.Group();
   far.add(drift);
   const cloudMat = new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const cloudFill = new THREE.Mesh(new THREE.BufferGeometry(), cloudMat);
   cloudFill.geometry.setAttribute("position", new THREE.Float32BufferAttribute(fillPos, 3));
   const cloudInk = lines(inkSegs, inkLine("ink", CLOUD.line, { ...SKY, wob: 0.5 }));
-  for (const m of [cloudFill, cloudInk]) { m.scale.setScalar(1 / U); m.frustumCulled = false; drift.add(m); }
+  for (const m of [cloudFill, cloudInk]) { m.geometry = thrice(m.geometry); m.scale.setScalar(1 / U); m.frustumCulled = false; drift.add(m); }
   // drawn before the stars, and it does hide what lies behind it: a star never shines through a cloud
   cloudFill.renderOrder = -3;
   cloudInk.renderOrder = -2.8;
-  const cloudDay = new THREE.Color(CLOUD.day), cloudDusk = new THREE.Color(CLOUD.dusk), cloudNight = new THREE.Color(CLOUD.night);
+  const tones = CLOUD.tones.map(([at, colour, solid]) => ({ at, colour: new THREE.Color(colour), solid }));
   // as by day until night() says otherwise
-  cloudMat.color.copy(cloudDay);
-  cloudMat.opacity = CLOUD.opacity[0];
+  cloudMat.color.copy(tones[0].colour);
+  cloudMat.opacity = tones[0].solid;
   cloudInk.material.opacity = CLOUD.lineOpacity[0];
 
   /* stars: small dots of uneven size, thinning out toward the horizon, and a few larger ones drawn as a pen would:
@@ -242,9 +266,11 @@ export const makeSky = (kit) => {
     return pts;
   })();
 
-  return {
+  let placed = 0.6;                   // where the horizon was at the last place()
+  const api = {
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {
+      placed = horizon;
       const aspect = camera.aspect, D = 1000, halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * aspect;
       const W = stage.clientWidth, H = stage.clientHeight;
       // the title and the menu are page text over the picture: the sky keeps out of their way
@@ -252,16 +278,27 @@ export const makeSky = (kit) => {
       const r = Math.min(halfH, halfW) * (aspect < 1 ? 0.3 : 0.26);
       planet.scale.setScalar(r);
       const lift = 2 * (horizon - 0.5) * halfH; // undo the lens shift for things placed by screen position
-      // on a low, wide screen (a phone held sideways) the planet would sit on the menu: there it moves left until it is clear of it
-      let px = aspect < 1 ? 0.3 : 0.42;
-      const py = aspect < 1 ? 0.62 : 0.66, rPx = r / halfW * W / 2, top = (1 - py) * H / 2 - rPx;
-      for (const b of words) if (b.left > W / 2 && b.left - 14 < (1 + px) * W / 2 + rPx && b.bottom - 8 > top) px = Math.min(px, Math.max(0.12, (b.left - 14 - rPx * 2) / (W / 2) - 1));
+      // the planet has its place (px, py: from the middle of the screen, 1 = the edge), but gives way to the words:
+      // on a low, wide screen (a phone held sideways) it would sit on the menu, and moves left until it is clear of it;
+      // on a very narrow one the menu wraps onto a second line, and the planet moves down from under it
+      let px = aspect < 1 ? 0.3 : 0.42, py = aspect < 1 ? 0.62 : 0.66;
+      const rPx = r / halfW * W / 2, top = (1 - py) * H / 2 - rPx, cx = (1 + px) * W / 2;
+      if (aspect >= 1) { for (const b of words) if (b.left > W / 2 && b.left - 14 < cx + rPx && b.bottom - 8 > top) px = Math.min(px, Math.max(0.12, (b.left - 14 - rPx * 2) / (W / 2) - 1)); }
+      else for (const b of words) {
+        if (b.right < cx - 1.95 * rPx - 8 || b.left > cx + 1.95 * rPx + 8) continue;   // beside the ring: nothing to do
+        // a word over the planet itself needs its whole height, one over the ring only the ring's
+        const room = b.right > cx - rPx - 8 && b.left < cx + rPx + 8 ? rPx : 0.5 * rPx;
+        py = Math.min(py, 1 - (b.bottom + 8 + room) / (H / 2));
+      }
       planet.position.set(px * halfW, py * halfH + lift, -D);
       // the strip of clouds and stars: one unit is the height of the sky. A narrow screen sees it pushed together a little,
-      // so a phone has more than one cloud in view; a very wide one sees it stretched, so it never looks past the strip's ends
+      // so a phone has more than one cloud in view; a low, wide one sees it stretched, so its small sky is not crowded
       const skyH = 2 * horizon * halfH * (FAR / D), squeeze = THREE.MathUtils.clamp(0.45 + 0.4 * aspect, CLOUD.narrow, 1);
       far.scale.set(Math.max(skyH * squeeze, halfW * (FAR / D) / CLOUD.widest), skyH, 1);
       far.position.set(0, 0, -FAR);
+      // under a low sky (a phone held sideways) the clouds keep lower, clear of the title and the menu
+      const header = words.reduce((m, b) => Math.max(m, b.bottom), 0) + CLOUD.clear;
+      drift.scale.y = THREE.MathUtils.clamp((horizon * H - header) / (cloudTop * horizon * H), 0.4, 1);
       // stars keep their size on any screen, so a low sky gets fewer of them; and a star right beside the title
       // or the menu reads as a stray full stop: those few are put out
       const ux = far.scale.x / (halfW * (FAR / D)) * W / 2, uy = horizon * H, shown = STARS.count * THREE.MathUtils.clamp(uy / STARS.fullSky, 0.4, 1);
@@ -280,18 +317,21 @@ export const makeSky = (kit) => {
       turnRing(-t * 0.06, TILT + Math.sin(t * 0.12) * 0.025);
       drift.position.x = (t * CLOUD.drift) % CLOUD.strip;
     },
-    // dusk and night (k: 0 day .. 1 night): the clouds catch the last warm light, then lose it before the sky does
-    // and turn to dark quiet bands;
-    // the stars come out in the second half of the dusk
+    // dusk and night (k: 0 day .. 1 night): the clouds catch the last warm light and go through rose and plum
+    // to dark quiet bands (CLOUD.tones); the stars come out in the second half of the dusk
     night: (k) => {
-      const [warm, dark] = CLOUD.duskAt;
-      if (k < warm) cloudMat.color.lerpColors(cloudDay, cloudDusk, k / warm);
-      else cloudMat.color.lerpColors(cloudDusk, cloudNight, Math.min(1, (k - warm) / (dark - warm)));
-      cloudMat.opacity = THREE.MathUtils.lerp(CLOUD.opacity[0], CLOUD.opacity[1], k);
+      let i = 1;
+      while (i < tones.length - 1 && k > tones[i].at) i++;
+      const from = tones[i - 1], to = tones[i], u = THREE.MathUtils.clamp((k - from.at) / (to.at - from.at), 0, 1);
+      cloudMat.color.lerpColors(from.colour, to.colour, u);
+      cloudMat.opacity = THREE.MathUtils.lerp(from.solid, to.solid, u);
       cloudInk.material.opacity = THREE.MathUtils.lerp(CLOUD.lineOpacity[0], CLOUD.lineOpacity[1], k);
       const s = THREE.MathUtils.clamp((k - 0.4) / 0.6, 0, 1);
       starU.uOpacity.value = s * s * (3 - 2 * s) * STARS.opacity;
       stars.visible = k > 0.4;
     },
   };
+  // the words are measured in place(): once the page's own fonts have arrived they may be wider or narrower than before
+  if (document.fonts) document.fonts.ready.then(() => api.place(placed));
+  return api;
 };
