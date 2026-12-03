@@ -30,9 +30,13 @@ const FIRST_Z = -1;         // z of the front pair
 const AVENUE = 18;         // half width of the path between the rows
 const STONE_W = 3.2;       // width and depth of a project's stone
 const WALK_SPEED = 5.5;    // units per second
-const CAM_Y = 4.2;
-let camBack = 32;          // set in resize(): further back on tall phone screens
-const HORIZON = 0.6;     // where the horizon sits, from the top of the screen (0–1)
+/* the lens, for wide screens and for tall ones (phones). It stands close behind the walker, so the walker is the subject;
+   near: how far behind, while you stand or walk away from it. far: it draws back while you walk toward it, so you see where you are going.
+   y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees */
+const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66 } };
+let lens = LENS.wide;      // set in resize()
+let camBack = lens.near;   // eased in frame()
+const START_Z = 26;        // where a new game begins: far enough south for the front pair of stones to stand in the picture
 const GOLD = "#f2cf7a";
 
 const stage = document.getElementById("stage");
@@ -76,8 +80,11 @@ const token = (name, scheme = "light") => {
   probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`;
   return getComputedStyle(probe).color;
 };
+// a colour between two of the tokens (k: 0 = a, 1 = b), by day and by night: for things that pale with distance
+const mixTone = (a, b, k) => ({ day: new THREE.Color(token(a, "light")).lerp(new THREE.Color(token(b, "light")), k), night: new THREE.Color(token(a, "dark")).lerp(new THREE.Color(token(b, "dark")), k) });
+// name: a token, a CSS colour, or a pair of colours from mixTone
 const tint = (mat, name) => {
-  const e = { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) };
+  const e = typeof name === "string" ? { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) } : { mat, day: name.day.clone(), night: name.night.clone() };
   // ink turns from dark to light at night; blending it slowly would make every line fade out at dusk,
   // so colours that swap from dark to light (or back) change quickly in the middle of the dusk instead
   e.swap = Math.abs(e.day.getHSL({}).l - e.night.getHSL({}).l) > 0.45;
@@ -160,8 +167,8 @@ const glowTex = (() => {
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat, glowTex,
-  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, CAM_Y, reduceMotion, progress, placed };
+const kit = { scene, camera, stage, pen, token, tint, mixTone, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat, glowTex,
+  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ---------- */
 // each part draws into a group of its own, so the map editor can take one away and build it again
@@ -219,7 +226,7 @@ shadow.renderOrder = -0.8;
 }
 walker.add(shadow);
 const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
-walker.position.set(0, 0, -3);
+walker.position.set(0, 0, START_Z);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
 wanderer.update(0, 0, false, 0, 0, 0);
 
@@ -595,18 +602,20 @@ const resize = () => {
   renderer.setSize(w, h, false);
   pen.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
-  // keep at least ~62° across on tall phone screens
-  camera.fov = Math.min(78, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
+  const was = lens;
+  lens = aspect < 0.8 ? LENS.tall : LENS.wide;
+  if (lens !== was) camBack = lens.near;
+  // a tall screen opens the lens wider, top to bottom, to keep some width in the picture
+  camera.fov = Math.min(lens.fov, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
-  camera.setViewOffset(w, h, 0, -(HORIZON - 0.5) * h, w, h);
+  camera.setViewOffset(w, h, 0, -(lens.horizon - 0.5) * h, w, h);
   camera.updateProjectionMatrix();
   // a wider lens (tall phone screens) draws everything smaller: the pen goes finer with it, part of the way
   pen.shared.uRef.value = 34 * Math.sqrt(Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   // and the sky's lines follow the size of the planet on screen (117 px across half of it is full weight)
   pen.shared.uSky.value = THREE.MathUtils.clamp(Math.sqrt(Math.min(1, aspect) * (aspect < 1 ? 0.3 : 0.26) * h / 234), 0.6, 1);
   // the backdrop sits at a fixed spot on screen
-  sky.place(HORIZON);
-  camBack = aspect < 0.8 ? 40 : 32;
+  sky.place(lens.horizon);
 };
 new ResizeObserver(resize).observe(stage);
 resize();
@@ -636,7 +645,8 @@ const setNight = (k) => {
   SKY_VARS.forEach((n, i) => stage.style.setProperty(`--${n}`, `color-mix(in srgb, ${skyDay[i]} ${(100 - k * 100).toFixed(1)}%, ${skyNight[i]})`));
   // page text (menu, notes) flips to the dark palette once it is more night than day
   document.documentElement.dataset.theme = k > 0.5 ? "dark" : "light";
-  sky.night(k);
+  // each part of the world may have a night of its own (k: 0 day .. 1 night)
+  for (const part of [sky, avenue, land, mountain, cottage]) if (part.night) part.night(k);
 };
 
 /* ---------- saving ---------- */
@@ -680,8 +690,15 @@ const frame = (now) => {
   meetFrame(dt, now);
   mountain.frame(t, now);
 
-  const wx = walker.position.x, lag = THREE.MathUtils.clamp(wx, -AVENUE * 1.5, AVENUE * 1.5) * 0.45;
-  camTarget.set(wx - lag, CAM_Y, walker.position.z + camBack);
+  // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 45% of the way to the side of the picture
+  const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+  const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * 0.45 * half;
+  // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is
+  if (moving && lastMove.moved > 0) {
+    const south = smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
+    camBack += (lens.near + (lens.far - lens.near) * south - camBack) * (1 - Math.exp(-dt * 1.1));
+  }
+  camTarget.set(wx - lag, lens.y, walker.position.z + camBack);
   if (!camera.userData.placed) { camera.position.copy(camTarget); camera.userData.placed = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3));
   land.far.position.set(camera.position.x, 0, camera.position.z);
@@ -694,6 +711,7 @@ const frame = (now) => {
   stage.style.setProperty("--horizon", `${((1 - v3.y) / 2 * 100).toFixed(2)}%`);
 
   sky.frame(t);
+  if (cottage.frame) cottage.frame(t);
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
@@ -717,7 +735,7 @@ const frame = (now) => {
   if (tagStone) {
     wordAt(tagStone);
     tag.style.left = `${((v3.x + 1) / 2) * stage.clientWidth}px`;
-    tag.style.top = `${((1 - v3.y) / 2) * stage.clientHeight}px`;
+    tag.style.top = `${Math.max(tag.offsetHeight + 70, ((1 - v3.y) / 2) * stage.clientHeight)}px`;   // a tall stone's top can be out of the picture: its name stays in
   }
 
   // last, when it is settled which stone has a word over it: that one puts its rays away
