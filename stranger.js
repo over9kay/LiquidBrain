@@ -8,7 +8,7 @@
 import * as THREE from "three";
 
 export const makeStranger = (kit) => {
-  const { scene, pen, flat, tint, inkLine, lines, clip, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN, placed } = kit;
+  const { scene, pen, flat, tint, inkLine, lines, clip, sinks, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN, placed } = kit;
   const at = placed("dry-tree");                       // layout.js may have moved or resized the tree; he stays in its shadow
   const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // ~45 s walk south of the start
   const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
@@ -82,6 +82,7 @@ export const makeStranger = (kit) => {
       pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), SHADOW_PEN), 0.025);
     scene.add(crownShadow);
     clip(g);
+    sinks(g, DRY.z + 0.4, [sh, crownShadow]);   // it rises out of the ground as the lens passes it, and goes back in, instead of jumping in and out of the picture
     return {
       g, leaves, crownShadow, meshes: [bark],
       box: { minX: DRY.x - 0.6 * at.sx, maxX: DRY.x + 0.85 * at.sx, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
@@ -183,6 +184,7 @@ export const makeStranger = (kit) => {
     g.add(card);
     scene.add(g);
     clip(g);
+    sinks(g, STRANGER.z + 0.3);
     return {
       g, art: card, uniforms: u, meshes: [card], face: -1, reach: 0,
       box: { minX: STRANGER.x - 0.45, maxX: STRANGER.x + 0.45, minZ: STRANGER.z - 0.3, maxZ: STRANGER.z + 0.3 },
