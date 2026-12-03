@@ -179,6 +179,10 @@ export const makeSky = (kit) => {
   cloudFill.renderOrder = -3;
   cloudInk.renderOrder = -2.8;
   const cloudDay = new THREE.Color(CLOUD.day), cloudDusk = new THREE.Color(CLOUD.dusk), cloudNight = new THREE.Color(CLOUD.night);
+  // as by day until night() says otherwise
+  cloudMat.color.copy(cloudDay);
+  cloudMat.opacity = CLOUD.opacity[0];
+  cloudInk.material.opacity = CLOUD.lineOpacity[0];
 
   /* stars: small dots of uneven size, thinning out toward the horizon, and a few larger ones drawn as a pen would:
      two crossed strokes that taper to their tips. All of them in one go; none of them twinkles. */
