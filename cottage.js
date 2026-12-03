@@ -3,11 +3,32 @@
    east of the avenue: plank walls on a stone base, a rusty tin roof,
    a chimney, a door up a few stone steps, and a broken fence leaning
    against the side.
+
+   By day it stands shut and quiet. At dusk a lamp is lit upstairs:
+   the panes turn warm, their light lies on the ground in front, and
+   a line of smoke climbs from the chimney.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
+/* tweak freely */
+const LAMP = "#ffcf75";          // the lit panes at night
+const CURTAIN = "#f0a44c";       // the curtain in the wide window, seen against the lamp
+const CELLAR = "#2f3d70";        // the cellar window at night: no lamp down there, only the night sky in the glass
+const LAMP_LIT = [0.3, 0.42];    // the lamp is lit while the dusk passes between these (0 = day, 1 = night)
+const SPILL = "#ffd27a";         // the light the windows throw on the ground…
+const SPILL_STRENGTH = 0.8;      // …and how strong it is at full night (0 = none, 1 = solid)
+// the shape a window throws: it begins `near` in front of its wall and ends `far` out, and is `widen` times the window's width at either end.
+// The front ones lean away from the middle of the house by `fan`; the side one leans toward you by `lean`, or it would be no more than a streak.
+const SPILL_FRONT = { near: 0.7, far: 6.2, widen: [1.0, 2.6], fan: 0.5 };
+const SPILL_SIDE = { near: 0.3, far: 3.8, widen: [1.4, 3.0], lean: 0.9 };
+const SPILL_GROW = 1.5;          // the further panes of light are drawn longer than the near ones, as thrown light is (1 = all alike)
+const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a share of the window
+// the line of smoke: how tall, how far it leans east, how wide it curls, how many curls, how fast they rise (units a second), how firmly it is drawn,
+// and the pieces it is drawn in (from where to where, as shares of its height): the pen lifts between them
+const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
+
 export const makeCottage = (kit) => {
-  const { scene, flat, shaded, hollow, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN, placed } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, placed } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
     const g = new THREE.Group(), at = placed("cottage");   // layout.js may have moved, turned or resized it
@@ -57,33 +78,117 @@ export const makeCottage = (kit) => {
     for (let x = ex0 + 0.35; x < ex1; x += 0.42) fine.push(x, ry - 0.04, 0.02, x, WALL + 0.04, ez1 - 0.02);
     // planks on the wooden walls (front and left side)
     for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) fine.push(x0, y, f, x1, y, f, x0 - 0.03, y, z0, x0 - 0.03, y, z1);
-    // windows: two upstairs, one below, one in the left side; a door up the steps
-    const win = (cx, cy, w, h) => {
+    // windows: two upstairs, one below, one in the left side; a door up the steps.
+    // The upstairs room is lived in: its panes (front and side) and the curtain are one shape that turns from paper to lamplight at dusk;
+    // the cellar window stays dark. Each lit window also throws its shape on the ground.
+    const glassPos = [], glassRole = [], spillPos = [], dashes = [];
+    const quad = (list, a, b, c, d) => list.push(...a, ...b, ...c, ...a, ...c, ...d);
+    // a lit window in a wall: its two bottom corners, its height, which way the wall faces (x, z), the shape of its light and how far that leans along the wall
+    const light = (c0, c1, h, [nx, nz], S, lean) => {
+      quad(glassPos, c0, c1, [c1[0], c1[1] + h, c1[2]], [c0[0], c0[1] + h, c0[2]]);
+      glassRole.push(0, 0, 0, 0, 0, 0);
+      // the light on the ground, drawn rather than worked out: the window laid down in front of its wall, widening as it goes.
+      // u: 0..1 across the window, w: 0..1 up it (the top of the window falls furthest out)
+      const mx = (c0[0] + c1[0]) / 2, mz = (c0[2] + c1[2]) / 2, ax = c1[0] - c0[0], az = c1[2] - c0[2], wide = Math.hypot(ax, az);
+      const on = (u, w) => { const e = Math.pow(w, SPILL_GROW), d = S.near + (S.far - S.near) * e, a = (u - 0.5) * (S.widen[0] + (S.widen[1] - S.widen[0]) * e) + lean * e / wide; return [mx + nx * d + ax * a, 0.03, mz + nz * d + az * a]; };
+      // four panes of light, the cross of the bars left dark between them
+      const lo = 0.5 - SPILL_BAR / 2, hi = 0.5 + SPILL_BAR / 2;
+      for (const [u0, u1] of [[0, lo], [hi, 1]]) for (const [w0, w1] of [[0, lo], [hi, 1]]) quad(spillPos, on(u0, w0), on(u1, w0), on(u1, w1), on(u0, w1));
+      // where it ends, a few short strokes carry it on, like the rim of the gold stones' light
+      for (let i = 0; i < 4; i++) { const u = 0.08 + i * 0.28, w0 = 1.05 + (i % 2) * 0.03; dashes.push(...on(u, w0), ...on(u, w0 + 0.07 + ((i * 7) % 3) * 0.025)); }
+    };
+    const win = (cx, cy, w, h, lived) => {
       frames.push(cx - w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy - h / 2, fl, cx + w / 2, cy + h / 2, fl,
         cx + w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy + h / 2, fl, cx - w / 2, cy - h / 2, fl,
         cx, cy - h / 2, fl, cx, cy + h / 2, fl, cx - w / 2, cy, fl, cx + w / 2, cy, fl);
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat("paper", { polygonOffset: false }));
+      if (lived) return light([cx - w / 2, cy - h / 2, fp], [cx + w / 2, cy - h / 2, fp], h, [0, 1], SPILL_FRONT, SPILL_FRONT.fan * cx);
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat(`light-dark(${token("paper", "light")}, ${CELLAR})`, { polygonOffset: false }));
       pane.position.set(cx, cy, fp);
       g.add(pane);
     };
-    win(-1.85, 4.3, 1.0, 1.25);
-    win(1.4, 4.3, 1.4, 1.25);
-    win(1.4, 0.65, 0.9, 0.7);
+    win(-1.85, 4.3, 1.0, 1.25, true);
+    win(1.4, 4.3, 1.4, 1.25, true);
+    win(1.4, 0.65, 0.9, 0.7, false);
     const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.9), hollow("lav", { polygonOffset: false }));
     door.position.set(-0.6, BASE + 0.95, fp);
     g.add(door);
     frames.push(-1.025, BASE, fl, -1.025, BASE + 1.9, fl, -1.025, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE, fl);
-    // side window on the left wall
-    const sw = x0 - 0.08;
+    // side window on the left wall (its pane lies between the planks and the frame)
+    const sw = x0 - 0.08, sp = x0 - 0.055;
     frames.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
+    light([sp, 3.7, -0.5], [sp, 3.7, 0.5], 1.2, [-1, 0], SPILL_SIDE, SPILL_SIDE.lean);
+    // a curtain drawn to one side of the wide window: by day it is the colour of the pane, so it only shows against the lamp
+    const curtainShape = new THREE.Shape([[0.7, 4.925], [1.28, 4.925], [1.2, 4.6], [1.02, 4.3], [0.86, 4.12], [0.93, 3.9], [1.0, 3.675], [0.7, 3.675]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const curtainAt = new THREE.ShapeGeometry(curtainShape).toNonIndexed().attributes.position;
+    for (let i = 0; i < curtainAt.count; i++) { glassPos.push(curtainAt.getX(i), curtainAt.getY(i), fp + 0.02); glassRole.push(1); }
+    const geoOf = (list) => { const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(list, 3)); return b; };
+    const paper = new THREE.Color(token("paper", "light")), lamp = new THREE.Color(LAMP), drape = new THREE.Color(CURTAIN), tone = [paper.clone(), paper.clone()];
+    const glass = new THREE.Mesh(geoOf(glassPos), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    const glow = new THREE.Float32BufferAttribute(glassRole.flatMap(() => [paper.r, paper.g, paper.b]), 3);
+    glass.geometry.setAttribute("color", glow);
+    g.add(glass);
     // a broken fence section leaning on the right side
     for (let i = 0; i < 4; i++) segs.push(x1 + 0.3 + i * 0.35, 0, z1 - 0.2 - i * 0.6, x1 + 0.05 + i * 0.35, 1.5, z1 - 0.5 - i * 0.6);
     segs.push(x1 + 0.2, 0.4, z1 - 0.25, x1 + 1.3, 0.4, z1 - 2.1, x1 + 0.15, 1.1, z1 - 0.4, x1 + 1.2, 1.1, z1 - 2.3);
-    g.add(lines(segs, inkLine("ink")), lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 })), lines(frames, inkLine("ink", 1.5, { over: 0.04, wob: 0.6 })));
+    g.add(lines(segs, inkLine("ink")), lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 })), lines(frames, inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));   // window bars and frames stay dark at night, to stand against the lamplight
+
     clip(g);
+    // the light on the ground is not cut by the lens (the ground never is): it fades out as the lens comes up to the front wall,
+    // so none of it is left lying before a house that has been cut away
+    const spillMat = new THREE.MeshBasicMaterial({ color: SPILL, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const spill = new THREE.Mesh(geoOf(spillPos), spillMat);
+    spill.renderOrder = -0.75;   // lamplight fills the shadows it falls in (the cottage's, yours); it lies under every line
+    spill.visible = false;
+    g.add(spill);
+
+    // what is drawn in line once the lamp is lit: the smoke from the chimney and the strokes that end the light on the ground.
+    // They are only made at the first dusk. (The pen gives every set of strokes a hand of its own in the order they are made:
+    // made here at the start, these would change the hand of everything drawn after the cottage.)
+    const SN = 22, smokeAt = [0.6, RIDGE + 1.02, -0.3], smokeH = [];
+    const smokeMat = inkLine("ink", 1.4, { over: 0, wob: 0, opacity: 0 }), rimMat = inkLine(SPILL, 1.7, { over: 0, wob: 0.4, opacity: 0 });   // their inks are made now, to follow day and night with all the others
+    let smoke = null, rim = null, sPos = null, sDir = null, smokeSeen = true;
+    // two waves of different length climb the line at different speeds, so it never quite repeats; it is still where it leaves the chimney
+    const smokeX = (h, t) => {
+      const a = h * SMOKE.waves * Math.PI * 2, c = t * SMOKE.speed * SMOKE.waves * Math.PI * 2 / SMOKE.height;
+      return SMOKE.lean * h * h + SMOKE.curl * Math.pow(h, 0.8) * (Math.sin(a - c) + 0.45 * Math.sin(a * 0.43 - c * 0.31 + 1.9));
+    };
+    // the pen made each piece one stroke, with two points across the line at every step: move those, and the way the line runs there
+    const curl = (t) => {
+      for (let i = 0; i < smokeH.length; i++) {
+        const h = smokeH[i], lo = Math.max(0, h - 0.03), hi = Math.min(1, h + 0.03);
+        const x = smokeAt[0] + smokeX(h, t), dx = smokeX(hi, t) - smokeX(lo, t), dy = (hi - lo) * SMOKE.height, n = Math.hypot(dx, dy);
+        sPos.setX(i * 2, x); sPos.setX(i * 2 + 1, x);
+        sDir.setXYZ(i * 2, dx / n, dy / n, 0); sDir.setXYZ(i * 2 + 1, dx / n, dy / n, 0);
+      }
+      sPos.needsUpdate = sDir.needsUpdate = true;
+    };
+    const lightUp = () => {
+      const segs = [];
+      for (const [a, b] of SMOKE.pieces) {
+        const n = Math.max(1, Math.round((b - a) * SN));
+        for (let i = 0; i <= n; i++) {
+          const h = a + (b - a) * i / n;
+          smokeH.push(h);
+          if (i) segs.push(smokeAt[0] + smokeX(h - (b - a) / n, 0), smokeAt[1] + SMOKE.height * (h - (b - a) / n), smokeAt[2], smokeAt[0] + smokeX(h, 0), smokeAt[1] + SMOKE.height * h, smokeAt[2]);
+        }
+      }
+      smoke = lines(segs, smokeMat, { sub: 0 });
+      rim = lines(dashes, rimMat);
+      // strokes are drawn wherever you are; these belong to the cottage alone, so they rest while it is out of the picture
+      const cull = (m, x, y, z, r) => { m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.frustumCulled = true; };
+      cull(smoke, smokeAt[0] + SMOKE.lean / 2, smokeAt[1] + SMOKE.height / 2, smokeAt[2], SMOKE.height / 2 + SMOKE.lean + 2 * SMOKE.curl + 1);
+      cull(rim, 0, 0, z1, 16);
+      smoke.onBeforeRender = () => { smokeSeen = true; };
+      sPos = smoke.geometry.attributes.position; sDir = smoke.geometry.attributes.aDir;
+      if (sPos.count !== smokeH.length * 2) smokeH.length = 0;   // the pen cut the line otherwise than expected: leave it standing
+      g.add(clip(smoke), rim);   // the smoke is cut by the lens with the house
+    };
+    let lit = 0, dark = 0, shownLit = 0;
+    const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
     // long shadow falling right
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([x, z]) => { const p = world(x, 0, z); return [p.x, p.z]; });
     scene.add(groundPoly(hull([...base, ...corners.map(([x, z]) => { const p = world(x, RIDGE, z); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat));
+    const southWall = Math.max(...base.map(p => p[1]));   // the wall nearest the lens, wherever the house was put
     // what you can't walk through: the house, its steps and the fence, wherever they were put
     const feet = [[x0 - 0.3, z0], [x1 + 1.4, z0], [x1 + 1.4, z1 + 1.9], [x0 - 0.3, z1 + 1.9]].map(([x, z]) => world(x, 0, z));
     return {
@@ -92,7 +197,31 @@ export const makeCottage = (kit) => {
       top: world(0, RIDGE + 1.6, 0),
       front: world(-2.4, 0, z1 + 3.2),
       editables: [{ id: "cottage", label: "Cottage", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [W * at.sx, RIDGE * at.sy, D * at.sz], can: "move turn size" }],
+      // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
+      night: (k) => {
+        lit = smooth((k - LAMP_LIT[0]) / (LAMP_LIT[1] - LAMP_LIT[0]));
+        dark = smooth((k - LAMP_LIT[0]) / 0.5);
+        if (lit !== shownLit) {
+          shownLit = lit;
+          tone[0].lerpColors(paper, lamp, lit); tone[1].lerpColors(paper, drape, lit);
+          for (let i = 0; i < glow.count; i++) { const c = tone[glassRole[i]]; glow.setXYZ(i, c.r, c.g, c.b); }
+          glow.needsUpdate = true;
+        }
+        if (lit > 0.01 && !smoke) lightUp();
+        if (smoke) { smokeMat.opacity = lit * SMOKE.strength; smoke.visible = lit > 0.01; }
+      },
+      // every frame: the light on the ground follows the dusk and the lens, and the smoke curls (it stands still for those who asked for less motion)
+      frame: (t) => {
+        const shows = lit * dark * smooth((pen.shared.uPenCut.value - southWall) / 4);
+        spillMat.opacity = SPILL_STRENGTH * shows;
+        spill.visible = shows > 0.004;
+        if (!smoke) return;
+        rimMat.opacity = 0.8 * shows;
+        rim.visible = spill.visible;
+        // the smoke only moves while it is in the picture
+        if (smoke.visible && smokeSeen && !reduceMotion && smokeH.length) { smokeSeen = false; curl(t); }
+      },
     };
   })();
-  return cottage;   // { meshes, box, top, front }
+  return cottage;   // { meshes, box, top, front, night, frame }
 };
