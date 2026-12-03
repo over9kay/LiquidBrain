@@ -74,6 +74,10 @@ const makeHatch = (renderer) => {
 
 const STROKE_VERT = `
   #include <clipping_planes_pars_vertex>
+  #ifdef PEN_WHOLE
+  attribute float aFront;                  // the front (largest z) of the thing this stroke belongs to
+  uniform float uPenCut;
+  #endif
   attribute vec3 aDir;                     // which way the stroke runs at this point
   attribute float aT, aSide, aSeed, aLen;  // aT: 0..1 along the stroke; aLen: its length (negative for a closed loop)
   uniform vec2 uRes;
@@ -85,11 +89,17 @@ const STROKE_VERT = `
     float len = abs(aLen), loop = step(aLen, 0.0);
     // now and then the pen runs a little past an end; most corners simply meet
     float past = step(0.9995, aT) * max(0.0, 2.2 * h1(aSeed + 3.0) - 1.0) - step(aT, 0.0005) * max(0.0, 2.2 * h1(aSeed) - 1.0);
-    vec3 P = position + aDir * uOver * past * (1.0 - loop);
+    vec3 P = position + aDir * uOver * past * (1.0 - loop), D = aDir;
+    #ifdef PEN_WHOLE
+    // a thing that comes too close to the lens sinks into the ground as one, and its lines go with it
+    float gone = clamp((aFront - uPenCut) / PEN_SINK + 1.0, 0.0, 1.0);
+    gone = gone * gone * (3.0 - 2.0 * gone);
+    P.y *= 1.0 - gone; D.y *= 1.0 - gone;
+    #endif
     vec4 mvPosition = modelViewMatrix * vec4(P, 1.0);
     #include <clipping_planes_vertex>
     vec4 c = projectionMatrix * mvPosition;
-    vec4 dc = projectionMatrix * (modelViewMatrix * vec4(aDir, 0.0));
+    vec4 dc = projectionMatrix * (modelViewMatrix * vec4(D, 0.0));
     // the stroke's direction on the page (holds even where the line runs on behind the viewer)
     vec2 dir = (dc.xy * c.w - c.xy * dc.w) * uRes;
     dir = normalize(dir + vec2(1e-7, 0.0));
@@ -102,6 +112,9 @@ const STROKE_VERT = `
     float wob = (n1(aSeed * 29.0 + aT * len * 0.4) - 0.5) * 2.0 * uWob * uDpr * near * sin(3.14159 * aT) * (1.0 - loop);
     c.xy += n * (aSide * (w + 1.0) + wob) / (uRes * 0.5) * c.w;
     gl_Position = c;
+    #ifdef PEN_WHOLE
+    if (gone > 0.999) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    #endif
     // the distance from the middle of the line is measured on the page: carried times w and divided again per pixel,
     // it runs evenly across the page even along a line that leads away into the distance
     vD = aSide * (w + 1.0) * c.w; vW = w * c.w; vPw = c.w; vAlong = aT * len; vSeed = aSeed;
@@ -127,24 +140,69 @@ const STROKE_FRAG = `
 
 /* what the hatching adds to a flat-colour material */
 const HATCH_VERT_PARS = `
-  varying vec3 vPenWP, vPenWN, vPenAnchor;`;
+  varying vec3 vPenWP, vPenWN, vPenAnchor;
+  #ifdef PEN_ORIGIN
+  attribute vec3 penOrigin;                // many things in one mesh: where each one sits
+  #endif
+  #ifdef PEN_OWN
+  attribute vec3 penDay, penNight, penInfo; // its colour by day and by night; penInfo: its front (largest z), its number, 1 if the colour flips quickly at dusk
+  uniform float uPenCut, uPenNight, uPenQuick;
+  varying vec3 vPenOwn;
+  varying float vPenId;
+  #endif
+  #ifdef PEN_CAST
+  attribute vec4 penCast;                  // a cast shadow: how far this point lies from the foot of its thing (xyz), and the thing's front (w)
+  uniform float uPenCut;
+  #endif`;
+// a thing that comes too close to the lens sinks into the ground over PEN_SINK units of the way, and its shadow draws in under it
+const HATCH_VERT_BEGIN = `
+  #if defined(PEN_OWN) || defined(PEN_CAST)
+  #ifdef PEN_OWN
+  float penGone = clamp((penInfo.x - uPenCut) / PEN_SINK + 1.0, 0.0, 1.0);
+  #else
+  float penGone = clamp((penCast.w - uPenCut) / PEN_SINK + 1.0, 0.0, 1.0);
+  #endif
+  penGone = penGone * penGone * (3.0 - 2.0 * penGone);
+  #ifdef PEN_OWN
+  transformed.y *= 1.0 - penGone;
+  #else
+  transformed -= penCast.xyz * penGone;
+  #endif
+  #endif`;
 const HATCH_VERT = `
   vPenWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vPenWN = mat3(modelMatrix) * normal;
   {
     // where the thing itself sits on the page: the marks are pinned there
-    vec4 o = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vec3 penO = vec3(0.0);
+    #ifdef PEN_ORIGIN
+    penO = penOrigin;
+    #endif
+    vec4 o = modelMatrix * vec4(penO, 1.0);
     vec4 a = viewMatrix * o;
     a.z = min(a.z, -4.0);
     a = projectionMatrix * a;
     vPenAnchor = vec3(a.xy / a.w, fract(dot(o.xz, vec2(0.1373, 0.2911))));
-  }`;
+  }
+  #ifdef PEN_OWN
+  vPenOwn = mix(penDay, penNight, mix(uPenNight, uPenQuick, penInfo.z));
+  vPenId = penInfo.y;
+  #endif
+  #if defined(PEN_OWN) || defined(PEN_CAST)
+  if (penGone > 0.999) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);   // all the way down: gone as one, never a slice of it
+  #endif`;
 const HATCH_FRAG_PARS = `
   uniform sampler2D tPenHatch;
   uniform vec3 uPenInk, uPenL;
   uniform vec2 uPenRes;
   uniform float uPenDpr, uPenNight, uPenTone, uPenAngle, uPenFade, uPenScale;
   varying vec3 vPenWP, vPenWN, vPenAnchor;
+  #ifdef PEN_OWN
+  uniform vec3 uPenLitColor;
+  uniform float uPenLit, uPenLitK;
+  varying vec3 vPenOwn;
+  varying float vPenId;
+  #endif
   float penHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float penNoise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -155,6 +213,10 @@ const HATCH_FRAG_PARS = `
   vec3 penMarksSoft(vec2 p) { return smoothstep(0.14, 0.50, texture2D(tPenHatch, p, -0.5).rgb); }`;
 const HATCH_FRAG = `
   {
+    #ifdef PEN_OWN
+    // its own colour, and the one thing that is lit up turns to light
+    diffuseColor.rgb = mix(vPenOwn, uPenLitColor, uPenLitK * (1.0 - step(0.5, abs(vPenId - uPenLit))));
+    #endif
     vec3 penN = normalize(vPenWN) * (gl_FrontFacing ? 1.0 : -1.0);
     float penShade = smoothstep(0.03, -0.03, dot(penN, uPenL));     // lit or not: two flat tones, never a gradient
     #ifdef PEN_ROUND
@@ -192,20 +254,23 @@ export const createPen = (renderer) => {
     uPenRes: { value: new THREE.Vector2(1, 1) }, uPenDpr: { value: 1 }, uPenNight: { value: 0 },
     uPenInk: { value: hatchInk }, uPenL: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() },
     tPenHatch: { value: makeHatch(renderer) },
+    uPenCut: { value: 1e9 }, uPenQuick: { value: 0 },
+    uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
   };
 
   /* ---------- strokes ---------- */
   /* width: in CSS pixels, at the distance where things are drawn full weight (uRef);
      over: how far the pen may run past an end; wob: how much the line wavers; breaks: how often the pen lifts;
-     fixed: the same weight at any distance (for the sky; shared.uSky scales those lines with the size of the sky's drawing) */
-  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false } = {}) => {
+     fixed: the same weight at any distance (for the sky; shared.uSky scales those lines with the size of the sky's drawing);
+     whole: the strokes carry the front of the thing they belong to (strokes(…, { fronts })) and sink away with it when it comes too close (setCut) */
+  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false, whole = false } = {}) => {
     const u = {
-      uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky,
+      uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky, uPenCut: shared.uPenCut,
       uInk: { value: new THREE.Color("#2b2521") }, uWidth: { value: width }, uOver: { value: over }, uWob: { value: wob },
       uBreak: { value: breaks }, uOpacity: { value: opacity }, uFixed: { value: fixed ? 1 : 0 },
     };
     const m = new THREE.ShaderMaterial({
-      uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG,
+      uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG, defines: whole ? { PEN_WHOLE: "", PEN_SINK: "2.5" } : {},
       transparent: true, side: THREE.DoubleSide, clipping: true,
     });
     // behave like the other materials of the scene: a colour to tint and an opacity to fade
@@ -219,7 +284,7 @@ export const createPen = (renderer) => {
   /* segs: flat list of pairs of points [ax, ay, az, bx, by, bz, …]. Pairs that follow on from each other
      without a sharp corner become one stroke; a sharp corner starts a new one.
      byPlace: a stroke's own hand (swell, waver) comes from where it starts, not from its place in the list. */
-  const build = (segs, seed, sub, byPlace) => {
+  const build = (segs, seed, sub, byPlace, fronts) => {
     const runs = [];
     let cur = null;
     for (let i = 0; i + 5 < segs.length; i += 6) {
@@ -229,9 +294,9 @@ export const createPen = (renderer) => {
       const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L];
       const ld = cur && cur.dirs[cur.dirs.length - 1];
       if (cur && same(cur.pts[cur.pts.length - 1], a) && ld[0] * d[0] + ld[1] * d[1] + ld[2] * d[2] > 0.64) { cur.pts.push(b); cur.dirs.push(d); cur.lens.push(L); }
-      else { cur = { pts: [a, b], dirs: [d], lens: [L] }; runs.push(cur); }
+      else { cur = { pts: [a, b], dirs: [d], lens: [L], front: fronts ? fronts[i / 6] : 0 }; runs.push(cur); }
     }
-    const pos = [], dir = [], T = [], side = [], sd = [], len = [], index = [];
+    const pos = [], dir = [], T = [], side = [], sd = [], len = [], fr = [], index = [];
     let v = 0;
     runs.forEach((r, ri) => {
       const m = r.dirs.length, total = r.lens.reduce((x, y) => x + y, 0), f = r.dirs[0], l = r.dirs[m - 1];
@@ -239,7 +304,7 @@ export const createPen = (renderer) => {
       const mid = (p, q) => { const x = p[0] + q[0], y = p[1] + q[1], z = p[2] + q[2], n = Math.hypot(x, y, z) || 1; return [x / n, y / n, z / n]; };
       const p0 = r.pts[0], s = seed + (byPlace ? (Math.abs(p0[0] * 12.9898 + p0[1] * 37.719 + p0[2] * 78.233) % 289) * 0.618 : ri * 0.618), first = v;
       let along = 0;
-      const put = (p, d) => { for (const k of [-1, 1]) { pos.push(p[0], p[1], p[2]); dir.push(d[0], d[1], d[2]); T.push(along / total); side.push(k); sd.push(s); len.push(loop ? -total : total); } v += 2; };
+      const put = (p, d) => { for (const k of [-1, 1]) { pos.push(p[0], p[1], p[2]); dir.push(d[0], d[1], d[2]); T.push(along / total); side.push(k); sd.push(s); len.push(loop ? -total : total); if (fronts) fr.push(r.front); } v += 2; };
       put(r.pts[0], loop ? mid(l, f) : f);
       for (let j = 0; j < m; j++) {
         const a = r.pts[j], b = r.pts[j + 1], n = sub ? Math.max(1, Math.min(48, Math.ceil(r.lens[j] * sub))) : 1;
@@ -251,7 +316,7 @@ export const createPen = (renderer) => {
       }
       for (let o = first; o + 3 < v; o += 2) index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
     });
-    return { pos, dir, T, side, sd, len, index };
+    return { pos, dir, T, side, sd, len, fr, index };
   };
   const fill = (g, d) => {
     g.setAttribute("position", new THREE.Float32BufferAttribute(d.pos, 3));
@@ -260,13 +325,15 @@ export const createPen = (renderer) => {
     g.setAttribute("aSide", new THREE.Float32BufferAttribute(d.side, 1));
     g.setAttribute("aSeed", new THREE.Float32BufferAttribute(d.sd, 1));
     g.setAttribute("aLen", new THREE.Float32BufferAttribute(d.len, 1));
+    if (d.fr.length) g.setAttribute("aFront", new THREE.Float32BufferAttribute(d.fr, 1));
     g.setIndex(d.index);
   };
   /* sub: how finely a straight piece is divided (per unit of length), so it can waver; 0 for lines that are re-set every frame.
-     byPlace: for a set of strokes that is rebuilt as you walk, so each stroke looks the same whenever it comes back */
-  const strokes = (segs, mat, { sub = 1.2, byPlace = false } = {}) => {
+     byPlace: for a set of strokes that is rebuilt as you walk, so each stroke looks the same whenever it comes back;
+     fronts: one number per pair of points, for a material made with { whole: true } */
+  const strokes = (segs, mat, { sub = 1.2, byPlace = false, fronts = null } = {}) => {
     const g = new THREE.BufferGeometry(), seed = (seedBase += 7.31);
-    fill(g, build(segs, seed, sub, byPlace));
+    fill(g, build(segs, seed, sub, byPlace, fronts));
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false;       // a ribbon is wider on screen than its points say
     m.renderOrder = -0.5;          // after the ground and the shadows, before glows and other see-through things
@@ -319,19 +386,28 @@ export const createPen = (renderer) => {
   /* ---------- hatching and two-tone shading on a flat-colour material ----------
      marks: carry pen marks; tone: a fixed darkness 0..1, or -1 = only where the light doesn't reach;
      angle: the lean of the strokes on the page; fade: the height over which the marks thin out;
-     scale: bigger = finer marks; round: shade the unlit side a tone darker (for round figures) */
-  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false } = {}) => {
-    const opts = { marks, tone, angle, fade, scale, round };
+     scale: bigger = finer marks; round: shade the unlit side a tone darker (for round figures);
+     origin: the mesh holds many things, each vertex says where its thing sits (attribute penOrigin), so every one keeps its own marks;
+     own: as origin, and each vertex also brings its colours and its thing's front and number (penDay, penNight, penInfo):
+          one material then draws things of many colours, lets a thing sink away whole when it comes too close (setCut) and can light one up (light);
+     cast: as origin, for the shadows of such things (attribute penCast): each draws in under its thing as that sinks */
+  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, origin = false, own = false, cast = false } = {}) => {
+    const opts = { marks, tone, angle, fade, scale, round, origin, own, cast };
     mat.userData.pen = opts;
     mat.defines = { ...(mat.defines || {}) };
     if (marks) mat.defines.PEN_MARKS = ""; else delete mat.defines.PEN_MARKS;
     if (round) mat.defines.PEN_ROUND = ""; else delete mat.defines.PEN_ROUND;
+    if (origin || own || cast) mat.defines.PEN_ORIGIN = ""; else delete mat.defines.PEN_ORIGIN;
+    if (own) mat.defines.PEN_OWN = ""; else delete mat.defines.PEN_OWN;
+    if (cast && !own) mat.defines.PEN_CAST = ""; else delete mat.defines.PEN_CAST;
+    if (own || cast) mat.defines.PEN_SINK = "2.5"; else delete mat.defines.PEN_SINK;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         tPenHatch: shared.tPenHatch, uPenInk: shared.uPenInk, uPenL: shared.uPenL, uPenRes: shared.uPenRes, uPenDpr: shared.uPenDpr, uPenNight: shared.uPenNight,
+        uPenCut: shared.uPenCut, uPenQuick: shared.uPenQuick, uPenLit: shared.uPenLit, uPenLitK: shared.uPenLitK, uPenLitColor: shared.uPenLitColor,
         uPenTone: { value: tone }, uPenAngle: { value: angle }, uPenFade: { value: fade }, uPenScale: { value: 2.1 * scale / 512 },
       });
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + HATCH_VERT_PARS).replace("#include <project_vertex>", "#include <project_vertex>" + HATCH_VERT);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + HATCH_VERT_PARS).replace("#include <begin_vertex>", "#include <begin_vertex>" + HATCH_VERT_BEGIN).replace("#include <project_vertex>", "#include <project_vertex>" + HATCH_VERT);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>" + HATCH_FRAG_PARS).replace("#include <color_fragment>", "#include <color_fragment>" + HATCH_FRAG);
     };
     mat.customProgramCacheKey = () => "pen";
@@ -346,7 +422,12 @@ export const createPen = (renderer) => {
     shared.uPenRes.value.set(w * dpr, h * dpr);
     shared.uDpr.value = shared.uPenDpr.value = dpr;
   };
-  const setNight = (k) => { shared.uPenNight.value = k; };
+  // k: how far into the night (0..1); quick: the same for colours that flip from dark to light in the middle of the dusk
+  const setNight = (k, quick = k) => { shared.uPenNight.value = k; shared.uPenQuick.value = quick; };
+  // things whose front lies beyond z (toward the lens) have sunk away; they start to sink a little before it
+  const setCut = (z) => { shared.uPenCut.value = z; };
+  // light up thing number id by k (0..1); -1 for none
+  const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, rehatch, setSize, setNight };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, rehatch, setSize, setNight, setCut, light };
 };

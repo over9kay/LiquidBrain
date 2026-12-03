@@ -3,8 +3,9 @@
 
    Every entry becomes a monolith on the homepage (first entry = the big
    stone at the front right, then front left, then the next pair back…)
-   and a card on the Work or Play page. Monoliths left over are blank
-   placeholders.
+   and a card on the Work or Play page. Behind the projects' rows the
+   avenue runs on as old, empty stones; they move back by themselves
+   as you add projects.
 
    title    name of the project
    section  "play" (browser games, Play page) or "work" (Work page)
