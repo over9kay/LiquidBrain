@@ -35,7 +35,7 @@ const WALK_SPEED = 5.5;    // units per second
    y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees */
 const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50 }, tall: { near: 19, far: 33, y: 3.5, horizon: 0.6, fov: 66 } };
 let lens = LENS.wide;      // set in resize()
-let camBack = lens.near;   // eased in frame()
+let camBack = 0;           // how far behind the walker it is: set in resize(), eased in frame()
 const START_Z = 26;        // where a new game begins: far enough south for the front pair of stones to stand in the picture
 const GOLD = "#f2cf7a";
 
@@ -154,30 +154,21 @@ const groundPoly = (pts, mat, y = 0.02) => {
 };
 const SUN = [0.6, 0.3]; // shadow direction per unit of height (x, z)
 
-// the one soft glow left in the scene: the torch at the mountain
-const glowTex = (() => {
-  const c = document.createElement("canvas"); c.width = c.height = 128;
-  const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-})();
-
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, mixTone, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat, glowTex,
+const kit = { scene, camera, stage, pen, token, tint, mixTone, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
   SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ---------- */
 // each part draws into a group of its own, so the map editor can take one away and build it again
 const groups = {};
 const into = (name) => { const g = groups[name] = new THREE.Group(); scene.add(g); return { ...kit, scene: g }; };
-const sky = makeSky(kit);                       // sky.js: the planet, its ring, the wind, the stars
+const sky = makeSky(kit);                       // sky.js: the planet, its ring, the clouds, the stars
 const avenue = makeStones(into("stones"), projects);       // stones.js: the avenue of stones
 const land = makeGround({ ...kit, avenueEnd: avenue.endZ });   // ground.js: the plain they stand on
-const mountain = makeMountain(kit);             // mountain.js: the wall in the north and its torch
+const mountain = makeMountain(kit);             // mountain.js: the mountain in the north, its gate and its torch
 const cottage = makeCottage(into("cottage"));   // cottage.js
 const { dryTree, stranger, at: STRANGER } = makeStranger(into("stranger"));   // stranger.js: the dry tree in the south and who waits under it
 
@@ -604,7 +595,8 @@ const resize = () => {
   camera.aspect = aspect;
   const was = lens;
   lens = aspect < 0.8 ? LENS.tall : LENS.wide;
-  if (lens !== was) camBack = lens.near;
+  // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
+  if (lens !== was || !camBack) camBack = walker.position.z > START_Z + 60 ? lens.far : lens.near;
   // a tall screen opens the lens wider, top to bottom, to keep some width in the picture
   camera.fov = Math.min(lens.fov, Math.max(50, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(31)) / aspect))));
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing

@@ -21,7 +21,7 @@ Open `projects.js` and add an entry to the list:
 2. Add an entry to `projects.js` with section: "play" and url: "games/my-game/".
 
 ## The homepage sky
-The planet turns, its ring spins and the wind lines drift (see `sky.js`). Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
+The planet turns, its ring spins and long flat clouds drift slowly (see `sky.js`). At night the stars come out, the gold stones and the cottage's windows are lit, and the torch at the mountain shows from far away. Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
 
 ## Try it locally
 The pages use JavaScript modules, which browsers don't load from a double-clicked file. Run a tiny server in this folder, e.g. `python3 -m http.server`, and open http://localhost:8000.
