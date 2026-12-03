@@ -19,31 +19,94 @@ const ROCKS = 1.6, TUFTS = 1.3, CRACKS = 0.9;   // on average per tile
 const DUNE_TILE = 240, DUNE_R = 3;    // dune lines are long and seen from far: bigger tiles, drawn further out
 const DUNES = 2.4;                    // per dune tile
 const GROUND_LINE_W = 1.1, MARK_W = 1.2;   // the faintest lines of the plain
+/* the far ranges behind everything, from the nearest to the farthest.
+   far: how far away it lies (it follows you, so this only sets the order and must stay under the camera's reach of 6000);
+   tall: how high its tallest shapes stand, as a share of that distance (0.05 = 5 up for every 100 away); floor: the low land between the shapes, as a share of tall;
+   pale: how far its colour has gone over to the sky's at the horizon (0 = the mountain's blue, 1 = sky);
+   slide: how much it shifts against the others as you walk east or west (0 = not at all);
+   line: its top contour: width, strength, how often the pen lifts;
+   shapes: how many of each kind (table mesas, buttes, needles, far peaks); gap: the room between two shapes (least, and what chance adds), in units of its height;
+   seed: any whole number: another one gives another skyline */
+const RANGES = [
+  { far: 4300, tall: 0.05, floor: 0, pale: 0.2, slide: 0.00011, line: [1.5, 0.6, 0.15], shapes: [2, 3, 2, 0], gap: [2, 9], seed: 11 },
+  { far: 4700, tall: 0.062, floor: 0.16, pale: 0.42, slide: 0.00007, line: [1.3, 0.42, 0.25], shapes: [5, 2, 0, 0], gap: [1, 5], seed: 23 },
+  { far: 5100, tall: 0.08, floor: 0.2, pale: 0.64, slide: 0.00004, line: [1.1, 0.28, 0.35], shapes: [2, 0, 0, 4], gap: [0.5, 4], seed: 37 },
+];
+const RANGE_HALF = 6800, RANGE_FOOT = -80;   // how far a range reaches to either side, and how deep its foot is sunk under the horizon
+const GROUND = 9000;                          // the ground is a square this wide that follows you
 
 export const makeGround = (kit) => {
-  const { scene, pen, flat, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
+  const { scene, pen, flat, mixTone, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
   const ROCK_MAX = Math.ceil(ROCKS) * (2 * TILE_R + 1) ** 2;
 
   /* ---------- the ground and the distant mesas (they follow the camera = feel endless) ---------- */
   const far = new THREE.Group();
   scene.add(far);
   // the ground is drawn first and never hides anything, so shadows and lines on it can't flicker
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), flat("ochre", { polygonOffset: false, depthWrite: false }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND, GROUND), flat("ochre", { polygonOffset: false, depthWrite: false }));
   ground.rotation.x = -Math.PI / 2;
   ground.renderOrder = -1;
   far.add(ground);
 
-  const MESA_Z = -1500;
-  const mesa = [[-4200, 0], [-4200, 40], [-2600, 40], [-2520, 70], [-1980, 70], [-1900, 40], [-1150, 40], [-1100, 58], [-760, 58], [-720, 40],
-    [-260, 40], [-230, 52], [120, 52], [150, 40], [520, 40], [560, 62], [900, 62], [940, 40], [1500, 40], [1580, 82], [2150, 82], [2220, 40], [4200, 40], [4200, 0]];
-  const mesaShape = new THREE.Shape(mesa.map(([x, y]) => new THREE.Vector2(x, y - 4)));
-  const mesaMesh = new THREE.Mesh(new THREE.ShapeGeometry(mesaShape), flat("lav"));
-  mesaMesh.position.z = MESA_Z;
-  far.add(mesaMesh);
-  const mesaSegs = [];
-  for (let i = 1; i < mesa.length - 2; i++) mesaSegs.push(mesa[i][0], mesa[i][1] - 4, MESA_Z + 0.5, mesa[i + 1][0], mesa[i + 1][1] - 4, MESA_Z + 0.5);
-  // far lines are divided coarsely: they are small on the page, and a waver every few pixels would fray them
-  far.add(lines(mesaSegs, inkLine("ink", 1.3, { over: 0, wob: 0.7, breaks: 0.15, opacity: 0.85 }), { sub: 0.03 }));
+  /* the far ranges: mesas, buttes and far peaks that lie behind everything. They follow you like the ground does, so you never
+     reach them; each one is paler than the one before it and slides a little less as you walk east or west */
+  const ranges = RANGES.map((r, n) => {
+    // a skyline drawn from west to east, one shape after another out of the fixed scatter: the same range every time
+    const H = r.tall * r.far, floor = r.floor * H, pts = [[-RANGE_HALF, floor]];
+    let x = -RANGE_HALF, i = 0;
+    const to = (px, py) => pts.push([px, Math.max(py, 0)]);
+    while (x < RANGE_HALF) {
+      const rnd = (c) => hash(r.seed, i, c);
+      x += H * (r.gap[0] + rnd(1) * r.gap[1]);
+      to(x, floor + (rnd(2) - 0.5) * floor * 0.5);
+      let pick = rnd(0) * r.shapes.reduce((a, b) => a + b, 0), kind = 0;
+      while (pick > r.shapes[kind]) pick -= r.shapes[kind++];
+      const h = H * (0.45 + 0.55 * rnd(3)), lean = 0.94 + rnd(5) * 0.06;
+      if (kind === 0) {
+        // a table mesa: steep sides, a flat top that tilts a little, and often a lower shoulder on one side
+        const w = h * (2.2 + rnd(6) * 4.5), s = h * (0.1 + rnd(7) * 0.16), sh = rnd(8), shW = w * (0.16 + rnd(9) * 0.2), shH = h * (0.45 + rnd(10) * 0.22);
+        if (sh < 0.36) { to(x + s * 0.6, shH); to(x + shW, shH * lean); to(x + shW + s * 0.5, h); } else to(x + s, h);
+        if (sh >= 0.36 && sh <= 0.6 && rnd(11) < 0.5) { const nx = x + w * (0.4 + rnd(12) * 0.2); to(nx, h * 0.99); to(nx + s * 0.3, h * 0.9); to(nx + s * 0.3 + h * 0.3, h * 0.9); }
+        if (sh > 0.6) { to(x + w - shW - s * 0.5, h * lean); to(x + w - shW, shH); to(x + w - s * 0.6, shH * lean); } else to(x + w - s, h * lean);
+        x += w;
+      } else if (kind === 1) {
+        // a butte: a block on a skirt of fallen rock
+        const w = h * (1.0 + rnd(6) * 0.9), k = 0.3 + rnd(7) * 0.14;
+        to(x + w * 0.27, h * k); to(x + w * 0.33, h); to(x + w * 0.66, h * lean); to(x + w * 0.72, h * k * 0.9);
+        x += w;
+      } else if (kind === 2) {
+        // a needle
+        const w = h * (0.5 + rnd(6) * 0.3);
+        to(x + w * 0.36, h * 0.3); to(x + w * 0.45, h); to(x + w * 0.56, h * 0.95); to(x + w * 0.66, h * 0.26);
+        x += w;
+      } else {
+        // a far peak: a long back, a summit and a shoulder
+        const w = h * (2.6 + rnd(6) * 2.4), top = 0.36 + rnd(7) * 0.3;
+        to(x + w * top * 0.45, h * 0.42); to(x + w * top * 0.6, h * 0.5); to(x + w * top, h); to(x + w * (top + 0.07), h * 0.84);
+        to(x + w * (top + 0.2), h * 0.6); to(x + w * (top + 0.3), h * 0.55);
+        x += w;
+      }
+      to(x, floor + (rnd(13) - 0.5) * floor * 0.5);
+      i++;
+    }
+    const tri = [], segs = [], z = -r.far;
+    for (let j = 0; j + 1 < pts.length; j++) {
+      const [ax, ay] = pts[j], [bx, by] = pts[j + 1];
+      tri.push(ax, RANGE_FOOT, z, bx, by, z, ax, ay, z, ax, RANGE_FOOT, z, bx, RANGE_FOOT, z, bx, by, z);
+      if (ay > 0.01 || by > 0.01) segs.push(ax, ay, z + 6, bx, by, z + 6);   // no line along the horizon itself
+    }
+    const g = new THREE.Group(), geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
+    const fill = new THREE.Mesh(geo, flat(mixTone("lav-lt", "sky-low", r.pale)));
+    fill.frustumCulled = false;
+    fill.renderOrder = -1.1 - 0.05 * n;   // before the ground, which then covers their feet
+    // far lines are divided coarsely: they are small on the page, and a waver every few pixels would fray them
+    g.add(fill, lines(segs, inkLine("ink", r.line[0], { over: 0, wob: 0.5, breaks: r.line[2], opacity: r.line[1] }), { sub: 0.012 }));
+    far.add(g);
+    return { g, slide: r.slide * r.far };
+  });
+  // scene.js ends the sky's colours where the land begins: at the far edge of the ground
+  const MESA_Z = -GROUND / 2;
 
   // the converging lines on the ground are world-fixed. They lead away from you, so they are laid in short pieces:
   // a long piece that runs from your feet into the distance cannot keep an even weight
@@ -162,6 +225,9 @@ export const makeGround = (kit) => {
   return {
     far, MESA_Z,
     // every frame, with the spot the camera looks at
-    update: (cx, cz) => { drawSmall(cx, cz); drawDunes(cx, cz); },
+    update: (cx, cz) => {
+      drawSmall(cx, cz); drawDunes(cx, cz);
+      for (const r of ranges) r.g.position.x = -far.position.x * r.slide;   // the nearer a range, the more it slides
+    },
   };
 };
