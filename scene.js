@@ -702,9 +702,10 @@ const frame = (now) => {
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
   const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * lens.side * half;
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
-  // It also draws back while a stone asks its question, so the stone and the words over it stand in clear sky
-  if (askStone || (moving && lastMove.moved > 0)) {
-    const south = askStone ? 1 : smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
+  // It also draws back while a stone asks its question or the stranger speaks, so they and the words over them stand in clear sky
+  const asked = askStone || meeting;
+  if (asked || (moving && lastMove.moved > 0)) {
+    const south = asked ? 1 : smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
     camBack += (lens.near + (lens.far - lens.near) * south - camBack) * (1 - Math.exp(-dt * 1.1));
   }
   camTarget.set(wx - lag, lens.y, walker.position.z + camBack);
@@ -756,8 +757,18 @@ const frame = (now) => {
     let tx = ((v3.x + 1) / 2) * stage.clientWidth;
     if (tagStone.above && Math.abs(keepIn(tx) - tx) > 6) tx = ((v3.copy(tagStone.above).project(camera).x + 1) / 2) * stage.clientWidth;   // no room beside it: the note goes above
     tx = keepIn(tx);
+    const over = ((1 - v3.y) / 2) * stage.clientHeight, th = tag.offsetHeight;
+    let top = offPlanet(tag, tx, Math.max(th + 70, over));   // a tall stone's top can be out of the picture: its name stays in
+    if (tagStone.body && top - over > 8) {
+      // close to a tall stone its name would be pushed down onto the stone itself: there it stands beside the stone, on the avenue's side
+      const side = tagStone.top.x > 0 ? -1 : 1, b = tagStone.box;
+      const px = (z) => ((v3.set(side < 0 ? b.minX : b.maxX, 0, z).project(camera).x + 1) / 2) * stage.clientWidth;
+      const edge = side < 0 ? Math.min(px(b.minZ), px(b.maxZ)) : Math.max(px(b.minZ), px(b.maxZ));   // the stone's outline on that side: its front or its back corner
+      tx = keepIn(edge + side * (tw + 16));
+      top = offPlanet(tag, tx, Math.max(th + 70, over + th + 24));
+    }
     tag.style.left = `${tx}px`;
-    tag.style.top = `${offPlanet(tag, tx, Math.max(tag.offsetHeight + 70, ((1 - v3.y) / 2) * stage.clientHeight))}px`;   // a tall stone's top can be out of the picture: its name stays in
+    tag.style.top = `${top}px`;
   }
 
   // last, when it is settled which stone has a word over it: that one puts its rays away

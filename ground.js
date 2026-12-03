@@ -130,7 +130,7 @@ export const makeGround = (kit) => {
 
   /* ---------- the small things ---------- */
   // the avenue itself stays clean, and so does the ground you first see when you arrive (south: how far toward you)
-  const onAvenue = (x0, x1, z, south = 60) => x1 > -AVENUE - 6 && x0 < AVENUE + 6 && z < south && z > avenueEnd - 20;
+  const onAvenue = (x0, x1, z, south = 90) => x1 > -AVENUE - 6 && x0 < AVENUE + 6 && z < south && z > avenueEnd - 20;
   // how many of a thing a tile holds, when the average is not a whole number
   const count = (n, gx, gz, c) => Math.floor(n) + (hash(gx, gz, c) < n % 1 ? 1 : 0);
 
@@ -179,7 +179,7 @@ export const makeGround = (kit) => {
     for (let m = 0; m < MARKS; m++) {
       const [x, z] = spot(m * 3);
       const r = hash(gx, gz, m * 3 + 2), len = 0.5 + r * 1.4;
-      if (onAvenue(x, x, z, 40)) continue;
+      if (onAvenue(x, x, z, 80)) continue;
       segs.push(x, 0.02, z, x + len, 0.02, z);
       if (r > 0.6) segs.push(x + len * 0.3, 0.02, z + 0.35, x + len * 0.9, 0.02, z + 0.35);
     }
