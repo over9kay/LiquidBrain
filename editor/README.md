@@ -1,0 +1,35 @@
+# Map editor (only on your own computer)
+
+A small editor for the homepage scene: pick a stone, the cottage, a tree or the rabbit, then move it, turn it or change its size. It is not part of the published site.
+
+## Start it
+
+1. Open the site's folder on your PC and go into `editor`.
+2. Double-click `start-editor.cmd`. A black window opens and stays open, and the editor opens in your browser at http://localhost:4173/editor/
+3. When you are done, close the black window.
+
+It needs Node.js. If the black window says Node.js is missing, install the LTS version from https://nodejs.org and double-click again.
+
+## Use it
+
+- Click a thing in the picture, or pick it from the list on the right (the view jumps to it).
+- **Move / Turn / Size** (keys 1, 2, 3) choose what the coloured handles do. Drag a handle. Hold Shift while dragging to snap to whole steps.
+- Or type exact numbers into the fields: X and Z are the place on the map, Turn is in degrees, Width / Height / Depth are the size.
+- **Drag the ground** to move the view, **right-drag** to look around, **mouse wheel** to zoom, arrow keys or WASD to slide. **Top view** looks straight down. F looks at the selected thing.
+- **Undo / Redo**: Ctrl+Z / Ctrl+Y. **Back to original** (or Delete) puts the selected thing back where the code places it.
+- A dot in the list marks everything you have changed.
+
+## Save
+
+**Save changes** (Ctrl+S) writes your changes into `layout.js` in the site's folder. Unsaved work survives a reload of the editor page.
+
+To walk through the result as a visitor would, open http://localhost:4173/ (the link "the site itself" in the editor) and reload it after saving.
+
+To put the changes on the live site, tell Claude in the project: "adopt my map changes". Claude takes `layout.js` from your folder and puts it into the site (or commit and push `layout.js` yourself).
+
+## Good to know
+
+- The stranger always stands in the shadow of the dry tree: move the tree and he comes along.
+- Old stones are numbered from the front. If you add a project, the old stones move back by themselves and keep your changes.
+- The mountain, the torch, the ground and the sky can't be edited here yet.
+- The editor always shows daytime and the map as a new visitor finds it.

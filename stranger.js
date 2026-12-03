@@ -8,8 +8,9 @@
 import * as THREE from "three";
 
 export const makeStranger = (kit) => {
-  const { scene, pen, flat, tint, inkLine, lines, clip, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN } = kit;
-  const DRY = { x: 4, z: 250 };                        // ~45 s walk south of the start
+  const { scene, pen, flat, tint, inkLine, lines, clip, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN, placed } = kit;
+  const at = placed("dry-tree");                       // layout.js may have moved or resized the tree; he stays in its shadow
+  const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // ~45 s walk south of the start
   const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
   const shapeMesh = (pts, mat, z = 0) => {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), mat);
@@ -30,6 +31,7 @@ export const makeStranger = (kit) => {
   const dryTree = (() => {
     const g = new THREE.Group();
     g.position.set(DRY.x, 0, DRY.z);
+    g.scale.set(at.sx, at.sy, 1);
     scene.add(g);
     // a twisted trunk splitting into two bare arms
     const trunk = [[-0.6, 0], [-0.32, 0.4], [-0.38, 1.6], [-0.16, 2.6], [-0.42, 3.6], [-0.95, 4.6], [-0.72, 4.8], [-0.08, 3.95], [0.25, 3.55],
@@ -70,19 +72,19 @@ export const makeStranger = (kit) => {
     });
     // the shadow: the whole tree laid down on the ground by the low sun
     const ground = [];
-    for (const [x, y] of [...trunk, ...BR.flat()]) ground.push([DRY.x + x + y * SUN[0], DRY.z + y * SUN[1]]);
-    const base = [[-0.6, -0.4], [0.85, -0.4], [0.85, 0.4], [-0.6, 0.4]].map(([x, z]) => [DRY.x + x, DRY.z + z]);
+    for (const [x, y] of [...trunk, ...BR.flat()]) ground.push([DRY.x + x * at.sx + y * at.sy * SUN[0], DRY.z + y * at.sy * SUN[1]]);
+    const base = [[-0.6, -0.4], [0.85, -0.4], [0.85, 0.4], [-0.6, 0.4]].map(([x, z]) => [DRY.x + x * at.sx, DRY.z + z]);
     const sh = groundPoly(hull([...base, ...ground]), shadowMat);
     scene.add(sh);
     // the crown's shadow, which fills in as the leaves come back
-    const crownPts = tips.map(([x, y]) => [DRY.x + x + y * SUN[0], DRY.z + y * SUN[1]]);
+    const crownPts = tips.map(([x, y]) => [DRY.x + x * at.sx + y * at.sy * SUN[0], DRY.z + y * at.sy * SUN[1]]);
     const crownShadow = groundPoly(hull(crownPts.flatMap(([x, z]) => [[x - 0.8, z - 0.5], [x + 0.8, z - 0.5], [x + 0.8, z + 0.5], [x - 0.8, z + 0.5]])),
       pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), SHADOW_PEN), 0.025);
     scene.add(crownShadow);
     clip(g);
     return {
       g, leaves, crownShadow, meshes: [bark],
-      box: { minX: DRY.x - 0.6, maxX: DRY.x + 0.85, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
+      box: { minX: DRY.x - 0.6 * at.sx, maxX: DRY.x + 0.85 * at.sx, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
       shadowAt: new THREE.Vector3(DRY.x + 3.4, 0, DRY.z + 1.4),
     };
   })();
@@ -188,5 +190,6 @@ export const makeStranger = (kit) => {
     };
   })();
 
-  return { dryTree, stranger, at: STRANGER };   // at: where he stands
+  const editables = [{ id: "dry-tree", label: "Dry tree and the stranger", group: "Places", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true }];
+  return { dryTree, stranger, at: STRANGER, editables };   // at: where he stands
 };

@@ -7,5 +7,9 @@ wrangler.jsonc
 wrangler.toml
 .assetsignore
 .gitignore
+.gitattributes
 .wrangler
 HANDOFF.md
+
+# The local map editor: never published
+editor
