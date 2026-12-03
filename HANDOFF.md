@@ -182,3 +182,12 @@ Every game in `games/<slug>/` should:
 - Pull first: other sessions open pull requests on GitHub.
 - Change content through `projects.js`, not by hand-writing cards.
 - After changes: run a local server, check the homepage, Work and Play at phone and desktop width and in dark mode, then commit and push.
+
+## The map editor (local only)
+
+`editor/` holds a small editor for moving, turning and resizing the things on the plain (stones, cottage, both trees, the rabbit's first seat). It is never published: `.assetsignore` lists the folder. Start it with `editor/start-editor.cmd` (or `node editor/server.mjs`); how to use it is in `editor/README.md`.
+
+- What it changes is `layout.js`: one entry per thing, as offsets from where the code puts it (`dx`, `dz`, `rot`, `sx`, `sy`, `sz`). Empty means the scene is exactly what the code builds. Names: `project:<title>`, `old:<number from the front>`, `cottage`, `rabbit-tree`, `rabbit`, `dry-tree`.
+- Every part reads its entry through `kit.placed(id)` and lists what can be edited in `editables` on what it returns. To make a new thing editable: read `placed("its-name")` where it is positioned, and return an `editables` entry (`id`, `label`, `group`, `x`, `z`, `rot`, `size`, `can`).
+- The editor runs the real `scene.js`. `scene.js` exports `editorStage` for it, builds each part into a group of its own (`into("name")`) so the editor can rebuild one, and hands its frame over when `editorStage.frame` is set. The site itself never sets it.
+- Not editable yet: the mountain and its torch, the ground, the sky, and where a new game starts.

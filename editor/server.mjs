@@ -1,0 +1,79 @@
+/* ------------------------------------------------------------------
+   The map editor's local server. Start it with start-editor.cmd
+   (Windows) or `node editor/server.mjs`, then the editor opens at
+   http://localhost:4173/editor/ and the site itself at http://localhost:4173/
+
+   It does two things, and only for this computer (it listens on
+   127.0.0.1): it hands out the files of this folder, and when the
+   editor's Save button is pressed it writes layout.js.
+   No packages to install; plain Node.
+------------------------------------------------------------------- */
+import http from "node:http";
+import { readFile, writeFile, stat, rename } from "node:fs/promises";
+import { exec } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { fileText } from "./layout-file.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = +process.env.PORT || 4173;
+const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".ico": "image/x-icon",
+  ".woff2": "font/woff2", ".woff": "font/woff", ".txt": "text/plain; charset=utf-8", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wasm": "application/wasm" };
+
+const send = (res, code, body, type = "text/plain; charset=utf-8") => { res.writeHead(code, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
+
+const save = async (req, res) => {
+  // only the editor page served by this very server may save: a plain form on some other website can't send JSON, and its origin wouldn't match
+  const origin = req.headers.origin;
+  if ((origin && !HOSTS.has(origin.replace(/^http:\/\//, ""))) || !/^application\/json\b/.test(req.headers["content-type"] || "")) return send(res, 403, "not allowed");
+  let body = "";
+  for await (const chunk of req) { body += chunk; if (body.length > 1e6) return send(res, 413, "too large"); }
+  let text;
+  try { text = fileText(JSON.parse(body)); } catch (e) { return send(res, 400, `That layout can't be saved: ${e.message}`); }
+  const file = path.join(ROOT, "layout.js");
+  await writeFile(file + ".tmp", text);
+  await rename(file + ".tmp", file);   // all or nothing: never half a file
+  console.log(`${new Date().toLocaleTimeString()}  saved layout.js`);
+  send(res, 200, JSON.stringify({ ok: true, file }), "application/json");
+};
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (!HOSTS.has(req.headers.host)) return send(res, 403, "This server only answers on localhost.");
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    if (req.method === "POST" && url.pathname === "/editor/save") return await save(req, res);
+    if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "not allowed");
+    let rel = decodeURIComponent(url.pathname);
+    if (rel.split("/").some(part => part.startsWith("."))) return send(res, 404, "not found");   // .git and friends stay private
+    let file = path.join(ROOT, rel);
+    if (file !== ROOT && !file.startsWith(ROOT + path.sep)) return send(res, 404, "not found");
+    let info = await stat(file).catch(() => null);
+    if (info && info.isDirectory()) {
+      if (!rel.endsWith("/")) { res.writeHead(302, { location: rel + "/" + url.search }); return res.end(); }
+      file = path.join(file, "index.html");
+      info = await stat(file).catch(() => null);
+    }
+    if (!info || !info.isFile()) return send(res, 404, "not found");
+    const data = await readFile(file);
+    res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
+    res.end(req.method === "HEAD" ? undefined : data);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, "Something went wrong: " + e.message); else res.end();
+  }
+});
+
+server.on("error", (e) => {
+  if (e.code === "EADDRINUSE") console.error(`\nPort ${PORT} is already in use. The editor is probably running already: open http://localhost:${PORT}/editor/\n(or close the other window and start again).`);
+  else console.error(e);
+  process.exit(1);
+});
+server.listen(PORT, "127.0.0.1", () => {
+  const url = `http://localhost:${PORT}/editor/`;
+  console.log(`\nMap editor:  ${url}\nThe site:    http://localhost:${PORT}/\n\nLeave this window open while you work. Close it (or press Ctrl+C) to stop.\n`);
+  if (process.argv.includes("--no-open")) return;
+  const cmd = process.platform === "win32" ? `start "" "${url}"` : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
+  exec(cmd, () => {});
+});

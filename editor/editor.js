@@ -1,0 +1,345 @@
+/* ------------------------------------------------------------------
+   MAP EDITOR — runs only on your own computer (see README.md here).
+
+   It loads the real homepage scene (../scene.js), takes over its
+   frame, and lets you move, turn and resize the things on the plain.
+   Every change is an entry in ../layout.js: the scene's own code
+   reads that file, so what you see here is built by the same code
+   as the live site. Save writes the file through server.mjs.
+------------------------------------------------------------------- */
+import { TransformControls } from "./vendor/TransformControls.js";
+import { FIELDS, clean, fileText } from "./layout-file.js";
+
+const $ = (id) => document.getElementById(id);
+const fail = (msg) => { const f = $("ed-fail"); f.textContent = msg; f.style.display = "grid"; throw new Error(msg); };
+if (location.protocol === "file:") fail("The editor can't run from a double-clicked HTML file.\n\nStart it with start-editor.cmd in the editor folder\n(or: node editor/server.mjs) and it opens by itself.");
+
+/* ---------- the homepage's own stage: its markup is taken from index.html, so the two can't drift apart ---------- */
+const over = $("ed-over");
+try {
+  const doc = new DOMParser().parseFromString(await (await fetch("../index.html", { cache: "no-store" })).text(), "text/html");
+  for (const el of [...doc.body.children]) if (!/^(SCRIPT|NOSCRIPT)$/.test(el.tagName)) over.before(document.importNode(el, true));
+} catch (e) { fail("Couldn't load the homepage (index.html).\n" + e.message); }
+let S;
+try { ({ editorStage: S } = await import("../scene.js")); } catch (e) { console.error(e); fail("The scene didn't start:\n" + e.message); }
+if (!S) fail("This version of scene.js has no hook for the editor (editorStage).");
+const { THREE, scene, camera, renderer, pen, kit, layout } = S;
+
+/* ---------- the layout: what is saved, and what you are working on ---------- */
+const DRAFT = "liquidbrain-map-editor-draft";
+let savedText = JSON.stringify(clean(layout));           // what layout.js holds on disk
+const workText = () => JSON.stringify(clean(layout));
+const setWork = (text) => { for (const k of Object.keys(layout)) delete layout[k]; Object.assign(layout, JSON.parse(text)); };
+const entry = (id) => ({ ...FIELDS, ...layout[id] });
+const setEntry = (id, e) => { layout[id] = e; };
+try { const d = localStorage.getItem(DRAFT); if (d) setWork(JSON.stringify(clean(JSON.parse(d)))); } catch { /* a broken draft is no draft */ }
+const history = [workText()];
+let at = 0;
+
+/* ---------- building a part of the world again ---------- */
+const PARTS = Object.keys(S.makers), built = {};
+// materials the parts share with the rest of the scene must outlive a rebuild
+const keep = new Set([kit.shadowMat]);
+{
+  const inParts = new Set();
+  for (const n of PARTS) S.groups[n].traverse(o => inParts.add(o));
+  scene.traverse(o => { if (o.material && !inParts.has(o)) for (const m of [].concat(o.material)) keep.add(m); });
+}
+const rebuild = (name) => {
+  const old = S.groups[name];
+  old.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); });
+  scene.remove(old);
+  if (built[name]) for (const e of built[name].tints) { const i = S.tinted.indexOf(e); if (i >= 0) S.tinted.splice(i, 1); }
+  const g = S.groups[name] = new THREE.Group(), n0 = S.tinted.length;
+  scene.add(g);
+  // progress: {} — the editor shows the map as a new visitor finds it, not where your own rabbit ran off to
+  const part = S.makers[name]({ ...kit, scene: g, progress: {} });
+  built[name] = { part, tints: S.tinted.slice(n0) };
+  syncProxies(name);
+};
+
+/* ---------- handles: an unseen box around each thing, to click on and to hang the gizmo on ---------- */
+const proxies = new Map();   // id → { mesh, line, e, part }
+const boxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), edgeGeo = new THREE.EdgesGeometry(boxGeo);
+const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+const handles = new THREE.Group();
+scene.add(handles);
+let selected = null, hovered = null, drag = null;
+const paint = () => {
+  for (const [id, p] of proxies) {
+    p.line.visible = id === selected || id === hovered;
+    p.line.material.opacity = id === selected ? 1 : 0.5;
+  }
+};
+function syncProxies(name) {
+  const list = built[name].part.editables || [], ids = new Set(list.map(e => e.id));
+  for (const [id, p] of proxies) if (p.part === name && !ids.has(id)) { handles.remove(p.mesh); p.line.material.dispose(); proxies.delete(id); if (selected === id) select(null); }
+  for (const e of list) {
+    let p = proxies.get(e.id);
+    if (!p) {
+      const mesh = new THREE.Mesh(boxGeo, pickMat), line = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0x1757ff, depthTest: false, transparent: true }));
+      mesh.rotation.order = "YXZ";
+      mesh.userData.id = e.id;
+      line.renderOrder = 10; line.visible = false;
+      mesh.add(line);
+      handles.add(mesh);
+      proxies.set(e.id, p = { mesh, line, part: name });
+    }
+    p.e = e;
+    if (drag && drag.id === e.id) continue;   // the one being dragged follows the mouse, not the other way round
+    p.mesh.position.set(e.x, 0, e.z);
+    p.mesh.rotation.set(0, e.rot, 0);
+    p.mesh.scale.set(...e.size);
+  }
+}
+
+/* ---------- the gizmo ---------- */
+const tc = new TransformControls(camera, over);
+tc.setSize(0.9);
+scene.add(tc.getHelper());
+let mode = "translate";
+const can = (id, what) => { const p = proxies.get(id); return !!p && p.e.can.includes(what); };
+const WHAT = { translate: "move", rotate: "turn", scale: "size" };
+const setMode = (m) => {
+  if (selected && !can(selected, WHAT[m])) m = "translate";
+  mode = m;
+  tc.setMode(m);
+  tc.setSpace(m === "translate" ? "world" : "local");
+  const flatThing = selected && proxies.get(selected).e.flat;
+  tc.showX = m !== "rotate"; tc.showY = m !== "translate"; tc.showZ = m === "translate" || (m === "scale" && !flatThing);
+  for (const b of $("ed-modes").children) { b.classList.toggle("on", b.dataset.mode === m); b.disabled = !!selected && !can(selected, WHAT[b.dataset.mode]); }
+};
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+tc.addEventListener("dragging-changed", (ev) => {
+  if (ev.value && selected) {
+    const m = proxies.get(selected).mesh;
+    drag = { id: selected, from: entry(selected), x: m.position.x, z: m.position.z, rot: m.rotation.y, s: m.scale.clone() };
+  } else if (drag) {
+    const part = proxies.get(drag.id).part;
+    drag = null;
+    syncProxies(part);
+    commit();
+  }
+});
+tc.addEventListener("objectChange", () => {
+  if (!drag) return;
+  const p = proxies.get(drag.id), m = p.mesh, f = drag.from, lim = (v) => Math.max(0.05, v);
+  m.position.y = 0;
+  m.scale.set(Math.max(0.02, Math.abs(m.scale.x)), Math.max(0.02, Math.abs(m.scale.y)), Math.max(0.02, Math.abs(m.scale.z)));
+  setEntry(drag.id, { dx: f.dx + m.position.x - drag.x, dz: f.dz + m.position.z - drag.z, rot: f.rot + wrap(m.rotation.y - drag.rot),
+    sx: lim(f.sx * m.scale.x / drag.s.x), sy: lim(f.sy * m.scale.y / drag.s.y), sz: p.e.flat ? 1 : lim(f.sz * m.scale.z / drag.s.z) });
+  stale.add(p.part);
+});
+const stale = new Set();   // parts to build again before the next picture
+
+/* ---------- selecting ---------- */
+const fields = { x: $("f-x"), z: $("f-z"), rot: $("f-rot"), w: $("f-w"), h: $("f-h"), d: $("f-d") };
+function select(id, look = false) {
+  selected = id && proxies.has(id) ? id : null;
+  if (selected) tc.attach(proxies.get(selected).mesh); else tc.detach();
+  setMode(mode);
+  paint();
+  showSelected();
+  if (selected && look) lookAt(selected);
+}
+const showSelected = () => {
+  const p = selected && proxies.get(selected);
+  $("ed-name").textContent = p ? p.e.label : "Nothing selected";
+  const changed = clean(layout);
+  for (const b of $("ed-list").querySelectorAll("button")) { b.classList.toggle("sel", b.dataset.id === selected); b.classList.toggle("changed", b.dataset.id in changed); }
+  const on = { x: p, z: p, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat };
+  const val = p ? { x: p.e.x, z: p.e.z, rot: p.e.rot * 180 / Math.PI, w: p.e.size[0], h: p.e.size[1], d: p.e.size[2] } : {};
+  for (const k in fields) { fields[k].disabled = !on[k]; if (document.activeElement !== fields[k]) fields[k].value = p ? +val[k].toFixed(2) : ""; }
+  $("ed-reset").disabled = !p || !(selected in changed);
+  $("ed-focus").disabled = !p;
+};
+for (const k in fields) fields[k].addEventListener("change", () => {
+  const p = selected && proxies.get(selected), v = parseFloat(fields[k].value);
+  if (!p || !Number.isFinite(v)) return showSelected();
+  const e = entry(selected), size = (now, was) => Math.max(0.05, now) / was;
+  if (k === "x") e.dx += v - p.e.x;
+  if (k === "z") e.dz += v - p.e.z;
+  if (k === "rot") e.rot += v * Math.PI / 180 - p.e.rot;
+  if (k === "w") e.sx *= size(v, p.e.size[0]);
+  if (k === "h") e.sy *= size(v, p.e.size[1]);
+  if (k === "d") e.sz *= size(v, p.e.size[2]);
+  setEntry(selected, e);
+  rebuild(p.part);
+  commit();
+});
+
+const buildList = () => {
+  const list = $("ed-list");
+  list.textContent = "";
+  let group = null;
+  for (const name of PARTS) for (const e of built[name].part.editables || []) {
+    if (e.group !== group) { group = e.group; const h = document.createElement("div"); h.className = "g"; h.textContent = group; list.append(h); }
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.id = e.id;
+    b.append(e.label, Object.assign(document.createElement("i"), { textContent: "●", title: "moved, turned or resized" }));
+    b.addEventListener("click", () => select(e.id, true));
+    list.append(b);
+  }
+};
+
+/* ---------- undo, drafts, saving ---------- */
+const status = (text, kind = "") => { const s = $("ed-status"); s.textContent = text; s.className = kind; };
+const refresh = () => {
+  const dirty = workText() !== savedText;
+  $("ed-save").disabled = !dirty;
+  $("ed-save").textContent = dirty ? "Save changes" : "Saved";
+  $("ed-discard").disabled = !dirty;
+  $("ed-undo").disabled = at === 0;
+  $("ed-redo").disabled = at === history.length - 1;
+  try { if (dirty) localStorage.setItem(DRAFT, workText()); else localStorage.removeItem(DRAFT); } catch { /* private window: no drafts */ }
+  showSelected();
+};
+function commit() {
+  const text = workText();
+  if (text !== history[at]) { history.length = ++at; history.push(text); status(""); }
+  refresh();
+}
+const jump = (text) => { setWork(text); for (const n of PARTS) rebuild(n); select(selected); refresh(); };
+const undo = () => { if (at > 0) jump(history[--at]); };
+const redo = () => { if (at < history.length - 1) jump(history[++at]); };
+const save = async () => {
+  const text = workText(), time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("ed-save").disabled = true;
+  try {
+    const r = await fetch("save", { method: "POST", headers: { "content-type": "application/json" }, body: text });
+    if (r.status === 400) return status(await r.text(), "bad"), refresh();
+    if (!r.ok) throw new Error(String(r.status));
+    savedText = text;
+    status(`Saved to layout.js at ${time}. To put it on the live site, tell Claude: “adopt my map changes”.`, "good");
+  } catch {
+    // not started through server.mjs (some other local server): hand the file over as a download instead
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([fileText(JSON.parse(text))], { type: "text/javascript" })), download: "layout.js" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    savedText = text;
+    status("This page wasn't started with start-editor.cmd, so it can't write the file itself. layout.js was downloaded instead: move it into the site's folder, replacing the old one.", "bad");
+  }
+  refresh();
+};
+$("ed-save").addEventListener("click", save);
+$("ed-undo").addEventListener("click", undo);
+$("ed-redo").addEventListener("click", redo);
+$("ed-discard").addEventListener("click", () => { setWork(savedText); for (const n of PARTS) rebuild(n); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
+$("ed-reset").addEventListener("click", () => resetSelected());
+const resetSelected = () => { if (!selected || !(selected in layout)) return; delete layout[selected]; rebuild(proxies.get(selected).part); select(selected); commit(); };
+for (const b of $("ed-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
+
+/* ---------- the view: a camera that circles a spot on the ground ---------- */
+const view = { x: 0, z: -12, dist: 62, az: 0, pol: 1.3 }, POL = [0.02, 1.5];
+let topBack = null;
+const lookAt = (id) => { const e = proxies.get(id).e; view.x = e.x; view.z = e.z; view.dist = THREE.MathUtils.clamp(Math.max(...e.size) * 4.5, 14, Math.max(view.dist, 14)); };
+$("ed-focus").addEventListener("click", () => selected && lookAt(selected));
+$("ed-top").addEventListener("click", () => {
+  if (topBack) { Object.assign(view, topBack); topBack = null; } else { topBack = { pol: view.pol, dist: view.dist, az: view.az }; view.pol = POL[0]; view.az = 0; view.dist = Math.max(view.dist, 120); }
+  $("ed-top").classList.toggle("on", !!topBack);
+});
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const hit = (ev) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects(handles.children, false)[0];
+  return h ? h.object.userData.id : null;
+};
+let press = null;   // { x, y, button, moved }
+over.addEventListener("contextmenu", (ev) => ev.preventDefault());
+over.addEventListener("pointerdown", (ev) => {
+  over.focus({ preventScroll: true });
+  if (tc.dragging || tc.axis) return;   // the gizmo has it
+  press = { x: ev.clientX, y: ev.clientY, button: ev.button, moved: 0 };
+  over.setPointerCapture(ev.pointerId);
+});
+over.addEventListener("pointermove", (ev) => {
+  if (!press) { if (!tc.dragging) { const h = tc.axis ? null : hit(ev); if (h !== hovered) { hovered = h; paint(); } over.style.cursor = h || tc.axis ? "pointer" : ""; } return; }
+  const dx = ev.clientX - press.x, dy = ev.clientY - press.y;
+  press.x = ev.clientX; press.y = ev.clientY;
+  press.moved += Math.abs(dx) + Math.abs(dy);
+  if (press.moved < 4) return;
+  over.classList.add("grab");
+  if (press.button === 0 && !ev.altKey) {
+    // drag the ground: the spot under the mouse roughly stays under it
+    const k = view.dist * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / renderer.domElement.clientHeight, kf = k / Math.max(0.3, Math.cos(view.pol));
+    view.x += -Math.cos(view.az) * dx * k - Math.sin(view.az) * dy * kf;
+    view.z += Math.sin(view.az) * dx * k - Math.cos(view.az) * dy * kf;
+  } else {
+    view.az -= dx * 0.005;
+    view.pol = THREE.MathUtils.clamp(view.pol - dy * 0.005, ...POL);
+    if (topBack) { topBack = null; $("ed-top").classList.remove("on"); }
+  }
+});
+const release = (ev) => {
+  if (!press) return;
+  const p = press;
+  press = null;
+  over.classList.remove("grab");
+  if (p.moved < 4 && p.button === 0 && ev.type === "pointerup") select(hit(ev));
+};
+over.addEventListener("pointerup", release);
+over.addEventListener("pointercancel", release);
+over.addEventListener("wheel", (ev) => { ev.preventDefault(); view.dist = THREE.MathUtils.clamp(view.dist * Math.exp(ev.deltaY * 0.0012), 4, 2600); }, { passive: false });
+
+const held = new Set();
+addEventListener("keydown", (ev) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  const k = ev.key.toLowerCase();
+  if (ev.ctrlKey || ev.metaKey) {
+    if (k === "s") { ev.preventDefault(); if (!$("ed-save").disabled) save(); }
+    else if (typing) return;
+    else if (k === "z" && !ev.shiftKey) { ev.preventDefault(); undo(); }
+    else if (k === "y" || (k === "z" && ev.shiftKey)) { ev.preventDefault(); redo(); }
+    return;
+  }
+  if (ev.key === "Shift") { tc.setTranslationSnap(1); tc.setRotationSnap(Math.PI / 12); tc.setScaleSnap(0.1); }
+  if (typing) { if (ev.key === "Escape" || ev.key === "Enter") document.activeElement.blur(); return; }
+  if (k === "1") setMode("translate");
+  else if (k === "2") setMode("rotate");
+  else if (k === "3") setMode("scale");
+  else if (k === "f") { if (selected) lookAt(selected); }
+  else if (k === "escape") select(null);
+  else if (k === "delete" || k === "backspace") resetSelected();
+  else if (/^(arrow(up|down|left|right)|[wasd])$/.test(k)) { held.add(k); ev.preventDefault(); }
+});
+addEventListener("keyup", (ev) => {
+  held.delete(ev.key.toLowerCase());
+  if (ev.key === "Shift") { tc.setTranslationSnap(null); tc.setRotationSnap(null); tc.setScaleSnap(null); }
+});
+addEventListener("blur", () => held.clear());
+
+/* ---------- start ---------- */
+for (const n of PARTS) rebuild(n);
+buildList();
+setMode("translate");
+refresh();
+if (workText() !== savedText) status("Picked up your unsaved changes from last time.");
+$("hint")?.classList.add("gone");
+
+const v3 = new THREE.Vector3();
+S.frame = (dt, t, now) => {
+  // keys move the view
+  const go = (a, b) => (held.has(a) || held.has(b) ? 1 : 0), fx = go("arrowright", "d") - go("arrowleft", "a"), fz = go("arrowup", "w") - go("arrowdown", "s");
+  if (fx || fz) { const sp = view.dist * 0.9 * dt; view.x += (Math.cos(view.az) * fx - Math.sin(view.az) * fz) * sp; view.z += (-Math.sin(view.az) * fx - Math.cos(view.az) * fz) * sp; }
+  const sp = Math.sin(view.pol);
+  camera.position.set(view.x + view.dist * sp * Math.sin(view.az), view.dist * Math.cos(view.pol), view.z + view.dist * sp * Math.cos(view.az));
+  camera.up.set(0, 1, 0);
+  camera.lookAt(view.x, 0, view.z);
+  camera.updateMatrixWorld();
+  // nothing sinks away or is cut off near the lens in here
+  S.nearClip.constant = 1e9;
+  pen.setCut(1e9);
+  S.land.far.position.set(camera.position.x, 0, camera.position.z);
+  S.land.update(view.x, view.z);
+  // the sky's gradient ends at the horizon, wherever that is on screen now
+  v3.set(camera.position.x - Math.sin(view.az) * 5000, 0, camera.position.z - Math.cos(view.az) * 5000).project(camera);
+  S.kit.stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
+  S.sky.frame(t);
+  for (const o of camera.children) o.visible = view.pol > 0.9;   // looking down at the map: the planet would only be in the way
+  S.mountain.frame(t, now);
+  if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); showSelected(); }
+  built.stones.part.frame(0.5, 1e9, null);
+  renderer.render(scene, camera);
+};

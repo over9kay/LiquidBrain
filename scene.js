@@ -11,6 +11,7 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { projects } from "./projects.js";
+import { layout } from "./layout.js";
 import { progress, returning, save, reset } from "./progress.js";
 import { createPen } from "./pen.js";
 import { makeWanderer } from "./characters.js";
@@ -155,17 +156,23 @@ const glowTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
+// where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
+const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
+
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat, glowTex,
-  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, CAM_Y, reduceMotion, progress };
+  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, CAM_Y, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ---------- */
+// each part draws into a group of its own, so the map editor can take one away and build it again
+const groups = {};
+const into = (name) => { const g = groups[name] = new THREE.Group(); scene.add(g); return { ...kit, scene: g }; };
 const sky = makeSky(kit);                       // sky.js: the planet, its ring, the wind, the stars
-const avenue = makeStones(kit, projects);       // stones.js: the avenue of stones
+const avenue = makeStones(into("stones"), projects);       // stones.js: the avenue of stones
 const land = makeGround({ ...kit, avenueEnd: avenue.endZ });   // ground.js: the plain they stand on
 const mountain = makeMountain(kit);             // mountain.js: the wall in the north and its torch
-const cottage = makeCottage(kit);               // cottage.js
-const { dryTree, stranger, at: STRANGER } = makeStranger(kit);   // stranger.js: the dry tree in the south and who waits under it
+const cottage = makeCottage(into("cottage"));   // cottage.js
+const { dryTree, stranger, at: STRANGER } = makeStranger(into("stranger"));   // stranger.js: the dry tree in the south and who waits under it
 
 /* ---------- the walker ---------- */
 // the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
@@ -217,7 +224,7 @@ if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(pro
 wanderer.update(0, 0, false, 0, 0, 0);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
-const { tree, bunny, move: moveBunny } = makeRabbitAndTree(kit);
+const { tree, bunny, move: moveBunny } = makeRabbitAndTree(into("rabbit"));
 
 /* where you clicked: a small inked ring that fades */
 // circleSegs gives (x, y, 0); turn it into (x, 0, y) so it lies on the ground
@@ -659,6 +666,8 @@ const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   t += dt;
+  // the local map editor (editor/) takes over from here: no walking, no clock, its own camera
+  if (editorStage.frame) { editorStage.frame(dt, t, now); requestAnimationFrame(frame); return; }
   progress.playtime += dt;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   setNight(nightness(progress.playtime));
@@ -721,3 +730,7 @@ const frame = (now) => {
 };
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");
+
+/* ---------- for the local map editor (editor/): the stage and the makers of the parts it can rebuild. The site itself never uses this ---------- */
+export const editorStage = { frame: null, THREE, scene, camera, renderer, pen, kit, groups, tinted, layout, projects, walker, land, sky, mountain, nearClip,
+  makers: { stones: (k) => makeStones(k, projects), cottage: makeCottage, stranger: makeStranger, rabbit: makeRabbitAndTree } };

@@ -7,12 +7,16 @@
 import * as THREE from "three";
 
 export const makeCottage = (kit) => {
-  const { scene, flat, shaded, hollow, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN } = kit;
+  const { scene, flat, shaded, hollow, inkLine, lines, clip, boxEdges, groundPoly, hull, shadowMat, SUN, placed } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
-    const g = new THREE.Group();
-    g.position.set(COTTAGE.x, 0, COTTAGE.z);
+    const g = new THREE.Group(), at = placed("cottage");   // layout.js may have moved, turned or resized it
+    g.position.set(COTTAGE.x + at.dx, 0, COTTAGE.z + at.dz);
+    g.rotation.y = at.rot;
+    g.scale.set(at.sx, at.sy, at.sz);
     scene.add(g);
+    g.updateMatrixWorld();
+    const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);   // a point of the house, out on the plain
     const W = 6, D = 5, BASE = 1.3, WALL = 6.4, RIDGE = 9.2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
     // faces: +x, -x, top, bottom, front (+z), back. Light from the left: -x and front are lighter
     const wood = new THREE.Mesh(new THREE.BoxGeometry(W, WALL - BASE, D), [shaded("lav"), flat("lav-lt"), flat("lav-lt"), flat("lav"), flat("peach"), flat("peach")]);
@@ -78,13 +82,16 @@ export const makeCottage = (kit) => {
     g.add(lines(segs, inkLine("ink")), lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 })), lines(frames, inkLine("ink", 1.5, { over: 0.04, wob: 0.6 })));
     clip(g);
     // long shadow falling right
-    const base = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x + COTTAGE.x, z + COTTAGE.z]);
-    scene.add(groundPoly(hull([...base, ...base.map(([x, z]) => [x + RIDGE * SUN[0], z + RIDGE * SUN[1]])]), shadowMat));
+    const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([x, z]) => { const p = world(x, 0, z); return [p.x, p.z]; });
+    scene.add(groundPoly(hull([...base, ...corners.map(([x, z]) => { const p = world(x, RIDGE, z); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat));
+    // what you can't walk through: the house, its steps and the fence, wherever they were put
+    const feet = [[x0 - 0.3, z0], [x1 + 1.4, z0], [x1 + 1.4, z1 + 1.9], [x0 - 0.3, z1 + 1.9]].map(([x, z]) => world(x, 0, z));
     return {
       meshes: [wood, stone, roof, chimney, ...steps],
-      box: { minX: COTTAGE.x + x0 - 0.3, maxX: COTTAGE.x + x1 + 1.4, minZ: COTTAGE.z + z0, maxZ: COTTAGE.z + z1 + 1.9 },
-      top: new THREE.Vector3(COTTAGE.x, RIDGE + 1.6, COTTAGE.z),
-      front: new THREE.Vector3(COTTAGE.x - 2.4, 0, COTTAGE.z + z1 + 3.2),
+      box: { minX: Math.min(...feet.map(p => p.x)), maxX: Math.max(...feet.map(p => p.x)), minZ: Math.min(...feet.map(p => p.z)), maxZ: Math.max(...feet.map(p => p.z)) },
+      top: world(0, RIDGE + 1.6, 0),
+      front: world(-2.4, 0, z1 + 3.2),
+      editables: [{ id: "cottage", label: "Cottage", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [W * at.sx, RIDGE * at.sy, D * at.sz], can: "move turn size" }],
     };
   })();
   return cottage;   // { meshes, box, top, front }

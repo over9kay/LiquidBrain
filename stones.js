@@ -31,7 +31,7 @@ const SIGNS = [
 ];
 
 export const makeStones = (kit, projects) => {
-  const { scene, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion } = kit;
+  const { scene, pen, token, tint, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, placed } = kit;
 
   /* ---------- where they stand ---------- */
   // projects first: by their `stone` number if they have one, the rest in order (1 = front right, 2 = front left, 3 = the next one back on the right…)
@@ -81,14 +81,19 @@ export const makeStones = (kit, projects) => {
   const unit = (a) => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  const body = (f, side, cz, out, stone, gold) => {
-    const id = bodies.length, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+  // at: how layout.js moved, turned or resized this one (kit.placed), if it did
+  const body = (f, side, cz, out, stone, gold, at = null) => {
+    const id = bodies.length;
     // corners: 0 front left, 1 front right, 2 back right, 3 back left (front = toward you, +z)
     const SIGN = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
-    let base = SIGN.map(([sx, sz]) => { const x = sx * f.w / 2, z = sz * f.d / 2; return [x * c + z * s, 0, -x * s + z * c]; });
-    let full = SIGN.map(([sx, sz]) => { const x = sx * f.w / 2 * f.taper + f.lean[0], z = sz * f.d / 2 * f.taper + f.lean[1]; return [x * c + z * s, f.h, -x * s + z * c]; });
-    // set it down so its inner foot stands `out` beyond the edge of the avenue
-    const xs = base.map(p => p[0]), cx = side > 0 ? AVENUE + out - Math.min(...xs) : -AVENUE - out - Math.max(...xs);
+    const foot = (w, d, yaw, y = 0, taper = 1, lean = [0, 0]) => { const c = Math.cos(yaw), s = Math.sin(yaw); return SIGN.map(([sx, sz]) => { const x = sx * w / 2 * taper + lean[0], z = sz * d / 2 * taper + lean[1]; return [x * c + z * s, y, -x * s + z * c]; }); };
+    // set it down so its inner foot stands `out` beyond the edge of the avenue (measured on the stone as the code made it:
+    // turning or resizing it by hand must not make it wander)
+    const xs = foot(f.w, f.d, f.yaw).map(p => p[0]);
+    let cx = side > 0 ? AVENUE + out - Math.min(...xs) : -AVENUE - out - Math.max(...xs);
+    if (at) { f = { ...f, w: f.w * at.sx, d: f.d * at.sz, h: f.h * at.sy, yaw: f.yaw + at.rot, lean: [f.lean[0] * at.sy, f.lean[1] * at.sy] }; cx += at.dx; cz += at.dz; }
+    let base = foot(f.w, f.d, f.yaw);
+    let full = foot(f.w, f.d, f.yaw, f.h, f.taper, f.lean);
     base = base.map(p => [p[0] + cx, 0, p[2] + cz]);
     full = full.map(p => [p[0] + cx, p[1], p[2] + cz]);
     const top = base.map((b, i) => v(b, full[i], f.cut[i]));
@@ -133,7 +138,7 @@ export const makeStones = (kit, projects) => {
     }
     // what you can't walk through: the foot, and as far as the stone hangs over it up to the height of your head
     const reach = base.map((p, i) => v(p, top[i], Math.min(1, 2.1 / Math.max(top[i][1], 0.01)))), ax = [...bx, ...reach.map(p => p[0])], az = [...bz, ...reach.map(p => p[2])];
-    const b = { id, base, top, front, h, box: { minX: Math.min(...ax), maxX: Math.max(...ax), minZ: Math.min(...az), maxZ: Math.max(...az) } };
+    const b = { id, base, top, front, h, at: [cx, cz], form: f, box: { minX: Math.min(...ax), maxX: Math.max(...ax), minZ: Math.min(...az), maxZ: Math.max(...az) } };
     bodies.push(b);
     return b;
   };
@@ -181,14 +186,17 @@ export const makeStones = (kit, projects) => {
   };
 
   /* ---------- build them all ---------- */
-  const stones = [], obstacles = [];
+  const stones = [], obstacles = [], editables = [];   // editables: what the local map editor can take hold of
   let empties = 0;
   for (const { i, k, side, project } of places) {
     const kind = project ? "project" : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], active = !!(project && project.url);
     const r = (n) => hash(i, n, 73);
     const z = rowZ[k] + (side < 0 ? -6 : 0) + (project ? 0 : (r(1) - 0.5) * 8), out = project ? 0 : r(2) * 3;
     const stone = { project, side, kind, active };
-    const b = body(form(kind, i, project), side, z, out, stone, active);
+    // its name in layout.js: a project's stone goes by the project, an old stone by its number from the front
+    const name = project ? `project:${project.title}` : `old:${empties}`, at = placed(name);
+    const b = body(form(kind, i, project), side, z, out, stone, active, at);
+    editables.push({ id: name, label: project ? `Stone: ${project.title}` : `Old stone ${empties} (${kind})`, group: "Stones", x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
     Object.assign(stone, { id: b.id, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     stones.push(stone);
@@ -202,7 +210,7 @@ export const makeStones = (kit, projects) => {
     if (kind === "fallen") pen2.line([[0.3 + r(6) * 0.4, 1], [0.34 + r(6) * 0.4, 0.45]]);
     if (kind === "broken") {
       // the piece that broke off lies beside it, outward and a little toward you
-      const piece = body(form("piece", i, null), side, z + 1.6 + r(7) * 1.6, out + (b.box.maxX - b.box.minX) + 0.9 + r(8) * 1.2, stone, false);
+      const piece = body(form("piece", i, null), side, z + 1.6 + r(7) * 1.6, out + (b.box.maxX - b.box.minX) + 0.9 + r(8) * 1.2, stone, false, { ...at, rot: 0, sx: 1, sy: 1, sz: 1 });
       obstacles.push({ box: piece.box });
     }
   }
@@ -269,7 +277,7 @@ export const makeStones = (kit, projects) => {
 
   let lit = null;
   return {
-    stones, obstacles, mesh,
+    stones, obstacles, mesh, editables,
     endZ: rowZ[rowZ.length - 1],
     // which stone a hit on the shape belongs to, and the front of the very block that was hit (a stone, or the piece broken off it)
     at: (faceIndex) => owner[faceIndex],
