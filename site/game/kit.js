@@ -248,6 +248,8 @@ const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figu
                                          (moved, turned, resized) and lists it in the editor. Returns the layout entry.
      editable({ id, label, x, z, rot, size, can })   lists a thing in the editor that reads placed(id) by itself
                                          (the stones do: they are one merged shape, not objects).
+                                         slide: true means it only moves east and west (the door in the rock).
+     editing                             true in the map editor only, for a thing that would otherwise not show there.
 
    A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
    and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
@@ -273,7 +275,7 @@ const build = (name) => {
     return at;
   };
   // in the editor the map is shown as a new visitor finds it, not as your own saved game left it
-  const made = p.make({ ...kit, ...(p.more ? p.more() : null), progress: editorStage.frame ? {} : progress, scene: p.group, put, editable }) || {};
+  const made = p.make({ ...kit, ...(p.more ? p.more() : null), progress: editorStage.frame ? {} : progress, editing: !!editorStage.frame, scene: p.group, put, editable }) || {};
   p.tints = tinted.slice(t0);
   p.sunk = sinking.slice(s0);
   p.casts = casters.slice(c0);

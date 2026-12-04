@@ -49,6 +49,8 @@ const keep = new Set([kit.shadowMat]);
   scene.traverse(o => { if (o.material && !own.has(o)) for (const m of [].concat(o.material)) keep.add(m); });
 }
 let night = 0;
+// parts that are handed other parts stand by them (the key lies by the cottage): once a thing has been moved, they are built again
+const follow = (name) => { for (const n of editableParts()) if (n !== name && P[n].more) rebuild(n); };
 const rebuild = (name) => {
   P[name].group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); });
   S.rebuild(name);
@@ -105,7 +107,8 @@ const setMode = (m) => {
   tc.setMode(m);
   tc.setSpace(m === "translate" ? "world" : "local");
   const flatThing = selected && proxies.get(selected).e.flat;
-  tc.showX = m !== "rotate"; tc.showY = m !== "translate"; tc.showZ = m === "translate" || (m === "scale" && !flatThing);
+  const slides = selected && proxies.get(selected).e.slide;   // a thing fixed to a wall: east and west only
+  tc.showX = m !== "rotate"; tc.showY = m !== "translate"; tc.showZ = (m === "translate" && !slides) || (m === "scale" && !flatThing);
   for (const b of $("ed-modes").children) { b.classList.toggle("on", b.dataset.mode === m); b.disabled = !!selected && !can(selected, WHAT[b.dataset.mode]); }
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -114,7 +117,10 @@ tc.addEventListener("dragging-changed", (ev) => {
     const m = proxies.get(selected).mesh;
     drag = { id: selected, from: entry(selected), x: m.position.x, z: m.position.z, rot: m.rotation.y, s: m.scale.clone() };
   } else if (drag) {
+    const moved = proxies.get(drag.id).part;
     drag = null;
+    if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); }
+    follow(moved);
     syncProxies();
     commit();
   }
@@ -124,7 +130,7 @@ tc.addEventListener("objectChange", () => {
   const p = proxies.get(drag.id), m = p.mesh, f = drag.from, lim = (v) => Math.max(0.05, v);
   m.position.y = 0;
   m.scale.set(Math.max(0.02, Math.abs(m.scale.x)), Math.max(0.02, Math.abs(m.scale.y)), Math.max(0.02, Math.abs(m.scale.z)));
-  setEntry(drag.id, { dx: f.dx + m.position.x - drag.x, dz: f.dz + m.position.z - drag.z, rot: f.rot + wrap(m.rotation.y - drag.rot),
+  setEntry(drag.id, { dx: f.dx + m.position.x - drag.x, dz: p.e.slide ? f.dz : f.dz + m.position.z - drag.z, rot: f.rot + wrap(m.rotation.y - drag.rot),
     sx: lim(f.sx * m.scale.x / drag.s.x), sy: lim(f.sy * m.scale.y / drag.s.y), sz: p.e.flat ? 1 : lim(f.sz * m.scale.z / drag.s.z) });
   stale.add(p.part);
 });
@@ -145,7 +151,7 @@ const showSelected = () => {
   $("ed-name").textContent = p ? p.e.label : "Nothing selected";
   const changed = clean(layout);
   for (const b of $("ed-list").querySelectorAll("button")) { b.classList.toggle("sel", b.dataset.id === selected); b.classList.toggle("changed", b.dataset.id in changed); }
-  const on = { x: p, z: p, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat };
+  const on = { x: p, z: p && !p.e.slide, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat };
   const val = p ? { x: p.e.x, z: p.e.z, rot: p.e.rot * 180 / Math.PI, w: p.e.size[0], h: p.e.size[1], d: p.e.size[2] } : {};
   for (const k in fields) { fields[k].disabled = !on[k]; if (document.activeElement !== fields[k]) fields[k].value = p ? +val[k].toFixed(2) : ""; }
   $("ed-reset").disabled = !p || !(selected in changed);
@@ -163,6 +169,7 @@ for (const k in fields) fields[k].addEventListener("change", () => {
   if (k === "d") e.sz *= size(v, p.e.size[2]);
   setEntry(selected, e);
   rebuild(p.part);
+  follow(p.part);
   commit();
 });
 
@@ -227,7 +234,7 @@ $("ed-undo").addEventListener("click", undo);
 $("ed-redo").addEventListener("click", redo);
 $("ed-discard").addEventListener("click", () => { setWork(savedText); rebuildAll(); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
 $("ed-reset").addEventListener("click", () => resetSelected());
-const resetSelected = () => { if (!selected || !(selected in layout)) return; delete layout[selected]; rebuild(proxies.get(selected).part); select(selected); commit(); };
+const resetSelected = () => { if (!selected || !(selected in layout)) return; delete layout[selected]; const part = proxies.get(selected).part; rebuild(part); follow(part); select(selected); commit(); };
 for (const b of $("ed-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 
 /* ---------- the view: a camera that circles a spot on the ground ---------- */
