@@ -39,7 +39,7 @@ const PEAK = [[-730, 0], [-650, 66], [-606, 92], [-560, 100], [-516, 152], [-468
   [-192, 300], [-160, 264], [-112, 252], [-58, 230], [-18, 240], [12, 244], [52, 206], [92, 180], [150, 170], [204, 130], [262, 110], [330, 58], [404, 0]];
 const BEHIND = [0, 46, 130];    // how far behind the wall each of the three rows stands
 const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dark cleft (half its width at the foot, its height) and the shaded recess around it
-const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians) and the seconds that takes
+const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6, ajar: 0.45 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians), the seconds that takes, and how far open the map editor shows it (0..1)
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
 /* the colours of the rock by day and by night: the lit tone, the shade tone, the dark of the cleft,
    the haze the mountain pales into with distance, and the torch's light where it falls on rock and ground */
@@ -57,7 +57,7 @@ const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300],
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 
 export const makeMountain = (kit) => {
-  const { scene, camera, stage, pen, token, tint, inkLine, lines, hash, circleSegs, boxEdges, reduceMotion, WORLD, progress } = kit;
+  const { scene, camera, stage, pen, token, tint, inkLine, lines, hash, circleSegs, boxEdges, reduceMotion, WORLD, progress, placed, editable, editing } = kit;
   const v3 = new THREE.Vector3();
   const WALL_Z = -WORLD - WALL_BACK;
   const FLAME = { x: 0, y: TORCH_Y + 1.2, z: WALL_Z + 0.75 };   // the middle of the flame: the light is drawn around it
@@ -341,25 +341,28 @@ export const makeMountain = (kit) => {
   for (const m of Object.values(sets)) scene.add(m);
   /* ---------- the hidden door: a slab of the wall, hung on its west edge, and the dark it opens on ---------- */
   const paint = (tone) => { const m = new THREE.MeshBasicMaterial(); m.color = tones[tone].now; return m; };   // the rock's own colours, as they stand just now
+  const doorX = DOOR.x + placed("rock-door").dx;   // layout.js may have slid it along the wall (east or west only: it is part of the wall)
   const doorway = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.wide, DOOR.tall), paint("dark"));
-  doorway.position.set(DOOR.x, DOOR.tall / 2, WALL_Z + 0.03);
+  doorway.position.set(doorX, DOOR.tall / 2, WALL_Z + 0.03);
   const doorHinge = new THREE.Group();
-  doorHinge.position.set(DOOR.x - DOOR.wide / 2, 0, WALL_Z + 0.05);
+  doorHinge.position.set(doorX - DOOR.wide / 2, 0, WALL_Z + 0.05);
   // faces: +x (its free edge), -x, top, bottom, front, back (the side that was inside the rock)
   const slab = new THREE.Mesh(new THREE.BoxGeometry(DOOR.wide, DOOR.tall, DOOR.thick), [paint("lit"), paint("shade"), paint("lit"), paint("shade"), paint("shade"), paint("lit")]);
   slab.position.set(DOOR.wide / 2, DOOR.tall / 2, DOOR.thick / 2);
   doorHinge.add(slab, lines(boxEdges(0, DOOR.wide, 0, DOOR.tall, 0, DOOR.thick), inkLine("ink", 1.7, { over: 0.03, wob: 0.8 })));
   const doorFrame = lines([-DOOR.wide / 2, 0, 0, -DOOR.wide / 2, DOOR.tall, 0, -DOOR.wide / 2, DOOR.tall, 0, DOOR.wide / 2, DOOR.tall, 0, DOOR.wide / 2, DOOR.tall, 0, DOOR.wide / 2, 0, 0], inkLine("ink", 1.8, { over: 0.04, wob: 0.8 }));
-  doorFrame.position.set(DOOR.x, 0, WALL_Z + 0.04);
+  doorFrame.position.set(doorX, 0, WALL_Z + 0.04);
   scene.add(doorway, doorHinge, doorFrame);
-  let doorAim = progress.gate ? 1 : 0, doorK = doorAim, doorT = null;   // where it is heading (0 shut, 1 open), how far it is, when it last moved
+  // in the map editor it stands ajar, so that there is something to see while it is moved
+  let doorAim = editing ? DOOR.ajar : progress.gate ? 1 : 0, doorK = doorAim, doorT = null;   // where it is heading (0 shut, 1 open), how far it is, when it last moved
   const setDoor = () => {
     doorway.visible = doorHinge.visible = doorFrame.visible = doorK > 0;   // shut, it is wall like any other: nothing shows
     doorHinge.rotation.y = -DOOR.swing * smooth(doorK);
   };
   setDoor();
+  editable({ id: "rock-door", label: "Door in the rock (along the wall)", x: doorX, z: WALL_Z, rot: 0, size: [DOOR.wide, DOOR.tall, DOOR.thick], can: "move", slide: true });   // lists it in the local map editor
   const door = {
-    at: new THREE.Vector3(DOOR.x, 0, WALL_Z),   // the middle of its threshold
+    at: new THREE.Vector3(doorX, 0, WALL_Z),   // the middle of its threshold
     open: () => { doorAim = 1; },
     opened: () => doorK,                         // 0 shut .. 1 open
     isOpen: () => doorAim === 1,
@@ -568,5 +571,7 @@ export const makeMountain = (kit) => {
   // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms); night(k) whenever the night value changes
   // the torch as a lamp for whoever stands before it: it lights their near side and throws their shadow away from it
   const lamps = [{ at: new THREE.Vector3(FLAME.x, FLAME.y, FLAME.z), reach: TORCH_REACH, color: new THREE.Color(token(ROCK.light, "dark")), power: () => TORCH_BY_DAY + (1 - TORCH_BY_DAY) * nightK }];
-  return { frame, night, lamps, door };
+  // only the map editor builds a part a second time: the box for the gate's whisper is on the page, not in the scene
+  const dispose = () => whisperBox.remove();
+  return { frame, night, lamps, door, dispose };
 };
