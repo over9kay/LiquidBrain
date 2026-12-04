@@ -14,7 +14,7 @@
 import * as THREE from "three";
 
 /* tweak freely */
-const HOME = { x: 27, z: -22 };   // where it stands until it is taken: east of the avenue, in sight from the start
+const HOME = { x: 24, z: -30 };   // where it stands until it is taken: east of the avenue, in sight from the start
 const STAFF = { tall: 3.1, thick: 0.035, arm: 0.42 };   // the staff: its height, half its thickness at the foot, how far the arm at its top reaches out
 const CAGE = { wide: 0.26, tall: 0.36, drop: 0.2 };     // the lantern itself: its width, its height, how far under the arm it hangs
 const CARRY = { x: 0.52, y: 0.1, z: 0.16, lean: 0.07 }; // carried: where the staff is held beside the walker (to its right, off the ground, a little ahead) and how far it leans forward

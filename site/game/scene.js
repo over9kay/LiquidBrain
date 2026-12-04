@@ -15,7 +15,7 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js,
+   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, elder.js.
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
@@ -37,6 +37,7 @@ import { makeAir } from "./world/air.js";
 import { makeLantern } from "./world/lantern.js";
 import { makeKey } from "./world/key.js";
 import { makeElder } from "./world/elder.js";
+import { makeFlora } from "./world/flora.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -70,10 +71,11 @@ const lantern = part("lantern", "Places", makeLantern);
 lantern.carriedBy(wanderer.model);   // a game in which it was taken before picks it up again
 const key = part("key", "Places", makeKey, () => ({ cottage, lantern }));
 lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it hangs on the staff
-const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, stranger] }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
+const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, stranger, ...flora.obstacles] }));   // elder.js: he goes round the plants too
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -97,7 +99,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, stranger]);
+const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, stranger, ...flora.obstacles]);
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
