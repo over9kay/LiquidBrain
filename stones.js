@@ -22,6 +22,7 @@ const FAR_ROWS = 15;      // rows behind the tall stones at the front; their gap
 const PAIR_ROWS = 6;      // of those, the first few still hold a stone on both sides; further on only one
 const FRONT = [7.1, 10.6, 8.8];   // the tall stones at the front, by height: 1 = front right, 2 = front left, 3 = the next one back on the right…
 const OLD = ["broken", "slab", "fallen"];   // the worn-down kinds: their light is very weak
+const SHADOW_TRIS = 6;                      // room for a block's shadow: the outline of eight points is at most six triangles
 const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light under the pointer (0..1)
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
@@ -73,8 +74,8 @@ export const makeStones = (kit) => {
      A stone is a block with four corners on the ground and four on top. The top is narrower (taper), may be
      pushed sideways (lean) and each upright edge may be cut short (cut: 1 = full height), which gives slanted and broken tops. */
   const pos = [], nor = [], org = [], day = [], night = [], info = [], owner = [], faceFront = [];
-  const inkSegs = [], inkFronts = [], fineSegs = [], fineFronts = [], dotSegs = [], dotFronts = [];
-  const shPos = [], shOrg = [], shCast = [];
+  const inkSegs = [], inkFronts = [], fineSegs = [], fineFronts = [];
+  const shOrg = [], shFront = [], casts = [];   // casts: what each block needs to lay its shadow anew when the sun moves
   const bodies = [];
   const v = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -126,16 +127,10 @@ export const makeStones = (kit) => {
     for (let i = 0; i < 4; i++) edge(base[i], top[i]);
     edge(top[3], top[0]); edge(top[0], top[1]); edge(top[1], top[2]); edge(top[2], top[3]);
     if (ridge) edge(top[ridge[0]], top[ridge[1]]);
-    // its shadow, falling to the right: the foot and the top laid on the ground. Each point remembers how far the sun
-    // carried it, so the shadow can draw in under the stone when that sinks away
-    const cast = hull([...base.map(p => [p[0], p[2], 0, 0]), ...top.map(p => [p[0] + p[1] * SUN[0], p[2] + p[1] * SUN[1], p[1] * SUN[0], p[1] * SUN[1]])]);
-    for (let i = 1; i + 1 < cast.length; i++) for (const p of [cast[0], cast[i], cast[i + 1]]) { shPos.push(p[0], 0.02, p[1]); shOrg.push(...o); shCast.push(p[2], 0, p[3], front); }
-    // a few dots of stipple where the shadow leaves the foot of the stone
-    const bx = base.map(p => p[0]), bz = base.map(p => p[2]), x0 = Math.min(...bx), x1 = Math.max(...bx), z0 = Math.min(...bz), z1 = Math.max(...bz), h = Math.max(...top.map(p => p[1]));
-    for (let d = 0; d < 7; d++) {
-      const t = 0.04 + hash(id, d, 11) * 0.22, dx = x0 + hash(id, d, 12) * (x1 - x0) + t * h * SUN[0], dz = z0 + hash(id, d, 13) * (z1 - z0) + t * h * SUN[1];
-      if (dx > x1 + 0.1 || dz > z1 + 0.1) { dotSegs.push(dx, 0.02, dz, dx + 0.07, 0.02, dz); dotFronts.push(front); }
-    }
+    // its shadow and the stipple at its foot are laid by sun(), below, and again whenever the sun moves
+    const bx = base.map(p => p[0]), bz = base.map(p => p[2]), h = Math.max(...top.map(p => p[1]));
+    casts.push({ id, base, top, front, h, x0: Math.min(...bx), x1: Math.max(...bx), z0: Math.min(...bz), z1: Math.max(...bz) });
+    for (let i = 0; i < SHADOW_TRIS * 3; i++) { shOrg.push(...o); shFront.push(front); }
     // what you can't walk through: the foot, and as far as the stone hangs over it up to the height of your head
     const reach = base.map((p, i) => v(p, top[i], Math.min(1, 2.1 / Math.max(top[i][1], 0.01)))), ax = [...bx, ...reach.map(p => p[0])], az = [...bz, ...reach.map(p => p[2])];
     const b = { id, base, top, front, h, at: [cx, cz], form: f, box: { minX: Math.min(...ax), maxX: Math.max(...ax), minZ: Math.min(...az), maxZ: Math.max(...az) } };
@@ -221,10 +216,10 @@ export const makeStones = (kit) => {
   scene.add(mesh);
 
   const shGeo = new THREE.BufferGeometry();
-  shGeo.setAttribute("position", new THREE.Float32BufferAttribute(shPos, 3));
-  shGeo.setAttribute("normal", new THREE.Float32BufferAttribute(shPos.map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+  shGeo.setAttribute("position", new THREE.Float32BufferAttribute(shOrg.length, 3));
+  shGeo.setAttribute("normal", new THREE.Float32BufferAttribute(shOrg.map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
   shGeo.setAttribute("penOrigin", new THREE.Float32BufferAttribute(shOrg, 3));
-  shGeo.setAttribute("penCast", new THREE.Float32BufferAttribute(shCast, 4));
+  shGeo.setAttribute("penCast", new THREE.Float32BufferAttribute(shFront.length * 4, 4));
   const shadows = new THREE.Mesh(shGeo, pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), { ...SHADOW_PEN, cast: true }));
   shadows.frustumCulled = false;
   shadows.renderOrder = -0.8;   // under every line
@@ -232,10 +227,34 @@ export const makeStones = (kit) => {
 
   scene.add(pen.strokes(inkSegs, inkLine("ink", 1.9, { ...OUTLINE, whole: true }), { fronts: inkFronts }));
   scene.add(pen.strokes(fineSegs, inkLine("ink", 1.2, { ...FINE, whole: true }), { fronts: fineFronts }));
-  scene.add(pen.strokes(dotSegs, inkLine(SHADE_INK, 1.7, { over: 0.02, wob: 0, opacity: 0.8, whole: true }), { fronts: dotFronts }));
+  const dots = pen.strokes([], inkLine(SHADE_INK, 1.7, { over: 0.02, wob: 0, opacity: 0.8, whole: true }), { fronts: [] });
+  scene.add(dots);
+
+  /* ---------- the shadows follow the sun ----------
+     A block's shadow is the outline of its foot and of its top laid on the ground where the sun carries it. Each point
+     remembers how far the sun carried it, so the shadow can draw in under the stone when that sinks away (pen.js, cast). */
+  const sun = () => {
+    const at = shGeo.attributes.position, carry = shGeo.attributes.penCast, dotSegs = [], dotFronts = [];
+    casts.forEach((c, n) => {
+      const outline = hull([...c.base.map(p => [p[0], p[2], 0, 0]), ...c.top.map(p => [p[0] + p[1] * SUN[0], p[2] + p[1] * SUN[1], p[1] * SUN[0], p[1] * SUN[1]])]);
+      // a fan of triangles; a block always has room for the most there can be, the rest stay empty
+      for (let i = 0; i < SHADOW_TRIS; i++) {
+        const tri = i + 2 < outline.length ? [outline[0], outline[i + 1], outline[i + 2]] : [outline[0], outline[0], outline[0]];
+        tri.forEach((p, j) => { const v = (n * SHADOW_TRIS + i) * 3 + j; at.setXYZ(v, p[0], 0.02, p[1]); carry.setXYZW(v, p[2], 0, p[3], c.front); });
+      }
+      // a few dots of stipple where the shadow leaves the foot of the stone
+      for (let d = 0; d < 7; d++) {
+        const t = 0.04 + hash(c.id, d, 11) * 0.22, dx = c.x0 + hash(c.id, d, 12) * (c.x1 - c.x0) + t * c.h * SUN[0], dz = c.z0 + hash(c.id, d, 13) * (c.z1 - c.z0) + t * c.h * SUN[1];
+        if (dx > c.x1 + 0.1 || dx < c.x0 - 0.1 || dz > c.z1 + 0.1 || dz < c.z0 - 0.1) { dotSegs.push(dx, 0.02, dz, dx + 0.07, 0.02, dz); dotFronts.push(c.front); }
+      }
+    });
+    at.needsUpdate = true; carry.needsUpdate = true;
+    pen.setSegs(dots, dotSegs, dotFronts);
+  };
+  sun();
 
   return {
-    stones, obstacles, mesh,
+    stones, obstacles, mesh, sun,
     endZ: rowZ[rowZ.length - 1],
     // which stone a hit on the shape belongs to, and the front of the very block that was hit (a stone, or the piece broken off it)
     at: (faceIndex) => owner[faceIndex],

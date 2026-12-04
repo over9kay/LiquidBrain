@@ -18,6 +18,7 @@ import * as THREE from "three";
 const TILE = 80, TILE_R = 3;          // small things: size of a tile and how many tiles are drawn around you
 const MARKS = 12;                     // pebble marks per tile
 const ROCKS = 1.6, TUFTS = 1.3, CRACKS = 0.9;   // on average per tile
+const ROCK_SHADE = 1.6;   // a small rock's dash of shadow: this many times as long as the rock is high
 const DUNE_TILE = 240, DUNE_R = 3;    // dune lines are long and seen from far: bigger tiles, drawn further out
 const DUNES = 2.4;                    // per dune tile
 const GROUND_LINE_W = 1.1, MARK_W = 1.2;   // the faintest lines of the plain
@@ -39,7 +40,7 @@ const RANGE_HALF = 9500, RANGE_FOOT = -80;   // how far a range reaches to eithe
 const GROUND = 9000;                          // the ground is a square this wide that follows you
 
 export const makeGround = (kit) => {
-  const { scene, pen, token, flat, inkLine, lines, hash, WORLD, AVENUE, avenueEnd } = kit;
+  const { scene, pen, token, flat, inkLine, lines, hash, SUN, WORLD, AVENUE, avenueEnd } = kit;
   const ROCK_MAX = Math.ceil(ROCKS) * (2 * TILE_R + 1) ** 2;
 
   /* ---------- the ground and the far ranges (they follow the camera = feel endless) ---------- */
@@ -191,7 +192,7 @@ export const makeGround = (kit) => {
       const shape = [[x - w / 2, 0, z], [x - w * (0.38 - sk), h * 0.78, z], [x + w * sk, h, z], [x + w * (0.34 + sk), h * 0.7, z], [x + w / 2, 0, z]];
       up(shape, z);
       if (rockN < ROCK_MAX) { for (let i = 1; i < 4; i++) rockPos.set([...shape[0], ...shape[i + 1], ...shape[i]], rockN * 27 + (i - 1) * 9); rockN++; }
-      up([[x + w * 0.55, 0.02, z + 0.06], [x + w * 0.55 + h * 1.5, 0.02, z + 0.06 + h * 0.5]], z);   // its dash of shadow goes down with it
+      { const far = h * ROCK_SHADE / Math.hypot(SUN[0], SUN[1]); up([[x + w * 0.55, 0.02, z + 0.06], [x + w * 0.55 + far * SUN[0], 0.02, z + 0.06 + far * SUN[1]]], z); }   // its dash of shadow, the way the sun stood when this stretch of ground was drawn; it goes down with the rock
       if (r(3) > 0.5) up([[x + w * 0.05, h * 0.3, z + 0.01], [x + w * 0.2, h * 0.62, z + 0.01]], z);   // a crease on its shade side
     }
     // dry tufts: a few stiff blades fanning out of one root

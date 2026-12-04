@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { makeRabbit } from "./characters.js";
 
 export const makeRabbitAndTree = (kit) => {
-  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, FINE, progress, reduceMotion, placed, put, editable } = kit;
+  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, cast, figureShadow, FINE, progress, reduceMotion, placed, put, editable } = kit;
   const TREE = { x: -430, z: -380, w: 2.6, h: 3.8 };   // ~95 s walk from where the rabbit sits
   const BUNNY_START = { x: -75, z: -12 };
   const SHY = 7.5;          // how close you can get before it runs
@@ -47,7 +47,7 @@ export const makeRabbitAndTree = (kit) => {
     g.add(lines(segs, inkLine("ink")), lines(bark, inkLine("ink", 1.2, FINE)));
     clip(g);
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([bx, bz]) => { const p = world(bx, 0, bz); return [p.x, p.z]; });
-    const shadow = groundPoly(hull([...base, ...corners.map(([bx, bz]) => { const p = world(bx, h, bz); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat);
+    const shadow = cast([0, h].flatMap(y => corners.map(([bx, bz]) => world(bx, y, bz).toArray())));   // it follows the sun
     scene.add(shadow);
     const bx = base.map(p => p[0]), bz = base.map(p => p[1]);
     sinks(g, Math.max(...bz), [shadow]);   // it goes into the ground before the lens would cut it open
@@ -61,16 +61,13 @@ export const makeRabbitAndTree = (kit) => {
     const g = new THREE.Group(), art = rabbit.group;
     g.add(art);
     for (const m of rabbit.solids) if (!(m.geometry.parameters.radius < 0.03)) pen.shell(m);   // every part but the eyes and nose gets an outline
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20), flat("ochre-dk", { transparent: true, opacity: 0.7, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-    sh.rotation.x = -Math.PI / 2; sh.scale.set(1.3, 0.55, 1); sh.position.set(0.12, 0.02, 0.05);
-    sh.renderOrder = -0.8;
-    g.add(sh);
     const start = placed("rabbit");   // layout.js may have moved where it first sits
     g.position.set(BUNNY_START.x + start.dx, 0, BUNNY_START.z + start.dz);
     const home = { x: g.position.x, z: g.position.z };
     g.scale.setScalar(1.15);
     scene.add(g);
-    const b = { g, art, sh, rabbit, home, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+    figureShadow(rabbit.solids, g.position);   // its shadow has its own shape, and hops as it hops
+    const b = { g, art, rabbit, home, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
     // where it was last time: still sitting somewhere on the trail, or already inside the trunk
     if (progress.bunny) {
       if (progress.bunny.state === "gone") { b.state = "gone"; g.visible = false; }
@@ -104,7 +101,6 @@ export const makeRabbitAndTree = (kit) => {
       b.hop += stepLen * 2.4;
       const arc = Math.abs(Math.sin(b.hop));
       b.art.position.y = arc * 0.35;
-      b.sh.scale.set(1.3 * (1 - arc * 0.3), 0.55 * (1 - arc * 0.3), 1);
       if (d <= 0.02) {
         b.art.position.y = 0;
         const atDoor = Math.hypot(p.x - tree.door.x, p.z - tree.door.z) < 0.05;

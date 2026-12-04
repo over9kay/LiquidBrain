@@ -17,6 +17,8 @@ const SEGS = 8, SEG = 0.105;   // the stem: how many pieces, and how long each i
 const WILT = [0.02, 0.04, 0.08, 0.2, 0.42, 0.55, 0.5, 0.4];
 const BLOOM = [0.04, 0.03, 0.02, 0, -0.02, -0.03, -0.02, -0.02];
 const PETALS = 7;
+const STEM_W = 2.7;              // how heavy the stem is drawn (its shadow is drawn as heavy)
+const SHADE_Y = 0.025;           // how far above the ground the stem's shadow is drawn
 const SIZE = 1.25;              // the whole flower, larger or smaller
 const BLOOM_TIME = 5;          // seconds from the first stir to the open flower
 /* colours: [wilted by day, wilted by night, in bloom by day, in bloom by night] */
@@ -28,7 +30,7 @@ const HEART = ["#6e5238", "#51465a", "#f6cf6a", "#ffd98a"];
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeFlower = (kit) => {
-  const { scene, pen, flat, inkLine, lines, progress, reduceMotion } = kit;
+  const { scene, pen, inkLine, lines, figureShadow, SUN, SHADOW_FILL, progress, reduceMotion } = kit;
   const group = new THREE.Group();
   group.rotation.y = -0.45;   // it hangs over to the right, a little toward you
   group.scale.setScalar(SIZE);
@@ -53,7 +55,7 @@ export const makeFlower = (kit) => {
 
   // the stem: one stroke, re-set every frame
   const stemSegs = new Array(SEGS * 6).fill(0);
-  const stem = lines(stemSegs.map((_, i) => (i % 3 === 1 ? Math.floor(i / 3) : 0)), colour(pen.strokeMat({ width: 2.7, over: 0, wob: 0.2 }), STEM), { sub: 0 });
+  const stem = lines(stemSegs.map((_, i) => (i % 3 === 1 ? Math.floor(i / 3) : 0)), colour(pen.strokeMat({ width: STEM_W, over: 0, wob: 0.2 }), STEM), { sub: 0 });
   group.add(stem);
 
   // two leaves on the stem, one to each side
@@ -80,12 +82,13 @@ export const makeFlower = (kit) => {
   heart.add(lines(kit.circleSegs(0.06, 0.06, 12), fine));
   head.add(heart);
 
-  // a small shadow at its foot
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), flat("ochre-dk", { transparent: true, opacity: 0.7, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(1.5, 0.5, 1);
-  shadow.renderOrder = -0.8;
-  scene.add(shadow);
+  // its shadow follows the sun and the flower itself: the leaves, the petals and the heart are laid on the ground in their
+  // own shapes, and the stem's shadow is one more stroke, re-set every frame like the stem
+  figureShadow([...leaves.map(l => l.m), ...petals, heart], group.position);
+  const shadeSegs = new Array(SEGS * 6).fill(0), spot = new THREE.Vector3();
+  const stemShade = lines(shadeSegs.map((_, i) => (i % 3 === 0 ? Math.floor(i / 3) : 0)), inkLine("ochre-dk", STEM_W, { over: 0, wob: 0.2, opacity: SHADOW_FILL.opacity }), { sub: 0 });
+  stemShade.renderOrder = -0.8;   // with the other shadows, under every line
+  scene.add(stemShade);
 
   // what the pointer hits: more room than the thin drawing itself
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.3, 8));
@@ -129,8 +132,15 @@ export const makeFlower = (kit) => {
     });
     heart.scale.setScalar(THREE.MathUtils.lerp(0.35, 1, open));
     petalLine.opacity = THREE.MathUtils.lerp(0.3, 1, open);
-    shadow.position.set(group.position.x + 0.2 + 0.1 * up, 0.02, group.position.z + 0.08);
-    shadow.scale.set(1.1 + 0.6 * up, 0.5, 1);
+    // the stem's shadow: each point of the stem, carried along the ground by the sun as far as it stands high
+    at.forEach(([px, py], i) => {
+      spot.set(px, py, 0).applyMatrix4(group.matrixWorld);
+      const sx = spot.x + spot.y * SUN[0], sz = spot.z + spot.y * SUN[1];
+      if (i < SEGS) { shadeSegs[i * 6] = sx; shadeSegs[i * 6 + 1] = SHADE_Y; shadeSegs[i * 6 + 2] = sz; }
+      if (i > 0) { shadeSegs[i * 6 - 3] = sx; shadeSegs[i * 6 - 2] = SHADE_Y; shadeSegs[i * 6 - 1] = sz; }
+    });
+    pen.setSegs(stemShade, shadeSegs);
+    stemShade.material.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value;   // it pales with the other shadows when the sun is low
   };
 
   const at = { x: 0, z: 0 };

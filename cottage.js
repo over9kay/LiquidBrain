@@ -28,7 +28,7 @@ const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
-  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, put } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, cast, SHADE_INK, reduceMotion, put } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
     const g = new THREE.Group();
@@ -183,9 +183,9 @@ export const makeCottage = (kit) => {
     };
     let lit = 0, dark = 0, shownLit = 0;
     const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-    // long shadow falling right
-    const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], base = corners.map(([x, z]) => { const p = world(x, 0, z); return [p.x, p.z]; });
-    const shadow = groundPoly(hull([...base, ...corners.map(([x, z]) => { const p = world(x, RIDGE, z); return [p.x + p.y * SUN[0], p.z + p.y * SUN[1]]; })]), shadowMat);
+    // its long shadow, which follows the sun: the foot of the house and its four corners at the height of the ridge
+    const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const shadow = cast([0, RIDGE].flatMap(y => corners.map(([x, z]) => world(x, y, z).toArray())));
     scene.add(shadow);
     // what you can't walk through: the house, its steps and the fence, wherever they were put
     const feet = [[x0 - 0.3, z0], [x1 + 1.4, z0], [x1 + 1.4, z1 + 1.9], [x0 - 0.3, z1 + 1.9]].map(([x, z]) => world(x, 0, z));

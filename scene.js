@@ -6,7 +6,8 @@
 
    This file is the stage: the camera, the colours, the helpers every
    part of the world shares (the `kit`), the walker, walking and
-   picking, the stranger's question, day and night, saving and the loop.
+   picking, the stranger's question, day and night, the sun that every
+   shadow follows, saving and the loop.
    The parts of the world each have a file of their own: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js.
 ------------------------------------------------------------------- */
@@ -53,7 +54,8 @@ if (returning) hint.classList.add("gone"); // you have been here before
 
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // stencil: lets the pen darken the ground once where two shadows overlap (pen.js, hatch: shadow)
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
 } catch (e) {
   document.body.classList.add("no-gl");
   throw e;
@@ -137,8 +139,9 @@ const boxEdges = (x0, x1, y0, y1, z0, z1) => {
   return [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].flatMap(([a, b]) => [...c[a], ...c[b]]);
 };
 // cast shadows: a flat darker shape raked with pen strokes
-const SHADOW_PEN = { tone: 0.44, angle: -1.02, scale: 1.7 };
-const shadowMat = pen.hatch(flat("ochre-dk", { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), SHADOW_PEN);
+const SHADOW_PEN = { tone: 0.44, angle: -1.02, scale: 1.7, shadow: true };
+const SHADOW_FILL = { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false };
+const shadowMat = pen.hatch(flat("ochre-dk", SHADOW_FILL), SHADOW_PEN);
 const hull = pts => {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -157,14 +160,85 @@ const groundPoly = (pts, mat, y = 0.02) => {
   m.renderOrder = -0.8;   // under every line
   return m;
 };
-const SUN = [0.6, 0.3]; // shadow direction per unit of height (x, z)
+
+/* ---------- the sun ----------
+   One sun for the whole plain. It is never drawn; what shows it is where the shadows fall. During the day it wanders slowly
+   to and fro, always on the left of the picture, so shadows turn and grow a little longer and shorter; while day turns to
+   night they stretch far across the plain and pale, and the night's own light draws them again.
+   SUN holds where it stands just now: how far it carries a shadow per unit of height (x, z). Parts read it when they build,
+   and it changes as the game runs: a shadow made with cast() or figureShadow() follows by itself, and a part that draws
+   shadows of its own returns a sun() function, which is called whenever the sun has moved. */
+const SUN_HOME = { turn: 27, reach: 0.67 };   // where it stands when nothing moves it. turn: which way shadows fall, in degrees (0 = straight to the right, more = toward you); reach: their length per unit of height
+const SUN_SWING = [-18, 48];   // during the day shadows turn between these two directions
+const SUN_DAY = 320;           // seconds of play for the sun to go all the way there and back
+const SUN_LOW = 0.3;           // at either end of its way the sun stands lower: shadows are this much longer there
+const DUSK_REACH = 2.3;        // while day turns to night (or night to day) shadows stretch to this many times their length…
+const DUSK_SHADE = 0.3;        // …and pale to this share of their darkness
+const NIGHT_SHADE = 0.85;      // how dark shadows are at night, measured against the day
+const sunDir = (turn) => [Math.cos(THREE.MathUtils.degToRad(turn)), Math.sin(THREE.MathUtils.degToRad(turn))];
+const SUN = sunDir(SUN_HOME.turn).map(v => v * SUN_HOME.reach);   // shadow direction per unit of height (x, z), kept up to date by setSun()
+pen.setSun(SUN[0], SUN[1], 1);
+// where the sun stands after `time` seconds of play, k of the way into the night: [x, z, how dark shadows are]
+const sunAt = (time, k) => {
+  const mid = (SUN_SWING[0] + SUN_SWING[1]) / 2, half = (SUN_SWING[1] - SUN_SWING[0]) / 2, home = Math.asin((SUN_HOME.turn - mid) / half);
+  const turn = reduceMotion ? SUN_HOME.turn : mid + half * Math.sin(home + (time / SUN_DAY) * Math.PI * 2);   // a new game begins at home
+  const low = ((turn - mid) / half) ** 2, dusk = Math.sin(Math.PI * k), [x, z] = sunDir(turn);
+  const reach = SUN_HOME.reach * (1 + SUN_LOW * low) * (1 + (DUSK_REACH - 1) * dusk);
+  return [x * reach, z * reach, THREE.MathUtils.lerp(1, NIGHT_SHADE, k) * (1 - (1 - DUSK_SHADE) * dusk)];
+};
+
+/* a shadow that follows the sun: pts are points of the thing that casts it, [x, y, z] in the world (its foot and its top
+   are enough for a block). The shadow is the outline of all of them laid on the ground. The first point is where its pen
+   marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
+   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which the stranger stands) */
+const casters = [];
+const lay = (c) => {
+  const reach = Math.hypot(SUN[0], SUN[1]), [hx, hz] = sunDir(SUN_HOME.turn), sx = c.still ? hx * reach : SUN[0], sz = c.still ? hz * reach : SUN[1], pts = [];
+  for (const [x, y, z] of c.pts) {
+    const px = x + y * sx, pz = z + y * sz;
+    if (c.pad && y > 0) pts.push([px - c.pad[0], pz - c.pad[1]], [px + c.pad[0], pz - c.pad[1]], [px + c.pad[0], pz + c.pad[1]], [px - c.pad[0], pz + c.pad[1]]);
+    else pts.push([px, pz]);
+  }
+  // the outline as a fan of triangles; the buffer always holds the most there can be, the rest are left empty
+  const h = hull(pts), at = c.mesh.geometry.attributes.position;
+  for (let i = 0; i < c.max; i++) {
+    const tri = i + 2 < h.length ? [h[0], h[i + 1], h[i + 2]] : [h[0], h[0], h[0]];
+    tri.forEach((p, j) => at.setXYZ(i * 3 + j, p[0] - c.o[0], 0, p[1] - c.o[1]));
+  }
+  at.needsUpdate = true;
+};
+const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}) => {
+  const max = pts.length * (pad ? 4 : 1) - 2, o = [pts[0][0], pts[0][2]], g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 9), 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(max * 9).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.set(o[0], y, o[1]);
+  mesh.frustumCulled = false;   // its outline changes with the sun
+  mesh.renderOrder = -0.8;      // under every line
+  const c = { pts, mesh, pad, still, max, o };
+  casters.push(c);
+  lay(c);
+  return mesh;
+};
+// the shadow of a figure made of solid parts (the wanderer, the rabbit): every part is drawn once more, laid flat on the
+// ground by the pen, so the shadow has the figure's own shape and moves as it moves. home: where the figure stands
+const figureShadow = (solids, home) => {
+  const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, flat: true, home });
+  for (const m of solids) {
+    const s = new THREE.Mesh(m.geometry, mat);
+    s.frustumCulled = false;   // it lies beside the figure, not where the part itself is
+    s.renderOrder = -0.8;
+    m.add(s);
+  }
+  return mat;
+};
 
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
-  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, boxEdges, circleSegs, shadowMat,
+  SUN, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ----------
    EVERY part is built through part(name, title, make). That is what keeps the local map editor (editor/) in step with
@@ -179,9 +253,9 @@ const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figu
    A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
    and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
 const editorStage = { frame: null };   // filled at the end of this file; the editor sets .frame, the site never does
-const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk }
+const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk, casts }
 const build = (name) => {
-  const p = parts[name], t0 = tinted.length, s0 = sinking.length, again = !!p.result;
+  const p = parts[name], t0 = tinted.length, s0 = sinking.length, c0 = casters.length, again = !!p.result;
   p.group = new THREE.Group();
   p.editables = [];
   scene.add(p.group);
@@ -203,6 +277,7 @@ const build = (name) => {
   const made = p.make({ ...kit, ...(p.more ? p.more() : null), progress: editorStage.frame ? {} : progress, scene: p.group, put, editable }) || {};
   p.tints = tinted.slice(t0);
   p.sunk = sinking.slice(s0);
+  p.casts = casters.slice(c0);
   p.result = again ? Object.assign(p.result, made) : made;   // the same object as before: whoever holds it sees the new part
   return p.result;
 };
@@ -245,19 +320,8 @@ for (const m of wanderer.solids) {
   sg.setIndex(idx);
   walkerShells.push(pen.shell(m, sg));
 }
-const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), flat("ochre-dk", { transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
-shadow.rotation.x = -Math.PI / 2;
-shadow.position.y = 0.02;
-shadow.renderOrder = -0.8;
-{
-  // a long soft shadow falling the same way as the stones' shadows
-  const len = 1.9 * Math.hypot(SUN[0], SUN[1]), ux = SUN[0] / Math.hypot(SUN[0], SUN[1]), uz = SUN[1] / Math.hypot(SUN[0], SUN[1]);
-  shadow.scale.set(len + 0.5, 0.62, 1);
-  shadow.position.x = (len / 2) * ux;
-  shadow.position.z = (len / 2) * uz;
-  shadow.rotation.z = -Math.atan2(SUN[1], SUN[0]);
-}
-walker.add(shadow);
+// its shadow: the figure's own shape on the ground, walking as it walks
+const walkerShadow = figureShadow(wanderer.solids, walker.position);
 const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
 const fresh = !progress.walker;   // a new game: resize() puts the walker at the lens's start
 walker.position.set(0, 0, LENS.wide.start);
@@ -545,7 +609,7 @@ const embrace = () => {
   walkTo(new THREE.Vector3(STRANGER.x + stranger.face * 1.25, 0, STRANGER.z + 0.15), () => { ending.from = walker.position.clone(); });
 };
 
-const walkerMats = [...wanderer.materials, shadow.material];
+const walkerMats = [...wanderer.materials, walkerShadow];
 const meetFrame = (dt, now) => {
   const s = stranger, p = walker.position;
   const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
@@ -579,7 +643,7 @@ const meetFrame = (dt, now) => {
     p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
     walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
     if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; }   // no more outline: only a fading shape
-    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === shadow.material ? 0.75 : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
     const g = ending.t - 2.4;   // leaves come back
     for (const leaf of dryTree.leaves) {
       const lk = smooth((g - leaf.userData.delay) / 1.6);
@@ -650,6 +714,16 @@ const setNight = (k) => {
   for (const p of Object.values(parts)) if (p.result.night) p.result.night(k);
 };
 
+/* the sun moves on: the pen, every shadow made with cast() and every part that has shadows of its own follow */
+let sunTime = 0;   // seconds of play the sun goes by; the map editor leaves it at 0, so there the sun stands at home
+const setSun = (x, z, shade) => {
+  pen.setSun(x, z, shade);
+  if (Math.abs(x - SUN[0]) + Math.abs(z - SUN[1]) < 2e-4) return;
+  SUN[0] = x; SUN[1] = z;
+  for (const c of casters) lay(c);
+  for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
+};
+
 /* ---------- saving ---------- */
 let saveIn = 2;
 const store = () => {
@@ -685,6 +759,7 @@ const world = (dt, t, now, quiet) => {
     for (const sh of s.shadows) sh.visible = gone < 0.5;
   }
   pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
+  setSun(...sunAt(sunTime, Math.max(0, shownNight)));
   land.update(look.x, look.z);
 
   // sky gradient ends where the ground begins: far ahead, the way the lens looks (in the game that is always north)
@@ -711,6 +786,7 @@ const frame = (now) => {
   // What the world does by itself (world(), above) runs for both, so the editor shows the scene as the site draws it
   if (editorStage.frame) { editorStage.frame(dt, t, now); world(dt, t, now, false); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   progress.playtime += dt;
+  sunTime = progress.playtime;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
   setNight(smooth(nightNow));
@@ -794,6 +870,7 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
     scene.remove(p.group);
     for (const e of p.tints) { const i = tinted.indexOf(e); if (i >= 0) tinted.splice(i, 1); }
     for (const e of p.sunk) { const i = sinking.indexOf(e); if (i >= 0) sinking.splice(i, 1); }
+    for (const e of p.casts) { const i = casters.indexOf(e); if (i >= 0) casters.splice(i, 1); }
     build(name);
     settle({ walker: true, flower: true });
   },
