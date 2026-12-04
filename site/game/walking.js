@@ -9,7 +9,7 @@
 import { THREE, WORLD } from "./kit.js";
 import { progress } from "./progress.js";
 
-const WALK_SPEED = 5.5;    // units per second
+const WALK_SPEED = 3.3;    // units per second: a calm walk, about three and a half of the wanderer's steps (STRIDE in characters.js)
 const R = 0.45;            // walker radius
 
 const makeWalking = (walker, obstacles) => {

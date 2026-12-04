@@ -63,8 +63,9 @@ const OLD_BEARD = { long: 0.42, wide: 0.115, deep: 0.085 };   // his beard: half
 
 /* the walk. The legs stay what they are, two sticks of ink that taper to a point, with no feet; each now bends at a knee */
 const STRIDE = {
-  pace: 1.9,     // how far along its step the figure comes for every unit it walks (lower = slower, longer strides)
-  swing: 0.66,   // how far each leg swings forward and back from the hip, in radians
+  swing: 0.72,   // how far each leg swings forward and back from the hip, in radians. This sets the length of a step, and the steps
+                 // are counted off against the ground walked, so the leg that carries the figure never slides. How many steps
+                 // a second that makes follows from how fast the figure is moved (WALK_SPEED in walking.js: about three and a half)
   knee: 0.8,     // how far the knee bends while the leg is brought forward, in radians
   thigh: 0.5,    // how much of the leg is above the knee (0..1)
 };
@@ -110,6 +111,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
 
   // legs: two thin sticks of ink that taper to a point, poking out from under the cloak. Each swings from the hip
   // and bends at the knee; the stick is cut in two there, and both halves keep the one taper
+  const STEP = 2 * LEG * Math.sin(STRIDE.swing);   // the ground one step covers: from the leg's furthest reach forward to its furthest back
   const THIGH = LEG * STRIDE.thigh, SHIN = LEG - THIGH, KNEE_THICK = 0.05 + (0.007 - 0.05) * STRIDE.thigh;
   const knees = [];
   const legs = [-1, 1].map(side => {
@@ -259,7 +261,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
     model.rotation.y = heading;
     speed += ((moving ? 1 : 0) - speed) * (1 - Math.exp(-dt * 8));
-    stride += moved * STRIDE.pace;
+    stride += moved * Math.PI / STEP;
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
     // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces

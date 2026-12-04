@@ -17,7 +17,7 @@ import { makeWanderer } from "../characters.js";
 import { outline } from "../walker.js";
 
 /* tweak freely */
-const SPEED = 2.2;        // how fast he walks, in units a second (the walker does 5.5): the whole way takes him about a quarter of an hour
+const SPEED = 2.2;        // how fast he walks, in units a second (the walker does 3.3): the whole way takes him about a quarter of an hour
 const WAIT = 1.6;         // seconds between the door standing open and his first step
 const CALL = 26;          // how far from the mountain's door he is when it begins to open
 const STAND = 3.2;        // he stops this far before the door until it stands open

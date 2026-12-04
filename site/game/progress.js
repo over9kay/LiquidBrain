@@ -16,7 +16,7 @@
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
              It is the one thing a new game keeps from the games before it
-   distance  units walked in total (WALK_SPEED is 5.5 units per second)
+   distance  units walked in total (WALK_SPEED is 3.3 units per second)
    playtime  seconds of in-game time (only counts while the page is open)
 
    distance and playtime are never shown. They are here for later
