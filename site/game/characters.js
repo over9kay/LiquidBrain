@@ -12,11 +12,50 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
-/* how the wind takes hold of the wanderer's clothes */
-const CLOAK_BLOWN = 0.2;    // how far the hardest gust pushes the hem of the cloak, in units
-const CLOAK_FLAP = 0.03;    // how much the hem flaps in it
-const SCARF_BLOWN = 0.9;    // how far it lifts the scarf's tail, in radians
-const SCARF_FLAP = 0.16;    // how much the tail flaps in it
+/* the wanderer's cloak: cloth that hangs from the shoulders. It is moved the way cloth moves: the shoulders hold still,
+   and every stretch of cloth below follows the one above it a little later, so a gust or a turn runs down to the hem
+   as one soft wave. Nothing in it shakes quickly */
+const CLOAK = {
+  rows: 16, around: 32,   // how finely it is built, from the shoulders down and around
+  blown: 0.26,            // how far the hardest gust carries the hem, in units
+  trail: 0.19,            // how far the hem trails behind while walking
+  step: 0.018,            // how far the hem swings from side to side with each step
+  follow: 4.5,            // how quickly a stretch of cloth follows the one above it (lower = softer and later)
+  lags: 5,                // into how many stretches it is cut for that, from the shoulders to the hem
+  pressed: 0.4,           // the side the wind presses against the body gives way only this much; the far side swings out in full
+  billow: 0.3,            // how far the far side also fills with air, as a share of how far the hem is carried
+  folds: [0.007, 0.03, 0.012],   // soft folds that run down the cloth: how deep in still air, how much deeper in the hardest gust, how much deeper while walking
+  pace: 2.1,              // how quickly the folds run down (higher = quicker)
+};
+/* the scarf's tail: a ribbon knotted at the side of the neck. It lies on the cloak, never in it, and streams out on the wind */
+const SCARF = {
+  knot: 1.35,             // where the knot sits: this far round from the middle of the back toward the figure's left, in radians
+  long: 0.66, wide: [0.125, 0.075],   // the ribbon's length, and its width at the knot and at its end
+  pieces: 10,             // how many short pieces it is made of
+  lift: 2.3,              // how strongly the hardest gust lifts it (1 = as strongly as its weight pulls it down)
+  trail: 1.1,             // how strongly walking streams it out behind
+  rise: 0.5,              // walking also takes this much of its weight off it, so it streams out over the bedroll
+  follow: 7,              // how quickly each piece follows the one before it (lower = softer and later)
+  wave: [0.05, 0.42, 0.22],   // the wave that runs along it: how wide in still air, how much wider in the hardest gust, how much wider while walking
+  pace: 3.4,              // how quickly that wave runs (higher = quicker)
+  ripple: 1.2,            // how much of that wave goes up and down the ribbon while it streams out
+  off: 0.035,             // how far it keeps off the cloak and the bedroll, in units
+  edge: 0.016,            // the width of the ink line along its edges
+};
+const BEDROLL = { thick: 0.1, long: 0.36, at: [0, 1.22, -0.41] };   // the bedroll on the back: half its thickness, the length of its middle, where it sits (just clear of the cloak, so its outline stays whole)
+// the two straps that hold it: how far from the middle each runs, half its thickness, and its way up from the top of the roll,
+// over the shoulder and under the scarf (each point: how far along the way to the middle it has come, its height, how far back)
+const STRAP = { apart: 0.11, thick: 0.015, way: [[0, 1.325, -0.4], [0.05, 1.4, -0.225], [0.2, 1.47, -0.19], [0.4, 1.53, -0.14]] };
+const STRAP_COLOUR = "light-dark(#7d5b3e, #4f3f44)";   // worn leather
+// the hood: deep enough that the face sits back in its shade
+const HOOD = {
+  size: 0.215,            // its radius (the face's is 0.155)
+  open: 0.7,              // how far round it closes, from its crown: 0.5 = half a ball, 1 = a whole one
+  tilt: -0.95,            // which way its crown points: 0 = straight up, less = toward the back, so its opening faces forward and a little down
+  at: [0, 0.155, -0.015], // where its middle is, measured from the neck
+};
+const HOOD_SHADE = "light-dark(#8a3a35, #5a2d3a)";   // the inside of the hood: its red in shadow
+const LEVEL = 1.3;   // the hem hangs level however far the figure leans, and a little more: 1 = exactly level. It keeps you from seeing under the cloak from behind
 const STILL_AIR = { x: 1, z: 0, force: 0 };
 /* the old wanderer (the one who comes out of the cottage): the same figure, years on */
 const OLD_STOOP = 0.09;     // how far he bends forward, in radians
@@ -75,8 +114,9 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
 
   // the cloak: a soft bell from the shoulders to the knee. Its hem is moved every frame.
   const HEM = 0.5, TOP = 1.56;
-  const profile = [[0.45, HEM], [0.43, 0.62], [0.37, 0.9], [0.3, 1.18], [0.24, 1.38], [0.17, 1.5], [0.0, TOP]].map(([r, y]) => new THREE.Vector2(r, y));
-  const cloakGeo = new THREE.LatheGeometry(profile, 16);
+  // its outline from the hem up to the neck, drawn through these few points as one smooth curve
+  const profile = new THREE.SplineCurve([[0.45, HEM], [0.43, 0.62], [0.37, 0.9], [0.3, 1.18], [0.24, 1.38], [0.17, 1.5], [0.0, TOP]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(CLOAK.rows);
+  const cloakGeo = new THREE.LatheGeometry(profile, CLOAK.around);
   const cloak = add(new THREE.Mesh(cloakGeo, cloth));
   cloth.side = THREE.DoubleSide;
   cloak.frustumCulled = false;
@@ -88,15 +128,20 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   model.add(headPivot);
   const face = add(new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), skin), headPivot);
   face.position.set(0, 0.14, 0.02);
-  const hood = add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), red), headPivot);
-  hood.position.set(0, 0.15, -0.035);
-  hood.rotation.x = -0.5;
+  const hood = add(new THREE.Mesh(new THREE.SphereGeometry(HOOD.size, 20, 14, 0, Math.PI * 2, 0, Math.PI * HOOD.open), red), headPivot);
+  hood.position.set(...HOOD.at);
+  hood.rotation.x = HOOD.tilt;
   red.side = THREE.DoubleSide;
+  // its inside, in shadow: the same shape a touch smaller, seen only from within
+  const shade = flat(HOOD_SHADE, { side: THREE.BackSide });
+  const lining = new THREE.Mesh(hood.geometry, shade);
+  lining.scale.setScalar(0.96);
+  hood.add(lining);
   const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), red), headPivot);
-  tip.position.set(0, 0.27, -0.2);
+  tip.position.set(0, 0.25, -0.24);
   tip.rotation.x = -1.9;
   // the old one's beard: long and white, from the chin down over the chest. It nods with the head
-  const materials = [cloth, red, skin, ink];
+  const materials = [cloth, red, skin, ink, shade];
   if (old) {
     const white = flat("light-dark(#fbf9f3, #e2ddd6)");
     const beard = add(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), white), headPivot);
@@ -108,22 +153,48 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const scarf = add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 8, 16), red));
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 1.52;
-  // the scarf's tail: three pieces, each trailing behind the one before
-  const tail = [];
-  let parent = model;
-  for (let i = 0; i < 3; i++) {
-    const joint = new THREE.Group();
-    joint.position.set(i ? 0 : 0.1, i ? -0.2 : 1.5, i ? 0 : -0.17);
-    const piece = add(new THREE.Mesh(new THREE.BoxGeometry(0.13 - i * 0.02, 0.22, 0.035), red), joint);
-    piece.position.y = -0.1;
-    parent.add(joint);
-    parent = joint;
-    tail.push(joint);
-  }
+  // the scarf's tail: a knot at the side of the neck and a ribbon that hangs from it. The ribbon is one flat strip,
+  // laid out anew every frame (see update); it has no ink shell, so two thin strips of ink run along its edges instead
+  const N = SCARF.pieces, knotOut = [Math.sin(SCARF.knot), -Math.cos(SCARF.knot)];   // which way the knot points, away from the neck (x, z)
+  const knot = add(new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), red));
+  knot.position.set(knotOut[0] * 0.21, 1.5, knotOut[1] * 0.21);
+  const strip = (across, extra = 0) => {
+    const g = new THREE.BufferGeometry(), idx = [];
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((N + 1 + extra) * across * 3), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array((N + 1 + extra) * across * 3), 3));
+    for (let i = 0; i < N + extra; i++) for (let j = 0; j < across - 1; j += across === 4 && i < N ? 2 : 1) {
+      const a = i * across + j;
+      idx.push(a, a + across, a + 1, a + 1, a + across, a + across + 1);
+    }
+    g.setIndex(idx);
+    return g;
+  };
+  const ribbonGeo = strip(2), edgeGeo = strip(4, 1);   // the ribbon, and its two inked edges with a short piece across its end
+  const ribbon = add(new THREE.Mesh(ribbonGeo, red));
+  ribbon.userData.unlined = true;   // too thin for an ink shell (walker.js)
+  const ribbonEdge = new THREE.Mesh(edgeGeo, ink);
+  ribbon.frustumCulled = ribbonEdge.frustumCulled = false;   // they are laid out by hand, so the renderer cannot tell where they are
+  model.add(ribbonEdge);
+  const spine = Array.from({ length: N + 1 }, () => new THREE.Vector3());   // the ribbon's middle line, from the knot to its end
+  const pull = Array.from({ length: N }, () => new THREE.Vector3());        // what tugs at each piece just now: wind and walking, each piece a little later than the one before
+  const sway = Array.from({ length: CLOAK.lags }, () => ({ x: 0, z: 0 }));  // how far the cloak is carried, from the shoulders (first) to the hem (last)
+  const lying = new Float32Array(N + 1).fill(1);   // how much each point of the ribbon lies on the cloak (1) or hangs free (0)
+  let settled = false;   // the first frame puts cloth and ribbon where they come to rest, with nothing to catch up on
   // a bedroll strapped across the back
-  const bed = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.36, 3, 10), roll));
+  const bed = add(new THREE.Mesh(new THREE.CapsuleGeometry(BEDROLL.thick, BEDROLL.long, 3, 10), roll));
   bed.rotation.z = Math.PI / 2;
-  bed.position.set(0, 1.22, -0.33);
+  bed.position.set(...BEDROLL.at);
+  // its straps: each goes once round the roll and up over the shoulder. They hang on the roll, so they bob with it.
+  // (The roll lies on its side: what is "up" for the figure is "sideways" for the roll, hence the swapped numbers)
+  const leather = flat(STRAP_COLOUR);
+  for (const side of [-1, 1]) {
+    const round = add(new THREE.Mesh(new THREE.TorusGeometry(BEDROLL.thick + STRAP.thick * 0.4, STRAP.thick, 6, 20), leather), bed);
+    round.rotation.x = Math.PI / 2;
+    round.position.y = -STRAP.apart * side;
+    const way = new THREE.CatmullRomCurve3(STRAP.way.map(([inward, y, z]) => new THREE.Vector3(y - BEDROLL.at[1], -STRAP.apart * side * (1 - inward), z - BEDROLL.at[2])));
+    const over = add(new THREE.Mesh(new THREE.TubeGeometry(way, 12, STRAP.thick, 6), leather), bed);
+    round.userData.unlined = over.userData.unlined = true;   // too thin for an ink shell
+  }
 
   // an arm, kept under the cloak until something is reached for: a sleeve and a hand
   const arm = new THREE.Group();
@@ -157,9 +228,17 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   }
 
   let heading = 0.5, stride = 0, speed = 0, idle = 0;
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), across = new THREE.Vector3(1, 0, 0);
+  // how far the cloak reaches out from the figure's middle at height y, in still air
+  const radius = (y) => {
+    let i = 0;
+    while (i < profile.length - 2 && profile[i + 1].y < y) i++;
+    const p = profile[i], q = profile[i + 1];
+    return p.x + (q.x - p.x) * THREE.MathUtils.clamp((y - p.y) / (q.y - p.y), 0, 1);
+  };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
   /* moving: are we walking; dx, dz: this frame's movement direction; moved: distance covered; t: seconds;
-     air: the wind just now ({ x, z, force }, see kit.js): it pushes the hem of the cloak and the scarf's tail */
+     air: the wind just now ({ x, z, force }, see kit.js): it carries the cloak and the scarf's tail */
   const update = (dt, t, moving, dx, dz, moved, air = STILL_AIR) => {
     if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
     model.rotation.y = heading;
@@ -179,16 +258,30 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     model.rotation.x = 0.1 * speed + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;
     model.rotation.z = Math.sin(stride) * 0.035 * speed;
     cloak.scale.set(1 + breath, 1 + breath * 1.5, 1 + breath);
-    // the cloak: its hem trails behind, swings with the legs and flutters
+    // the cloak (CLOAK): wind and walking carry the hem; each stretch of cloth follows the one above it a little later
+    const aimX = wx * CLOAK.blown, aimZ = wz * CLOAK.blown - CLOAK.trail * speed;
+    sway.forEach((w, j) => {
+      const to = j ? sway[j - 1] : { x: aimX, z: aimZ }, k = settled && calm ? 1 - Math.exp(-dt * CLOAK.follow * (j ? 1 : 2)) : 1;
+      w.x += (to.x - w.x) * k; w.z += (to.z - w.z) * k;
+    });
+    const deep = calm * (CLOAK.folds[0] + CLOAK.folds[1] * air.force + CLOAK.folds[2] * speed), step = calm * Math.sin(stride) * CLOAK.step * speed;
+    /* where a point of the cloth is carried to. r, y: where it hangs in still air (how far from the middle, how high);
+       a: on which side of the figure (radians, 0 = in front). Answers [x, z] */
+    const cloth = (r, y, a) => {
+      const down = Math.min(1, Math.max(0, (TOP - y) / (TOP - HEM))), k = down * down;
+      const f = down * (CLOAK.lags - 1), j = Math.min(CLOAK.lags - 2, Math.floor(f)), u = f - j;
+      const sx = sway[j].x + (sway[j + 1].x - sway[j].x) * u, sz = sway[j].z + (sway[j + 1].z - sway[j].z) * u, far = Math.hypot(sx, sz);
+      const nx = Math.sin(a), nz = Math.cos(a), lee = far > 1e-5 ? (sx * nx + sz * nz) / far : 0;   // 1: the side the cloth is carried toward; -1: the side pressed against the body
+      const share = CLOAK.pressed + (1 - CLOAK.pressed) * (lee * 0.5 + 0.5);
+      const fold = deep * (Math.sin(a * 3 + down * 4 - t * CLOAK.pace) * 0.6 + Math.sin(a * 2 - down * 3 - t * CLOAK.pace * 0.63 + 1.7) * 0.4) + far * CLOAK.billow * Math.max(0, lee);
+      return [nx * r + k * (sx * share + step + nx * fold), nz * r + k * (sz * share + nz * fold)];
+    };
     const pos = cloakGeo.attributes.position.array;
     for (let i = 0; i < pos.length; i += 3) {
-      const x = rest[i], y = rest[i + 1], z = rest[i + 2];
-      const k = Math.pow(Math.max(0, (TOP - y) / (TOP - HEM)), 2);
-      const a = Math.atan2(x, z);
-      const flutter = calm * (Math.sin(stride * 2 + a * 3) * 0.035 * speed + Math.sin(t * 1.3 + a * 2) * 0.012 + Math.sin(t * 5.3 + a * 2) * CLOAK_FLAP * air.force);
-      pos[i] = x + k * (Math.sin(stride) * 0.06 * speed + Math.sin(a) * flutter + wx * CLOAK_BLOWN);
-      pos[i + 1] = y;
-      pos[i + 2] = z + k * (-0.2 * speed + Math.cos(a) * flutter - (z > 0 ? 0.05 * speed : 0) + wz * CLOAK_BLOWN);
+      const [x, z] = cloth(Math.hypot(rest[i], rest[i + 2]), rest[i + 1], Math.atan2(rest[i], rest[i + 2]));
+      // the cloth hangs from the shoulders, so the hem stays level when the figure leans
+      const down = (TOP - rest[i + 1]) / (TOP - HEM);
+      pos[i] = x; pos[i + 1] = rest[i + 1] + down * down * z * Math.sin(model.rotation.x) * LEVEL; pos[i + 2] = z;
     }
     cloakGeo.attributes.position.needsUpdate = true;
     // the head: nods with each step; when you stand a while it looks around
@@ -196,15 +289,62 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     headPivot.rotation.y += (look - headPivot.rotation.y) * (1 - Math.exp(-dt * 4));
     headPivot.rotation.x = 0.06 * speed + Math.sin(stride * 2) * 0.03 * speed + KNEEL.nod * kneel * (1 - lift);
     headPivot.position.y = 1.6 + breath * 2;
-    // the scarf tail streams out behind when walking and hangs, stirring, at rest
-    tail.forEach((j, i) => {
-      const fly = -(0.5 + i * 0.28) * speed;
-      const stir = calm * (Math.sin(t * 2.1 - i * 0.9) * 0.07 + Math.sin(stride * 2 - i) * 0.12 * speed + Math.sin(t * 6.1 - i * 1.4) * SCARF_FLAP * air.force);
-      const blown = SCARF_BLOWN * (i ? 0.5 : 1);   // each piece hangs on the one before, so the further ones need less
-      j.rotation.x += ((i ? fly * 0.6 : fly) + stir - wz * blown - j.rotation.x) * (1 - Math.exp(-dt * (7 - i * 1.5)));
-      j.rotation.z += (calm * Math.sin(t * 1.4 + i * 1.3) * 0.08 + wx * blown - j.rotation.z) * (1 - Math.exp(-dt * 5));
-    });
-    bed.position.y = 1.22 + bob * 0.4;
+    // the scarf's tail (SCARF): every piece is pulled down by its weight and tugged by wind and walking, each a little later
+    // than the one before it, and a slow wave runs along it. Then it is laid on top of whatever it would sink into
+    bed.position.y = BEDROLL.at[1] + bob * 0.4;
+    const gust = Math.sqrt(air.force) * SCARF.lift;   // a light wind hardly lifts it; a gust takes it up
+    const tugX = wx * gust, tugZ = wz * gust - SCARF.trail * speed;
+    const wide = calm * (SCARF.wave[0] + SCARF.wave[1] * air.force + SCARF.wave[2] * speed), L = SCARF.long / N;
+    spine[0].copy(knot.position);
+    for (let i = 0; i < N; i++) {
+      const to = i ? pull[i - 1] : pull[0], k = settled && calm ? 1 - Math.exp(-dt * SCARF.follow) : 1, p = pull[i];
+      if (i) { p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; } else { p.x += (tugX - p.x) * k; p.z += (tugZ - p.z) * k; }
+      const along = (i + 1) / N, w1 = Math.sin(t * SCARF.pace - i * 0.75) * wide * along, w2 = Math.sin(t * SCARF.pace * 0.77 - i * 0.6 + 1.3) * wide * along * 0.6;
+      // the wave swings across the ribbon (w1) and a little away from the body (w2); where the ribbon streams out, it also runs up and down it
+      v1.set(p.x - knotOut[1] * w1 + knotOut[0] * w2, -1 + SCARF.rise * speed + w1 * Math.min(1.5, Math.hypot(p.x, p.z)) * SCARF.ripple, p.z + knotOut[0] * w1 + knotOut[1] * w2).normalize();
+      const q = spine[i + 1].copy(spine[i]).addScaledVector(v1, L);
+      let touch = 0;   // does this piece lie on the cloak or the bedroll?
+      // keep it outside the cloak, wherever the cloak has swung to just now…
+      if (q.y > HEM) {
+        const a = Math.atan2(q.x, q.z), y = Math.min(q.y, TOP - 0.02);
+        const [cx, cz] = cloth(radius(y), y, a), nx = Math.sin(a), nz = Math.cos(a), short = cx * nx + cz * nz + SCARF.off - (q.x * nx + q.z * nz);
+        if (short > 0) { q.x += nx * short; q.z += nz * short; }
+        touch = short > -SCARF.off ? 1 : 0;
+      }
+      // …and outside the bedroll
+      v2.set(THREE.MathUtils.clamp(q.x, -BEDROLL.long / 2, BEDROLL.long / 2), bed.position.y, bed.position.z);
+      const gap = q.distanceTo(v2), least = BEDROLL.thick + SCARF.off;
+      if (gap < least) { q.sub(v2).multiplyScalar(least / Math.max(gap, 1e-4)).add(v2); touch = 1; }
+      lying[i + 1] += (touch - lying[i + 1]) * (settled && calm ? 1 - Math.exp(-dt * SCARF.follow) : 1);
+      // pushing it out must not stretch it
+      q.sub(spine[i]).setLength(L).add(spine[i]);
+    }
+    // the strip itself: at every point of the middle line, one corner to each side
+    const rp = ribbonGeo.attributes.position, ep = edgeGeo.attributes.position, E = SCARF.edge;
+    for (let i = 0; i <= N; i++) {
+      const p = spine[i], half = THREE.MathUtils.lerp(SCARF.wide[0], SCARF.wide[1], i / N) / 2;
+      v1.subVectors(spine[Math.min(N, i + 1)], spine[Math.max(0, i - 1)]).normalize();   // the way the ribbon runs here
+      const a = Math.atan2(p.x, p.z);
+      // across the ribbon. Where it lies on the cloak it lies flat on it (v2: straight away from the cloth there)…
+      const y = THREE.MathUtils.clamp(p.y, HEM + 0.05, TOP - 0.1), slope = (radius(y - 0.05) - radius(y + 0.05)) / 0.1;
+      v2.set(Math.sin(a), slope, Math.cos(a)).cross(v1);
+      // …and where it is free it hangs like a banner: on edge where it streams out level
+      const level = 1 - Math.abs(v1.y);
+      v3.set(Math.cos(a) * (1 - level), level, -Math.sin(a) * (1 - level));
+      if (v3.dot(v2) < 0) v3.negate();
+      v3.lerp(v2, lying[i]).addScaledVector(v1, -v3.dot(v1));
+      if (v3.lengthSq() < 1e-6) v3.copy(across);
+      v3.normalize();
+      if (i && v3.dot(across) < 0) v3.negate();   // never twisted half round from one piece to the next
+      across.copy(v3);
+      rp.setXYZ(i * 2, p.x - v3.x * half, p.y - v3.y * half, p.z - v3.z * half);
+      rp.setXYZ(i * 2 + 1, p.x + v3.x * half, p.y + v3.y * half, p.z + v3.z * half);
+      [-half - E, -half, half, half + E].forEach((d, j) => ep.setXYZ(i * 4 + j, p.x + v3.x * d, p.y + v3.y * d, p.z + v3.z * d));
+      if (i === N) [-half - E, -half, half, half + E].forEach((d, j) => ep.setXYZ((N + 1) * 4 + j, p.x + v3.x * d + v1.x * E, p.y + v3.y * d + v1.y * E, p.z + v3.z * d + v1.z * E));
+    }
+    rp.needsUpdate = ep.needsUpdate = true;
+    ribbonGeo.computeVertexNormals();
+    settled = true;
     // the arm: it grows out from the shoulder as far as it reaches, toward the hole or lifted before the face
     arm.visible = reach > 0.02;
     const aim = ARM.into + (ARM.up - ARM.into) * lift, long = ARM.long * reach;
@@ -223,7 +363,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     }
   };
 
-  return { group, model, solids, materials: [...materials, roll, brass, dial], update, setHeading: h => { heading = h; },
+  return { group, model, solids, materials: [...materials, roll, leather, brass, dial], update, setHeading: h => { heading = h; },
     // turn toward a heading, k of the way (0..1)
     faceTo: (h, k) => { heading = turnToward(heading, h, k); },
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;
