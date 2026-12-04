@@ -36,6 +36,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
 | `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
+| `npm run music` | Makes the small web versions of every track in `Music/` and writes the list the game plays from (see "Music" below) |
 | `npm run check:live` | Compares liquidbrain.games with this folder (GitHub runs it after every merge) |
 
 ## What's where
@@ -51,6 +52,8 @@ site/                     The website: only this folder is published
   _headers                Rules for Cloudflare: what browsers may keep, and for how long
   fonts/                  Cormorant Garamond and Work Sans, with their licences
   vendor/three/           three.js r170 (don't edit)
+  music/                  The music, compressed: two files per track, and tracks.js, the list
+                          (all written by npm run music)
   game/
     scene.js              The game: builds the world part by part and holds the rules of play
                           (clicks, notes, Ajal, day and night, saving, the loop)
@@ -63,6 +66,7 @@ site/                     The website: only this folder is published
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
+    music.js              The music and its control beside the title (sound button, volume line)
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
       sky.js              The planet, its ring, the clouds, the stars
@@ -100,6 +104,18 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 - The look: `docs/design-rules.md`.
 - How each part works and what its settings are called: `docs/how-it-works.md`.
 
+## Music
+
+The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud.
+
+To add a track:
+
+1. Put the original file (mp3, wav, flac, ...) into the folder `Music/` beside `site/`. That folder stays on your computer; it is not put into git.
+2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, and rewrites `site/music/tracks.js`.
+3. Commit what changed in `site/music/`.
+
+The tracks play in the order of their names and then around again; a number in front of the name (`02-evening.mp3`) sets the order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
+
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the track the owner supplied as `absolutesound-acoustic-guitar-chill-516783.mp3` (by its file name "Acoustic Guitar Chill" by AbsoluteSound, from Pixabay; source and licence not yet confirmed here). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

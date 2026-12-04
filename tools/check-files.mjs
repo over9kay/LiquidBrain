@@ -76,6 +76,8 @@ for (const f of scripts) {
     else if (importMap[spec]) refer(importMap[spec].from, importMap[spec].to);
     else bad(f, `imports "${spec}", which no page's import map knows`);
   }
+  // a file a script names beside itself (the music's tracks): new URL("./file", import.meta.url)
+  for (const m of js.matchAll(/\bnew\s+URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) refer(f, m[1]);
   for (const m of js.matchAll(/\b(?:fetch|importScripts|Worker|EventSource|WebSocket)\(\s*["'`]((?:https?:|wss?:)?\/\/[^"'`]+)/g)) bad(f, `loads from outside the site: ${m[1]}`);
 }
 

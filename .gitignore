@@ -3,3 +3,5 @@ node_modules/
 .DS_Store
 Thumbs.db
 tools/shots/
+# the original music tracks: big, and only their small versions in site/music/ go online (npm run music)
+/Music/

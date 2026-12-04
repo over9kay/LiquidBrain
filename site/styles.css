@@ -96,6 +96,26 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .tag[hidden]{display:none}
 .tag b{font:italic 500 25px/1.1 "Cormorant Garamond",Georgia,serif;letter-spacing:.08em}
 .tag span{opacity:.8}
+/* the music's control beside the title: a button drawn in ink and, below it, a thin line with a bead for how loud.
+   The header lets clicks through to the game, so the button and the line take them back */
+.home .top{justify-content:flex-start;align-items:flex-start;gap:4px}
+.sound{display:flex;flex-direction:column;align-items:center;width:44px;margin:-3px 0 0 -10px}
+.sound[hidden]{display:none}
+.sound button{width:44px;height:44px;padding:10px;border:0;background:none;color:var(--ink);cursor:pointer;pointer-events:auto}
+.sound svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:var(--line);stroke-linecap:round;stroke-linejoin:round}
+.sound .mute,.sound.off .waves{display:none}
+.sound.off .mute{display:inline}
+/* the line is an ordinary slider turned on its end, so up is louder */
+.sound .vol{position:relative;width:44px;height:64px;margin-top:-2px}
+.sound input{position:absolute;left:50%;top:50%;width:64px;height:44px;margin:-22px 0 0 -32px;padding:0;rotate:-90deg;
+  -webkit-appearance:none;appearance:none;background:none;cursor:pointer;pointer-events:auto;touch-action:none;transition:opacity .3s}
+.sound.off input{opacity:.45}
+.sound input:focus-visible{outline:2px solid var(--ink);outline-offset:-12px}
+.sound input::-webkit-slider-runnable-track{height:var(--line);background:var(--ink)}
+.sound input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4.8px;border-radius:50%;border:var(--line) solid var(--ink);background:var(--peach)}
+.sound input::-moz-range-track{height:var(--line);background:var(--ink)}
+.sound input::-moz-range-thumb{box-sizing:border-box;width:11px;height:11px;border-radius:50%;border:var(--line) solid var(--ink);background:var(--peach)}
+@media (prefers-reduced-motion:reduce){.sound input{transition:none}}
 .corner{position:fixed;right:14px;bottom:10px;z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
 .corner:hover{opacity:1}
 @media (prefers-reduced-motion:reduce){.hint,.tag{animation:none}}

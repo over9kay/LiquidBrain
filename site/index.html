@@ -24,6 +24,17 @@
 <body class="home">
 
 <header class="top">
+  <!-- the music's control: shown by game/music.js once it can play -->
+  <div class="sound" id="sound" hidden>
+    <button type="button" id="sound-button" aria-pressed="true" aria-label="Music">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5H7l4.5-3.7v12.4L7 14.5H3.5z"/>
+        <path class="waves" d="M14.6 9.4c1.3 1.5 1.3 3.7 0 5.2M17.2 6.8c2.9 3 2.9 7.4 0 10.4"/>
+        <path class="mute" d="M15 9.6l4.8 4.8M19.8 9.6L15 14.4"/>
+      </svg>
+    </button>
+    <div class="vol"><input type="range" id="sound-volume" min="0" max="100" step="1" aria-label="Music volume" aria-orientation="vertical"></div>
+  </div>
   <a class="mark" href="./" aria-current="page">Liquid Brain</a>
 </header>
 
@@ -39,6 +50,7 @@
 <div class="whiteout" id="whiteout"></div>
 
 <script type="module" src="game/scene.js"></script>
+<script type="module" src="game/music.js"></script>
 <script>
   // if the 3D scene couldn't start (old browser, blocked script), say so instead
   setTimeout(function () { if (!document.body.classList.contains("gl-ready")) document.body.classList.add("no-gl"); }, 6000);
