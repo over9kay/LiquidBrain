@@ -2,18 +2,21 @@
    AJAL — the figure under the dry tree. Ajal is his name; the game never says it.
    Walk toward the camera (south) for a while and, out of sight until you are
    close, a figure waits in the shadow of a dead desert tree. He is no body at
-   all: a standing fog of shadow, made of many flat dark blots that rise slowly
-   through the place where a cloaked figure would be, and where his head would
-   be floats a mask of bone, a skull's face. He never speaks. When you come
-   near, the mask turns to you and an arm of fog streams out toward you.
+   all: a shadow drawn in ink. Many pen strokes rise from the ground where a
+   cloaked figure would stand, wavering slowly; toward his middle they close
+   into darkness, at his edge they stand loose. Where his head would be a
+   skull floats, drifting a little, its eyes two deep empty holes. He never
+   speaks. When you come near, the skull turns to you and some of the strokes
+   leave his shoulder and reach out toward you, an arm of ink.
    Tree and figure are flat, facing the camera, like the rabbit.
+
+   With reduced motion the strokes hold still and the skull hangs in place.
 
    The tree is grown from curves like the plants of the plain (flora.js):
    a twisted trunk and three boughs with curled dry branches. It is bare,
    but every embrace brings one bough into leaf and blossom, and the tree
    remembers: after three embraces it stands in full leaf.
 
-   With reduced motion the fog hangs still and the mask does not bob.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { draw } from "./flora.js";
@@ -36,39 +39,43 @@ const TREE = {
 const BOUGHS = 3;        // the tree has three boughs: it is in full leaf after this many embraces
 const BARK = "light-dark(#dccdb0, #5d5985)";   // dry wood: the pale bark of the plain's trees (flora.js), a step greyer
 const LEAF = "light-dark(#8fbf7a, #4f8a7c)";   // the plants' fresh green
-const FOG = {
-  count: 280,            // how many blots of shadow he is made of
-  height: 2.85,          // how tall the fog stands: from the ground to where the neck would be
-  foot: 0.72,            // half his width at the ground
-  neck: 0.14,            // half his width at the neck
-  shoulders: 0.22,       // how far the shoulders stand out
-  size: [0.05, 0.3],     // how big a blot is, from the smallest to the largest (half its width)
-  pace: 0.035,           // how many times a second a blot makes its way up through him (the slowest; the quickest are twice as fast)
-  sway: 0.05,            // how far a blot wanders from side to side on its way
-  loose: 0.34,           // this share of the blots are loose ones: smaller, and they stray beyond his outline
-  stray: 0.9,            // how far beyond it (as a share of his width there; twice that at the ground, where the fog pools)
-  lean: 0.45,            // how far the hardest gust carries the top of him sideways
-  mid: 0.3,              // this share of the blots are a step paler than the deepest shadow
-  light: 0.07,           // and this share let a little light through
-  arm: 0.22,             // this share of the blots stream out toward you when you come near
-  armLength: 1.25,       // how far the arm of fog reaches
-  armDrop: 0.45,         // how far its end hangs down
-  armSize: 0.14,         // how big its blots are at the shoulder (they shrink toward its end)
+const BODY = {
+  lines: 170,            // how many strokes of ink he is drawn with
+  height: 2.75,          // how tall he stands: from the ground to where the neck would be
+  foot: 0.78,            // half his width at the ground
+  neck: 0.1,             // half his width at the neck
+  shoulders: 0.24,       // how far the shoulders stand out
+  gather: 1.5,           // how much the strokes crowd toward his middle (1 = evenly spread; more = a darker heart and a looser edge)
+  whole: 0.45,           // this share of the strokes run all the way up to the mask; the rest end somewhere on the way, fine as a hair
+  width: 2.6,            // how thick a stroke is at its root, in pixels at full weight
+  taper: 0.9,            // how fine it runs out toward its tip (0 = even, 1 = to nothing)
+  sway: 0.11,            // how far a stroke wavers from side to side
+  pace: 0.45,            // how fast it wavers (with reduced motion it does not)
+  waves: 5.5,            // how many bends a stroke has along its length
+  flare: 0.35,           // how far the strokes spread out over the ground at his foot
+  lean: 0.4,             // how far the hardest gust carries the top of him sideways
+  mid: 0.25,             // this share of the strokes are a step paler than the deepest shadow
+  light: 0.05,           // and this share let a little light through
+  arm: 0.13,             // this share of the strokes leave him at the shoulder and reach out toward you when you come near
+  armLength: 1.35,       // how far that arm reaches
+  armDrop: 0.5,          // how far it sags on the way
+  hand: 0.47,            // how high its end is held, as a share of his height
   reach: 1.6,            // how quickly the arm comes out and goes back (more = quicker)
 };
 const MASK = {
-  y: 3.02,               // how high the mask floats (its middle)
-  size: 1.2,             // how big it is (1 = about 0.65 wide and 0.8 high)
-  bob: 0.06,             // how far it sinks and rises
-  pace: 0.8,             // how fast it does that
-  lean: 0.1,             // how far it moves toward the side you stand on
+  y: 3.15,               // how high the skull floats (its middle)
+  size: 1.2,             // how big it is (1 = about 0.7 wide and 0.95 high)
+  drift: [0.2, 0.13],    // how far it wanders from its place, sideways and up and down
+  pace: 0.42,            // how fast it wanders
+  sway: 0.14,            // how far it tips from side to side as it goes (in radians)
+  lean: 0.12,            // how far it moves toward the side you stand on
   tilt: 0.1,             // and how far it tips that way (in radians)
-  look: 0.022,           // how far its eyes, nose and teeth shift that way, so it seems to turn its face to you
+  look: 0.02,            // how far its eye holes and nose shift that way, so it seems to turn its face to you
   turn: 2.5,             // how quickly it turns (more = quicker)
   line: 1.7,             // how thick its outline is, in pixels at full weight
 };
-const STILL_AT = 20;     // with reduced motion the fog is drawn as it would be after this many seconds, and stays so
-// his palette is his own (see docs/design-rules.md): three near-black violets for the fog, and bone for the mask
+const STILL_AT = 20;     // with reduced motion he is drawn as he would be after this many seconds, and stays so
+// his palette is his own (see docs/design-rules.md): three near-black violets for the ink of his body, and bone for the skull
 const SHADOW_DARK = "light-dark(#0b0a13, #050409)";
 const SHADOW_MID = "light-dark(#1e1a2d, #0f0d19)";
 const SHADOW_LIGHT = "light-dark(#6a5f9a, #3c3660)";
@@ -229,13 +236,15 @@ export const makeAjal = (kit) => {
   })();
 
   const ajal = (() => {
-    // He is not a body: he is a standing fog of shadow. Many flat dark blots, each with a clean edge like a drop of ink,
-    // rise slowly from the ground through the place where a cloaked figure would stand and thin out toward the top.
-    // All of them are ONE shape drawn many times over; where each is, is worked out on the graphics card (as air.js does).
-    // Where the head would be there is nothing but a mask of bone, floating.
-    const H = FOG.height, f = (n) => n.toFixed(3);   // f: a setting written into the shader as a number with a decimal point
+    // He is not a body: he is a shadow drawn in ink. Many pen strokes rise from the ground, each thick at its root and
+    // fine at its tip, each wavering slowly; they crowd together toward his middle, where they close into darkness, and
+    // stand loose at his edge, where you see them one by one. The longest gather under the skull and follow it as it
+    // drifts. All strokes are ONE shape drawn many times over; where each runs is worked out on the graphics card.
+    const H = BODY.height, f = (n) => n.toFixed(3);   // f: a setting written into the shader as a number with a decimal point
+    const SLICES = 30;   // each stroke is cut into this many pieces, so it can bend
+    const S = pen.shared;
     const u = {
-      uTime: { value: 0 }, uReach: { value: 0 }, uFace: { value: -1 }, uPenWind: pen.shared.uPenWind,
+      uTime: { value: 0 }, uReach: { value: 0 }, uFace: { value: -1 }, uHead: { value: new THREE.Vector2(0, MASK.y) }, uPenWind: S.uPenWind, uRes: S.uRes, uDpr: S.uDpr, uRef: S.uRef,
       uDark: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uLight: { value: new THREE.Color() },
     };
     tint({ color: u.uDark.value }, SHADOW_DARK);
@@ -246,87 +255,109 @@ export const makeAjal = (kit) => {
       vertexShader: `
         #include <clipping_planes_pars_vertex>
         attribute vec4 aSeed;
-        uniform float uTime, uReach, uFace;
+        uniform float uTime, uReach, uFace, uDpr, uRef;
+        uniform vec2 uRes, uHead;                // uHead: where the underside of the skull is just now
         uniform vec4 uPenWind;                   // the wind: which way (x, z), how hard (0..1), the seconds it goes by
-        varying vec2 vP; varying float vTone;
-        void main() {
-          // a blot's way: it swells out of the ground, climbs through him and shrinks to nothing where the neck would be
-          float life = fract(uTime * ${f(FOG.pace)} * (1.0 + aSeed.z) + aSeed.w);
-          float side = aSeed.x * 2.0 - 1.0, loose = step(fract(aSeed.w * 7.3), ${f(FOG.loose)});
-          float y = life * ${f(H)} * mix(0.8, 1.08, aSeed.y);
+        varying float vD, vW, vPw, vTone;
+        // where the stroke runs: s is how far along it (0 its root on the ground, 1 its tip)
+        vec2 path(float s) {
+          float side = aSeed.x * 2.0 - 1.0;
+          side = sign(side) * pow(abs(side), ${f(BODY.gather)});
+          float whole = step(aSeed.y, ${f(BODY.whole)}), tall = mix(0.3 + 0.65 * fract(aSeed.y * 7.7), 1.0, whole);
+          float armed = step(fract(aSeed.x * 5.7 + aSeed.w * 3.1), ${f(BODY.arm)}) * uReach;
+          // the strokes of the arm climb only to the shoulder, and spend the rest of their length reaching out
+          float climb = mix(s, min(s / 0.5, 1.0) * 0.74, armed), v = climb * tall;
           // his outline: wide at the ground, shoulders, then drawn in to a neck
-          float hw = mix(${f(FOG.foot)}, ${f(FOG.neck)}, pow(life, 0.8)) + ${f(FOG.shoulders)} * sin(3.14159 * clamp((life - 0.5) / 0.45, 0.0, 1.0));
-          float x = side * hw * (1.0 + loose * ${f(FOG.stray)} * (2.0 - 1.6 * life)) + ${f(FOG.sway)} * sin(uTime * 0.6 * (0.5 + aSeed.z) + aSeed.x * 40.0);
-          x += uPenWind.x * uPenWind.z * ${f(FOG.lean)} * life * life;   // the wind carries the top of him off a little
-          float r = mix(${f(FOG.size[0])}, ${f(FOG.size[1])}, aSeed.z * aSeed.z) * smoothstep(0.0, 0.12, life) * smoothstep(1.0, 0.78, life) * (1.0 - 0.45 * abs(side)) * (1.0 - 0.55 * loose);
-          // some of the blots leave him when you come near: they stream out from the shoulder toward you, an arm of fog
-          float armed = step(fract(aSeed.x * 5.7 + aSeed.y * 3.1), ${f(FOG.arm)}) * uReach;
-          vec2 arm = vec2(uFace * (0.3 + life * ${f(FOG.armLength)}), ${f(H)} * 0.74 - life * life * ${f(FOG.armDrop)} + 0.05 * sin(uTime * 0.9 + aSeed.w * 30.0));
-          vec2 c = mix(vec2(x, y), arm, armed);
-          r = mix(r, ${f(FOG.armSize)} * (1.0 - 0.75 * life) * (0.6 + 0.4 * aSeed.z), armed);
-          // each blot is an oval of its own, a little taller than wide
-          vec2 oval = r * vec2(0.8 + 0.5 * fract(aSeed.y * 3.3), 1.0 + 0.7 * fract(aSeed.x * 9.1));
-          vP = position.xy;
-          vTone = fract(aSeed.w * 13.7 + aSeed.x * 3.3);
-          vec4 mvPosition = modelViewMatrix * vec4(c + position.xy * oval, 0.0, 1.0);
+          float hw = mix(${f(BODY.foot)}, ${f(BODY.neck)}, pow(v, 0.8)) + ${f(BODY.shoulders)} * sin(3.14159 * clamp((v - 0.5) / 0.45, 0.0, 1.0));
+          float x = side * (hw + ${f(BODY.flare)} * (1.0 - smoothstep(0.0, 0.16, v)) * abs(side));
+          // it wavers: two slow waves climb it, wider toward the tip
+          float turn = uTime * ${f(BODY.pace)} * (0.6 + 0.8 * aSeed.z) + aSeed.w * 6.2832;
+          x += ${f(BODY.sway)} * (0.25 + v) * (sin(v * ${f(BODY.waves)} - turn) + 0.5 * sin(v * ${f(BODY.waves * 2.3)} + turn * 0.7 + aSeed.z * 9.0));
+          x += uPenWind.x * uPenWind.z * ${f(BODY.lean)} * v * v;   // the wind carries the top of him off a little
+          float y = v * ${f(H)};
+          // the long strokes gather under the skull and go where it goes
+          float up = whole * smoothstep(0.62, 1.0, v) * (1.0 - armed);
+          x = mix(x, uHead.x + side * ${f(BODY.neck)}, up);
+          y = mix(y, v * uHead.y, up);
+          // the arm: out from the shoulder toward you, sinking toward its end
+          float w = clamp((s - 0.5) / 0.5, 0.0, 1.0);
+          vec2 hand = vec2(uFace * ${f(BODY.armLength)}, ${f(H * BODY.hand)});
+          float e = w * w * (3.0 - 2.0 * w), open = 0.12 * (aSeed.z - 0.5) * w * w;   // open: at its very end the arm frays a little, like fingers
+          vec2 arm = mix(vec2(x, y), hand, e) + vec2(0.0, ${f(BODY.armDrop)} * sin(3.14159 * w) * -0.5 + open + 0.05 * w * sin(w * 5.0 - turn * 1.6));
+          return mix(vec2(x, y), arm, armed * step(0.5, s));
+        }
+        void main() {
+          float s = position.x + 0.5;
+          vec4 mvPosition = modelViewMatrix * vec4(path(s), 0.0, 1.0);
           #include <clipping_planes_vertex>
-          gl_Position = projectionMatrix * mvPosition;
+          vec4 a = projectionMatrix * mvPosition, b = projectionMatrix * modelViewMatrix * vec4(path(s + 0.02), 0.0, 1.0);
+          vec2 dir = normalize((b.xy * a.w - a.xy * b.w) * uRes + vec2(1e-7, 0.0));
+          // a brush stroke: full at the root, fine at the tip
+          float w = 0.5 * ${f(BODY.width)} * (0.7 + 0.6 * aSeed.z) * clamp(uRef / max(a.w, 0.01), 0.42, 1.5) * uDpr * (1.0 - ${f(BODY.taper)} * s);
+          a.xy += vec2(-dir.y, dir.x) * position.y * (w + 1.0) / (uRes * 0.5) * a.w;
+          gl_Position = a;
+          vD = position.y * (w + 1.0) * a.w; vW = w * a.w; vPw = a.w;
+          vTone = fract(aSeed.w * 13.7 + aSeed.x * 3.3);
         }`,
       fragmentShader: `
         #include <clipping_planes_pars_fragment>
         uniform vec3 uDark, uMid, uLight;
-        varying vec2 vP; varying float vTone;
+        varying float vD, vW, vPw, vTone;
         void main() {
           #include <clipping_planes_fragment>
-          // a flat blot with a clean edge: no blur, no soft rim
-          float d = length(vP), a = 1.0 - smoothstep(1.0 - 1.5 * fwidth(d), 1.0, d);
+          // a pen line with a clean edge: no blur, no soft rim
+          float w = vW / vPw, d = abs(vD) / vPw, a = clamp(w + 0.5 - d, 0.0, 1.0);
           if (a < 0.01) discard;
-          // most blots are deep shadow, some a step paler, a few let a little light through
-          vec3 col = vTone < ${f(FOG.light)} ? uLight : vTone < ${f(FOG.light + FOG.mid)} ? uMid : uDark;
+          // most strokes are deep shadow, some a step paler, a few let a little light through
+          vec3 col = vTone < ${f(BODY.light)} ? uLight : vTone < ${f(BODY.light + BODY.mid)} ? uMid : uDark;
           gl_FragColor = vec4(col, a);
           #include <colorspace_fragment>
         }`,
     });
-    const square = new THREE.PlaneGeometry(2, 2), blots = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(FOG.count * 4);
+    const strip = new THREE.PlaneGeometry(1, 2, SLICES, 1), strokes = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(BODY.lines * 4);
     for (let i = 0; i < seeds.length; i++) seeds[i] = hash(i, 4, 23);
-    blots.index = square.index;
-    blots.setAttribute("position", square.attributes.position);
-    blots.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
-    blots.instanceCount = FOG.count;
-    const fog = new THREE.Mesh(blots, mat);
-    fog.frustumCulled = false;   // the blots are all over him, not where the one shape is
+    strokes.index = strip.index;
+    strokes.setAttribute("position", strip.attributes.position);
+    strokes.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
+    strokes.instanceCount = BODY.lines;
+    const body = new THREE.Mesh(strokes, mat);
+    body.frustumCulled = false;   // the strokes are all over him, not where the one shape is
 
-    // the mask: a skull's face without a jaw, flat bone with a shaded side, drawn in ink that stays dark at night
+    // the skull: long, with a narrow upper jaw and no lower one. Flat bone with a shaded side, drawn in ink that stays dark
+    // at night. Its eyes are holes: wide and deep, nothing in them, each under the shadow of its brow
     const mask = new THREE.Group(), features = new THREE.Group();
     const both = (half) => [...half, ...half.slice().reverse().map(([x, y]) => [-x, y])];   // a right half, mirrored into a whole outline
-    const SKULL = both([[0, -0.37], [0.165, -0.36], [0.185, -0.25], [0.225, -0.15], [0.29, -0.08], [0.325, 0.04], [0.32, 0.18], [0.27, 0.31], [0.16, 0.4], [0, 0.43]]);
+    const round = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, "centripetal"); return c.getPoints(pts.length * 5).slice(0, -1).map(p => [p.x, p.y]); };
+    const SKULL = round(both([[0, -0.47], [0.13, -0.46], [0.16, -0.33], [0.2, -0.2], [0.3, -0.08], [0.345, 0.1], [0.32, 0.28], [0.21, 0.42], [0, 0.48]]));
     // the side turned away from the light, as on every round thing here
-    const SHADE = [[0.165, -0.36], [0.185, -0.25], [0.225, -0.15], [0.29, -0.08], [0.325, 0.04], [0.32, 0.18], [0.27, 0.31], [0.16, 0.4], [0.2, 0.26], [0.22, 0.1], [0.2, -0.04], [0.15, -0.12], [0.12, -0.24], [0.11, -0.36]];
-    const NOSE = [[0, -0.05], [-0.045, -0.17], [0, -0.145], [0.045, -0.17]];
-    // the eye holes: wide, a little slanted, drawn down toward the nose
-    const EYE = [[0.045, 0.05], [0.07, 0.15], [0.16, 0.185], [0.245, 0.14], [0.25, 0.04], [0.19, -0.035], [0.09, -0.03]];
+    const SHADE = [[0.13, -0.46], [0.16, -0.33], [0.2, -0.2], [0.3, -0.08], [0.345, 0.1], [0.32, 0.28], [0.21, 0.42], [0.2, 0.3], [0.24, 0.12], [0.2, -0.04], [0.13, -0.16], [0.09, -0.3], [0.07, -0.46]];
+    // an eye hole: big, a little higher toward the nose, sagging toward the cheek
+    const EYE = round([[0.045, 0.04], [0.06, 0.15], [0.15, 0.2], [0.25, 0.15], [0.275, 0.04], [0.23, -0.07], [0.12, -0.085]]);
     const sockets = [EYE, EYE.map(([x, y]) => [-x, y])];
+    // the brow's shadow on the bone above each hole, which is what makes the hole look deep
+    const BROW = [[0.03, 0.15], [0.07, 0.22], [0.17, 0.255], [0.27, 0.2], [0.3, 0.08], [0.275, 0.04], [0.25, 0.15], [0.15, 0.2], [0.06, 0.15]];
+    const NOSE = [[0, -0.1], [-0.04, -0.235], [0, -0.21], [0.04, -0.235]];
     const bone = flat(BONE, { polygonOffset: false }), shade = flat(BONE_SHADE, { polygonOffset: false }), dark = flat(SHADOW_DARK, { polygonOffset: false });
     mask.add(shapeMesh(SKULL, bone), shapeMesh(SHADE, shade, 0.004));
-    features.add(...sockets.map(s => shapeMesh(s, dark, 0.008)), shapeMesh(NOSE, dark, 0.008));
-    const maskInk = inkLine(SHADE_INK, MASK.line, { over: 0, wob: 0.5 }), fineInk = inkLine(SHADE_INK, MASK.line * 0.7, { over: 0, wob: 0.4 });
+    features.add(...[BROW, BROW.map(([x, y]) => [-x, y])].map(b => shapeMesh(b, shade, 0.006)), ...sockets.map(s => shapeMesh(s, dark, 0.008)), shapeMesh(NOSE, dark, 0.008));
+    const maskInk = inkLine(SHADE_INK, MASK.line, { over: 0, wob: 0.5 }), fineInk = inkLine(SHADE_INK, MASK.line * 0.6, { over: 0, wob: 0.4 });
     mask.add(lines(loop(SKULL, 0.012), maskInk));
-    // the teeth of the upper jaw, a brow crack, and the cheekbones: a few thin strokes
-    const teeth = [-0.11, -0.055, 0, 0.055, 0.11].flatMap(x => chain([[x, -0.365], [x, -0.285]], 0.012));
-    features.add(lines([...teeth, ...chain([[-0.15, -0.28], [0.15, -0.28]], 0.012), ...chain([[0.06, 0.4], [0.035, 0.33], [0.08, 0.28], [0.065, 0.24]], 0.012),
-      ...chain([[-0.27, -0.07], [-0.19, -0.1]], 0.012), ...chain([[0.27, -0.07], [0.19, -0.1]], 0.012)], fineInk));
+    // the teeth of the upper jaw as a few fine strokes, a crack in the brow, and the hollows of the cheeks
+    const teeth = [-0.085, -0.03, 0.03, 0.085].flatMap(x => chain([[x, -0.465], [x, -0.375]], 0.012));
+    features.add(lines([...teeth, ...chain([[-0.12, -0.37], [0.12, -0.37]], 0.012), ...chain([[0.07, 0.46], [0.04, 0.38], [0.085, 0.33], [0.07, 0.29]], 0.012),
+      ...chain([[-0.26, -0.1], [-0.17, -0.17], [-0.15, -0.26]], 0.012), ...chain([[0.26, -0.1], [0.17, -0.17], [0.15, -0.26]], 0.012)], fineInk));
     mask.add(features);
     mask.scale.setScalar(MASK.size);
-    mask.position.set(0, MASK.y, 0.06);   // just in front of the fog, so no blot covers it
+    mask.position.set(0, MASK.y, 0.06);   // just in front of the strokes, so none crosses it
 
-    // what a click lands on: an unseen card the size of him (the blots themselves are too small and too many to aim at)
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(FOG.foot * 2, MASK.y + 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+    // what a click lands on: an unseen card the size of him (the strokes themselves are too thin to aim at)
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(BODY.foot * 2, MASK.y + 0.5), new THREE.MeshBasicMaterial({ visible: false }));
     card.geometry.translate(0, (MASK.y + 0.5) / 2, 0);
     card.userData.ajal = true;
     const g = new THREE.Group();
     g.position.set(AJAL.x, 0, AJAL.z + 0.05);
     g.scale.setScalar(1.1);
-    g.add(fog, mask, card);
+    g.add(body, mask, card);
     scene.add(g);
     clip(g);
     sinks(g, AJAL.z + 0.3);
@@ -334,21 +365,24 @@ export const makeAjal = (kit) => {
       g, meshes: [card], face: -1, reachTo: 0,   // face: which side you stand on (-1 left, 1 right); reachTo: 1 while he reaches out. scene.js sets both
       box: { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 },
     };
-    let turned = -1, reach = 0;   // where the mask is turned and how far the arm of fog is out just now: both follow slowly
+    let turned = -1, reach = 0;   // where the skull is turned and how far the arm is out just now: both follow slowly
     // every frame (dt: seconds since the last one, t: seconds since the page opened)
     const frame = (dt, t) => {
-      const time = reduceMotion ? STILL_AT : t;   // with reduced motion the fog hangs still and the mask does not bob
+      const time = reduceMotion ? STILL_AT : t;   // with reduced motion the strokes hold still and the skull hangs in one place
       turned += (s.face - turned) * (reduceMotion ? 1 : 1 - Math.exp(-dt * MASK.turn));
-      reach += (s.reachTo - reach) * (reduceMotion ? 1 : 1 - Math.exp(-dt * FOG.reach));
-      u.uTime.value = time; u.uFace.value = turned; u.uReach.value = reach;
-      // the mask hangs in the air, sinks and rises a little, and turns toward you
-      mask.position.x = turned * MASK.lean;
-      mask.position.y = MASK.y + (reduceMotion ? 0 : MASK.bob * Math.sin(time * MASK.pace));
-      mask.rotation.z = -turned * MASK.tilt;
+      reach += (s.reachTo - reach) * (reduceMotion ? 1 : 1 - Math.exp(-dt * BODY.reach));
+      // the skull floats loosely: it wanders in a slow loop that never quite repeats, tipping as it goes, and turns toward you
+      const a = time * MASK.pace, loose = reduceMotion ? 0 : 1;
+      const dx = loose * MASK.drift[0] * (Math.sin(a) * 0.7 + Math.sin(a * 0.43 + 1.3) * 0.3), dy = loose * MASK.drift[1] * (Math.sin(a * 1.31 + 0.6) * 0.65 + Math.sin(a * 0.57) * 0.35);
+      mask.position.x = turned * MASK.lean + dx;
+      mask.position.y = MASK.y + dy;
+      mask.rotation.z = -turned * MASK.tilt - loose * MASK.sway * Math.cos(a) * 0.7;
       features.position.x = turned * MASK.look;
+      u.uTime.value = time; u.uFace.value = turned; u.uReach.value = reach;
+      u.uHead.value.set(mask.position.x, mask.position.y - 0.4 * MASK.size);   // the strokes gather just under its jaw
     };
     frame(0, 0);
-    return { s, frame, dispose: () => { mat.dispose(); blots.dispose(); } };
+    return { s, frame, dispose: () => { mat.dispose(); strokes.dispose(); } };
   })();
 
   editable({ id: "dry-tree", label: "Dry tree and Ajal", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true });   // lists it in the local map editor

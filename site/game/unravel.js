@@ -4,7 +4,7 @@
    The figure loses its colour and is, for a moment, only its drawing.
    Then the drawing comes apart: every line of it is cut into short
    pieces, and one after the other, those nearest him first, the pieces
-   are pulled out long and drawn into Ajal's fog. Some crumble
+   are pulled out long and drawn into Ajal's shadow. Some crumble
    instead: they are left behind as dust, which the wind takes.
 
    All pieces together are ONE shape drawn many times over; where each
@@ -25,7 +25,7 @@ const UNRAVEL = {
   flight: 0.95,          // how long a piece takes to reach him, in seconds
   stretch: 2.6,          // on its way a piece is pulled out to this many times its length (added to its own)
   swirl: 0.4,            // how far a piece swings off the straight way
-  spread: 0.7,           // the pieces go into the fog over this much of its height
+  spread: 0.7,           // the pieces go into his shadow over this much of its height
   dust: 0.28,            // this share of the pieces crumble to dust instead
   dustLife: 3.4,         // how long a grain of dust drifts before it is gone, in seconds
   dustSpeed: 1.5,        // how fast the hardest gust carries it, in units a second
@@ -33,7 +33,7 @@ const UNRAVEL = {
 };
 
 /* wanderer: the figure (characters.js). Returns start(to): begin, at the pose the figure has just now, toward the spot `to`
-   in the fog; frame(since): draw it `since` seconds after it began; lasts: after this many seconds nothing is left */
+   in his shadow; frame(since): draw it `since` seconds after it began; lasts: after this many seconds nothing is left */
 export const makeUnravel = (wanderer) => {
   const S = pen.shared, U = UNRAVEL;
   const mat = new THREE.ShaderMaterial({
@@ -100,7 +100,7 @@ export const makeUnravel = (wanderer) => {
   geo.setAttribute("position", square.attributes.position);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;   // its pieces are wherever they have flown to, not where the one shape is
-  mesh.renderOrder = -0.05;     // before the fog, so the pieces vanish under its blots
+  mesh.renderOrder = -0.05;     // before his strokes, so the pieces vanish under them
   mesh.visible = false;
   scene.add(mesh);
 

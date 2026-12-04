@@ -219,7 +219,7 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   if (hit.ajal) {
-    // from afar: go and stand before him. Already standing before him: step into the fog
+    // from afar: go and stand before him. Already standing before him: step into his shadow
     if (hit.himself && Math.hypot(walker.position.x - AJAL.x, walker.position.z - AJAL.z) < EMBRACE_NEAR) embrace();
     else walkTo(new THREE.Vector3(AJAL.x + (walker.position.x < AJAL.x ? -1.6 : 1.6), 0, AJAL.z + 0.4));
     return;
@@ -294,13 +294,13 @@ const fetchFrame = (dt) => {
   if (rise >= 1) done();
 };
 
-/* meeting Ajal. He never speaks: come near and his mask turns to you and an arm of fog reaches out;
+/* meeting Ajal. He never speaks: come near and his skull turns to you and an arm of ink reaches out;
    click him while you stand before him and you step into his embrace, which ends this game */
 const MEET_NEAR = 6.5;      // within this distance he notices you
-const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into the fog; from further off, or on his tree, it only walks you up to him
+const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into his shadow; from further off, or on his tree, it only walks you up to him
 let noticed = false;        // he has noticed you and is reaching out
 let ending = null;
-const EMBRACE_HEART = 1.9;  // how high in the fog the wanderer's lines are drawn to
+const EMBRACE_HEART = 1.9;  // how high in his shadow the wanderer's lines are drawn to
 const EMBRACE_FADE = 0.7;   // the wanderer's colours are gone after this many seconds; its lines stay a moment longer
 const BLOOM_AT = 2.6;       // this many seconds into the embrace the tree's next bough begins to come into leaf
 const BLOOM_LASTS = 3.8;    // and this long after that the game ends in white
@@ -319,11 +319,11 @@ const walkerMats = [...wanderer.materials, walkerShadow, walkerLampShadow];
 const meetFrame = (dt) => {
   const s = ajal, p = walker.position;
   const d = Math.hypot(p.x - AJAL.x, p.z - AJAL.z);
-  // close enough: the mask turns to the side you stand on and the fog reaches out (ajal.js draws both)
+  // close enough: the skull turns to the side you stand on and an arm of ink reaches out (ajal.js draws both)
   noticed = !ending && d < MEET_NEAR;
   if (!ending) s.face = p.x < AJAL.x ? -1 : 1;
   s.reachTo = noticed || ending ? 1 : 0;
-  // the embrace: the wanderer's colours go, its lines are drawn into the fog and the rest blows off as dust (unravel.js);
+  // the embrace: the wanderer's colours go, its lines are drawn into his shadow and the rest blows off as dust (unravel.js);
   // then one bough of the tree comes into leaf, and everything goes white
   if (ending && ending.from) {
     if (!ending.t) {
