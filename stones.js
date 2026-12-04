@@ -36,7 +36,7 @@ const SIGNS = [
 ];
 
 export const makeStones = (kit) => {
-  const { scene, pen, token, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed } = kit;
+  const { scene, pen, token, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable } = kit;
 
   /* ---------- where they stand ---------- */
   const slots = FRONT.slice();
@@ -179,7 +179,7 @@ export const makeStones = (kit) => {
   };
 
   /* ---------- build them all ---------- */
-  const stones = [], obstacles = [], editables = [];   // editables: what the local map editor can take hold of
+  const stones = [], obstacles = [];
   let empties = 0;
   for (const { i, k, side, tall } of places) {
     const kind = tall ? "tall" : EMPTY_KINDS[empties++ % EMPTY_KINDS.length];
@@ -189,7 +189,7 @@ export const makeStones = (kit) => {
     // its name in layout.js: a tall stone at the front goes by its place there, the others by their number from the front
     const name = tall ? `front:${i + 1}` : `old:${empties}`, at = placed(name);
     const b = body(form(kind, i, tall), side, z, out, stone, at);
-    editables.push({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, group: "Stones", x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
+    editable({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
     Object.assign(stone, { id: b.id, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     stones.push(stone);
@@ -235,7 +235,7 @@ export const makeStones = (kit) => {
   scene.add(pen.strokes(dotSegs, inkLine(SHADE_INK, 1.7, { over: 0.02, wob: 0, opacity: 0.8, whole: true }), { fronts: dotFronts }));
 
   return {
-    stones, obstacles, mesh, editables,
+    stones, obstacles, mesh,
     endZ: rowZ[rowZ.length - 1],
     // which stone a hit on the shape belongs to, and the front of the very block that was hit (a stone, or the piece broken off it)
     at: (faceIndex) => owner[faceIndex],

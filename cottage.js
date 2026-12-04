@@ -28,15 +28,13 @@ const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
-  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, placed } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, SHADE_INK, reduceMotion, put } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
-    const g = new THREE.Group(), at = placed("cottage");   // layout.js may have moved, turned or resized it
-    g.position.set(COTTAGE.x + at.dx, 0, COTTAGE.z + at.dz);
-    g.rotation.y = at.rot;
-    g.scale.set(at.sx, at.sy, at.sz);
+    const g = new THREE.Group();
+    g.position.set(COTTAGE.x, 0, COTTAGE.z);
     scene.add(g);
-    g.updateMatrixWorld();
+    put(g, "cottage", { label: "Cottage", size: [6, 9.2, 5] });   // layout.js may have moved, turned or resized it; the map editor lists it
     const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);   // a point of the house, out on the plain
     const W = 6, D = 5, BASE = 1.3, WALL = 6.4, RIDGE = 9.2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2;
     // faces: +x, -x, top, bottom, front (+z), back. Light from the left: -x and front are lighter
@@ -200,7 +198,6 @@ export const makeCottage = (kit) => {
       top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
       above: world(0, RIDGE + 1.7, 0), // … and over the chimney where a narrow screen has no room beside it
       front: world(-2.4, 0, z1 + 3.2),
-      editables: [{ id: "cottage", label: "Cottage", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [W * at.sx, RIDGE * at.sy, D * at.sz], can: "move turn size" }],
       // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
       night: (k) => {
         lit = smooth((k - LAMP_LIT[0]) / (LAMP_LIT[1] - LAMP_LIT[0]));
