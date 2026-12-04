@@ -22,6 +22,15 @@ const LAMP_TONE = 0.5;    // how far the side of a figure that faces a lamp turn
 // strokes that sway in the wind (strokeMat's sway). lean: how far a blade is pushed over by a steady wind; wave: how far it
 // swings to and fro on top of that; pace: how quickly (all three are multiplied by the stroke's own sway)
 const SWAY = { lean: 0.5, wave: 0.3, pace: 2.4 };
+// how far the wind carries a point sideways: nothing at the ground, more the higher up it is. It leans as far as the wind is
+// strong, and a wave of gusts runs across the plain, so neighbours move one after the other and not all at once.
+// One rule for lines and for flat shapes, so a leaf and its outline bend together
+const SWAY_RULE = `
+  uniform vec4 uPenWind;                   // the wind: which way it blows (x, z), how hard just now (0..1), the seconds it goes by
+  uniform float uSway;
+  float penBend(vec3 p) {
+    return uSway * p.y * p.y * (uPenWind.z * ${SWAY.lean.toFixed(2)} + ${SWAY.wave.toFixed(2)} * (0.4 + uPenWind.z) * sin(uPenWind.w * ${SWAY.pace.toFixed(2)} - dot(p.xz, uPenWind.xy) * 0.35 + p.z * 0.21));
+  }`;
 
 const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -88,9 +97,9 @@ const STROKE_VERT = `
   attribute float aT, aSide, aSeed, aLen;  // aT: 0..1 along the stroke; aLen: its length (negative for a closed loop)
   uniform vec2 uRes;
   uniform float uWidth, uDpr, uOver, uWob, uRef, uSky, uFixed;
+  uniform float uTaper;
   #ifdef PEN_SWAY
-  uniform vec4 uPenWind;                   // the wind: which way it blows (x, z), how hard just now (0..1), the seconds it goes by
-  uniform float uSway;
+  ${SWAY_RULE}
   #endif
   varying float vD, vW, vPw, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -101,10 +110,7 @@ const STROKE_VERT = `
     float past = step(0.9995, aT) * max(0.0, 2.2 * h1(aSeed + 3.0) - 1.0) - step(aT, 0.0005) * max(0.0, 2.2 * h1(aSeed) - 1.0);
     vec3 P = position + aDir * uOver * past * (1.0 - loop), D = aDir;
     #ifdef PEN_SWAY
-    // a blade bends with the wind, more the higher up it is: it leans as far as the wind is strong, and a wave of
-    // gusts runs across the plain, so neighbours move one after the other and not all at once
-    float bend = uSway * P.y * P.y * (uPenWind.z * PEN_SWAY_LEAN + PEN_SWAY_WAVE * (0.4 + uPenWind.z) * sin(uPenWind.w * PEN_SWAY_PACE - dot(P.xz, uPenWind.xy) * 0.35 + P.z * 0.21));
-    P.xz += uPenWind.xy * bend;
+    P.xz += uPenWind.xy * penBend(P);      // a blade bends with the wind
     #endif
     #ifdef PEN_WHOLE
     // a thing that comes too close to the lens sinks into the ground as one, and its lines go with it
@@ -124,7 +130,7 @@ const STROKE_VERT = `
     float open = 0.74 + 0.52 * n1(aSeed * 13.0 + aT * len * 0.6);               // the line swells and thins along its way
     float ring = 1.0 + 0.2 * sin(6.2832 * (aT * max(1.0, floor(len * 0.12)) + h1(aSeed)));
     float ends = smoothstep(0.0, 0.08, aT) * smoothstep(0.0, 0.08, 1.0 - aT);
-    float w = 0.5 * uWidth * near * uDpr * mix(open * (0.65 + 0.35 * ends), ring, loop);
+    float w = 0.5 * uWidth * near * uDpr * mix(open * (0.65 + 0.35 * ends) * (1.0 - uTaper * aT), ring, loop);   // a brush stroke (uTaper) starts full and runs out fine
     float wob = (n1(aSeed * 29.0 + aT * len * 0.4) - 0.5) * 2.0 * uWob * uDpr * near * sin(3.14159 * aT) * (1.0 - loop);
     c.xy += n * (aSide * (w + 1.0) + wob) / (uRes * 0.5) * c.w;
     gl_Position = c;
@@ -329,17 +335,19 @@ export const createPen = (renderer) => {
      over: how far the pen may run past an end; wob: how much the line wavers; breaks: how often the pen lifts;
      fixed: the same weight at any distance (for the sky; shared.uSky scales those lines with the size of the sky's drawing);
      whole: the strokes carry the front of the thing they belong to (strokes(…, { fronts })) and sink away with it when it comes too close (setCut);
-     sway: the strokes stand on the ground and bend with the wind (setWind), their tips by about this much per unit of height squared (0 = they stand still) */
-  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false, whole = false, sway = 0 } = {}) => {
+     sway: the strokes stand on the ground and bend with the wind (setWind), their tips by about this much per unit of height squared (0 = they stand still);
+     taper: a brush stroke: it starts at full weight and runs out to this much finer at its far end (0 = an even line, 0.85 = to a fine point),
+            for stems, blades and twigs, which are thick at the root and thin at the tip. Give the stroke's points from the root outward */
+  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false, whole = false, sway = 0, taper = 0 } = {}) => {
     const u = {
       uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky, uPenCut: shared.uPenCut,
       uInk: { value: new THREE.Color("#2b2521") }, uWidth: { value: width }, uOver: { value: over }, uWob: { value: wob },
       uBreak: { value: breaks }, uOpacity: { value: opacity }, uFixed: { value: fixed ? 1 : 0 },
-      uPenWind: shared.uPenWind, uSway: { value: sway },
+      uPenWind: shared.uPenWind, uSway: { value: sway }, uTaper: { value: taper },
     };
     const m = new THREE.ShaderMaterial({
       uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG,
-      defines: { ...(whole ? { PEN_WHOLE: "", PEN_SINK: "2.5" } : {}), ...(sway ? { PEN_SWAY: "", PEN_SWAY_LEAN: SWAY.lean.toFixed(2), PEN_SWAY_WAVE: SWAY.wave.toFixed(2), PEN_SWAY_PACE: SWAY.pace.toFixed(2) } : {}) },
+      defines: { ...(whole ? { PEN_WHOLE: "", PEN_SINK: "2.5" } : {}), ...(sway ? { PEN_SWAY: "" } : {}) },
       transparent: true, side: THREE.DoubleSide, clipping: true,
     });
     // behave like the other materials of the scene: a colour to tint and an opacity to fade
@@ -506,6 +514,19 @@ export const createPen = (renderer) => {
   const setCut = (z) => { shared.uPenCut.value = z; };
   // where the sun stands: x, z: how far it carries a shadow per unit of height; shade: how dark cast shadows are (0..1)
   const setSun = (x, z, shade = 1) => { shared.uPenSun.value.x = x; shared.uPenSun.value.z = z; shared.uPenShade.value = shade; };
+  /* a flat-colour material whose shape bends with the wind exactly as strokes made with the same sway do (a leaf and its outline).
+     The shape's points must be given where they stand in the world, as the strokes' are */
+  const sway = (mat, amount) => {
+    const before = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, renderer) => {
+      if (before) before(sh, renderer);
+      Object.assign(sh.uniforms, { uPenWind: shared.uPenWind, uSway: { value: amount } });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + SWAY_RULE).replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.xz += uPenWind.xy * penBend(transformed);");
+    };
+    mat.customProgramCacheKey = () => "pen-sway";
+    mat.needsUpdate = true;
+    return mat;
+  };
   // the wind: x, z: which way it blows; force: how hard just now (0..1); time: the seconds it goes by (it stands still when they do)
   const setWind = (x, z, force, time) => { shared.uPenWind.value.set(x, z, force, time); };
   // how strongly things that give off light of their own glow just now (0..1; each thing's own share is its penGlow)
@@ -513,5 +534,5 @@ export const createPen = (renderer) => {
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, setGlow, setWind, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, light };
 };

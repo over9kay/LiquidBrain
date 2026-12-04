@@ -13,7 +13,7 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js.
+   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js, flora.js.
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -31,6 +31,7 @@ import { makeStranger } from "./world/stranger.js";
 import { makeRabbitAndTree } from "./world/rabbit.js";
 import { makeFlower } from "./world/flower.js";
 import { makeAir } from "./world/air.js";
+import { makeFlora } from "./world/flora.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -62,6 +63,7 @@ const { tree, bunny, move: moveBunny } = part("rabbit", "Places", makeRabbitAndT
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
+const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -85,7 +87,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, stranger]);
+const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, stranger, ...flora.obstacles]);
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
