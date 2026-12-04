@@ -1,15 +1,12 @@
-# Liquid Brain: handoff
+# Liquid Brain: how it works
 
-This document is for whoever works on this site next, whether that's Kay, Claude, or another AI coding tool.
-**Read it fully before you change anything.** The design rules in section 4 are what keep the site looking the way it does.
+What each part of the game does and where its settings are. The rules for changing it are in `CLAUDE.md`, the look is in `docs/design-rules.md`, and the file map is in `README.md`.
 
----
-
-## 1. What this is
+## The game and its parts
 
 The home of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Graz, Austria. The site is one thing: the start-screen game on the homepage, a small inked world you walk through. There are no Work, Play or About pages any more (removed December 2026); the Impressum stays, linked from the corner of the homepage.
 
-- **Home (`index.html` + `scene.js` and one file per part of the world, see the file map):** a walkable 3D plain. Click the ground to walk. Stones light up under the pointer, the planet in the sky switches day and night, and a wilted flower near the start blooms again when you visit it. Nothing on the plain links to a project.
+- **Home (`index.html` + `scene.js` and one file per part of the world, see the file map in `README.md`):** a walkable 3D plain. Click the ground to walk. Stones light up under the pointer, the planet in the sky switches day and night, and a wilted flower near the start blooms again when you visit it. Nothing on the plain links to a project.
 - The plain is big: `WORLD` (1750 units) in every direction from the start, about 5 minutes of walking at `WALK_SPEED`. The avenue is `AVENUE` 18 (half width).
 - **The stones (`stones.js`):** three tall stones stand at the front (`FRONT` holds their heights), in pairs `SPACING` 36 apart, each with a small carved sign (`SIGNS`). Behind them the rows run on to the mountain, fewer and further apart the further you go (`FAR_ROWS`, `PAIR_ROWS`): standing, leaning, broken, half sunk and fallen ones, in the order of `EMPTY_KINDS`. A stone is a block with four corners on the ground and four on top (`form()` gives each kind its width, height, taper, lean and cut). All stones are one shape with one material: every corner brings its own colours for day and night, so the whole avenue, its outlines, carvings and shadows are a handful of draw calls. A stone carries no name and no link. It turns to light while the pointer is over it, and for a moment when you click or tap it (`avenue.light` in `stones.js`, `litStone` in `scene.js`, drawn by `pen.light`): clearly if it still stands, very faintly if it is an old, worn one (broken, sunk or fallen: `OLD`, `LIGHT`). You can't walk through a stone, nor under one that hangs over at head height (`box`). The walker goes round one thing at a time (`detour` in `scene.js`): keep things you can't walk through at least 1.3 apart.
 - **The ground (`ground.js`):** the plain is cut into tiles and only the tiles around you are drawn, each from a fixed pattern (`hash`), so every spot looks the same whenever you come back: pebble marks, small pale rocks with a dash of shadow, dry tufts, cracks (`MARKS`, `ROCKS`, `TUFTS`, `CRACKS` per tile) and, on bigger tiles, the long bowed dune lines (`DUNES`). The avenue and the ground you first see stay clean (`onAvenue`). Far away, three pale ranges of mesas and peaks follow you around the horizon; each one further back is paler, drawn with a thinner line, slides a little against the others as you walk east or west, and goes dark with the sky at dusk (`RANGES`, `RANGE_TONE`).
@@ -30,139 +27,10 @@ The home of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Gr
 - **Homepage palette:** `index.html` has `class="home"` on `<html>`, and `:root.home` in `styles.css` overrides the colour tokens for the scene: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground, cool blue-grey shade, coral accents. The dark half of each `light-dark()` pair is the night. The Impressum keeps the original dusk-rose tokens.
 - **Impressum & Datenschutz (`impressum.html`):** a plain page in German, linked from the corner of the homepage. Austrian law expects it on the site, so keep it reachable.
 
-Plain HTML, CSS and JavaScript modules, **no build step, no npm**. three.js is vendored in `vendor/three/` (no CDN). Keep it that way unless there's a real reason to change.
+Plain HTML, CSS and JavaScript modules, **no build step and no packages in the game**. three.js (r170) is bundled in `vendor/three/` and nothing is loaded from outside the site. Keep it that way unless there's a real reason to change.
 
 Repo: `github.com/over9kay/LiquidBrain` (branch `main`). Local copy: `C:\AIProjects\portfolio-site\LiquidBrain`, committed and pushed with GitHub Desktop. Changes also arrive as pull requests from other sessions, so **pull before you start working**.
 Contact email used on the site: **liquidbraindesign@gmail.com**.
-
-## 2. File map
-
-```
-index.html                 Homepage shell (title, 3D stage, hint, Impressum link)
-scene.js                   The homepage's stage: camera, colours, shared helpers (the `kit`), the walker,
-                           walking, picking, the stranger's question, day and night, saving, the loop
-sky.js                     The planet, its ring, the clouds, the stars
-stones.js                  The avenue of stones and their light under the pointer
-ground.js                  The plain: ground, three far ranges, ground lines, rocks, tufts, cracks, dune lines
-mountain.js                The mountain in the north: cliffs, massif and peak, its gate, the torch and its drawn light, whispers
-cottage.js                 The cottage in the east, its lamp and smoke
-stranger.js                The dry tree in the south and the stranger under it
-rabbit.js                  The white rabbit and its hollow trunk
-flower.js                  The wilted flower near the start that blooms again
-pen.js                     The homepage's pen: strokes, ink shells, hatching
-characters.js              The wanderer and the rabbit
-style-test.html, .js       First trial of the pen look (not linked, noindex)
-impressum.html             Impressum & Datenschutz (German)
-fonts/                     Cormorant Garamond and Work Sans (woff2) and their licences
-styles.css                 Shared styles + colour tokens
-vendor/three/              three.js (don't edit)
-wrangler.jsonc             Cloudflare config: serves the repo root as static assets
-.assetsignore              Files that are not published (README, HANDOFF, config…)
-```
-
-### How content is added
-- The site has no content list any more: the homepage scene is the site. New things in the world get a file of their own (like `flower.js`) and are built in `scene.js`.
-- To try it locally, run `python -m http.server` in the folder and open http://localhost:8000. Double-clicking the file doesn't work, because modules need a server.
-
-## 3. Status and open tasks
-
-Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D homepage with animated sky. Canal Drift (a small web game) was removed in December 2026.
-
-Still to do:
-- [ ] Make sure Cloudflare deploys from the repo on each push (Workers & Pages → connect `over9kay/LiquidBrain`).
-- Cloudflare has twice missed a merge to main (PR #6, PR #10): no Workers Builds check appears on the merge commit. Fix: retry the latest build under the Worker's Deployments, or merge any small commit to main.
-- [x] The two fonts are served from `fonts/` (latin and latin-ext, `@font-face` at the top of `styles.css`; the italic is only used by `style-test.html`). Nothing loads from outside the site, and the Datenschutz text says so: change that text if this ever changes.
-- [ ] Later: real thumbnails (`thumb`), more games, a custom domain. If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
-
----
-
-## 4. Design rules: keep it looking like this
-
-### The idea
-The site should read like **a page from an illustrated album or comic**: thin ink outlines, flat watercolour-like washes, lots of paper and sky. The influence is the *ligne claire* look of European comics (Moebius in particular): clean, even line work, calm dusk colours, and wide, quiet, slightly dreamlike space.
-It is **inspired by** that tradition. **Never copy or trace an existing artwork, character, panel or signature.** Every illustration must be original.
-
-The overall feel is **minimal, airy and quiet**: few words, few elements, lots of space.
-
-### Colour tokens (in `styles.css` `:root`)
-Always use the variables; never hard-code new colours into components.
-
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--paper` | `#fdfcfa` | `#1f1e2e` | Page and panel background |
-| `--ink` | `#23201d` | `#ece6dc` | Text, all outlines |
-| `--soft` | `#5d5750` | `#b9b3c9` | Secondary text, nav, meta |
-| `--rose` | `#efb2a6` | `#8a5f86` | Sky (middle), accents |
-| `--peach` | `#f7d7b5` | `#c98e86` | Sky (horizon), buttons, lit faces |
-| `--lav` | `#a9a8d0` | `#4b4a74` | Shadow faces, distant hills |
-| `--lav-lt` | `#cfcde6` | `#6a6896` | Upper sky, light planes |
-| `--ochre` | `#dcc493` | `#7a6a55` | Ground |
-| `--ochre-dk` | `#c4a872` | `#5e5144` | Cast shadows on the ground |
-
-Rules:
-- The palette is **dusk**: rose, peach, lavender, ochre. Don't add new hues (no greens, saturated blues, neon or pure black). If you really need a new tone, mix it from these.
-- Skies are vertical gradients: `--lav-lt` → `--rose` → `--peach` (top to bottom). This is the only place gradients are used.
-- Everything else is a **flat fill**, the way a watercolour wash sits inside an ink line. Use no glossy gradients, glows or drop shadows. Light is drawn the same way: a flat paler shape with a clean or dashed rim and a few short rays (the cottage's windows, the torch).
-- Shadows are **shapes**, not blur: a darker flat polygon (`--ochre-dk` on ground, `--lav` on stone).
-- Light comes from the left: left or front faces are lighter, side faces facing the vanishing point are darker, and cast shadows fall to the right.
-- **Dark mode** is the same scene at night. Every token has a dark value via `light-dark()`. Text on peach or rose fills is always `#23201d`, in both modes.
-
-### Line
-- On the pages, one line weight everywhere: **1.4px** (`--line`), in `--ink`. Panel borders, thumbnails and buttons all use the same pen, with `stroke-linejoin: round`.
-- On the homepage the line is a pen stroke (`pen.js`): firm outlines around solid things, a thinner broken line for surface detail, heavier near and finer far. Lines stay clean and hold still; no scribble, no texture, no flicker.
-- Thin ink lines can also stand alone as detail: cloud strokes, cracks in stone, rain, ripples. Use them sparingly.
-
-### Panels (the main layout device)
-- Content sits in `.panel` boxes: a **1.4px ink border with square corners and no shadow**, like comic panels.
-- Panels sit on a grid with **14px gutters**, like the white gutters of a comic page.
-- No rounded corners, card shadows or hover lifts anywhere.
-- Max content width is 1240px. Side padding is `max(5vw, 16px)`.
-- Thumbnails sit at the top of a panel, separated from the text by a single ink line.
-
-### Illustrations
-- The homepage is a **three.js scene** (`scene.js`) drawn in the same rules: flat unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as pen strokes (`pen.js`), hand hatching only on shade sides and cast shadows, no lighting, no shadows except flat shadow shapes. Colours come from the CSS tokens, so dark mode carries over.
-- The style is simple geometric forms with clear perspective (one vanishing point), flat fills, ink outlines, a cast shadow and one small human figure or object for scale.
-- Favour **big empty space**: sky takes at least half of a scene, and the ground is a flat ochre plane.
-- Good motifs: monoliths, arches, distant mesas, ringed planets, lone walkers, canals, rooftops, lamplight. Keep each one simple.
-
-### Typography
-- **Cormorant Garamond 500**: page titles, section headings, project and game titles, the logo. It's elegant and thin, like a pen line.
-- **Work Sans 400/500**: everything else.
-- Sizes: hero 40–72px, section headings 32–44px, card titles 28px, body 16–17px, meta 14px. Don't go below 13px.
-- Headings use sentence case and `line-height: 1.05`. **No ALL-CAPS labels, letter-spaced eyebrows, monospace, or colouring single words in a headline.**
-- Keep body text under ~70 characters per line.
-
-### Motion
-- The pages are still, like a printed page. Motion lives only in the homepage sky and in games.
-- **Homepage sky:** the planet turns slowly and its ring spins and leans a little. Behind it long flat clouds drift very slowly (`CLOUD`, and one line per cloud in `CLOUDS`, at the top of `sky.js`): white by day, peach, rose and plum through the dusk, and dark quiet bands at night that hide the stars they pass over. The stars are dots of different sizes with a few larger ones drawn as small crossed pen strokes (`STARS`, `BIG_STARS`); none sits beside the title or the menu, and the planet moves aside if the menu would lie over it. The walking figure, the torch's flame, the cottage's smoke and the flower in bloom are the only other movement.
-- With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring and the clouds stand still, the flame and its light hold one size, the flower stands still, the smoke stands, and the whispers only fade in place.
-- Don't add fade-in-on-scroll, parallax or hover animations to the pages.
-
-### Copy voice
-- Short, plain and calm, in the first person ("I make games and small worlds."). Avoid marketing language, exclamation marks and emojis.
-- Status labels are short, in sentence case: "In planning", "Early concept", "Playable demo".
-- The site is in English, and the Impressum is in German.
-
-### Accessibility and quality floor
-- Visible focus outline (2px ink) on links and buttons, with targets of at least 44px.
-- The 3D scene has plain-link fallbacks if WebGL can't start (`no-gl` class) — keep them working. Decorative thumbnails are `aria-hidden`.
-- Check every change at **360px, 768px and 1280px wide**, and in both light and dark mode.
-- Below 600px card grids become a single column; tall phone screens get a lens of their own (`LENS.tall`, chosen in `resize()` in `scene.js`).
-
-### Things that would break the look (don't)
-- Rounded cards, drop shadows, glassmorphism, blur.
-- Stock photos, 3D renders or gradient blobs as decoration.
-- New fonts, icon libraries or emoji icons.
-- Bright accent colours, pure black (`#000`) or pure white text on colour.
-- Busy sections: if a section needs more than one panel row of text, it probably needs fewer words.
-- Copying any real Moebius (or other artist's) drawing, character or signature.
-
----
-
-## 5. Working on it with an AI tool
-- Give the tool this file first, and say "follow HANDOFF.md section 4".
-- Pull first: other sessions open pull requests on GitHub.
-- After changes: run a local server, check the homepage at phone and desktop width, by day and by night (click the planet), then commit and push.
 
 ## The map editor (local only)
 
@@ -181,3 +49,12 @@ The editor has no list of its own. It runs the real `scene.js` and reads the sce
 A part that lists nothing appears in the editor under "Not editable yet" (today: sky, ground, mountain), so a forgotten `put()` is visible there. After changing the scene, open the editor once (`node editor/server.mjs`, http://localhost:4173/editor/) and check that it starts without errors and the new thing is in the list.
 
 Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuild(name)`, `night(k)`, the lens hooks) and hands the game's part of the frame over when `editorStage.frame` is set; the site never sets it. In the editor the map is built as a new visitor finds it (`progress` is empty). The walker's start and the flower are placed in `settle()` in `scene.js`; the flower stands a few steps from the start and moves with it, and a returning visitor keeps the flower where their game saved it.
+
+## Publishing
+
+- Cloudflare publishes the repository by itself (Workers Builds, Worker `liquidbrain`): `main` goes live at https://liquidbrain.games/, and every other branch gets a preview. The setup is `wrangler.jsonc`; its empty `"previews": {}` block is needed for branch previews.
+- The whole repository root is published, except what `.assetsignore` lists. **A new file or folder that visitors should not get must be added there.**
+- The address of a preview is posted on the pull request by Cloudflare's bot, one address per build. It can take a while to appear.
+- Cloudflare has missed a merge to `main` a few times: no "Workers Builds: liquidbrain" check appears on the merge commit and the site stays as it was. Fix: retry the latest build under the Worker's Deployments in the Cloudflare dashboard, or merge any small commit to `main`.
+- The Datenschutz text in `impressum.html` says nothing is loaded from outside the site. Change that text if this ever changes.
+- If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
