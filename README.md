@@ -106,7 +106,7 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 
 ## Music
 
-The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud.
+The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud. The line shows only while the pointer is over the button or the place below it; on a phone it shows for a few seconds after the button was tapped.
 
 To add a track:
 
@@ -118,4 +118,4 @@ The tracks play in the order of their names and then around again; a number in f
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the track the owner supplied as `absolutesound-acoustic-guitar-chill-516783.mp3` (by its file name "Acoustic Guitar Chill" by AbsoluteSound, from Pixabay; source and licence not yet confirmed here). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is a placeholder until the owner's own music is ready: a royalty-free track, by its file name "Relaxing by the Campfire" by HarumachiMusic (`harumachimusic-relaxing-by-the-campfire-382937.mp3`). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

@@ -1,7 +1,9 @@
 /* ------------------------------------------------------------------
    MUSIC — the quiet music under the game, and the small control for it
    beside the title: a button that turns it on and off, and a slider
-   below it for how loud it is.
+   below it for how loud it is. The slider shows only while the pointer
+   is over the control (styles.css); on a touch screen, where nothing
+   hovers, it shows for a moment after the control was touched.
 
    Browsers let a page make sound only after the visitor has clicked or
    pressed a key, so the music starts with the first click, softly.
@@ -28,6 +30,8 @@ const FADE_IN = 3;
 const TURN = 0.25;
 // the slider counts in these steps
 const STEPS = 100;
+// seconds the slider stays in view on a touch screen after the control was last touched
+const SHOW_FOR = 4;
 
 const box = document.getElementById("sound");
 const button = document.getElementById("sound-button");
@@ -61,6 +65,7 @@ let fetching = false;
 // true once the first track has begun: only that one comes in slowly
 let begun = false;
 let pause = 0;
+let hide = 0;
 
 // old iPhones and Macs cannot play Opus: they get the MP3
 const opus = !!document.createElement("audio").canPlayType('audio/ogg; codecs="opus"');
@@ -164,5 +169,22 @@ if (box && Context && TRACKS.length) {
   };
   slider.addEventListener("input", slide);
   slider.addEventListener("change", slide);
+  // a finger cannot hover: touching the control brings the slider out, and it goes again a moment after the last touch, or at a touch elsewhere
+  const open = () => {
+    box.classList.add("open");
+    clearTimeout(hide);
+    hide = setTimeout(() => box.classList.remove("open"), SHOW_FOR * 1000);
+  };
+  // reached with the Tab key, the slider shows as long as the control has the focus (so that Tab can go on from the button to it)
+  box.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) box.classList.add("keys"); });
+  box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove("keys"); });
+  let finger = false;
+  addEventListener("pointerdown", (e) => {
+    finger = e.pointerType !== "mouse";
+    if (finger && !box.contains(e.target)) { clearTimeout(hide); box.classList.remove("open"); }
+  }, true);
+  // only once the tap is over: a tap on the place where the hidden slider lies must not move it
+  box.addEventListener("click", () => { if (finger) open(); });
+  slider.addEventListener("input", () => { if (box.classList.contains("open")) open(); });
   document.addEventListener("visibilitychange", tune);
 }

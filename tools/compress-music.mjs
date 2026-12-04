@@ -24,8 +24,8 @@ const ORIGINALS = path.join(REPO, "Music");
 const OUT = path.join(SITE, "music");
 // what counts as an original
 const SOURCES = /\.(mp3|wav|flac|m4a|aac|ogg|opus|aiff?|wma)$/i;
-// Opus: kilobits per second. 80 is hard to tell from the original for calm music; lower is smaller and duller
-const OPUS_KBPS = 80;
+// Opus: kilobits per second. 64 is hard to tell from the original for calm music; lower is smaller and duller
+const OPUS_KBPS = 64;
 // MP3: LAME's quality step, 0 (best, biggest) to 9. 6 is about 115 kilobits per second
 const MP3_QUALITY = 6;
 // every track is brought to this loudness (LUFS), so one is not louder than the next. Background music sits low
