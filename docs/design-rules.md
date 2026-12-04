@@ -1,0 +1,77 @@
+# Liquid Brain: design rules
+
+What keeps the game looking the way it does. Read this before changing anything a visitor can see.
+
+## The idea
+
+The game should read like **a page from an illustrated album or comic**: thin ink outlines, flat washes of colour, lots of paper and sky. The influence is the *ligne claire* look of European comics (Moebius in particular): clean line work, calm colours, and wide, quiet, slightly dreamlike space.
+
+It is **inspired by** that tradition. **Never copy or trace an existing artwork, character, panel or signature.** Every drawing must be original.
+
+The overall feel is **minimal, airy and quiet**: few words, few things, lots of space.
+
+## Colour
+
+All colours are tokens in `styles.css`. Each token is a pair written with `light-dark()`: the first value is the day, the second the night.
+
+- **The game** uses the tokens under `:root.home`: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground (`--ochre`, `--ochre-dk`), cool blue-grey shade (`--lav`, `--lav-lt`), warm accents (`--peach`, `--rose`), and `--ink` for every line.
+- **The Impressum** keeps the older dusk tones under `:root` (paper, rose, peach, lavender, ochre).
+
+Rules:
+
+- Use the tokens. Don't write a new colour into a part of the world. The one exception is a thing with a palette of its own, declared as named constants at the top of its file with a day and a night value each (as `flower.js` does).
+- If a new tone is needed, mix it from the existing ones. No neon, no pure black (`#000`), no pure white text on colour.
+- The sky is the only gradient. Everything else is a **flat fill**, the way a wash sits inside an ink line. No glossy gradients, glows, blur or drop shadows.
+- **Light is drawn**: a flat paler shape with a clean or dashed rim and a few short rays (the cottage's windows, the torch).
+- **Shadows are shapes**, not blur: a darker flat shape on the ground, hatched with pen lines.
+- Light comes from the left: left and front faces are lighter, the faces turned away are darker and hatched, and cast shadows fall to the right.
+- **Night is the same scene in the dark values.** Every tinted colour stores both versions. Ink for shade marks stays dark at night.
+
+## Line
+
+- Every line in the game is a pen stroke (`pen.js`): firm outlines around solid things, a thinner broken line for surface detail, heavier near and finer far.
+- Lines stay clean and **hold still**: no scribble, no texture, no flicker, no filter over the finished picture.
+- Hatching appears only on shade sides and cast shadows. It is fixed to the surface it lies on.
+- Thin ink lines can stand alone as detail (cracks in stone, dune lines, cloud streaks). Use them sparingly.
+- On the Impressum, lines and borders are `--line` (1.4px) in `--ink`.
+
+## The scene
+
+- Flat, unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as pen strokes, no lighting and no shadows except drawn ones.
+- Simple geometric forms with clear perspective, and one small figure for scale. Everything is built in code; there are no imported models.
+- Favour **big empty space**: the sky takes a large part of the picture and the ground is a quiet plain.
+- Good motifs: monoliths, distant mesas, a ringed planet, a lone walker, lamplight. Keep each one simple.
+
+## Type
+
+- **Cormorant Garamond 500**: the title, headings, and every text that floats in the world (in italic).
+- **Work Sans 400/500**: everything else.
+- Both are served from `fonts/`. No new fonts, no icon fonts, no emoji as icons.
+- Text in the world floats without a box. Headings use sentence case. No all-caps labels and no monospace.
+- Don't go below 13px. Keep running text under about 70 characters per line.
+
+## Motion
+
+- The sky moves slowly: the planet turns, its ring spins and leans a little, long flat clouds drift. The walker, the rabbit, the torch's flame, the cottage's smoke, the flower in bloom and the whispers are the only other movement.
+- With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring and the clouds stand still, the flame and its light hold one size, the flower and the smoke stand still, and the whispers only fade in place. **Every new animation must have a still version for this setting.**
+- The Impressum is still, like a printed page. No fade-in on scroll, no parallax, no hover animations.
+
+## Words
+
+- Short, plain and calm. No marketing language, no exclamation marks, no emojis.
+- The game is in English. The Impressum is in German.
+
+## Accessibility and quality floor
+
+- Visible focus outline (2px ink) on links and buttons, with targets of at least 44px.
+- If WebGL can't start, the page says so (`no-gl` class in `index.html`). Keep that working.
+- Check every visible change at **360px, 768px and 1280px wide**, by day and by night (click the planet). Tall phone screens have a lens of their own (`LENS.tall` in `scene.js`).
+
+## Things that would break the look
+
+- Rounded cards, drop shadows, glass effects, blur.
+- Stock photos, glossy 3D renders or gradient blobs as decoration.
+- New fonts, icon libraries or emoji icons.
+- Bright accent colours or pure black.
+- Lines that wobble, shimmer or crawl.
+- Copying any real Moebius (or other artist's) drawing, character or signature.

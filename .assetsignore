@@ -9,7 +9,9 @@ wrangler.toml
 .gitignore
 .gitattributes
 .wrangler
-HANDOFF.md
+CLAUDE.md
+docs
+.editorconfig
 
 # The local map editor: never published
 editor
