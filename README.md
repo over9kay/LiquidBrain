@@ -27,5 +27,5 @@ The pages use JavaScript modules, which browsers don't load from a double-clicke
 4. Optional: connect your own domain under "Custom domains".
 To update the site later, upload the folder again as a new deployment.
 
-## No Google Fonts (optional, privacy)
-Download Cormorant Garamond and Work Sans from fonts.google.com, put them in a fonts/ folder, and replace the <link> font tags with @font-face rules in styles.css.
+## Fonts
+Cormorant Garamond and Work Sans are served from the `fonts/` folder (`@font-face` rules at the top of `styles.css`). Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
