@@ -32,6 +32,7 @@ const VIEWS = [
   { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: 221.7, z: -35.6 }, night: true, lantern: { held: true } } },
   { name: "5d-elder-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 420 } } },
   { name: "5e-door-in-the-rock", size: DESKTOP, save: { walker: { x: 27, z: -1738 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
+  { name: "5f-hollow-trunk-and-watch", size: DESKTOP, save: { walker: { x: -524.5, z: 58.5 }, bunny: { state: "gone" }, watch: true } },   // by the rabbit's trunk, where layout.js has it now, the pocket watch on the bedroll
   { name: "6-phone-day", size: PHONE, save: null },
   { name: "7-phone-night", size: PHONE, save: { night: true } },
 ];

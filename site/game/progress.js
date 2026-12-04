@@ -13,6 +13,7 @@
    door      true once the cottage's door has been unlocked
    elder     { d, done }  the old wanderer: how far along his way he is, and whether he has gone into the mountain
    gate      true once the door in the mountain stands open
+   watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    embraces  how often the stranger's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
              It is the one thing a new game keeps from the games before it
    distance  units walked in total (WALK_SPEED is 5.5 units per second)
@@ -23,7 +24,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, embraces: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, embraces: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {

@@ -9,6 +9,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the planet to switch between day and night.
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light.
+- Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
 - Out on the plain: a white rabbit, a cottage, a dry tree with a stranger, and a mountain with a torch at the end of the avenue.
 
 ## Start it on your own computer

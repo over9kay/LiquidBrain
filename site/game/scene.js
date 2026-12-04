@@ -5,6 +5,7 @@
    flower near the start blooms again when you visit it. A lantern on a
    staff can be picked up; by its light, at night, a key is found that
    unlocks the cottage, and what comes out of it walks to the mountain.
+   In the hollow trunk the rabbit runs to, a pocket watch is found.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, the stranger's
@@ -66,7 +67,8 @@ if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(pro
 wanderer.update(0, 0, false, 0, 0, 0, wind);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
-const { tree, bunny, move: moveBunny } = part("rabbit", "Places", makeRabbitAndTree);
+const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
+if (progress.watch) wanderer.watch(true);   // found in a game before: it hangs on the bedroll
 
 /* ---------- the lantern on its staff, the key it shows, and the old wanderer the key lets out (lantern.js, key.js, elder.js) ---------- */
 const lantern = part("lantern", "Places", makeLantern);
@@ -150,7 +152,6 @@ const showNote = (at, html, ms = 3200) => {
   tag.innerHTML = html;
   tag.hidden = false;
 };
-const showTreeNote = () => showNote(tree, `<b>An old hollow trunk</b><span>You are not ready to follow yet.</span>`);
 const showCottageNote = () => showNote(cottage, `<b>A weathered cottage</b><span>The door is shut. No one answers.</span>`);
 
 let hoverEv = null;
@@ -163,7 +164,7 @@ let leaving = false;   // the game is ending (the stranger's embrace): no more w
 let held = null; // { id, ev, since, next }
 const HOLD_AFTER = 220;   // ms before a press counts as holding
 renderer.domElement.addEventListener("pointerdown", e => {
-  if (e.button !== 0 || leaving) return;
+  if (e.button !== 0 || leaving || fetching) return;
   held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
 });
 renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; });
@@ -172,7 +173,7 @@ let lastHold = null;
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);
 const followHold = (now) => {
-  if (!held || leaving || now - held.since < HOLD_AFTER || now < held.next) return;
+  if (!held || leaving || fetching || now - held.since < HOLD_AFTER || now < held.next) return;
   held.next = now + 90;
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((held.ev.clientX - r.left) / r.width) * 2 - 1, -((held.ev.clientY - r.top) / r.height) * 2 + 1);
@@ -194,7 +195,7 @@ const reach = (at, near, then) => {
 };
 let tapped = null;          // { stone, until }: the stone you clicked last
 renderer.domElement.addEventListener("click", e => {
-  if (leaving) return;
+  if (leaving || fetching) return;
   // the click that ends a long press only lets go; it shouldn't also count as a click on what lies under it
   if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
   const hit = pick(e);
@@ -212,8 +213,9 @@ renderer.domElement.addEventListener("click", e => {
   // the key hangs on the lantern's staff from then on, where you can see that you have it
   if (hit.key) { reach(key.at, TAKE_NEAR, () => { key.take(); lantern.key(true); }); return; }
   if (hit.tree) {
-    walkTo(new THREE.Vector3(tree.door.x + 1.2, 0, tree.door.z + 1.4));
-    showTreeNote();
+    // go to the hole, on the side you come from; there the wanderer kneels and reaches in. Once the watch is out there is nothing more in it
+    const side = walker.position.x < tree.hole.x ? -1 : 1, at = new THREE.Vector3(tree.hole.x + side * KNEEL_AT.beside, 0, tree.hole.z + KNEEL_AT.before);
+    walkTo(at, hasWatch ? null : () => { if (walker.position.distanceTo(at) < 0.5) fetching = { t: 0, side, from: walker.position.clone() }; });
     return;
   }
   if (hit.stranger) {
@@ -248,6 +250,50 @@ const offPlanet = (el, x, top) => {
   const hw = el.offsetWidth / 2, h = el.offsetHeight, nx = THREE.MathUtils.clamp(p.x, x - hw, x + hw), ny = THREE.MathUtils.clamp(p.y, top - 18 - h, top - 18);
   return Math.hypot(nx - p.x, ny - p.y) < p.r + 10 ? p.y + p.r + 14 + h + 18 : top;
 };
+/* the pocket watch in the hollow trunk. Click the trunk and the wanderer goes to the hole, kneels, reaches into the dark,
+   feels about and draws out a pocket watch on its chain; it looks at it, gets up and ties it to the bedroll, where it hangs
+   from then on. Nothing can be clicked while this goes on. With reduced motion there are only two pictures: kneeling with
+   the watch held up, then standing with it on the back */
+const KNEEL_AT = { beside: 1.15, before: 0.57, closer: 0.35, turn: 0.45 };   // where the wanderer kneels: this far beside the hole's middle and in front of the trunk; how much closer it shuffles as it reaches in; how far it turns from sideways toward the trunk (radians)
+const FETCH = { kneel: 0.9, reach: 0.8, feel: 0.9, pull: 1.0, look: 1.3, rise: 1.2 };   // how long each step takes, in seconds
+const FETCH_HELD = 0.6;     // how far the arm stays out while the watch is held up (1 = at full reach)
+const FETCH_STILL = 1.6;    // with reduced motion: how long the kneeling picture is shown
+let hasWatch = !!progress.watch;
+let fetching = null;        // { t, side, from } while it goes on
+const fetchFrame = (dt) => {
+  const f = fetching;
+  if (!f) return;
+  f.t += dt;
+  const F = FETCH, toHole = -f.side * (Math.PI / 2 + KNEEL_AT.turn);   // seen from the side, turned a little toward the trunk
+  const found = () => { if (!hasWatch) { hasWatch = true; tree.emptied(); } };
+  const done = () => { wanderer.kneel(0); wanderer.watch(true); walker.position.copy(f.from); fetching = null; store(); };
+  if (reduceMotion) {
+    found();
+    wanderer.setHeading(toHole);
+    if (f.t >= FETCH_STILL) { done(); return; }
+    wanderer.kneel(1, FETCH_HELD, 1, f.side);
+    wanderer.watch(true, 0);
+    return;
+  }
+  // the steps, one after the other; each k runs from 0 to 1 while its step lasts
+  let t = f.t;
+  const k = (long) => { const v = smooth(t / long); t -= long; return v; };
+  const down = k(F.kneel), out = k(F.reach), feel = THREE.MathUtils.clamp(t / F.feel, 0, 1);
+  t -= F.feel;
+  const pull = k(F.pull);
+  t -= F.look;
+  const rise = k(F.rise);
+  wanderer.faceTo(toHole, 1 - Math.exp(-dt * 8));
+  // it shuffles a little closer as it reaches in, and back as it gets up
+  const closer = KNEEL_AT.closer * out * (1 - rise);
+  walker.position.set(f.from.x + Math.sin(toHole) * closer, 0, f.from.z + Math.cos(toHole) * closer);
+  // the arm: out into the hole, groping about, then back a little and up with the watch; under the cloak again as it gets up
+  const grope = Math.sin(feel * Math.PI * 3) * 0.06 * (pull ? 0 : 1);
+  wanderer.kneel(down * (1 - rise), (out + grope) * (1 - (1 - FETCH_HELD) * pull) * (1 - rise), pull, f.side);
+  if (pull > 0) { found(); wanderer.watch(true, rise); }
+  if (rise >= 1) done();
+};
+
 /* meeting the stranger. He never speaks: come near and his mask turns to you and an arm of fog reaches out;
    click him while you stand before him and you step into his embrace, which ends this game */
 const MEET_NEAR = 6.5;      // within this distance he notices you
@@ -336,6 +382,7 @@ const store = () => {
   progress.door = cottage.unlocked();
   progress.elder = elder.saved();
   progress.gate = mountain.door.isOpen();
+  progress.watch = hasWatch;
   save();
 };
 addEventListener("pagehide", store);
@@ -377,6 +424,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   lantern.frame(dt, t, walking, stride);
   key.frame(t);
   elder.frame(dt, t);
+  trunkFrame(t);
 };
 
 /* ---------- loop ---------- */
@@ -402,6 +450,7 @@ const frame = (now) => {
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
   followHold(now);
+  fetchFrame(dt);
   meetFrame(dt);
 
   follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
