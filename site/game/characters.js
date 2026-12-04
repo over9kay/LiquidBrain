@@ -42,7 +42,20 @@ const SCARF = {
   off: 0.035,             // how far it keeps off the cloak and the bedroll, in units
   edge: 0.016,            // the width of the ink line along its edges
 };
-const BEDROLL = { thick: 0.1, long: 0.36, at: [0, 1.22, -0.33] };   // the bedroll on the back: half its thickness, the length of its middle, where it sits
+const BEDROLL = { thick: 0.1, long: 0.36, at: [0, 1.22, -0.41] };   // the bedroll on the back: half its thickness, the length of its middle, where it sits (just clear of the cloak, so its outline stays whole)
+// the two straps that hold it: how far from the middle each runs, half its thickness, and its way up from the top of the roll,
+// over the shoulder and under the scarf (each point: how far along the way to the middle it has come, its height, how far back)
+const STRAP = { apart: 0.11, thick: 0.015, way: [[0, 1.325, -0.4], [0.05, 1.4, -0.225], [0.2, 1.47, -0.19], [0.4, 1.53, -0.14]] };
+const STRAP_COLOUR = "light-dark(#7d5b3e, #4f3f44)";   // worn leather
+// the hood: deep enough that the face sits back in its shade
+const HOOD = {
+  size: 0.215,            // its radius (the face's is 0.155)
+  open: 0.7,              // how far round it closes, from its crown: 0.5 = half a ball, 1 = a whole one
+  tilt: -0.95,            // which way its crown points: 0 = straight up, less = toward the back, so its opening faces forward and a little down
+  at: [0, 0.155, -0.015], // where its middle is, measured from the neck
+};
+const HOOD_SHADE = "light-dark(#8a3a35, #5a2d3a)";   // the inside of the hood: its red in shadow
+const LEVEL = 1.3;   // the hem hangs level however far the figure leans, and a little more: 1 = exactly level. It keeps you from seeing under the cloak from behind
 const STILL_AIR = { x: 1, z: 0, force: 0 };
 /* the old wanderer (the one who comes out of the cottage): the same figure, years on */
 const OLD_STOOP = 0.09;     // how far he bends forward, in radians
@@ -115,15 +128,20 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   model.add(headPivot);
   const face = add(new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), skin), headPivot);
   face.position.set(0, 0.14, 0.02);
-  const hood = add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), red), headPivot);
-  hood.position.set(0, 0.15, -0.035);
-  hood.rotation.x = -0.5;
+  const hood = add(new THREE.Mesh(new THREE.SphereGeometry(HOOD.size, 20, 14, 0, Math.PI * 2, 0, Math.PI * HOOD.open), red), headPivot);
+  hood.position.set(...HOOD.at);
+  hood.rotation.x = HOOD.tilt;
   red.side = THREE.DoubleSide;
+  // its inside, in shadow: the same shape a touch smaller, seen only from within
+  const shade = flat(HOOD_SHADE, { side: THREE.BackSide });
+  const lining = new THREE.Mesh(hood.geometry, shade);
+  lining.scale.setScalar(0.96);
+  hood.add(lining);
   const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), red), headPivot);
-  tip.position.set(0, 0.27, -0.2);
+  tip.position.set(0, 0.25, -0.24);
   tip.rotation.x = -1.9;
   // the old one's beard: long and white, from the chin down over the chest. It nods with the head
-  const materials = [cloth, red, skin, ink];
+  const materials = [cloth, red, skin, ink, shade];
   if (old) {
     const white = flat("light-dark(#fbf9f3, #e2ddd6)");
     const beard = add(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), white), headPivot);
@@ -166,6 +184,17 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const bed = add(new THREE.Mesh(new THREE.CapsuleGeometry(BEDROLL.thick, BEDROLL.long, 3, 10), roll));
   bed.rotation.z = Math.PI / 2;
   bed.position.set(...BEDROLL.at);
+  // its straps: each goes once round the roll and up over the shoulder. They hang on the roll, so they bob with it.
+  // (The roll lies on its side: what is "up" for the figure is "sideways" for the roll, hence the swapped numbers)
+  const leather = flat(STRAP_COLOUR);
+  for (const side of [-1, 1]) {
+    const round = add(new THREE.Mesh(new THREE.TorusGeometry(BEDROLL.thick + STRAP.thick * 0.4, STRAP.thick, 6, 20), leather), bed);
+    round.rotation.x = Math.PI / 2;
+    round.position.y = -STRAP.apart * side;
+    const way = new THREE.CatmullRomCurve3(STRAP.way.map(([inward, y, z]) => new THREE.Vector3(y - BEDROLL.at[1], -STRAP.apart * side * (1 - inward), z - BEDROLL.at[2])));
+    const over = add(new THREE.Mesh(new THREE.TubeGeometry(way, 12, STRAP.thick, 6), leather), bed);
+    round.userData.unlined = over.userData.unlined = true;   // too thin for an ink shell
+  }
 
   // an arm, kept under the cloak until something is reached for: a sleeve and a hand
   const arm = new THREE.Group();
@@ -250,7 +279,9 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     const pos = cloakGeo.attributes.position.array;
     for (let i = 0; i < pos.length; i += 3) {
       const [x, z] = cloth(Math.hypot(rest[i], rest[i + 2]), rest[i + 1], Math.atan2(rest[i], rest[i + 2]));
-      pos[i] = x; pos[i + 2] = z;
+      // the cloth hangs from the shoulders, so the hem stays level when the figure leans
+      const down = (TOP - rest[i + 1]) / (TOP - HEM);
+      pos[i] = x; pos[i + 1] = rest[i + 1] + down * down * z * Math.sin(model.rotation.x) * LEVEL; pos[i + 2] = z;
     }
     cloakGeo.attributes.position.needsUpdate = true;
     // the head: nods with each step; when you stand a while it looks around
@@ -332,7 +363,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     }
   };
 
-  return { group, model, solids, materials: [...materials, roll, brass, dial], update, setHeading: h => { heading = h; },
+  return { group, model, solids, materials: [...materials, roll, leather, brass, dial], update, setHeading: h => { heading = h; },
     // turn toward a heading, k of the way (0..1)
     faceTo: (h, k) => { heading = turnToward(heading, h, k); },
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;

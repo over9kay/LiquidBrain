@@ -24,7 +24,6 @@ const outline = (wanderer) => {
   for (const m of wanderer.solids) {
     const type = m.geometry.type;
     if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry" || m.userData.unlined) continue;
-    if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
     if (type !== "LatheGeometry") { shells.push(pen.shell(m)); continue; }
     // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
     // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
