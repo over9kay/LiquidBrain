@@ -457,7 +457,7 @@ const frame = (now) => {
   meetFrame(dt);
 
   follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
-  stride += lastMove.moved * 3.1;   // the pace of the walker's own legs (characters.js)
+  stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   world(dt, t, now, !!tagStone, walking, stride);   // while a note hangs in the sky, the clouds' pen lines step back
 
