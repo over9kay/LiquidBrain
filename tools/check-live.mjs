@@ -5,7 +5,7 @@
    Right after a merge the new version needs a few minutes, so it keeps trying for a while. */
 import fs from "node:fs";
 import path from "node:path";
-import { SITE, LIVE, published } from "./site.mjs";
+import { SITE, LIVE, RULES, published } from "./site.mjs";
 
 const TRIES = +process.env.LIVE_TRIES || 12;        // how often to look
 const PAUSE = +process.env.LIVE_PAUSE || 60;        // seconds between two looks
@@ -16,7 +16,7 @@ const same = (file, a, b) => TEXT.test(file) ? a.toString("utf8").replace(/\r\n/
 
 const look = async () => {
   const differs = [];
-  for (const file of published()) {
+  for (const file of published().filter(f => !RULES.includes(f))) {
     try {
       const res = await fetch(`${base}/${file}`, { cache: "no-store", redirect: "follow", headers: { "user-agent": "liquidbrain-live-check" } });
       if (!res.ok) { differs.push(`${file}: the live site answers ${res.status}`); continue; }

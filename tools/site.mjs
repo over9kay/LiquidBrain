@@ -10,6 +10,8 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const SITE = path.join(REPO, "site");
 // the address the site is live at
 export const LIVE = "https://liquidbrain.games";
+// files in the site's folder that are rules for Cloudflare: it reads them and never serves them
+export const RULES = ["_headers", "_redirects"];
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg",
@@ -46,7 +48,7 @@ export const serve = ({ port = 0, beside = [] } = {}) => new Promise((resolve, r
     const parts = rel.split("/").filter(Boolean);
     const send = (code, text) => { res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }); res.end(text); };
     const extra = beside.includes(parts[0]);
-    if (parts.some(p => p === ".." || p.startsWith(".") || (!extra && skip.has(p)))) return send(404, "not found");
+    if (parts.some(p => p === ".." || p.startsWith(".") || (!extra && skip.has(p))) || (parts.length === 1 && RULES.includes(parts[0]))) return send(404, "not found");
     let file = path.join(extra ? REPO : SITE, ...parts);
     fs.stat(file, (err, st) => {
       if (!err && st.isDirectory()) {

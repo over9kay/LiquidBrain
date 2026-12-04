@@ -64,12 +64,16 @@ Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuil
 - `.github/workflows/check.yml` runs the first three on every pull request and attaches the pictures to the run. `.github/workflows/live.yml` runs the live check after every merge to `main`.
 
 When a new view is worth a picture (a new thing in the world), add a line to `VIEWS`.
+- `tools/make-pictures.mjs` (`npm run pictures`): takes the share picture (`site/share.png`, 1200 x 630, the opening view by day without the hint) and renders `site/favicon.svg` as `site/apple-touch-icon.png`. The share picture is a snapshot: run it again when the opening view has changed enough to matter, and commit the result.
 
 ## Publishing
 
 - Cloudflare publishes the repository by itself (Workers Builds, Worker `liquidbrain`): `main` goes live at https://liquidbrain.games/, and every other branch gets a preview. The setup is `wrangler.jsonc`; its empty `"previews": {}` block is needed for branch previews.
 - Only the folder `site/` is published (`assets.directory` in `wrangler.jsonc`), and everything in it goes online. **Anything visitors should not get stays outside `site/`.** `site/.assetsignore` can still hide single names inside it.
+- A wrong address gets `site/404.html` (`not_found_handling` in `wrangler.jsonc`). Its links start with `/`, because it can be shown under any address.
+- `site/_headers` tells Cloudflare what to send along with the files: fonts may be kept by browsers for a year, three.js for a week, the tab icon and share picture for a day; everything else (pages, styles, the game's code) is asked for again on every visit, so a change is seen at once. **If three.js is ever replaced, visitors may run the old one for up to a week**; shorten that line first if it matters. Cloudflare reads this file and does not serve it.
+- The share picture's address in `index.html` (`og:image`) must be a full address on liquidbrain.games.
 - The address of a preview is posted on the pull request by Cloudflare's bot, one address per build. It can take a while to appear.
-- Cloudflare has missed a merge to `main` a few times: no "Workers Builds: liquidbrain" check appears on the merge commit and the site stays as it was. Fix: retry the latest build under the Worker's Deployments in the Cloudflare dashboard, or merge any small commit to `main`.
+- Cloudflare has missed a merge to `main` a few times: no "Workers Builds: liquidbrain" check appears on the merge commit and the site stays as it was. Its build can also fail by itself on code that built fine on the pull request (it did after pull request 28). The fix is the same for both: retry the latest build under the Worker's Deployments in the Cloudflare dashboard, or merge any small commit to `main`.
 - The Datenschutz text in `impressum.html` says nothing is loaded from outside the site. Change that text if this ever changes.
 - If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
