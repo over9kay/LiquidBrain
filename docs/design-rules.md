@@ -65,7 +65,7 @@ Rules:
 
 - Visible focus outline (2px ink) on links and buttons, with targets of at least 44px.
 - If WebGL can't start, the page says so (`no-gl` class in `index.html`). Keep that working.
-- Check every visible change at **360px, 768px and 1280px wide**, by day and by night (click the planet). Tall phone screens have a lens of their own (`LENS.tall` in `scene.js`).
+- Check every visible change at **360px, 768px and 1280px wide**, by day and by night (click the planet). Tall phone screens have a lens of their own (`LENS.tall` in `lens.js`).
 
 ## Things that would break the look
 

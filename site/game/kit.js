@@ -1,0 +1,292 @@
+/* ------------------------------------------------------------------
+   THE KIT — what every part of the world is built with.
+
+   The renderer and the pen, the colours (each with a day and a night
+   value), the materials and lines, small shared helpers, the sun and
+   the shadows that follow it, and part(): the one way a part of the
+   world is built, which is also what lets the local map editor find it.
+
+   scene.js runs the game with all this; the parts of the world
+   (world/) get it handed to them as `kit`.
+------------------------------------------------------------------- */
+import * as THREE from "three";
+import { layout } from "./layout.js";
+import { progress } from "./progress.js";
+import { createPen } from "./pen.js";
+
+/* layout — tweak freely */
+const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
+const SPACING = 36;        // distance between the pairs of stones at the front (the stones behind them stand further and further apart)
+const FIRST_Z = -1;         // z of the front pair
+const AVENUE = 18;         // half width of the path between the rows
+const STONE_W = 3.2;       // width and depth of a tall stone at the front
+
+const stage = document.getElementById("stage");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let renderer;
+try {
+  // stencil: lets the pen darken the ground once where two shadows overlap (pen.js, hatch: shadow)
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
+} catch (e) {
+  document.body.classList.add("no-gl");
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+// the pen (pen.js): every outline is a stroke of its own, shade sides and shadows carry hand hatching
+const pen = createPen(renderer);
+// near clip, like a game engine's: the trunk and the cottage are cut away where they come closer to the lens
+// than this plane, so nothing you walk past can block the view of the walker. The stones are not cut:
+// they sink into the ground whole as the plane reaches them (pen.setCut, and stones.js).
+// The camera always looks straight north, so one plane facing north does it; the ground isn't clipped.
+renderer.localClippingEnabled = true;
+const nearClip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+const clipped = [];
+const clip = (obj) => { obj.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.clippingPlanes = [nearClip]; clipped.push(m); } }); return obj; };
+// with the lens close behind the walker, a house or a tree that comes between them would be cut into floating strips by that plane.
+// So, like the stones, such a thing sinks into the ground whole before the plane reaches it (south: its side nearest the lens;
+// over: the last stretch of the way in which it goes down; shadows: what it casts on the ground, which goes with it)
+const sinking = [];
+const sinks = (group, south, shadows = [], over = 2.5) => { sinking.push({ group, south, shadows, over, y: group.scale.y }); };
+stage.prepend(renderer.domElement);
+
+/* ---------- colours come from the site's CSS tokens (light + dark) ---------- */
+const probe = document.createElement("i");
+probe.style.display = "none";
+document.body.append(probe);
+// every colour is read twice: once as the light (day) palette, once as the dark (night) one
+const tinted = [];
+const token = (name, scheme = "light") => {
+  probe.style.colorScheme = scheme;
+  probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`;
+  return getComputedStyle(probe).color;
+};
+const tint = (mat, name) => {
+  const e = { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) };
+  // ink turns from dark to light at night; blending it slowly would make every line fade out at dusk,
+  // so colours that swap from dark to light (or back) change quickly in the middle of the dusk instead
+  e.swap = Math.abs(e.day.getHSL({}).l - e.night.getHSL({}).l) > 0.45;
+  tinted.push(e);
+  mat.color.copy(e.day);
+  return mat;
+};
+
+const flat = (name, extra = {}) => tint(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra }), name);
+// a face that is hatched where the light (from the left) doesn't reach it
+const shaded = (name, extra) => pen.hatch(flat(name, extra));
+// a dark opening (a doorway, a hollow): the one place the hatching crosses
+const hollow = (name, extra) => pen.hatch(flat(name, extra), { tone: 0.9, scale: 1.4 });
+// round figures: two flat tones and no marks
+const figure = (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true });
+// ink for marks that mean shade: it stays dark at night
+const SHADE_INK = "light-dark(#2b2521, #141c3a)";
+/* lines: width is in CSS pixels at full weight (things further away are drawn finer).
+   OUTLINE is the firm line around solid things, FINE the thin broken one for surface detail. */
+const OUTLINE = { over: 0.09, wob: 1.2 }, FINE = { over: 0.02, wob: 0.7, breaks: 0.35 };
+const inkLine = (name, width = 1.9, extra = OUTLINE) => tint(pen.strokeMat({ width, ...extra }), name);
+const lines = (segs, mat, opts) => pen.strokes(segs, mat, opts);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 1, 6000); // near 1, not 0.1: much finer depth, so close lines don't flicker
+scene.add(camera);
+
+// a fixed scatter: the same three whole numbers always give the same number between 0 and 1
+const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// a closed curve as line pieces (x, y, 0): a circle or an ellipse, turned by rot
+const circleSegs = (rx, ry, n = 96, rot = 0, oy = 0) => {
+  const s = [], c = Math.cos(rot), si = Math.sin(rot);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
+    const p = t => { const x = Math.cos(t) * rx, y = Math.sin(t) * ry; return [x * c - y * si, x * si + y * c + oy, 0]; };
+    s.push(...p(a), ...p(b));
+  }
+  return s;
+};
+
+/* ---------- things that stand on the plain: shared helpers ---------- */
+const boxEdges = (x0, x1, y0, y1, z0, z1) => {
+  const c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  return [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].flatMap(([a, b]) => [...c[a], ...c[b]]);
+};
+// cast shadows: a flat darker shape raked with pen strokes
+const SHADOW_PEN = { tone: 0.44, angle: -1.02, scale: 1.7, shadow: true };
+const SHADOW_FILL = { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.75, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false };
+const shadowMat = pen.hatch(flat("ochre-dk", SHADOW_FILL), SHADOW_PEN);
+const hull = pts => {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+};
+const groundPoly = (pts, mat, y = 0.02) => {
+  // pts are [x, z]; shape lives in x/-z so it lies flat after rotating. The shape is built around its
+  // first point and the mesh placed there, so each shadow has a place of its own (its hatching is pinned to it)
+  const [ox, oz] = pts[0];
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x - ox, -(z - oz))))), mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(ox, y, oz);
+  m.renderOrder = -0.8;   // under every line
+  return m;
+};
+
+/* ---------- the sun ----------
+   One sun for the whole plain. It is never drawn; what shows it is where the shadows fall. During the day it wanders slowly
+   to and fro, always on the left of the picture, so shadows turn and grow a little longer and shorter; while day turns to
+   night they stretch far across the plain and pale, and the night's own light draws them again.
+   SUN holds where it stands just now: how far it carries a shadow per unit of height (x, z). Parts read it when they build,
+   and it changes as the game runs: a shadow made with cast() or figureShadow() follows by itself, and a part that draws
+   shadows of its own returns a sun() function, which is called whenever the sun has moved. */
+const SUN_HOME = { turn: 27, reach: 0.67 };   // where it stands when nothing moves it. turn: which way shadows fall, in degrees (0 = straight to the right, more = toward you); reach: their length per unit of height
+const SUN_SWING = [-18, 48];   // during the day shadows turn between these two directions
+const SUN_DAY = 320;           // seconds of play for the sun to go all the way there and back
+const SUN_LOW = 0.3;           // at either end of its way the sun stands lower: shadows are this much longer there
+const DUSK_REACH = 2.3;        // while day turns to night (or night to day) shadows stretch to this many times their length…
+const DUSK_SHADE = 0.3;        // …and pale to this share of their darkness
+const NIGHT_SHADE = 0.85;      // how dark shadows are at night, measured against the day
+const sunDir = (turn) => [Math.cos(THREE.MathUtils.degToRad(turn)), Math.sin(THREE.MathUtils.degToRad(turn))];
+const SUN = sunDir(SUN_HOME.turn).map(v => v * SUN_HOME.reach);   // shadow direction per unit of height (x, z), kept up to date by setSun()
+pen.setSun(SUN[0], SUN[1], 1);
+// where the sun stands after `time` seconds of play, k of the way into the night: [x, z, how dark shadows are]
+const sunAt = (time, k) => {
+  const mid = (SUN_SWING[0] + SUN_SWING[1]) / 2, half = (SUN_SWING[1] - SUN_SWING[0]) / 2, home = Math.asin((SUN_HOME.turn - mid) / half);
+  const turn = reduceMotion ? SUN_HOME.turn : mid + half * Math.sin(home + (time / SUN_DAY) * Math.PI * 2);   // a new game begins at home
+  const low = ((turn - mid) / half) ** 2, dusk = Math.sin(Math.PI * k), [x, z] = sunDir(turn);
+  const reach = SUN_HOME.reach * (1 + SUN_LOW * low) * (1 + (DUSK_REACH - 1) * dusk);
+  return [x * reach, z * reach, THREE.MathUtils.lerp(1, NIGHT_SHADE, k) * (1 - (1 - DUSK_SHADE) * dusk)];
+};
+
+/* a shadow that follows the sun: pts are points of the thing that casts it, [x, y, z] in the world (its foot and its top
+   are enough for a block). The shadow is the outline of all of them laid on the ground. The first point is where its pen
+   marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
+   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which the stranger stands) */
+const casters = [];
+const lay = (c) => {
+  const reach = Math.hypot(SUN[0], SUN[1]), [hx, hz] = sunDir(SUN_HOME.turn), sx = c.still ? hx * reach : SUN[0], sz = c.still ? hz * reach : SUN[1], pts = [];
+  for (const [x, y, z] of c.pts) {
+    const px = x + y * sx, pz = z + y * sz;
+    if (c.pad && y > 0) pts.push([px - c.pad[0], pz - c.pad[1]], [px + c.pad[0], pz - c.pad[1]], [px + c.pad[0], pz + c.pad[1]], [px - c.pad[0], pz + c.pad[1]]);
+    else pts.push([px, pz]);
+  }
+  // the outline as a fan of triangles; the buffer always holds the most there can be, the rest are left empty
+  const h = hull(pts), at = c.mesh.geometry.attributes.position;
+  for (let i = 0; i < c.max; i++) {
+    const tri = i + 2 < h.length ? [h[0], h[i + 1], h[i + 2]] : [h[0], h[0], h[0]];
+    tri.forEach((p, j) => at.setXYZ(i * 3 + j, p[0] - c.o[0], 0, p[1] - c.o[1]));
+  }
+  at.needsUpdate = true;
+};
+const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}) => {
+  const max = pts.length * (pad ? 4 : 1) - 2, o = [pts[0][0], pts[0][2]], g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 9), 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(max * 9).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.set(o[0], y, o[1]);
+  mesh.frustumCulled = false;   // its outline changes with the sun
+  mesh.renderOrder = -0.8;      // under every line
+  const c = { pts, mesh, pad, still, max, o };
+  casters.push(c);
+  lay(c);
+  return mesh;
+};
+// the shadow of a figure made of solid parts (the wanderer, the rabbit): every part is drawn once more, laid flat on the
+// ground by the pen, so the shadow has the figure's own shape and moves as it moves. home: where the figure stands
+// lamp: { at, color } (see "lamps", below): the shadow is then the one that lamp throws, away from it, and as dark as the lamp is near
+const figureShadow = (solids, home, lamp = null) => {
+  const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, shadow: !lamp, flat: true, home, lamp });
+  mat.userData.meshes = solids.map(m => {
+    const s = new THREE.Mesh(m.geometry, mat);
+    s.frustumCulled = false;   // it lies beside the figure, not where the part itself is
+    s.renderOrder = lamp ? -0.79 : -0.8;   // the sun's shadows first: where a lamp's shadow falls on one, the ground is not darkened again
+    m.add(s);
+    return s;
+  });
+  return mat;
+};
+
+// where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
+const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
+
+/* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, boxEdges, circleSegs, shadowMat,
+  SUN, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
+
+/* ---------- the parts of the world, each in a file of its own ----------
+   EVERY part is built through part(name, title, make). That is what keeps the local map editor (editor/) in step with
+   the scene without anyone touching the editor: it finds the parts here, and can take one away and build it again.
+   A part draws into a group of its own (kit.scene) and is handed two more helpers:
+
+     put(obj, "name", { label, size })   sets obj (already standing at its coded place) where layout.js wants it
+                                         (moved, turned, resized) and lists it in the editor. Returns the layout entry.
+     editable({ id, label, x, z, rot, size, can })   lists a thing in the editor that reads placed(id) by itself
+                                         (the stones do: they are one merged shape, not objects).
+
+   A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
+   and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
+const editorStage = { frame: null };   // filled at the end of this file; the editor sets .frame, the site never does
+const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk, casts }
+const build = (name) => {
+  const p = parts[name], t0 = tinted.length, s0 = sinking.length, c0 = casters.length, again = !!p.result;
+  p.group = new THREE.Group();
+  p.editables = [];
+  scene.add(p.group);
+  const editable = (e) => { p.editables.push(Object.defineProperties({ label: e.id, group: p.title, rot: 0, can: "move turn size" }, Object.getOwnPropertyDescriptors(e))); };
+  const put = (obj, id, e = {}) => {
+    const at = placed(id);
+    obj.position.x += at.dx; obj.position.z += at.dz;
+    obj.rotation.y += at.rot;
+    obj.scale.set(obj.scale.x * at.sx, obj.scale.y * at.sy, obj.scale.z * at.sz);
+    obj.updateMatrixWorld(true);
+    const entry = { id, x: obj.position.x, z: obj.position.z, rot: obj.rotation.y, ...e };
+    if (e.size) entry.size = [e.size[0] * at.sx, e.size[1] * at.sy, e.size[2] * at.sz];
+    // no size given: the room the thing takes up, measured when the editor first asks (by then it is built)
+    else { let size = null; Object.defineProperty(entry, "size", { enumerable: true, get: () => size || (size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).toArray().map(v => Math.max(0.6, v))) }); }
+    editable(entry);
+    return at;
+  };
+  // in the editor the map is shown as a new visitor finds it, not as your own saved game left it
+  const made = p.make({ ...kit, ...(p.more ? p.more() : null), progress: editorStage.frame ? {} : progress, scene: p.group, put, editable }) || {};
+  p.tints = tinted.slice(t0);
+  p.sunk = sinking.slice(s0);
+  p.casts = casters.slice(c0);
+  p.result = again ? Object.assign(p.result, made) : made;   // the same object as before: whoever holds it sees the new part
+  return p.result;
+};
+// title: the heading the part's things stand under in the editor; more: what the part needs besides the kit
+const part = (name, title, make, more = null) => { parts[name] = { name, title, make, more }; return build(name); };
+
+/* ---------- day and night, for everything built so far ----------
+   k runs from 0 (day) to 1 (night). scene.js decides when it changes; this paints it. */
+const smooth = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre"];
+const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
+const daylight = { shown: -1 };   // the night that is painted just now (-1: nothing yet, paint whatever comes)
+const setNight = (k) => {
+  k = Math.round(k * 200) / 200;          // only repaint when it visibly changes
+  if (k === daylight.shown) return;
+  daylight.shown = k;
+  const quick = smooth((k - 0.4) / 0.2);
+  for (const e of tinted) e.mat.color.lerpColors(e.day, e.night, e.swap ? quick : k);
+  pen.setNight(k, quick);
+  // the sky gradient behind the canvas is CSS: blend its colours the same way
+  SKY_VARS.forEach((n, i) => stage.style.setProperty(`--${n}`, `color-mix(in srgb, ${skyDay[i]} ${(100 - k * 100).toFixed(1)}%, ${skyNight[i]})`));
+  // page text (menu, notes) flips to the dark palette once it is more night than day
+  document.documentElement.dataset.theme = k > 0.5 ? "dark" : "light";
+  // each part of the world may have a night of its own (k: 0 day .. 1 night)
+  for (const p of Object.values(parts)) if (p.result.night) p.result.night(k);
+};
+
+/* the sun moves on: the pen, every shadow made with cast() and every part that has shadows of its own follow */
+const setSun = (x, z, shade) => {
+  pen.setSun(x, z, shade);
+  if (Math.abs(x - SUN[0]) + Math.abs(z - SUN[1]) < 2e-4) return;
+  SUN[0] = x; SUN[1] = z;
+  for (const c of casters) lay(c);
+  for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
+};
+
+export { THREE, WORLD, AVENUE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+  SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun };

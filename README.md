@@ -50,8 +50,13 @@ site/                     The website: only this folder is published
   fonts/                  Cormorant Garamond and Work Sans, with their licences
   vendor/three/           three.js r170 (don't edit)
   game/
-    scene.js              The stage: camera, colours, shared helpers, the walker, input,
-                          day and night, saving, the loop
+    scene.js              The game: builds the world part by part and holds the rules of play
+                          (clicks, notes, the stranger, day and night, saving, the loop)
+    kit.js                What everything is built with: renderer, colours, shared helpers,
+                          the sun and the shadows, and part()
+    lens.js               The camera that follows the walker
+    walker.js             The figure you walk with, its outline and its shadows
+    walking.js            How the walker finds its way around things
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
