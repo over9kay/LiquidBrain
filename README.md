@@ -71,6 +71,7 @@ site/                     The website: only this folder is published
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
+      flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
 tools/                    The start command and the checks
 docs/                     How the game works, and the design rules

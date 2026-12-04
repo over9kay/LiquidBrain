@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   FLORA — plants grown from curves.
+   FLORA — the plants of the plain, grown from curves.
 
    Nothing here is a stored drawing. Every plant is grown in code from
    a few curved lines: a stem that bends, branches that end in a curl,
@@ -12,12 +12,17 @@
    differently from every other seed: no two plants are alike, and
    the same seed always gives the same plant.
 
-   All plants of a sheet (or, later, of the plain) are gathered into a
-   handful of shapes, so a hundred plants cost no more to draw than
-   one. They bend with the wind (kit.wind).
+   The plants stand in a few clusters (CLUSTERS). Each cluster can be
+   moved in the map editor; what grows in it and how far it spreads is
+   set here. All plants together are a handful of shapes, so a hundred
+   plants cost no more to draw than one. They bend with the wind
+   (kit.wind), throw shadows that follow the sun, and sink into the
+   ground before the lens like the stones do. Trees and cactus cannot
+   be walked through.
 
-   For now this file lives beside the test sheet. When the plants are
-   set out on the plain it moves to site/game/world/.
+   makeFlora(kit) is the part of the world. growFlora(kit, list) grows
+   any list of plants; the plant sheet (experiments/plants/) uses it
+   to show every kind side by side.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -43,6 +48,25 @@ const PENS = {
 };
 const STEP = 0.12;        // curves are cut into pieces about this long, so they stay smooth and can bend
 const LAYER = 0.012;      // how far one flat layer of a plant lies in front of the one behind it
+const SIZES = [0.85, 1.2];   // plants in a cluster are grown between this much smaller and this much larger than the kind is drawn
+const FLAT = 0.42;        // a cluster is this much shallower (north to south) than it is wide, so its plants stand beside rather than behind each other
+const ROOM = { tall: 3.4, low: 1.3 };   // the least room between two plants of a cluster: for trees and cactus (the walker must get between them), and for the low kinds
+/* the clusters. x, z: where its middle is (the map editor can move it); spread: how far its plants stand from the middle, east and west;
+   plants: how many of each kind; seed: any whole number: another one gives other plants in other places */
+const CLUSTERS = [
+  { id: "flora-start", label: "Plants by the start", x: -10, z: 13, spread: 3.2, seed: 3, plants: { plumeGrass: 2, starFlowers: 2, bellReed: 1 } },
+  { id: "flora-cactus", label: "Cactus stand", x: 31, z: -15, spread: 6.5, seed: 5, plants: { jarCactus: 3, plumeGrass: 2, starFlowers: 2 } },
+  { id: "flora-grove", label: "Parasol grove", x: 47, z: -62, spread: 10, seed: 8, plants: { parasolTree: 3, curlFern: 3, tendrilBush: 2, plumeGrass: 2 } },
+  { id: "flora-curl", label: "Curl trees", x: -45, z: -92, spread: 9, seed: 12, plants: { curlTree: 3, curlFern: 2, bellReed: 3, tendrilBush: 1 } },
+  { id: "flora-rabbit", label: "Thicket by the rabbit", x: -66, z: 31, spread: 4.5, seed: 17, plants: { tendrilBush: 2, curlFern: 2, starFlowers: 2 } },
+  { id: "flora-far", label: "Far grove", x: -40, z: -230, spread: 11, seed: 21, plants: { curlTree: 2, parasolTree: 2, jarCactus: 1, plumeGrass: 3, bellReed: 2 } },
+  { id: "flora-cottage", label: "Garden by the cottage", x: 232, z: -52, spread: 6, seed: 26, plants: { parasolTree: 1, bellReed: 3, curlFern: 2, starFlowers: 3 } },
+  { id: "flora-south", label: "Plants on the way south", x: 34, z: 150, spread: 7, seed: 31, plants: { jarCactus: 2, tendrilBush: 1, plumeGrass: 3 } },
+];
+
+const SHADE_Y = 0.02;     // how far above the ground the shadows lie
+const TRUNK_DEEP = 0.3;   // a trunk takes this much room north and south of its root, for the walker
+const TRIES = 12;         // how often a plant looks for a free spot in its cluster before it is left out
 
 const TAU = Math.PI * 2;
 // a row of numbers between 0 and 1 that is the same for the same seed
@@ -103,10 +127,11 @@ const ring = (cx, cy, r, n = 14) => Array.from({ length: n }, (_, i) => [cx + Ma
      on.edge(pen, outline, layer)           its closed outline
      on.line(pen, points, layer)            a line or brush stroke, from the root outward
      on.shade(points)                       points whose outline on the ground is the plant's shadow (call once per separate patch)
+   A tall kind also says how wide its foot is to either side (foot), for the walker to go round.
    rnd() gives the next number between 0 and 1 of this plant's seed. */
 const KINDS = {
   /* a tall slender tree: a trunk in a long S, a few sweeping branches that each end in a curl, leaves along their outer half */
-  curlTree: { name: "Curl tree", tall: true, grow: (on, rnd) => {
+  curlTree: { name: "Curl tree", tall: true, foot: 0.3, grow: (on, rnd) => {
     const H = 5.2 + rnd() * 2.2, lean = (rnd() - 0.5) * 1.6;
     const trunk = curve([[0, 0], [lean * 0.25 + 0.25, H * 0.3], [lean * 0.5 - 0.3, H * 0.62], [lean, H]]);
     const body = limb(trunk, 0.5, 0.07);
@@ -131,7 +156,7 @@ const KINDS = {
     on.shade(tips.flatMap(([x, y]) => [[x - 0.5, y], [x + 0.5, y]]));
   } },
   /* a low wide tree: a leaning trunk that forks, and flat pads of leaves in layers, one in the shade of the other */
-  parasolTree: { name: "Parasol tree", tall: true, grow: (on, rnd) => {
+  parasolTree: { name: "Parasol tree", tall: true, foot: 0.3, grow: (on, rnd) => {
     const H = 3.4 + rnd() * 1.4, lean = (rnd() - 0.5) * 2.2;
     const trunk = curve([[0, 0], [lean * 0.15, H * 0.35], [lean * 0.7, H * 0.72], [lean, H * 0.9]]);
     const body = limb(trunk, 0.46, 0.14);
@@ -153,7 +178,7 @@ const KINDS = {
     on.shade(all);
   } },
   /* a cactus shaped like a tall jar, ribbed, with an arm or two that turn up and a flower on its crown */
-  jarCactus: { name: "Jar cactus", tall: true, grow: (on, rnd) => {
+  jarCactus: { name: "Jar cactus", tall: true, foot: 0.65, grow: (on, rnd) => {
     const H = 2 + rnd() * 1.3, belly = 0.5 + rnd() * 0.2, neck = belly * (0.55 + rnd() * 0.2);
     const half = (k) => curve([[k * belly * 0.6, 0], [k * belly, H * 0.3], [k * neck, H * 0.75], [k * neck * 0.75, H * 0.97], [0, H]]);
     const right = half(1), body = [...half(-1), ...right.slice(0, -1).reverse()];
@@ -264,43 +289,108 @@ const KINDS = {
 };
 
 /* grow a list of plants: [{ kind, seed, x, z, size }] (x, z: where its root stands; size: 1 = as grown).
-   Returns a group holding all of them in a handful of shapes, and for each plant how tall it is (for a label). */
-export const makeFlora = (kit, list) => {
-  const { pen, flat, inkLine, lines, cast } = kit;
+   Returns a group holding all of them in a handful of shapes; for each plant how tall it is (tops); sun(), which lays their
+   shadows anew when the sun has moved; and obstacles, the trees and cactus as boxes on the ground for the walker to go round. */
+export const growFlora = (kit, list) => {
+  const { pen, flat, inkLine, lines, hull, SUN, SHADOW_PEN, SHADOW_FILL } = kit;
   const group = new THREE.Group();
   const fills = {}, strokes = {};   // colour or pen → everything drawn with it, for all plants
   for (const colour of Object.keys(COLOURS)) fills[colour] = { tree: [], low: [] };
-  for (const name of Object.keys(PENS)) strokes[name] = [];
+  for (const name of Object.keys(PENS)) strokes[name] = { segs: [], fronts: [] };
+  const shades = [], obstacles = [];
   const tops = list.map((p) => {
     const kind = KINDS[p.kind], rnd = seeded(p.seed * 7919 + 13), size = p.size || 1, set = kind.tall ? "tree" : "low";
     let top = 0;
     // from a plant's flat space to the world: it stands upright at (x, z) and faces you; each layer a hair in front of the last
     const world = ([x, y], layer) => { top = Math.max(top, y * size); return [p.x + x * size, y * size, p.z + layer * LAYER]; };
+    const stroke = (name, a, b, layer) => { strokes[name].segs.push(...world(a, layer + 0.5), ...world(b, layer + 0.5)); strokes[name].fronts.push(p.z); };
     const on = {
       fill: (colour, outline, layer) => {
         const tris = THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), []);
         for (const tri of tris) for (const i of tri) fills[colour][set].push(...world(outline[i], layer));
       },
-      edge: (name, outline, layer) => { for (let i = 0; i < outline.length; i++) strokes[name].push(...world(outline[i], layer + 0.5), ...world(outline[(i + 1) % outline.length], layer + 0.5)); },
-      line: (name, pts, layer) => { for (let i = 0; i + 1 < pts.length; i++) strokes[name].push(...world(pts[i], layer + 0.5), ...world(pts[i + 1], layer + 0.5)); },
-      shade: (pts) => { group.add(cast(pts.map(([x, y]) => [p.x + x * size, Math.max(0, y * size), p.z]))); },
+      edge: (name, outline, layer) => { for (let i = 0; i < outline.length; i++) stroke(name, outline[i], outline[(i + 1) % outline.length], layer); },
+      line: (name, pts, layer) => { for (let i = 0; i + 1 < pts.length; i++) stroke(name, pts[i], pts[i + 1], layer); },
+      shade: (pts) => { shades.push({ root: [p.x, 0, p.z], pts: pts.map(([x, y]) => [p.x + x * size, Math.max(0, y * size), p.z]) }); },
     };
     kind.grow(on, rnd);
+    if (kind.tall) obstacles.push({ box: { minX: p.x - kind.foot * size, maxX: p.x + kind.foot * size, minZ: p.z - TRUNK_DEEP, maxZ: p.z + TRUNK_DEEP } });
     return top;
   });
   for (const [colour, sets] of Object.entries(fills)) for (const [set, pos] of Object.entries(sets)) {
     if (!pos.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(g, pen.sway(flat(COLOURS[colour], { side: THREE.DoubleSide }), set === "tree" ? TREE_SWAY : LOW_SWAY));
+    const mat = flat(COLOURS[colour], { side: THREE.DoubleSide });
+    // a plant that comes too close to the lens sinks into the ground whole, like the stones and the small rocks (pen.js, PEN_SINK)
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPenCut = pen.shared.uPenCut;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uPenCut;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat floraGone = clamp((position.z - uPenCut) / 2.5 + 1.0, 0.0, 1.0); transformed.y *= 1.0 - floraGone * floraGone * (3.0 - 2.0 * floraGone);");
+    };
+    pen.sway(mat, set === "tree" ? TREE_SWAY : LOW_SWAY);
+    mat.customProgramCacheKey = () => "flora";
+    const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false;   // it bends out of the room its points say it takes
     group.add(m);
   }
-  for (const [name, segs] of Object.entries(strokes)) {
+  for (const [name, { segs, fronts }] of Object.entries(strokes)) {
     if (!segs.length) continue;
-    const m = lines(segs, inkLine("ink", PENS[name].width, { over: 0, wob: 0.4, ...PENS[name] }), { sub: 0 });
-    group.add(m);
+    group.add(lines(segs, inkLine("ink", PENS[name].width, { over: 0, wob: 0.4, whole: true, ...PENS[name] }), { sub: 0, fronts }));
   }
-  return { group, tops };
+
+  /* the shadows: all in one shape. Each patch is the outline of a few points of its plant, laid on the ground where the sun
+     carries them; every point remembers how far it was carried, so the shadow draws in under the plant when that sinks away */
+  const room = shades.reduce((n, s) => n + s.pts.length - 2, 0), shGeo = new THREE.BufferGeometry(), org = [], up = [];
+  for (const s of shades) for (let i = 0; i < (s.pts.length - 2) * 3; i++) { org.push(...s.root); up.push(0, 1, 0); }
+  shGeo.setAttribute("position", new THREE.Float32BufferAttribute(room * 9, 3));
+  shGeo.setAttribute("normal", new THREE.Float32BufferAttribute(up, 3));
+  shGeo.setAttribute("penOrigin", new THREE.Float32BufferAttribute(org, 3));
+  shGeo.setAttribute("penCast", new THREE.Float32BufferAttribute(room * 12, 4));
+  const shadows = new THREE.Mesh(shGeo, pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, cast: true }));
+  shadows.frustumCulled = false;
+  shadows.renderOrder = -0.8;   // under every line
+  group.add(shadows);
+  const sun = () => {
+    const at = shGeo.attributes.position, carry = shGeo.attributes.penCast;
+    let v = 0;
+    for (const s of shades) {
+      const outline = hull(s.pts.map(([x, y, z]) => [x + y * SUN[0], z + y * SUN[1], y * SUN[0], y * SUN[1]]));
+      // a fan of triangles; a patch always has room for the most there can be, the rest stay empty
+      for (let i = 0; i < s.pts.length - 2; i++) {
+        const tri = i + 2 < outline.length ? [outline[0], outline[i + 1], outline[i + 2]] : [outline[0], outline[0], outline[0]];
+        for (const q of tri) { at.setXYZ(v, q[0], SHADE_Y, q[1]); carry.setXYZW(v, q[2], 0, q[3], s.root[2]); v++; }
+      }
+    }
+    at.needsUpdate = true; carry.needsUpdate = true;
+  };
+  sun();
+  return { group, tops, sun, obstacles };
 };
 export const kinds = Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, tall: !!k.tall }));
+
+/* the part of the world: the clusters, set out on the plain */
+export const makeFlora = (kit) => {
+  const { scene, hash, placed, editable } = kit;
+  const list = [];
+  for (const c of CLUSTERS) {
+    const at = placed(c.id), cx = c.x + at.dx, cz = c.z + at.dz, mine = [];
+    // trees and cactus first, so they get the room they need; a plant that finds no free spot after a few tries is left out
+    const order = Object.entries(c.plants).flatMap(([kind, count]) => Array.from({ length: count }, () => kind)).sort((a, b) => (KINDS[b].tall ? 1 : 0) - (KINDS[a].tall ? 1 : 0));
+    order.forEach((kind, n) => {
+      const tall = !!KINDS[kind].tall;
+      for (let tries = 0; tries < TRIES; tries++) {
+        const r = (k) => hash(c.seed, n * 31 + tries, k), far = Math.sqrt(r(1)) * c.spread, turn = r(2) * TAU;
+        const x = cx + Math.cos(turn) * far, z = cz + Math.sin(turn) * far * FLAT;
+        if (mine.some(o => Math.hypot(o.x - x, (o.z - z) / FLAT) < (o.tall || tall ? ROOM.tall : ROOM.low))) continue;
+        mine.push({ kind, tall, seed: c.seed * 100 + n, x, z, size: SIZES[0] + (SIZES[1] - SIZES[0]) * r(3) });
+        break;
+      }
+    });
+    list.push(...mine);
+    editable({ id: c.id, label: c.label, x: cx, z: cz, rot: 0, size: [c.spread * 2, 3, c.spread * 2 * FLAT], can: "move" });
+  }
+  const { group, sun, obstacles } = growFlora(kit, list);
+  scene.add(group);
+  return { sun, obstacles, dispose: () => group.traverse(o => { if (o.geometry) o.geometry.dispose(); }) };
+};
