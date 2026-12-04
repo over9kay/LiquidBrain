@@ -111,7 +111,9 @@ export const makeUnravel = (wanderer) => {
     const z = wanderer.group.position.z, A = [], B = [], seed = [];
     let far = 0;
     const pieces = [];
+    const shown = (m) => { for (let o = m; o; o = o.parent) if (!o.visible) return false; return true; };
     for (const m of wanderer.solids) {
+      if (!shown(m)) continue;   // what the figure keeps hidden (its arm under the cloak, a watch it has not found) is not part of the drawing
       const at = m.geometry.attributes.position, pts = [];
       for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld); pts.push([v.x, v.y]); }
       const outline = kit.hull(pts);
