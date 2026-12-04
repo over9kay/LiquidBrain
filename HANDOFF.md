@@ -53,6 +53,7 @@ pen.js                     The homepage's pen: strokes, ink shells, hatching
 characters.js              The wanderer and the rabbit
 style-test.html, .js       First trial of the pen look (not linked, noindex)
 impressum.html             Impressum & Datenschutz (German)
+fonts/                     Cormorant Garamond and Work Sans (woff2) and their licences
 styles.css                 Shared styles + colour tokens
 vendor/three/              three.js (don't edit)
 wrangler.jsonc             Cloudflare config: serves the repo root as static assets
@@ -70,7 +71,7 @@ Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D
 Still to do:
 - [ ] Make sure Cloudflare deploys from the repo on each push (Workers & Pages → connect `over9kay/LiquidBrain`).
 - Cloudflare has twice missed a merge to main (PR #6, PR #10): no Workers Builds check appears on the merge commit. Fix: retry the latest build under the Worker's Deployments, or merge any small commit to main.
-- [ ] Optional: self-host the two fonts instead of Google Fonts, then update the Datenschutz text.
+- [x] The two fonts are served from `fonts/` (latin and latin-ext, `@font-face` at the top of `styles.css`; the italic is only used by `style-test.html`). Nothing loads from outside the site, and the Datenschutz text says so: change that text if this ever changes.
 - [ ] Later: real thumbnails (`thumb`), more games, a custom domain. If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
 
 ---
