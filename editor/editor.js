@@ -340,6 +340,5 @@ S.frame = (dt, t, now) => {
   for (const o of camera.children) o.visible = view.pol > 0.9;   // looking down at the map: the planet would only be in the way
   S.mountain.frame(t, now);
   if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); showSelected(); }
-  built.stones.part.frame(0.5, 1e9, null);
   renderer.render(scene, camera);
 };

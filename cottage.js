@@ -94,7 +94,7 @@ export const makeCottage = (kit) => {
       // four panes of light, the cross of the bars left dark between them
       const lo = 0.5 - SPILL_BAR / 2, hi = 0.5 + SPILL_BAR / 2;
       for (const [u0, u1] of [[0, lo], [hi, 1]]) for (const [w0, w1] of [[0, lo], [hi, 1]]) quad(spillPos, on(u0, w0), on(u1, w0), on(u1, w1), on(u0, w1));
-      // where it ends, a few short strokes carry it on, like the rim of the gold stones' light
+      // where it ends, a few short strokes carry it on, like the rim of a patch of lamplight
       for (let i = 0; i < 4; i++) { const u = 0.08 + i * 0.28, w0 = 1.05 + (i % 2) * 0.03; dashes.push(...on(u, w0), ...on(u, w0 + 0.07 + ((i * 7) % 3) * 0.025)); }
     };
     const win = (cx, cy, w, h, lived) => {
