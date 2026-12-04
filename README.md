@@ -10,7 +10,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
-- Out on the plain: a white rabbit, a cottage, a dry tree with Ajal, a figure of shadow, under it, and a mountain with a torch at the end of the avenue.
+- Out on the plain: a white rabbit, a cottage, a dry tree with Ajal, a dark hooded figure, under it, and a mountain with a torch at the end of the avenue.
 
 ## Start it on your own computer
 
@@ -75,7 +75,7 @@ site/                     The website: only this folder is published
       mountain.js         The mountain in the north, its gate, the torch, the whispers
       cottage.js          The cottage in the east, its lamp and smoke
       ajal.js             The dry tree in the south (three boughs, one in leaf per embrace) and Ajal under it
-      clue.js             An old stone whose carving (Ajal's name, a skull) shows only by lantern light at night
+      clue.js             An old stone whose carving (Ajal's name and his figure) shows only by lantern light at night
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
