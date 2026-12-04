@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Liquid Brain — Games</title>
-<meta name="description" content="Games, prototypes and small web games. Walk the plain and visit the monoliths.">
+<title>Liquid Brain</title>
+<meta name="description" content="A small game drawn in ink: walk the plain among the old stones, under a ringed planet.">
+<link rel="canonical" href="https://liquidbrain.games/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Liquid Brain">
+<meta property="og:description" content="A small game drawn in ink: walk the plain among the old stones, under a ringed planet.">
+<meta property="og:url" content="https://liquidbrain.games/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Work+Sans:wght@400;500&display=swap" rel="stylesheet">
@@ -16,22 +21,12 @@
 
 <header class="top">
   <a class="mark" href="./" aria-current="page">Liquid Brain</a>
-  <nav aria-label="Main">
-    <a href="work.html">Work</a>
-    <a href="play.html">Play</a>
-    <a href="about.html">About</a>
-  </nav>
 </header>
 
-<main id="stage" class="stage" aria-label="An inked plain at dusk. Monoliths stand on both sides of a path; the glowing ones open a project.">
+<main id="stage" class="stage" aria-label="An inked plain at dusk. Monoliths stand on both sides of a path that leads to a mountain.">
   <h1 class="sr-only">Liquid Brain</h1>
-  <nav class="sr-only" aria-label="Projects" id="stonelist"></nav>
-  <p class="hint" id="hint">Click the ground to walk. Golden stones open a project.</p>
+  <p class="hint" id="hint">Click the ground to walk.</p>
   <div class="tag" id="tag" hidden></div>
-  <div class="ask" id="ask" role="dialog" aria-labelledby="ask-q" hidden>
-    <p id="ask-q">Continue?</p>
-    <div><button type="button" id="ask-yes">Yes</button><button type="button" id="ask-no">No</button></div>
-  </div>
   <div class="ask meet" id="meet" aria-live="polite" hidden>
     <p id="meet-1">my embrace is final.</p>
     <p id="meet-2" hidden>life is eternal.</p>
@@ -39,23 +34,14 @@
   </div>
   <div class="nogl">
     <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
-    <p><a href="play.html">Browse the games</a> · <a href="work.html">See the work</a></p>
   </div>
 </main>
 <a class="corner" href="impressum.html">Impressum</a>
-<div class="flash" id="flash" aria-hidden="true"><i></i></div>
-<div class="veil" id="veil"></div>
 <div class="whiteout" id="whiteout"></div>
 
-<script type="module">
-  import { projects } from "./projects.js";
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  document.getElementById("stonelist").innerHTML = projects.filter(p => p.url)
-    .map(p => `<a href="${esc(p.url)}">${esc(p.title)}</a>`).join(" ");
-</script>
 <script type="module" src="scene.js"></script>
 <script>
-  // if the 3D scene couldn't start (old browser, blocked script), show the plain links instead
+  // if the 3D scene couldn't start (old browser, blocked script), say so instead
   setTimeout(function () { if (!document.body.classList.contains("gl-ready")) document.body.classList.add("no-gl"); }, 6000);
 </script>
 <noscript><style>.nogl{display:flex}</style></noscript>

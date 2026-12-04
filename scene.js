@@ -1,16 +1,16 @@
 /* ------------------------------------------------------------------
    HOMEPAGE SCENE — the inked plain at dusk, as a place you can walk.
-   Click the ground to walk there. The stones at the front of the
-   avenue are the projects from projects.js: gold ones open their page.
+   Click the ground to walk there. Stones light up under the pointer,
+   the planet in the sky switches between day and night, and a wilted
+   flower near the start blooms again when you visit it.
 
    This file is the stage: the camera, the colours, the helpers every
    part of the world shares (the `kit`), the walker, walking and
-   picking, the questions, day and night, saving and the loop.
+   picking, the stranger's question, day and night, saving and the loop.
    The parts of the world each have a file of their own: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js.
+   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { projects } from "./projects.js";
 import { layout } from "./layout.js";
 import { progress, returning, save, reset } from "./progress.js";
 import { createPen } from "./pen.js";
@@ -22,18 +22,19 @@ import { makeMountain } from "./mountain.js";
 import { makeCottage } from "./cottage.js";
 import { makeStranger } from "./stranger.js";
 import { makeRabbitAndTree } from "./rabbit.js";
+import { makeFlower } from "./flower.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
-const SPACING = 36;        // distance between the pairs of project stones (the old stones behind them stand further and further apart)
+const SPACING = 36;        // distance between the pairs of stones at the front (the stones behind them stand further and further apart)
 const FIRST_Z = -1;         // z of the front pair
 const AVENUE = 18;         // half width of the path between the rows
-const STONE_W = 3.2;       // width and depth of a project's stone
+const STONE_W = 3.2;       // width and depth of a tall stone at the front
 const WALK_SPEED = 5.5;    // units per second
 /* the lens, for wide screens and for tall ones (phones). It stands close behind the walker, so the walker is the subject;
    near: how far behind, while you stand or walk away from it. far: it draws back while you walk toward it, so you see where you are going.
    y: its height. horizon: where the horizon sits, from the top of the screen (0–1). fov: the widest it opens, top to bottom, in degrees.
-   start: where a new game begins (z), far enough south for the front pair of stones, the gold one among them, to stand in the opening
+   start: where a new game begins (z), far enough south for the front pair of stones to stand in the opening
    picture; a tall screen is narrow, so there the game begins further south. side: out on the plain the lens keeps toward the avenue
    by this share of half the picture; a narrow screen has less to spare, or what you walk up to would stand outside it.
    A tall screen also opens the lens wider (fov), to keep some width in the picture */
@@ -41,15 +42,13 @@ const LENS = { wide: { near: 15, far: 29, y: 3.3, horizon: 0.6, fov: 50, start: 
 const LENS_MIX = [0.8, 1.2];   // width / height of the screen: the tall lens up to the first, the wide lens from the second, a mix between
 const lens = { ...LENS.wide };   // the lens in use: resize() mixes it from the two, so a window dragged narrower changes the picture little by little
 let camBack = 0;           // how far behind the walker it is: set in resize(), eased in frame()
-const GOLD = "#f2cf7a";
 
 const stage = document.getElementById("stage");
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
-const veil = document.getElementById("veil");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
-if (touch) hint.textContent = "Tap the ground to walk. Golden stones open a project.";
+if (touch) hint.textContent = "Tap the ground to walk.";
 if (returning) hint.classList.add("gone"); // you have been here before
 
 let renderer;
@@ -165,14 +164,14 @@ const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[i
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
-  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, GOLD, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
+  SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ---------- */
 // each part draws into a group of its own, so the map editor can take one away and build it again
 const groups = {};
 const into = (name) => { const g = groups[name] = new THREE.Group(); scene.add(g); return { ...kit, scene: g }; };
 const sky = makeSky(kit);                       // sky.js: the planet, its ring, the clouds, the stars
-const avenue = makeStones(into("stones"), projects);       // stones.js: the avenue of stones
+const avenue = makeStones(into("stones"));       // stones.js: the avenue of stones
 const land = makeGround({ ...kit, avenueEnd: avenue.endZ });   // ground.js: the plain they stand on
 const mountain = makeMountain(kit);             // mountain.js: the mountain in the north, its gate and its torch
 const cottage = makeCottage(into("cottage"));   // cottage.js
@@ -180,17 +179,16 @@ const { dryTree, stranger, at: STRANGER } = makeStranger(into("stranger"));   //
 
 /* ---------- the walker ---------- */
 // the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
-// behind each rounded part; the small hard-edged bits (boots, hood tip, scarf tail) are dark enough without.
+// behind each rounded part; the small hard-edged bits (hood tip, scarf tail) are dark enough without,
+// and the legs are two bare strokes of ink.
 const wanderer = makeWanderer({ flat: figure, reduceMotion });
 const walker = wanderer.group;
 scene.add(walker);
 const walkerShells = [];
 for (const m of wanderer.solids) {
   const type = m.geometry.type;
-  if (type === "BoxGeometry" || type === "ConeGeometry") continue;
+  if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry") continue;
   if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
-  // a leg's outline is an open tube: the rounded ends of its own shape left a stray speck of ink on the cloak
-  if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) < 1) { walkerShells.push(pen.shell(m, new THREE.CylinderGeometry(0.065, 0.065, 0.5, 8, 1, true))); continue; }
   if (type !== "LatheGeometry") { walkerShells.push(pen.shell(m)); continue; }
   // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
   // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
@@ -230,6 +228,9 @@ wanderer.update(0, 0, false, 0, 0, 0);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny } = makeRabbitAndTree(into("rabbit"));
+
+/* ---------- the wilted flower near the start (flower.js) ---------- */
+const flower = makeFlower(kit);
 
 /* where you clicked: a small inked ring that fades */
 // circleSegs gives (x, y, 0); turn it into (x, 0, y) so it lies on the ground
@@ -340,7 +341,7 @@ const step = (dt) => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -366,30 +367,21 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : { stranger: true };
+    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true };
   }
+  // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
+  const pl = sky.planet;
+  if (pl && Math.hypot(e.clientX - r.left - pl.x, e.clientY - r.top - pl.y) < pl.r + (touch ? 10 : 2)) return { planet: true };
   const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
   return pt && pt.distanceTo(camera.position) < 600 ? { ground: pt } : null;
 };
 
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let tagStone = null, tagUntil = 0;
-const showTag = (s, ms = 0) => {
-  tagStone = s;
-  tagUntil = ms ? performance.now() + ms : 0;
-  const p = s.project;
-  tag.innerHTML = !p
-    ? (s.kind === "standing" || s.kind === "leaning" ? `<b>An empty stone</b><span>Something new will stand here.</span>` : `<b>An old stone</b><span>Worn down by wind and years.</span>`)
-    : `<b>${esc(p.title)}</b>${p.meta ? `<span>${esc(p.meta)}</span>` : ""}${s.active ? `<em>${touch ? "Tap" : "Click"} to visit</em>` : `<span>No page yet</span>`}`;
-  tag.classList.toggle("gold", s.active);
-  tag.hidden = false;
-};
 const hideTag = () => { tagStone = null; tag.hidden = true; };
 const showNote = (at, html, ms = 3200) => {
   tagStone = at;
   tagUntil = performance.now() + ms;
   tag.innerHTML = html;
-  tag.classList.remove("gold");
   tag.hidden = false;
 };
 const showTreeNote = () => showNote(tree, `<b>An old hollow trunk</b><span>You are not ready to follow yet.</span>`);
@@ -399,51 +391,7 @@ let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType === "mouse") hoverEv = e; });
 renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if (!tagUntil) hideTag(); renderer.domElement.style.cursor = ""; });
 
-let leaving = false;
-
-/* asking before leaving: "Continue to …?" */
-const ask = document.getElementById("ask"), askQ = document.getElementById("ask-q");
-const askYes = document.getElementById("ask-yes"), askNo = document.getElementById("ask-no");
-const flash = document.getElementById("flash");
-let askStone = null;
-const showAsk = (s) => {
-  askStone = s;
-  askQ.textContent = `Continue to ${s.project.title}?`;
-  hideTag();
-  ask.hidden = false;
-  // no auto-focus: a focus ring would put a box back around the floating words
-};
-const hideAsk = () => { askStone = null; ask.hidden = true; };
-askNo.addEventListener("click", () => { hideAsk(); renderer.domElement.focus?.(); });
-askYes.addEventListener("click", () => { const s = askStone; hideAsk(); if (s) enter(s); });
-addEventListener("keydown", e => { if (e.key === "Escape" && askStone) hideAsk(); });
-
-/* saying yes: the stone lights up, the light floods the screen, then the project opens */
-let lit = null; // { s, t }
-const enter = (s) => {
-  leaving = true;
-  hint.classList.add("gone");
-  const url = new URL(s.project.url, location.href).href;
-  if (reduceMotion) {
-    veil.classList.add("on");
-    setTimeout(() => { location.href = url; }, 350);
-    return;
-  }
-  lit = { s, t: 0 };
-  // the light starts where the stone stands on screen
-  v3.copy(s.center).project(camera);
-  flash.style.setProperty("--fx", `${((v3.x + 1) / 2 * 100).toFixed(1)}%`);
-  flash.style.setProperty("--fy", `${((1 - v3.y) / 2 * 100).toFixed(1)}%`);
-  setTimeout(() => flash.classList.add("on"), 550);
-  setTimeout(() => veil.classList.add("on"), 1350);
-  setTimeout(() => { location.href = url; }, 1900);
-};
-const glowUp = (dt) => {
-  if (!lit) return;
-  lit.t += dt;
-  const k = Math.min(1, lit.t / 0.9);
-  avenue.glow(lit.s, k * k * (3 - 2 * k));   // only this stone turns to light
-};
+let leaving = false;   // the game is ending (the stranger's embrace): no more walking
 
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
 let held = null; // { id, ev, since, next }
@@ -470,14 +418,23 @@ const followHold = (now) => {
   walkTo(pt, null, true);
 };
 
+const FLOWER_NEAR = 0.95;   // how close the walker comes to the flower
+let tapped = null;          // { stone, until }: the stone you clicked last
 renderer.domElement.addEventListener("click", e => {
   if (leaving) return;
-  // the click that ends a long press only lets go; it shouldn't also open a stone
+  // the click that ends a long press only lets go; it shouldn't also count as a click on what lies under it
   if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
   const hit = pick(e);
   if (!hit) return;
   hint.classList.add("gone");
-  if (askStone && (!hit.stone || hit.stone !== askStone)) hideAsk();
+  if (hit.planet) { nightAim = nightAim ? 0 : 1; return; }   // the planet turns day into night and night into day
+  if (hit.flower) {
+    // go and stand by it, facing it; then it comes back to life
+    const p = walker.position, dx = p.x - flower.at.x, dz = p.z - flower.at.z, d = Math.hypot(dx, dz);
+    if (d < FLOWER_NEAR + 0.3) flower.bloom();
+    else walkTo(new THREE.Vector3(flower.at.x + dx / d * FLOWER_NEAR, 0, flower.at.z + dz / d * FLOWER_NEAR), () => flower.bloom());
+    return;
+  }
   if (hit.tree) {
     walkTo(new THREE.Vector3(tree.door.x + 1.2, 0, tree.door.z + 1.4));
     showTreeNote();
@@ -498,8 +455,7 @@ renderer.domElement.addEventListener("click", e => {
     const s = hit.stone, b = s.box;
     const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
     walkTo(front);
-    if (s.active) showAsk(s);
-    else showTag(s, 2600);
+    tapped = { stone: s, until: performance.now() + 1600 };   // it lights up for a moment (a finger can't hover)
     return;
   }
   walkTo(hit.ground);
@@ -532,7 +488,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && meeting) { hideMeet
 
 const embrace = () => {
   hideMeet();
-  hideAsk(); hideTag();
+  hideTag();
   leaving = true;               // no more walking: this is the end of this game
   held = null;
   ending = { t: 0, from: null };
@@ -591,16 +547,6 @@ const meetFrame = (dt, now) => {
 const whiteout = document.getElementById("whiteout");
 const newGame = () => { reset(); location.reload(); };
 
-// coming back with the browser's back button: put everything back as it was
-addEventListener("pageshow", () => {
-  leaving = false;
-  veil.classList.remove("on");
-  flash.classList.remove("on");
-  hideAsk();
-  avenue.unglow();
-  lit = null;
-});
-
 /* ---------- sizing ---------- */
 const v3 = new THREE.Vector3();
 const resize = () => {
@@ -613,6 +559,11 @@ const resize = () => {
   for (const key of ["near", "far", "y", "horizon", "fov", "start", "side"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
   // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
   if (fresh && !camBack) walker.position.z = lens.start;
+  // the flower stands a few steps from where the game began, wherever that was on this screen; from then on it keeps its place
+  if (!camBack) {
+    const f = progress.flower, at = f && Number.isFinite(f.x) && Number.isFinite(f.z) ? f : { x: 2.4, z: +(lens.start - 3.5).toFixed(2) };
+    flower.place(at.x, at.z);
+  }
   camBack = camBack ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
   camera.fov = lens.fov;
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
@@ -629,16 +580,12 @@ new ResizeObserver(resize).observe(stage);
 resize();
 
 /* ---------- day and night ----------
-   In-game time runs while the page is open. The first 10 minutes are day
-   (the palette as drawn), the next 10 are night (the site's dark palette,
-   with stars), and so on. Each change takes DUSK seconds. */
-const DAY = 600, DUSK = 40;
+   The world stays as it is until you click the planet in the sky: then day turns
+   to night (the site's dark palette, with stars) or night to day, over DUSK seconds.
+   Which of the two it is, is saved with the game. */
+const DUSK = 3.5;
 const smooth = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-const nightness = (time) => {
-  const p = time % (2 * DAY);
-  if (p >= DAY) return smooth((p - DAY) / DUSK);             // day → night
-  return time < 2 * DAY ? 0 : 1 - smooth(p / DUSK);         // night → day (not on the very first morning)
-};
+let nightAim = progress.night ? 1 : 0, nightNow = nightAim;   // where it is heading (0 day, 1 night) and how far along it is
 const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre"];
 const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
 let shownNight = -1;
@@ -668,6 +615,8 @@ const store = () => {
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
   progress.distance = +progress.distance.toFixed(2);
   progress.playtime = +progress.playtime.toFixed(1);
+  progress.night = nightAim === 1;
+  progress.flower = { x: flower.at.x, z: flower.at.z, bloomed: flower.bloomed() };
   save();
 };
 addEventListener("pagehide", store);
@@ -679,6 +628,7 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
+let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
 const camTarget = new THREE.Vector3();
 const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -688,7 +638,8 @@ const frame = (now) => {
   if (editorStage.frame) { editorStage.frame(dt, t, now); requestAnimationFrame(frame); return; }
   progress.playtime += dt;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
-  setNight(nightness(progress.playtime));
+  nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
+  setNight(smooth(nightNow));
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = step(dt);
   if (!moving) lastMove.moved = 0;
@@ -702,8 +653,8 @@ const frame = (now) => {
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
   const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * lens.side * half;
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
-  // It also draws back while a stone asks its question or the stranger speaks, so they and the words over them stand in clear sky
-  const asked = askStone || meeting;
+  // It also draws back while the stranger speaks, so he and the words over him stand in clear sky
+  const asked = meeting;
   if (asked || (moving && lastMove.moved > 0)) {
     const south = asked ? 1 : smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
     camBack += (lens.near + (lens.far - lens.near) * south - camBack) * (1 - Math.exp(-dt * 1.1));
@@ -728,29 +679,29 @@ const frame = (now) => {
   v3.set(camera.position.x, 0, camera.position.z + land.MESA_Z).project(camera);
   stage.style.setProperty("--horizon", `${((1 - v3.y) / 2 * 100).toFixed(2)}%`);
 
-  sky.frame(t, !!(askStone || tagStone || meeting));   // while a name, a question or the stranger's words hang in the sky, the clouds' pen lines step back
+  sky.frame(t, !!(tagStone || meeting));   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
   if (cottage.frame) cottage.frame(t);
+  flower.frame(dt, t);
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
   marker.scale.setScalar(1 + markerAge * 0.4);
   marker.visible = markerAge < 0.9;
 
+  // a stone lights up while the pointer is over it, and for a moment when you click it
+  let over = null;
   if (hoverEv) {
     const hit = pick(hoverEv);
     renderer.domElement.style.cursor = hit ? "pointer" : "";
-    if (hit && hit.stone && !askStone) showTag(hit.stone);
-    else if (hit && hit.tree) { /* the note only answers a click */ }
-    else if (!tagUntil && !leaving) hideTag();
+    if (hit && hit.stone) over = hit.stone;
   }
+  if (tapped && now > tapped.until) tapped = null;
+  if (!over && tapped) over = tapped.stone;
+  if (leaving) over = null;
+  if (over !== litStone && litK < 0.03) litStone = over;   // one light at a time: the last one goes out first
+  litK += ((over && over === litStone ? 1 : 0) - litK) * (1 - Math.exp(-dt * (over === litStone ? 9 : 16)));
+  avenue.light(litK > 0.004 ? litStone : null, litK);
   if (tagUntil && now > tagUntil) { tagUntil = 0; hideTag(); }
-  if (askStone) {
-    wordAt(askStone);
-    const W = stage.clientWidth, H = stage.clientHeight, aw = ask.offsetWidth / 2;
-    const ax = THREE.MathUtils.clamp((v3.x + 1) / 2 * W, aw + 12, W - aw - 12);
-    ask.style.left = `${ax}px`;
-    ask.style.top = `${offPlanet(ask, ax, THREE.MathUtils.clamp((1 - v3.y) / 2 * H, ask.offsetHeight + 80, H - 20))}px`;
-  }
   if (tagStone) {
     wordAt(tagStone);
     const tw = tag.offsetWidth / 2, keepIn = (x) => THREE.MathUtils.clamp(x, Math.min(tw + 12, stage.clientWidth / 2), Math.max(stage.clientWidth - tw - 12, stage.clientWidth / 2));
@@ -771,11 +722,6 @@ const frame = (now) => {
     tag.style.top = `${top}px`;
   }
 
-  // last, when it is settled which stone has a word over it: that one puts its rays away
-  const pulse = reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.6);
-  avenue.frame(pulse, nearClip.constant, askStone || tagStone);
-  glowUp(dt);
-
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 };
@@ -783,5 +729,5 @@ requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");
 
 /* ---------- for the local map editor (editor/): the stage and the makers of the parts it can rebuild. The site itself never uses this ---------- */
-export const editorStage = { frame: null, THREE, scene, camera, renderer, pen, kit, groups, tinted, layout, projects, walker, land, sky, mountain, nearClip,
-  makers: { stones: (k) => makeStones(k, projects), cottage: makeCottage, stranger: makeStranger, rabbit: makeRabbitAndTree } };
+export const editorStage = { frame: null, THREE, scene, camera, renderer, pen, kit, groups, tinted, layout, walker, land, sky, mountain, nearClip,
+  makers: { stones: makeStones, cottage: makeCottage, stranger: makeStranger, rabbit: makeRabbitAndTree } };

@@ -29,26 +29,26 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const cloth = flat("light-dark(#f4ead6, #cfc6ba)");
   const red = flat("light-dark(#c8574a, #8f4650)");
   const skin = flat("light-dark(#d8a273, #a98466)");
-  const dark = flat("light-dark(#4a4258, #2a2636)");
+  const ink = flat("ink");   // the legs are drawn in the pen's own ink
+  const LEG = 0.74;          // from the hip down to the ground
   const roll = flat("light-dark(#a9a8d0, #5d5b88)");
   const solids = [];
   const add = (mesh, parent = model) => { parent.add(mesh); solids.push(mesh); return mesh; };
 
-  // legs: pivot at the hip, a boot at the end
+  // legs: two thin sticks of ink that taper to a point, poking out from under the cloak. Each swings from the hip
   const legs = [-1, 1].map(side => {
     const hip = new THREE.Group();
-    hip.position.set(0.11 * side, 0.66, 0);
-    const leg = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.46, 3, 8), dark), hip);
-    leg.position.y = -0.3;
-    const boot = add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.28), dark), hip);
-    boot.position.set(0, -0.6, 0.06);
+    hip.position.set(0.1 * side, LEG, 0);
+    const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.007, LEG, 6), ink), hip);
+    leg.position.y = -LEG / 2;
+    hip.rotation.z = 0.05 * side;   // a touch closer together at the feet
     model.add(hip);
     return hip;
   });
 
-  // the cloak: a soft bell from the shoulders to below the knee. Its hem is moved every frame.
-  const HEM = 0.4, TOP = 1.56;
-  const profile = [[0.46, HEM], [0.43, 0.6], [0.37, 0.9], [0.3, 1.18], [0.24, 1.38], [0.17, 1.5], [0.0, TOP]].map(([r, y]) => new THREE.Vector2(r, y));
+  // the cloak: a soft bell from the shoulders to the knee. Its hem is moved every frame.
+  const HEM = 0.5, TOP = 1.56;
+  const profile = [[0.45, HEM], [0.43, 0.62], [0.37, 0.9], [0.3, 1.18], [0.24, 1.38], [0.17, 1.5], [0.0, TOP]].map(([r, y]) => new THREE.Vector2(r, y));
   const cloakGeo = new THREE.LatheGeometry(profile, 16);
   const cloak = add(new THREE.Mesh(cloakGeo, cloth));
   cloth.side = THREE.DoubleSide;
@@ -134,7 +134,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     bed.position.y = 1.22 + bob * 0.4;
   };
 
-  return { group, model, solids, materials: [cloth, red, skin, dark, roll], update, setHeading: h => { heading = h; } };
+  return { group, model, solids, materials: [cloth, red, skin, ink, roll], update, setHeading: h => { heading = h; } };
 };
 
 /* ---------- the white rabbit ----------

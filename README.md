@@ -1,27 +1,21 @@
-# Your portfolio site
+# Liquid Brain
 
-Plain HTML, CSS and JavaScript. No build step, no dependencies.
+The start-screen game: a small inked world you walk through. Plain HTML, CSS and JavaScript. No build step, no dependencies.
 
 ## What's where
-- `index.html` + `scene.js` — the homepage: a walkable 3D version of the dusk plain (three.js, bundled in `vendor/three/`, no CDN). Each part of the world has a file of its own: `sky.js`, `stones.js`, `ground.js`, `mountain.js`, `cottage.js`, `stranger.js`, `rabbit.js`.
-- `work.html`, `play.html` — project lists with thumbnails, built by `lists.js`.
-- `about.html`, `impressum.html` — plain pages.
-- `projects.js` — **the one list of projects**. Everything above is built from it.
+- `index.html` + `scene.js`: the homepage, a walkable 3D plain (three.js, bundled in `vendor/three/`, no CDN). Each part of the world has a file of its own: `sky.js`, `stones.js`, `ground.js`, `mountain.js`, `cottage.js`, `stranger.js`, `rabbit.js`, `flower.js`.
+- `impressum.html`: Impressum & Datenschutz, linked from the corner of the homepage.
+- `layout.js` and `editor/`: where things stand, and the local map editor that moves them (see `editor/README.md`).
+- `HANDOFF.md`: how everything works and the design rules.
 
-## Add or change a project
-Open `projects.js` and add an entry to the list:
-{ title: "My game", section: "play", text: "One sentence about it.", meta: "In development", url: "games/my-game/", art: "plain" }
-- `section` "play" puts it on the Play page, "work" on the Work page.
-- With a `url`, its monolith on the homepage glows gold and clicking it opens that page. Without one, the monolith just shows the name.
-- `thumb: "thumbs/my-game.png"` uses your own thumbnail image instead of the little drawing.
-- Projects fill the monoliths in list order (1 = front right, 2 = front left, …). Use `stone: 5` to pick a specific one. The old, empty stones stand behind the projects' rows and move back by themselves as you add projects.
-
-## Add a web game
-1. Make a folder: games/my-game/ with an index.html inside (Unity WebGL builds work too: copy the whole build folder there).
-2. Add an entry to `projects.js` with section: "play" and url: "games/my-game/".
+## What you can do in the game
+- Click the ground to walk; hold the button down to keep walking.
+- Stones light up under the pointer (old, worn ones only faintly).
+- Click the planet to switch between day and night.
+- Click the wilted flower near the start: the walker goes to it and it blooms again.
 
 ## The homepage sky
-The planet turns, its ring spins and long flat clouds drift slowly (see `sky.js`). At night the stars come out, the gold stones and the cottage's windows are lit, and the torch at the mountain shows from far away. Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
+The planet turns, its ring spins and long flat clouds drift slowly (see `sky.js`). At night (click the planet) the stars come out, the cottage's windows are lit, and the torch at the mountain shows from far away. Visitors who switched off animations in their system settings (on Windows: Accessibility → Visual effects → Animation effects) see a still sky on purpose.
 
 ## Try it locally
 The pages use JavaScript modules, which browsers don't load from a double-clicked file. Run a tiny server in this folder, e.g. `python3 -m http.server`, and open http://localhost:8000.

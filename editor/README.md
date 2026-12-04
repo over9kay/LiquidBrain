@@ -30,6 +30,6 @@ To put the changes on the live site, tell Claude in the project: "adopt my map c
 ## Good to know
 
 - The stranger always stands in the shadow of the dry tree: move the tree and he comes along.
-- Old stones are numbered from the front. If you add a project, the old stones move back by themselves and keep your changes.
+- The three tall stones at the front are "Front stone 1 to 3"; the others are numbered from the front.
 - The mountain, the torch, the ground and the sky can't be edited here yet.
 - The editor always shows daytime and the map as a new visitor finds it.

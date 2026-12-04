@@ -6,6 +6,8 @@
 
    walker    { x, z }  where the figure stands
    bunny     { x, z, state }  "sit" or "gone" (it went into the trunk)
+   night     true while it is night (the planet in the sky switches it)
+   flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
    distance  units walked in total (WALK_SPEED is 5.5 units per second)
    playtime  seconds of in-game time (only counts while the page is open)
 
@@ -14,7 +16,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, distance: 0, playtime: 0 });
 
 const load = () => {
   try {
