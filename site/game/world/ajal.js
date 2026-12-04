@@ -2,14 +2,14 @@
    AJAL — the figure under the dry tree. Ajal is his name; the game never says it.
    Walk toward the camera (south) for a while and, out of sight until you are
    close, a figure waits in the shadow of a dead desert tree. He is no body at
-   all: a shadow, drawn the way the shadows on the ground are drawn, in thin
-   pen lines ruled side by side, only in many layers laid crosswise over one
-   another: loose at his edge, nearly black in his middle, and always
-   shifting a little. Where his head would be a skull floats, drifting. It
-   has no outline: thin lines trace its shape loosely and keep moving. Its
-   eyes are holes of the same ruled darkness, and thin lines come out of
+   all: a shadow made of thin lines of ink that flow. Each begins somewhere
+   inside him, runs upward along his shape, wavers, and is gone; there are
+   so many that his middle is nearly black, while at his edge they stand
+   loose and some drift off. Where his head would be a skull floats,
+   drifting. It has no outline: thin lines trace its shape loosely and keep
+   moving. Its eyes are dark holes, and the same thin lines come out of
    them and are gone. He never speaks. When you come near, the skull turns
-   to you and an arm of the same lines reaches out toward you.
+   to you and some of his lines reach out toward you, an arm.
    Tree and figure are flat, facing the camera, like the rabbit.
 
    With reduced motion his lines hold still and the skull hangs in place.
@@ -41,33 +41,40 @@ const TREE = {
 const BOUGHS = 3;        // the tree has three boughs: it is in full leaf after this many embraces
 const BARK = "light-dark(#dccdb0, #5d5985)";   // dry wood: the pale bark of the plain's trees (flora.js), a step greyer
 const LEAF = "light-dark(#8fbf7a, #4f8a7c)";   // the plants' fresh green
+// his body: many thin lines of ink, like the ones that come out of his eyes, only far more of them and longer. Each begins
+// somewhere inside him, flows upward along his shape toward the neck, wavers, and runs out to nothing; then it begins anew.
+// Toward his middle they lie so close that he is nearly black; at his edge you see them one by one.
 const BODY = {
+  lines: 1300,           // how many lines he is drawn with
   height: 2.75,          // how tall he stands: from the ground to where the neck would be
   foot: 0.8,             // half his width at the ground
-  neck: 0.12,            // half his width at the neck
+  neck: 0.1,             // half his width at the neck
   shoulders: 0.26,       // how far the shoulders stand out
   flare: 0.3,            // how far he spreads out over the ground at his foot
-  sway: 0.07,            // how far his outline wavers from side to side
-  pace: 0.5,             // how fast it wavers, and how fast the lines shift (with reduced motion they do not)
+  gather: 1.5,           // how much the lines crowd toward his middle (1 = evenly spread; more = a darker heart and a looser edge)
+  long: 1.0,             // how long the longest lines are, as a share of the way from where they begin up to the neck
+  pen: 1.0,              // how thick a line is at its root, in pixels at full weight
+  curl: 0.055,           // how far a line wavers on its way
+  pace: 0.11,            // how fast a line comes out and fades (with reduced motion each is drawn once, part of the way out)
+  stray: 0.2,            // this share of the lines leave him at his edge and drift off before they are gone
   lean: 0.4,             // how far the hardest gust carries the top of him sideways
-  arm: 0.24,             // how thick the arm is where it leaves his shoulder, when he reaches out toward you
+  arm: 0.07,             // this share of the lines leave him at the shoulder and reach out toward you when you come near
   armLength: 1.3,        // how far that arm reaches
   hand: 0.47,            // how high its end is held, as a share of his height
   reach: 1.6,            // how quickly the arm comes out and goes back (more = quicker)
 };
-// how he is drawn: like the shadows on the ground, in thin pen lines ruled side by side; but in several layers, each ruled
-// another way, laid over one another. At his edge there is one layer, and you see every line; toward his middle more and
-// more lie on top of each other, until it is nearly black.
+// the darkness in his eyes is ruled: thin pen lines side by side, in several layers, each ruled another way and laid over
+// the others, loose at the rim and black in the middle
 const HATCH = {
-  apart: 0.08,          // how far apart the lines of one layer are
+  apart: 0.08,           // how far apart the lines of one layer would be on a thing his size (MASK.eyes makes them finer)
   pen: 0.8,              // how thick a line is, in pixels
-  // the layers. turn: which way its lines run (radians; 0 = level); from: how deep inside him it begins (0 = at his very edge, 1 = his middle)
+  // the layers. turn: which way its lines run (radians; 0 = level); from: how deep inside the hole it begins (0 = at its very rim, 1 = its middle)
   layers: [{ turn: -1.02, from: 0 }, { turn: 0.5, from: 0.2 }, { turn: 1.45, from: 0.36 }, { turn: -0.25, from: 0.5 }, { turn: -1.4, from: 0.62 }, { turn: 0.95, from: 0.72 }, { turn: 0.1, from: 0.8 }, { turn: 1.2, from: 0.86 }],
-  ragged: 0.26,           // how unevenly the lines of a layer end (0 = all at the same depth: a clean edge)
+  ragged: 0.26,          // how unevenly the lines of a layer end (0 = all at the same depth: a clean edge)
   bend: 0.16,            // how far a line strays from the ruler, as a share of the gap to the next
   gaps: 0.12,            // this share of every line is left out, in short breaks, as if the pen had lifted
   breathe: 0.07,         // how far the ends of the lines creep in and out
-  drift: 0.035,          // how fast the layers slide across him, in gaps a second
+  drift: 0.035,          // how fast the layers slide, in gaps a second
 };
 const MASK = {
   y: 3.15,               // how high the skull floats (its middle)
@@ -82,7 +89,7 @@ const MASK = {
   traces: 3,             // it has no outline: its shape is traced this many times over, loosely, in thin lines that never quite agree
   line: 0.7,             // how thick those lines are, in pixels at full weight
   loose: 0.035,          // how far each tracing strays from the shape, and moves
-  eyes: 0.34,            // the darkness in its eyes is ruled like his body, only finer: this share of the body's gap between lines
+  eyes: 0.34,            // how fine the ruling in its eyes is: this share of HATCH.apart
 };
 const WISPS = {
   lines: 26,             // how many thin lines come out of his eyes
@@ -250,14 +257,14 @@ export const makeAjal = (kit) => {
   })();
 
   const ajal = (() => {
-    // He is not a body: he is a shadow, drawn the way the shadows on the ground are drawn: thin pen lines ruled side by side.
-    // But where a shadow on the ground has one layer of lines, he has several, each ruled another way, lying over one
-    // another: one at his edge, more and more toward his middle, where they close into darkness. The lines slide and their
-    // ends creep in and out, so he is never quite still. All of it is worked out on the graphics card, for every dot of him.
+    // He is not a body: he is a shadow made of thin lines of ink that flow. Each line begins somewhere inside him, runs
+    // upward along his shape, wavers, grows fainter toward its tip, and is gone; then it begins anew. There are very many,
+    // so toward his middle they close into darkness, and at his edge they stand loose. All lines are ONE shape drawn many
+    // times over; where each runs is worked out on the graphics card.
     const H = BODY.height, f = (n) => n.toFixed(3);   // f: a setting written into the shader as a number with a decimal point
     const S = pen.shared;
-    // the ruling, shared by his body and the darkness in his eyes. `deep` says how far inside the shape a point lies
-    // (0 at the edge, 1 in the middle, less than 0 outside); what `deep` is, each of the two says for itself
+    // the ruling of the darkness in his eyes. `deep` says how far inside a hole a point lies (0 at the rim, 1 in the middle,
+    // less than 0 outside)
     const RULING = `
       uniform vec3 uDark;
       uniform float uTime, uGap, uDpr;
@@ -312,46 +319,84 @@ export const makeAjal = (kit) => {
     tint({ color: dark.value }, SHADOW_DARK);
     const time = { value: 0 };
     const u = {
-      uTime: time, uDark: dark, uGap: { value: HATCH.apart }, uDpr: S.uDpr, uPenWind: S.uPenWind,
+      uTime: time, uDark: dark, uRes: S.uRes, uDpr: S.uDpr, uRef: S.uRef, uPenWind: S.uPenWind, uStill: { value: reduceMotion ? 1 : 0 },
       uReach: { value: 0 }, uFace: { value: -1 }, uHead: { value: new THREE.Vector2(0, MASK.y) },
     };
-    // his shape: wide at the ground, shoulders, drawn in to a neck that ends under the skull, wherever that has drifted;
-    // and, when he reaches out, an arm from the shoulder toward you
-    const body = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), ruling(u, `
+    // what a flowing line looks like once the graphics card knows where it runs: a thin ribbon, finer toward its tip, with a
+    // clean edge, fading as `vFade` says. His body and the lines from his eyes share it
+    const SLICES = 22;   // each line is cut into this many pieces, so it can bend
+    const flowing = (uniforms, pars, penWidth) => new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, clipping: true,
+      vertexShader: `
+        #include <clipping_planes_pars_vertex>
+        attribute vec4 aSeed;
+        uniform float uTime, uDpr, uRef, uStill;
+        uniform vec2 uRes;
+        varying float vD, vW, vPw, vFade;
+        ${pars}
+        void main() {
+          float s = position.x + 0.5, age = ageOf();
+          vec4 mvPosition = modelViewMatrix * vec4(path(s, age), 0.0, 1.0);
+          #include <clipping_planes_vertex>
+          vec4 a = projectionMatrix * mvPosition, b = projectionMatrix * modelViewMatrix * vec4(path(s + 0.03, age), 0.0, 1.0);
+          vec2 dir = normalize((b.xy * a.w - a.xy * b.w) * uRes + vec2(1e-7, 0.0));
+          float w = 0.5 * ${f(penWidth)} * clamp(uRef / max(a.w, 0.01), 0.42, 1.5) * uDpr * (1.0 - 0.7 * s);
+          a.xy += vec2(-dir.y, dir.x) * position.y * (w + 1.0) / (uRes * 0.5) * a.w;
+          gl_Position = a;
+          vD = position.y * (w + 1.0) * a.w; vW = w * a.w; vPw = a.w;
+          // it comes out of the dark, and is gone before it is old; and it is fainter toward its tip
+          vFade = smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)) * (1.0 - s * s * s);
+        }`,
+      fragmentShader: `
+        #include <clipping_planes_pars_fragment>
+        uniform vec3 uDark;
+        varying float vD, vW, vPw, vFade;
+        void main() {
+          #include <clipping_planes_fragment>
+          float a = clamp(vW / vPw + 0.5 - abs(vD) / vPw, 0.0, 1.0) * vFade;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(uDark, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const flow = (count, mat, salt) => {
+      const strip = new THREE.PlaneGeometry(1, 2, SLICES, 1), geo = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(count * 4);
+      for (let i = 0; i < seeds.length; i++) seeds[i] = hash(i, 4, salt);
+      geo.index = strip.index;
+      geo.setAttribute("position", strip.attributes.position);
+      geo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
+      geo.instanceCount = count;
+      const m = new THREE.Mesh(geo, mat);
+      m.frustumCulled = false;   // the lines are all over him, not where the one shape is
+      return m;
+    };
+    // his body. His shape: wide at the ground, shoulders, drawn in to a neck that ends under the skull wherever that has
+    // drifted. A line keeps its place across him (left, middle, right) all the way up, so the lines draw together at the neck
+    const body = flow(BODY.lines, flowing(u, `
       uniform float uReach, uFace;
       uniform vec2 uHead;                // where the underside of the skull is just now
       uniform vec4 uPenWind;             // the wind: which way (x, z), how hard (0..1), the seconds it goes by
-      float middle(float v) {
-        return uHead.x * smoothstep(0.5, 1.0, v) + uPenWind.x * uPenWind.z * ${f(BODY.lean)} * v * v * (1.0 - v)
-          + ${f(BODY.sway)} * (0.2 + v) * sin(v * 5.0 - uTime * ${f(BODY.pace)});
-      }
-      float deepOf(vec2 p) {
-        float v = p.y / uHead.y;
-        float hw = mix(${f(BODY.foot)}, ${f(BODY.neck)}, pow(clamp(v, 0.0, 1.0), 0.8)) + ${f(BODY.shoulders)} * sin(3.14159 * clamp((v - 0.5) / 0.45, 0.0, 1.0))
-          + ${f(BODY.flare)} * (1.0 - smoothstep(0.0, 0.16, v));
-        // his outline is not a clean one: it swells and draws in a little all the way up, and that moves
-        hw *= 1.0 + 0.05 * sin(p.y * 4.0 - uTime * ${f(BODY.pace * 1.7)} + sign(p.x) * 1.7) + 0.02 * sin(p.y * 11.0 + uTime * ${f(BODY.pace)});
-        float deep = (1.0 - abs(p.x - middle(v)) / hw) * step(0.0, v) * step(v, 1.03);
-        if (v < 0.0 || v > 1.03) deep = -1.0;
-        // the arm: a bent line from the shoulder to where the hand would be, thick at the shoulder and running out fine
-        if (uReach > 0.01) {
-          vec2 a = vec2(middle(0.7) + uFace * 0.15, 0.7 * uHead.y), c = a + uReach * vec2(uFace * ${f(BODY.armLength)}, ${f((BODY.hand - 0.7) * H)});
-          vec2 b = mix(a, c, 0.5) + vec2(0.0, 0.22 * uReach + 0.05 * sin(uTime * ${f(BODY.pace * 2)}));
-          float best = -1.0;
-          for (int i = 0; i < 10; i++) {
-            float t0 = float(i) / 10.0, t1 = float(i + 1) / 10.0;
-            vec2 q0 = mix(mix(a, b, t0), mix(b, c, t0), t0), q1 = mix(mix(a, b, t1), mix(b, c, t1), t1), e = q1 - q0;
-            float k = clamp(dot(p - q0, e) / dot(e, e), 0.0, 1.0), t = mix(t0, t1, k);
-            best = max(best, 1.0 - length(p - q0 - e * k) / (${f(BODY.arm)} * (1.0 - 0.85 * t)));
-          }
-          deep = max(deep, best * 0.75);   // an arm is never as dark as his middle
-        }
-        return deep;
-      }`));
-    const WIDE = BODY.armLength + BODY.foot + 1, TALL = MASK.y + 1;   // the sheet he is drawn on: room for the arm on either side
-    body.geometry.scale(WIDE * 2, TALL, 1);
-    body.geometry.translate(0, TALL / 2, 0);
-    body.frustumCulled = false;
+      float ageOf() { return mix(fract(uTime * ${f(BODY.pace)} * (0.6 + 0.8 * aSeed.w) + aSeed.x * 7.0 + aSeed.z * 3.0), 0.3 + 0.3 * aSeed.w, uStill); }
+      vec2 path(float s, float age) {
+        float side = aSeed.x * 2.0 - 1.0;
+        side = sign(side) * pow(abs(side), ${f(BODY.gather)});
+        // where it begins (anywhere from the ground to near the neck, a few more low down), and how far up it has come
+        float v0 = 0.93 * pow(aSeed.y, 1.15), far = ${f(BODY.long)} * (0.55 + 0.45 * aSeed.z) * (1.0 - v0) * (0.45 + 0.55 * age);
+        float armed = step(fract(aSeed.x * 5.7 + aSeed.w * 3.1), ${f(BODY.arm)}) * uReach;
+        float v = mix(v0 + s * far, min(v0 + s * 1.6, 0.7), armed);
+        float hw = mix(${f(BODY.foot)}, ${f(BODY.neck)}, pow(v, 0.8)) + ${f(BODY.shoulders)} * sin(3.14159 * clamp((v - 0.5) / 0.45, 0.0, 1.0)) + ${f(BODY.flare)} * (1.0 - smoothstep(0.0, 0.16, v)) * abs(side);
+        float x = side * hw + uHead.x * smoothstep(0.5, 1.0, v) + uPenWind.x * uPenWind.z * ${f(BODY.lean)} * v * v * (1.0 - v);
+        // it wavers, more toward its tip
+        x += ${f(BODY.curl)} * (0.25 + s) * sin(s * 3.0 + aSeed.w * 20.0 - uTime * 0.8 * (1.0 - uStill));
+        // some leave him at his edge and drift off
+        float stray = step(fract(aSeed.y * 9.1 + aSeed.w * 2.3), ${f(BODY.stray)});
+        x += stray * sign(side) * s * s * (0.3 + 0.7 * aSeed.z) * (0.4 + 0.6 * age);
+        vec2 at = vec2(x, v * uHead.y);
+        // the arm: these lines climb to the shoulder, then run out toward where a hand would be, sagging a little on the way
+        float w = clamp((s - 0.45) / 0.55, 0.0, 1.0), e = w * w * (3.0 - 2.0 * w);
+        vec2 hand = vec2(uFace * ${f(BODY.armLength)} * (0.8 + 0.2 * aSeed.z), ${f(H * BODY.hand)} + 0.12 * (aSeed.y - 0.5) * w);
+        return mix(at, mix(at, hand, e) + vec2(0.0, 0.12 * sin(3.14159 * w)), armed);
+      }`, BODY.pen), 23);
 
     // the skull: long, with a narrow upper jaw and no lower one. It has no outline. Its pale bone is traced a few times over
     // in thin lines that never quite agree and keep moving, so its shape is only loosely there. Its eyes are holes of the
@@ -374,73 +419,30 @@ export const makeAjal = (kit) => {
     // a few short thin strokes for the teeth and a crack, as loose as the rest
     const teeth = [-0.085, -0.03, 0.03, 0.085].flatMap(x => chain([[x, -0.465], [x * 0.95, -0.385]], 0.012));
     features.add(lines([...teeth, ...chain([[0.07, 0.46], [0.04, 0.38], [0.085, 0.33], [0.07, 0.29]], 0.012)], traceInk));
-    // the darkness in the eyes and the nose: the same ruling as his body, finer
+    // the darkness in the eyes and the nose: ruled, layer over layer
     const ue = { uTime: time, uDark: dark, uGap: { value: HATCH.apart * MASK.eyes / MASK.size }, uDpr: S.uDpr };
     const holes = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), ruling(ue, `
       float deepOf(vec2 p) {
         float wide = 1.0 + 0.06 * sin(uTime * 0.9);
         float eye = max(1.0 - length((p - vec2(${f(EYES[0][0])}, ${f(EYES[0][1] - 0.1)})) / vec2(${f(EYE[0])}, ${f(EYE[1])}) / wide), 1.0 - length((p - vec2(${f(EYES[1][0])}, ${f(EYES[1][1] - 0.1)})) / vec2(${f(EYE[0])}, ${f(EYE[1])}) / wide));
         float nose = 1.0 - (abs(p.x) / 0.045 + abs(p.y + 0.27) / 0.075);
-        return max(eye * 1.6, nose * 1.2);   // deeper than his body: dark almost to their rim
+        return max(eye * 1.6, nose * 1.2);   // dark almost to their rim
       }`));
     holes.position.set(0, 0.1, 0.02);
     features.add(holes);
 
     // the thin lines that come out of his eyes: each rises from somewhere in a hole, wavers, and runs out to nothing; then
-    // another begins. One shape drawn many times over, like the dust in air.js
-    const SLICES = 14;   // each line is cut into this many pieces, so it can bend
-    const uw = { uTime: time, uDark: dark, uRes: S.uRes, uDpr: S.uDpr, uRef: S.uRef, uStill: { value: reduceMotion ? 1 : 0 } };
-    const wispMat = new THREE.ShaderMaterial({
-      uniforms: uw, transparent: true, depthWrite: false, side: THREE.DoubleSide, clipping: true,
-      vertexShader: `
-        #include <clipping_planes_pars_vertex>
-        attribute vec4 aSeed;
-        uniform float uTime, uDpr, uRef, uStill;
-        uniform vec2 uRes;
-        varying float vD, vW, vPw, vFade;
-        // where the line runs: s is how far along it (0 its root in the eye, 1 its tip)
-        vec2 path(float s, float age) {
-          float eye = aSeed.x < 0.5 ? 1.0 : -1.0;
-          vec2 from = vec2(eye * ${f(EYES[0][0])} + (aSeed.y - 0.5) * ${f(EYE[0] * 1.3)}, ${f(EYES[0][1])} + (aSeed.z - 0.5) * ${f(EYE[1] * 1.2)});
-          // up and a little outward, each its own way; it has come further out the older it is
-          vec2 way = normalize(vec2(eye * (0.1 + 0.45 * aSeed.w) + (aSeed.y - 0.5) * 0.3, 1.0));
-          float far = s * ${f(WISPS.long)} * (0.5 + 0.5 * aSeed.z) * (0.35 + 0.65 * age);
-          return from + way * far + vec2(-way.y, way.x) * ${f(WISPS.curl)} * s * sin(s * 4.0 + aSeed.w * 20.0 - uTime * 0.8 * (1.0 - uStill));
-        }
-        void main() {
-          float s = position.x + 0.5;
-          float age = mix(fract(uTime * ${f(WISPS.pace)} * (0.6 + 0.8 * aSeed.w) + aSeed.x * 7.0), 0.35 + 0.4 * aSeed.y, uStill);
-          vec4 mvPosition = modelViewMatrix * vec4(path(s, age), 0.0, 1.0);
-          #include <clipping_planes_vertex>
-          vec4 a = projectionMatrix * mvPosition, b = projectionMatrix * modelViewMatrix * vec4(path(s + 0.03, age), 0.0, 1.0);
-          vec2 dir = normalize((b.xy * a.w - a.xy * b.w) * uRes + vec2(1e-7, 0.0));
-          float w = 0.5 * ${f(WISPS.pen)} * clamp(uRef / max(a.w, 0.01), 0.42, 1.5) * uDpr * (1.0 - 0.7 * s);
-          a.xy += vec2(-dir.y, dir.x) * position.y * (w + 1.0) / (uRes * 0.5) * a.w;
-          gl_Position = a;
-          vD = position.y * (w + 1.0) * a.w; vW = w * a.w; vPw = a.w;
-          // it comes out of the dark, and is gone before it is old; and it is fainter toward its tip
-          vFade = smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)) * (1.0 - s * s);
-        }`,
-      fragmentShader: `
-        #include <clipping_planes_pars_fragment>
-        uniform vec3 uDark;
-        varying float vD, vW, vPw, vFade;
-        void main() {
-          #include <clipping_planes_fragment>
-          float a = clamp(vW / vPw + 0.5 - abs(vD) / vPw, 0.0, 1.0) * vFade;
-          if (a < 0.01) discard;
-          gl_FragColor = vec4(uDark, a);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const strip = new THREE.PlaneGeometry(1, 2, SLICES, 1), wispGeo = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(WISPS.lines * 4);
-    for (let i = 0; i < seeds.length; i++) seeds[i] = hash(i, 4, 23);
-    wispGeo.index = strip.index;
-    wispGeo.setAttribute("position", strip.attributes.position);
-    wispGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
-    wispGeo.instanceCount = WISPS.lines;
-    const wisps = new THREE.Mesh(wispGeo, wispMat);
-    wisps.frustumCulled = false;   // the lines are all around his eyes, not where the one shape is
+    // another begins
+    const wisps = flow(WISPS.lines, flowing({ uTime: time, uDark: dark, uRes: S.uRes, uDpr: S.uDpr, uRef: S.uRef, uStill: u.uStill }, `
+      float ageOf() { return mix(fract(uTime * ${f(WISPS.pace)} * (0.6 + 0.8 * aSeed.w) + aSeed.x * 7.0), 0.35 + 0.4 * aSeed.y, uStill); }
+      vec2 path(float s, float age) {
+        float eye = aSeed.x < 0.5 ? 1.0 : -1.0;
+        vec2 from = vec2(eye * ${f(EYES[0][0])} + (aSeed.y - 0.5) * ${f(EYE[0] * 1.3)}, ${f(EYES[0][1])} + (aSeed.z - 0.5) * ${f(EYE[1] * 1.2)});
+        // up and a little outward, each its own way; it has come further out the older it is
+        vec2 way = normalize(vec2(eye * (0.1 + 0.45 * aSeed.w) + (aSeed.y - 0.5) * 0.3, 1.0));
+        float far = s * ${f(WISPS.long)} * (0.5 + 0.5 * aSeed.z) * (0.35 + 0.65 * age);
+        return from + way * far + vec2(-way.y, way.x) * ${f(WISPS.curl)} * s * sin(s * 4.0 + aSeed.w * 20.0 - uTime * 0.8 * (1.0 - uStill));
+      }`, WISPS.pen), 29);
     wisps.position.z = 0.03;
     features.add(wisps);
     mask.add(features);
@@ -485,7 +487,7 @@ export const makeAjal = (kit) => {
       u.uHead.value.set(mask.position.x, mask.position.y - 0.34 * MASK.size);   // his neck ends just under its jaw
     };
     frame(0, 0);
-    return { s, frame, dispose: () => { body.material.dispose(); body.geometry.dispose(); holes.material.dispose(); wispMat.dispose(); wispGeo.dispose(); } };
+    return { s, frame, dispose: () => { for (const m of [body, holes, wisps]) { m.material.dispose(); m.geometry.dispose(); } } };
   })();
 
   editable({ id: "dry-tree", label: "Dry tree and Ajal", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true });   // lists it in the local map editor
