@@ -21,7 +21,7 @@
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
-import { LENS, lens, look, resize as fitLens, follow } from "./lens.js";
+import { LENS, lens, look, resize as fitLens, follow, zoomBy } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { makeUnravel } from "./unravel.js";
 import { R, makeWalking } from "./walking.js";
@@ -162,11 +162,42 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 
 let leaving = false;   // the game is ending (Ajal's embrace): no more walking
 
+/* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
+   two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
+   The map editor has a wheel of its own, so there this one keeps still */
+const WHEEL_ZOOM = 0.0011;   // how much one unit of wheel turning zooms: a usual notch (100 units) is about a ninth
+const WHEEL_LINE = 33;       // some mice count in lines, not pixels: one line is worth this many units
+renderer.domElement.addEventListener("wheel", e => {
+  if (editorStage.frame) return;
+  e.preventDefault();   // or holding Ctrl (a touchpad's pinch) would resize the whole page instead
+  zoomBy(Math.exp(THREE.MathUtils.clamp(e.deltaY * (e.deltaMode ? WHEEL_LINE : 1), -300, 300) * WHEEL_ZOOM));
+}, { passive: false });
+const fingers = new Map();   // the fingers on the screen right now, and where each one is
+let pinch = 0;               // how far apart two fingers were a moment ago (0: not pinching)
+let pinchedAt = -1e9;        // when the last pinch ended: the tap that a lifted finger leaves behind is not a click
+const PINCH_QUIET = 350;     // ms after a pinch in which a tap is ignored
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (e.pointerType !== "touch" || editorStage.frame) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { pinch = spread(); held = null; }   // two fingers zoom; the walker does not head for either of them
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size !== 2 || !pinch) return;
+  const now = spread();
+  if (now > 0) { zoomBy(pinch / now); pinch = now; }   // fingers apart: closer
+});
+const liftFinger = e => { if (!fingers.delete(e.pointerId)) return; if (pinch) pinchedAt = performance.now(); pinch = 0; };
+addEventListener("pointerup", liftFinger);
+addEventListener("pointercancel", liftFinger);
+
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
 let held = null; // { id, ev, since, next }
 const HOLD_AFTER = 220;   // ms before a press counts as holding
 renderer.domElement.addEventListener("pointerdown", e => {
-  if (e.button !== 0 || leaving || fetching) return;
+  if (e.button !== 0 || leaving || fetching || fingers.size > 1) return;
   held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
 });
 renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; });
@@ -200,6 +231,7 @@ renderer.domElement.addEventListener("click", e => {
   if (leaving || fetching) return;
   // the click that ends a long press only lets go; it shouldn't also count as a click on what lies under it
   if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
+  if (performance.now() - pinchedAt < PINCH_QUIET) return;   // nor does a finger lifted after zooming
   const hit = pick(e);
   if (!hit) return;
   hint.classList.add("gone");
