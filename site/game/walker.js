@@ -1,0 +1,74 @@
+/* ------------------------------------------------------------------
+   THE WALKER — the figure you walk with, its outline, its shadows,
+   and the light a lamp throws on it.
+
+   The figure itself is the wanderer from characters.js; this file
+   dresses it for the scene. makeWalker() is called once by scene.js.
+------------------------------------------------------------------- */
+import { THREE, pen, scene, flat, figureShadow, parts, smooth, reduceMotion } from "./kit.js";
+import { makeWanderer } from "./characters.js";
+
+// the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
+// behind each rounded part; the small hard-edged bits (hood tip, scarf tail) are dark enough without,
+// and the legs are two bare strokes of ink.
+/* lamps: things that give off light the wanderer can walk into (the glowing stones, the torch, the cottage's windows).
+   A part lists its own by returning lamps: [{ at (Vector3), reach, color, power() }]; power is 0..1 just now (0 by day
+   for a lamp that only burns at night). The nearest one that reaches the wanderer lights the side turned to it and throws
+   a second shadow away from it. walkerLamp is what the pen is told: where that lamp is and, in at.w, how strongly it reaches */
+const LAMP_SHADE = 0.8;    // how dark the shadow a lamp throws can get, measured against the sun's
+const LAMP_TURN = 5;       // how quickly the light comes up and goes down as you walk in and out of it (higher = quicker)
+
+const makeWalker = () => {
+  const walkerLamp = { at: new THREE.Vector4(0, 3, 0, 0), color: new THREE.Color("#fff3cf"), from: null };
+  const wanderer = makeWanderer({ flat: (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true, lamp: walkerLamp }), reduceMotion });
+  const walker = wanderer.group;
+  scene.add(walker);
+  const walkerShells = [];
+  for (const m of wanderer.solids) {
+    const type = m.geometry.type;
+    if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry") continue;
+    if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
+    if (type !== "LatheGeometry") { walkerShells.push(pen.shell(m)); continue; }
+    // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
+    // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
+    const g = m.geometry, n = g.parameters.points.length, segs = g.parameters.segments;
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", g.attributes.position);
+    const nrm = g.attributes.normal.clone();
+    for (let i = 0; i <= segs; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(nrm, i * n);
+      v.y -= 1.2; v.normalize();
+      nrm.setXYZ(i * n, v.x, v.y, v.z);
+    }
+    sg.setAttribute("normal", nrm);
+    const idx = Array.from(g.index.array);
+    for (let i = 1; i < segs - 1; i++) idx.push(0, n * (i + 1), n * i);
+    sg.setIndex(idx);
+    walkerShells.push(pen.shell(m, sg));
+  }
+  // its shadow: the figure's own shape on the ground, walking as it walks
+  const walkerShadow = figureShadow(wanderer.solids, walker.position);
+  // …and the one a lamp throws, when a lamp is near
+  const walkerLampShadow = figureShadow(wanderer.solids, walker.position, walkerLamp);
+
+  /* which lamp reaches the wanderer just now, and how strongly. One at a time: the light of the last one goes down before the next comes up */
+  const lampFrame = (dt) => {
+    let best = null, most = 0;
+    for (const p of Object.values(parts)) for (const l of p.result.lamps || []) {
+      const d = Math.hypot(l.at.x - walker.position.x, l.at.z - walker.position.z);
+      if (d >= l.reach) continue;
+      const k = l.power() * smooth(1 - d / l.reach);
+      if (k > most) { most = k; best = l; }
+    }
+    const L = walkerLamp;
+    if (best !== L.from && L.at.w < 0.02) { L.from = best; if (best) { L.at.set(best.at.x, best.at.y, best.at.z, L.at.w); L.color.copy(best.color); } }
+    const aim = best && best === L.from ? most * LAMP_SHADE : 0;
+    L.at.w = reduceMotion ? aim : L.at.w + (aim - L.at.w) * (1 - Math.exp(-dt * LAMP_TURN));
+    const shows = L.at.w > 0.004;
+    for (const m of walkerLampShadow.userData.meshes) m.visible = shows;
+  };
+
+  return { wanderer, walker, walkerShells, walkerShadow, walkerLampShadow, lampFrame };
+};
+
+export { makeWalker };

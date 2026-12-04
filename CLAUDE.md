@@ -17,9 +17,9 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 
 ## How the code is organised
 
-- The game's code is in `site/game/`. `scene.js` is the stage: camera, colours, shared helpers (the `kit`), the walker, input, day and night, saving, the loop.
+- The game's code is in `site/game/`. `scene.js` is the game itself: it builds the world part by part and holds the rules of play (clicks, notes, the stranger, day and night, saving, the loop). What it builds with lives beside it: `kit.js` (renderer, colours, the shared helpers handed to every part as `kit`, the sun and the shadows, `part()`), `lens.js` (the camera), `walker.js` (the figure) and `walking.js` (finding the way). A new rule of play goes into `scene.js`; a new helper that parts share goes into `kit.js`.
 - **One file per part of the world**, in `site/game/world/`, each exporting one `makeX(kit)` function (`sky.js`, `stones.js`, `flower.js`, …). A new thing in the world gets a file of its own there.
-- **Every part is built through `part(name, title, make)` in `scene.js`, and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
+- **Every part is built in `scene.js` through `part(name, title, make)` (from `kit.js`), and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()` in `scene.js`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
 - The editor (`editor/`) runs the real `scene.js` and reads names from it and from the kit. Don't rename something the editor uses without changing the editor in the same pull request.
 - `site/game/layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone.
 
