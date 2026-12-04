@@ -26,7 +26,7 @@ const VIEWS = [
   { name: "1-start-day", size: DESKTOP, save: null },
   { name: "2-start-night", size: DESKTOP, save: { night: true } },
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
-  { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 236, z: -128 }, night: true } },
+  { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 258, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
   { name: "6-phone-day", size: PHONE, save: null },
   { name: "7-phone-night", size: PHONE, save: { night: true } },
