@@ -9,7 +9,7 @@ import { THREE, pen, scene, flat, figureShadow, parts, smooth, reduceMotion } fr
 import { makeWanderer } from "./characters.js";
 
 // the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
-// behind each rounded part; the small hard-edged bits (hood tip, scarf tail) are dark enough without,
+// behind each rounded part; the small hard-edged bits (the hood's tip) are dark enough without, the scarf's ribbon brings its own inked edges,
 // and the legs are two bare strokes of ink.
 /* lamps: things that give off light the wanderer can walk into (the glowing stones, the torch, the cottage's windows).
    A part lists its own by returning lamps: [{ at (Vector3), reach, color, power() }]; power is 0..1 just now (0 by day
@@ -23,7 +23,7 @@ const outline = (wanderer) => {
   const shells = [];
   for (const m of wanderer.solids) {
     const type = m.geometry.type;
-    if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry") continue;
+    if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry" || m.userData.unlined) continue;
     if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
     if (type !== "LatheGeometry") { shells.push(pen.shell(m)); continue; }
     // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
