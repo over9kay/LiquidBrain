@@ -33,6 +33,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
 | `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
+| `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
 | `npm run check:live` | Compares liquidbrain.games with this folder (GitHub runs it after every merge) |
 
 ## What's where
@@ -42,6 +43,10 @@ site/                     The website: only this folder is published
   index.html              The homepage: title, the 3D stage, the hint, the Impressum link
   impressum.html          Impressum & Datenschutz (German)
   styles.css              Styles and colour tokens (day and night)
+  404.html                What a wrong address shows
+  favicon.svg             The icon in the browser tab (apple-touch-icon.png: the same for phones)
+  share.png               The picture shown when a link to the site is shared
+  _headers                Rules for Cloudflare: what browsers may keep, and for how long
   fonts/                  Cormorant Garamond and Work Sans, with their licences
   vendor/three/           three.js r170 (don't edit)
   game/
