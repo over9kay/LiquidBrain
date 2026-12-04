@@ -29,7 +29,6 @@ The home of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Gr
 - **Characters (`characters.js`):** the walker is a small cloaked 3D wanderer (pale cloak, red hood and scarf, bedroll) and the rabbit a round 3D rabbit. They are drawn in two flat tones (`figure()` in `scene.js`) and outlined by ink shells; the small hard-edged bits (hood tip, scarf tail) go without, and the legs are two thin sticks of ink that taper to a point under the cloak. `makeWanderer().update()` drives the walk cycle (leg swing, bob, lean, cloak hem trailing and fluttering, scarf tail, head looking around after standing 2.5 s, breathing); `makeRabbit().update()` does the hop stretch, ear flicks, nose twitch and look-around. Both turn to face where they move.
 - **Homepage palette:** `index.html` has `class="home"` on `<html>`, and `:root.home` in `styles.css` overrides the colour tokens for the scene: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground, cool blue-grey shade, coral accents. The dark half of each `light-dark()` pair is the night. The Impressum keeps the original dusk-rose tokens.
 - **Impressum & Datenschutz (`impressum.html`):** a plain page in German, linked from the corner of the homepage. Austrian law expects it on the site, so keep it reachable.
-- **Games:** each in its own folder under `games/`.
 
 Plain HTML, CSS and JavaScript modules, **no build step, no npm**. three.js is vendored in `vendor/three/` (no CDN). Keep it that way unless there's a real reason to change.
 
@@ -55,7 +54,6 @@ characters.js              The wanderer and the rabbit
 style-test.html, .js       First trial of the pen look (not linked, noindex)
 impressum.html             Impressum & Datenschutz (German)
 styles.css                 Shared styles + colour tokens
-games/<slug>/index.html    One folder per web game (Canal Drift is still there, but nothing links to it)
 vendor/three/              three.js (don't edit)
 wrangler.jsonc             Cloudflare config: serves the repo root as static assets
 .assetsignore              Files that are not published (README, HANDOFF, config…)
@@ -63,18 +61,16 @@ wrangler.jsonc             Cloudflare config: serves the repo root as static ass
 
 ### How content is added
 - The site has no content list any more: the homepage scene is the site. New things in the world get a file of their own (like `flower.js`) and are built in `scene.js`.
-- A web game can still live in `games/<slug>/index.html` (a Unity WebGL build works too); it needs a link from somewhere to be found.
 - To try it locally, run `python -m http.server` in the folder and open http://localhost:8000. Double-clicking the file doesn't work, because modules need a server.
 
 ## 3. Status and open tasks
 
-Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D homepage with animated sky; Canal Drift.
+Done: site live-ready with real name, Graz, contact email; Cloudflare config; 3D homepage with animated sky. Canal Drift (a small web game) was removed in December 2026.
 
 Still to do:
 - [ ] Make sure Cloudflare deploys from the repo on each push (Workers & Pages → connect `over9kay/LiquidBrain`).
 - Cloudflare has twice missed a merge to main (PR #6, PR #10): no Workers Builds check appears on the merge commit. Fix: retry the latest build under the Worker's Deployments, or merge any small commit to main.
 - [ ] Optional: self-host the two fonts instead of Google Fonts, then update the Datenschutz text.
-- [ ] Optional: playtest Canal Drift fully on desktop and phone.
 - [ ] Later: real thumbnails (`thumb`), more games, a custom domain. If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
 
 ---
@@ -143,18 +139,8 @@ Rules:
 
 ### Copy voice
 - Short, plain and calm, in the first person ("I make games and small worlds."). Avoid marketing language, exclamation marks and emojis.
-- Buttons say exactly what happens: "Play Canal Drift", "Start", "Try again".
 - Status labels are short, in sentence case: "In planning", "Early concept", "Playable demo".
 - The site is in English, and the Impressum is in German.
-
-### Game pages
-Every game in `games/<slug>/` should:
-- link `../../styles.css` and the same Google Fonts, and use the same header (logo → home, "All games" → `../../#games`);
-- put the game inside an ink-bordered `.panel`, with the title in Cormorant above it and a one-line control hint below it;
-- draw with the palette tokens (read them via a hidden probe element, as Canal Drift does, because canvas can't parse `light-dark()`);
-- use start and game-over overlays: semi-transparent paper, a Cormorant heading, one peach button;
-- support keyboard and touch where possible, and store high scores only in `localStorage` (wrapped in try/catch).
-- Unity WebGL builds: the default Unity template can stay, but if possible use a minimal template on a `--paper` background with an ink border around the canvas.
 
 ### Accessibility and quality floor
 - Visible focus outline (2px ink) on links and buttons, with targets of at least 44px.
