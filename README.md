@@ -29,7 +29,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | Command | What it does |
 | --- | --- |
 | `npm run check` | All three checks below, one after the other |
-| `npm run check:files` | Missing files, unused files, anything loaded from outside the site, files published by mistake |
+| `npm run check:files` | Missing files, unused files, anything loaded from outside the site, tools or notes that ended up in `site/` |
 | `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
 | `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
@@ -38,40 +38,42 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 ## What's where
 
 ```
-index.html            The homepage: title, the 3D stage, the hint, the Impressum link
-impressum.html        Impressum & Datenschutz (German)
-styles.css            Styles and colour tokens (day and night)
-scene.js              The stage: camera, colours, shared helpers, the walker, input,
-                      day and night, saving, the loop
-sky.js                The planet, its ring, the clouds, the stars
-stones.js             The avenue of stones and their light under the pointer
-ground.js             The plain, its marks, and the far ranges
-mountain.js           The mountain in the north, its gate, the torch, the whispers
-cottage.js            The cottage in the east, its lamp and smoke
-stranger.js           The dry tree in the south and the stranger under it
-rabbit.js             The white rabbit and its hollow trunk
-flower.js             The wilted flower near the start
-pen.js                How everything is inked: strokes, ink shells, hatching
-characters.js         The wanderer and the rabbit
-progress.js           The saved game (kept in the visitor's browser)
-layout.js             Where things stand, as written by the map editor
-style-test.html, .js  First trial of the pen look (not linked from the site)
-fonts/                Cormorant Garamond and Work Sans, with their licences
-vendor/three/         three.js r170 (don't edit)
-editor/               The local map editor (never published), see editor/README.md
-tools/                The start command and the checks
-docs/                 How the game works, and the design rules
-CLAUDE.md             The rules for working on this project
-package.json          The commands (npm start, npm run check) and the tools' packages
-eslint.config.js      What the linter looks for
-.github/workflows/    The checks GitHub runs
-wrangler.jsonc        Cloudflare setup
-.assetsignore         What is not published
+site/                     The website: only this folder is published
+  index.html              The homepage: title, the 3D stage, the hint, the Impressum link
+  impressum.html          Impressum & Datenschutz (German)
+  styles.css              Styles and colour tokens (day and night)
+  fonts/                  Cormorant Garamond and Work Sans, with their licences
+  vendor/three/           three.js r170 (don't edit)
+  game/
+    scene.js              The stage: camera, colours, shared helpers, the walker, input,
+                          day and night, saving, the loop
+    pen.js                How everything is inked: strokes, ink shells, hatching
+    characters.js         The wanderer and the rabbit
+    progress.js           The saved game (kept in the visitor's browser)
+    layout.js             Where things stand, as written by the map editor
+    world/                One file per part of the world
+      sky.js              The planet, its ring, the clouds, the stars
+      stones.js           The avenue of stones and their light under the pointer
+      ground.js           The plain, its marks, and the far ranges
+      mountain.js         The mountain in the north, its gate, the torch, the whispers
+      cottage.js          The cottage in the east, its lamp and smoke
+      stranger.js         The dry tree in the south and the stranger under it
+      rabbit.js           The white rabbit and its hollow trunk
+      flower.js           The wilted flower near the start
+editor/                   The local map editor, see editor/README.md
+tools/                    The start command and the checks
+docs/                     How the game works, and the design rules
+experiments/              Old trials kept for reference (the first style test)
+CLAUDE.md                 The rules for working on this project
+package.json              The commands (npm start, npm run check) and the tools' packages
+eslint.config.js          What the linter looks for
+.github/workflows/        The checks GitHub runs
+wrangler.jsonc            Cloudflare setup: publish site/
 ```
 
 ## How it gets online
 
-Cloudflare publishes this repository by itself: what is merged to `main` goes live at liquidbrain.games, and every other branch gets a preview address, posted on its pull request. Nothing is uploaded by hand. More in `docs/how-it-works.md` under "Publishing".
+Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes live at liquidbrain.games, and every other branch gets a preview address, posted on its pull request. Nothing is uploaded by hand. More in `docs/how-it-works.md` under "Publishing".
 
 ## Working on it
 
@@ -81,4 +83,4 @@ Cloudflare publishes this repository by itself: what is merged to `main` goes li
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `fonts/` under the SIL Open Font License; three.js is under the MIT licence (`vendor/three/LICENSE`). Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

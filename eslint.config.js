@@ -10,9 +10,9 @@ const rules = {
 };
 
 export default [
-  { ignores: ["vendor/**", "editor/vendor/**", "node_modules/**", "tools/shots/**"] },
+  { ignores: ["site/vendor/**", "editor/vendor/**", "node_modules/**", "tools/shots/**"] },
   // what runs in the visitor's browser, and the editor's page
-  { files: ["*.js", "editor/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
+  { files: ["site/**/*.js", "editor/*.js", "experiments/**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
   // what runs in Node: the tools and the editor's server
   { files: ["tools/**/*.mjs", "editor/*.mjs", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node }, rules },
   // the game start check hands small functions to the browser

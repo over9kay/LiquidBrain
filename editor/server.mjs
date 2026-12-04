@@ -4,8 +4,9 @@
    http://localhost:4173/editor/ and the site itself at http://localhost:4173/
 
    It does two things, and only for this computer (it listens on
-   127.0.0.1): it hands out the files of this folder, and when the
-   editor's Save button is pressed it writes layout.js.
+   127.0.0.1): it hands out the site (the folder site/) and, beside
+   it, this folder as /editor/, and when the editor's Save button is
+   pressed it writes site/game/layout.js.
    No packages to install; plain Node.
 ------------------------------------------------------------------- */
 import http from "node:http";
@@ -15,7 +16,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileText } from "./layout-file.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// the published site is the folder site/; this folder is served beside it as /editor/, so the editor page can load the real scene
+const SITE = path.resolve(HERE, "..", "site");
+const LAYOUT = path.join(SITE, "game", "layout.js");
 const PORT = +process.env.PORT || 4173;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -32,10 +36,10 @@ const save = async (req, res) => {
   for await (const chunk of req) { body += chunk; if (body.length > 1e6) return send(res, 413, "too large"); }
   let text;
   try { text = fileText(JSON.parse(body)); } catch (e) { return send(res, 400, `That layout can't be saved: ${e.message}`); }
-  const file = path.join(ROOT, "layout.js");
+  const file = LAYOUT;
   await writeFile(file + ".tmp", text);
   await rename(file + ".tmp", file);   // all or nothing: never half a file
-  console.log(`${new Date().toLocaleTimeString()}  saved layout.js`);
+  console.log(`${new Date().toLocaleTimeString()}  saved site/game/layout.js`);
   send(res, 200, JSON.stringify({ ok: true, file }), "application/json");
 };
 
@@ -47,8 +51,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "not allowed");
     let rel = decodeURIComponent(url.pathname);
     if (rel.split("/").some(part => part.startsWith("."))) return send(res, 404, "not found");   // .git and friends stay private
-    let file = path.join(ROOT, rel);
-    if (file !== ROOT && !file.startsWith(ROOT + path.sep)) return send(res, 404, "not found");
+    const inEditor = rel === "/editor" || rel.startsWith("/editor/");
+    const root = inEditor ? HERE : SITE;
+    let file = path.join(root, inEditor ? rel.slice("/editor".length) : rel);
+    if (file !== root && !file.startsWith(root + path.sep)) return send(res, 404, "not found");
     let info = await stat(file).catch(() => null);
     if (info && info.isDirectory()) {
       if (!rel.endsWith("/")) { res.writeHead(302, { location: rel + "/" + url.search }); return res.end(); }

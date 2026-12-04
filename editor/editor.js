@@ -1,9 +1,9 @@
 /* ------------------------------------------------------------------
    MAP EDITOR — runs only on your own computer (see README.md here).
 
-   It loads the real homepage scene (../scene.js), takes over its
+   It loads the real homepage scene (site/game/scene.js), takes over its
    frame, and lets you move, turn and resize the things on the plain.
-   Every change is an entry in ../layout.js: the scene's own code
+   Every change is an entry in site/game/layout.js: the scene's own code
    reads that file, so what you see here is built by the same code
    as the live site. Save writes the file through server.mjs.
 ------------------------------------------------------------------- */
@@ -21,7 +21,7 @@ try {
   for (const el of [...doc.body.children]) if (!/^(SCRIPT|NOSCRIPT)$/.test(el.tagName)) over.before(document.importNode(el, true));
 } catch (e) { fail("Couldn't load the homepage (index.html).\n" + e.message); }
 let S;
-try { ({ editorStage: S } = await import("../scene.js")); } catch (e) { console.error(e); fail("The scene didn't start:\n" + e.message); }
+try { ({ editorStage: S } = await import("../game/scene.js")); } catch (e) { console.error(e); fail("The scene didn't start:\n" + e.message); }
 if (!S) fail("This version of scene.js has no hook for the editor (editorStage).");
 const { THREE, scene, camera, renderer, kit, layout } = S;
 
@@ -218,7 +218,7 @@ const save = async () => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     savedText = text;
-    status("This page wasn't started with start-editor.cmd, so it can't write the file itself. layout.js was downloaded instead: move it into the site's folder, replacing the old one.", "bad");
+    status("This page wasn't started with start-editor.cmd, so it can't write the file itself. layout.js was downloaded instead: move it into the folder site/game, replacing the old one.", "bad");
   }
   refresh();
 };

@@ -11,6 +11,7 @@
    Needs Playwright (npm install, then npx playwright install chromium). */
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { REPO, serve } from "./site.mjs";
 
 const SHOTS = process.argv.includes("--shots");
@@ -36,7 +37,11 @@ try { ({ chromium } = await import("playwright")); }
 catch { console.error("Playwright is not installed. Run:  npm install  and then  npx playwright install chromium"); process.exit(2); }
 
 const site = await serve();                 // as visitors get it
-const local = await serve({ all: true });   // with the editor, as on the owner's computer
+// the map editor is started with its own server, exactly as start-editor.cmd does on the owner's computer
+const EDITOR_PORT = 4100 + Math.floor(Math.random() * 800);
+const editor = spawn(process.execPath, [path.join(REPO, "editor", "server.mjs"), "--no-open"], { env: { ...process.env, PORT: String(EDITOR_PORT) }, stdio: ["ignore", "pipe", "inherit"] });
+await new Promise((ok, no) => { editor.stdout.once("data", ok); editor.once("exit", () => no(new Error("the editor's server did not start"))); });
+const local = { url: `http://localhost:${EDITOR_PORT}`, close: () => editor.kill() };
 const browser = await chromium.launch();
 const failures = [];
 if (SHOTS) fs.mkdirSync(OUT, { recursive: true });
