@@ -12,7 +12,7 @@
   :root { --ed-w: 320px; }
   /* the scene keeps the left of the window, the panel the right */
   .stage { right: var(--ed-w) !important; }
-  .home .top, .corner, .hint, .tag, .ask, .whispers { display: none !important; }
+  .home .top, .corner, .hint, .tag, .whispers { display: none !important; }
   #ed-over { position: fixed; inset: 0 var(--ed-w) 0 0; z-index: 8; cursor: default; touch-action: none; outline: none; }
   #ed-over.grab { cursor: grabbing; }
   #ed-panel { position: fixed; top: 0; right: 0; bottom: 0; width: var(--ed-w); z-index: 9; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px;
