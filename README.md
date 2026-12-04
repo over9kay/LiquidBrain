@@ -71,6 +71,7 @@ site/                     The website: only this folder is published
       mountain.js         The mountain in the north, its gate, the torch, the whispers
       cottage.js          The cottage in the east, its lamp and smoke
       ajal.js             The dry tree in the south (three boughs, one in leaf per embrace) and Ajal under it
+      clue.js             An old stone whose carving (Ajal's name, a skull) shows only by lantern light at night
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
