@@ -159,6 +159,31 @@ const sunAt = (time, k) => {
   return [x * reach, z * reach, THREE.MathUtils.lerp(1, NIGHT_SHADE, k) * (1 - (1 - DUSK_SHADE) * dusk)];
 };
 
+/* ---------- the wind ----------
+   One wind for the whole plain. It always blows from the left, like the light comes from the left, a little toward you,
+   and it comes in gusts: calm for a while, then a stronger breath. Everything that moves in the air reads it from here:
+   the dust, the fog, the wind's own lines (world/air.js), the dry tufts, the walker's cloak and scarf, the flower.
+   wind holds how it blows just now: x, z (which way, one unit long), force (0 = still air .. 1 = the hardest gust) and
+   gone (how far it has carried a speck of dust since the game began, in units: dust drifts by this, so it speeds up in a
+   gust and never jumps). With reduced motion the air stands still: force holds at WIND.still and gone stays 0. */
+const WIND = {
+  turn: 14,        // which way it blows, in degrees (0 = straight to the right, more = toward you)
+  speed: 3.2,      // how fast the hardest gust carries dust, in units a second
+  calm: 0.22,      // how hard it blows between gusts (0..1)
+  gusts: [[0.11, 0], [0.047, 1.9], [0.31, 4.1]],   // the gusts are three slow waves laid over each other: how often each comes (per second) and where it starts
+  still: 0.3,      // how hard it "blows" for visitors who asked for less motion (things lean this far and hold still)
+};
+const wind = { x: Math.cos(THREE.MathUtils.degToRad(WIND.turn)), z: Math.sin(THREE.MathUtils.degToRad(WIND.turn)), force: WIND.still, gone: 0 };
+// one frame of wind (dt: seconds since the last frame, t: seconds since the page opened)
+const setWind = (dt, t) => {
+  if (reduceMotion) { pen.setWind(wind.x, wind.z, wind.force, 0); return; }
+  const [a, b, c] = WIND.gusts.map(([often, from]) => Math.sin(t * often * Math.PI * 2 + from));
+  const gust = smooth((a * 0.6 + b * 0.4 + 0.25) / 0.9) * (0.85 + 0.15 * c);   // most of the time it is calm; now and then a gust swells up and dies down
+  wind.force = WIND.calm + (1 - WIND.calm) * gust;
+  wind.gone += WIND.speed * wind.force * dt;
+  pen.setWind(wind.x, wind.z, wind.force, t);
+};
+
 /* a shadow that follows the sun: pts are points of the thing that casts it, [x, y, z] in the world (its foot and its top
    are enough for a block). The shadow is the outline of all of them laid on the ground. The first point is where its pen
    marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
@@ -212,7 +237,7 @@ const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[i
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, boxEdges, circleSegs, shadowMat,
-  SUN, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
+  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
 /* ---------- the parts of the world, each in a file of its own ----------
    EVERY part is built through part(name, title, make). That is what keeps the local map editor (editor/) in step with
@@ -289,4 +314,4 @@ const setSun = (x, z, shade) => {
 };
 
 export { THREE, WORLD, AVENUE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
-  SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun };
+  SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };

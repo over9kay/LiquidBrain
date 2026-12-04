@@ -12,6 +12,13 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
+/* how the wind takes hold of the wanderer's clothes */
+const CLOAK_BLOWN = 0.2;    // how far the hardest gust pushes the hem of the cloak, in units
+const CLOAK_FLAP = 0.03;    // how much the hem flaps in it
+const SCARF_BLOWN = 0.9;    // how far it lifts the scarf's tail, in radians
+const SCARF_FLAP = 0.16;    // how much the tail flaps in it
+const STILL_AIR = { x: 1, z: 0, force: 0 };
+
 const turnToward = (from, to, k) => {
   let d = (to - from) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -89,14 +96,17 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   bed.position.set(0, 1.22, -0.33);
 
   let heading = 0.5, stride = 0, speed = 0, idle = 0;
-  /* moving: are we walking; dx, dz: this frame's movement direction; moved: distance covered; t: seconds */
-  const update = (dt, t, moving, dx, dz, moved) => {
+  /* moving: are we walking; dx, dz: this frame's movement direction; moved: distance covered; t: seconds;
+     air: the wind just now ({ x, z, force }, see kit.js): it pushes the hem of the cloak and the scarf's tail */
+  const update = (dt, t, moving, dx, dz, moved, air = STILL_AIR) => {
     if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
     model.rotation.y = heading;
     speed += ((moving ? 1 : 0) - speed) * (1 - Math.exp(-dt * 8));
     stride += moved * 3.1;
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
+    // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces
+    const wx = (air.x * Math.cos(heading) - air.z * Math.sin(heading)) * air.force, wz = (air.x * Math.sin(heading) + air.z * Math.cos(heading)) * air.force;
     const swing = Math.sin(stride) * 0.62 * speed;
     legs[0].rotation.x = swing;
     legs[1].rotation.x = -swing;
@@ -113,10 +123,10 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
       const x = rest[i], y = rest[i + 1], z = rest[i + 2];
       const k = Math.pow(Math.max(0, (TOP - y) / (TOP - HEM)), 2);
       const a = Math.atan2(x, z);
-      const flutter = calm * (Math.sin(stride * 2 + a * 3) * 0.035 * speed + Math.sin(t * 1.3 + a * 2) * 0.012);
-      pos[i] = x + k * (Math.sin(stride) * 0.06 * speed + Math.sin(a) * flutter);
+      const flutter = calm * (Math.sin(stride * 2 + a * 3) * 0.035 * speed + Math.sin(t * 1.3 + a * 2) * 0.012 + Math.sin(t * 5.3 + a * 2) * CLOAK_FLAP * air.force);
+      pos[i] = x + k * (Math.sin(stride) * 0.06 * speed + Math.sin(a) * flutter + wx * CLOAK_BLOWN);
       pos[i + 1] = y;
-      pos[i + 2] = z + k * (-0.2 * speed + Math.cos(a) * flutter - (z > 0 ? 0.05 * speed : 0));
+      pos[i + 2] = z + k * (-0.2 * speed + Math.cos(a) * flutter - (z > 0 ? 0.05 * speed : 0) + wz * CLOAK_BLOWN);
     }
     cloakGeo.attributes.position.needsUpdate = true;
     // the head: nods with each step; when you stand a while it looks around
@@ -127,9 +137,10 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     // the scarf tail streams out behind when walking and hangs, stirring, at rest
     tail.forEach((j, i) => {
       const fly = -(0.5 + i * 0.28) * speed;
-      const stir = calm * (Math.sin(t * 2.1 - i * 0.9) * 0.07 + Math.sin(stride * 2 - i) * 0.12 * speed);
-      j.rotation.x += ((i ? fly * 0.6 : fly) + stir - j.rotation.x) * (1 - Math.exp(-dt * (7 - i * 1.5)));
-      j.rotation.z = calm * Math.sin(t * 1.4 + i * 1.3) * 0.08;
+      const stir = calm * (Math.sin(t * 2.1 - i * 0.9) * 0.07 + Math.sin(stride * 2 - i) * 0.12 * speed + Math.sin(t * 6.1 - i * 1.4) * SCARF_FLAP * air.force);
+      const blown = SCARF_BLOWN * (i ? 0.5 : 1);   // each piece hangs on the one before, so the further ones need less
+      j.rotation.x += ((i ? fly * 0.6 : fly) + stir - wz * blown - j.rotation.x) * (1 - Math.exp(-dt * (7 - i * 1.5)));
+      j.rotation.z += (calm * Math.sin(t * 1.4 + i * 1.3) * 0.08 + wx * blown - j.rotation.z) * (1 - Math.exp(-dt * 5));
     });
     bed.position.y = 1.22 + bob * 0.4;
   };

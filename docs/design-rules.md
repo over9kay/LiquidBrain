@@ -52,8 +52,8 @@ Rules:
 
 ## Motion
 
-- The sky moves slowly: the planet turns, its ring spins and leans a little, long flat clouds drift. Shadows turn slowly with the sun, and the stones' glow swells and sinks a little. The walker, the rabbit, the torch's flame, the cottage's smoke, the flower in bloom and the whispers are the only other movement.
-- With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring, the clouds and the sun stand still, the flame and its light hold one size, the flower and the smoke stand still, and the whispers only fade in place. **Every new animation must have a still version for this setting.**
+- The sky moves slowly: the planet turns, its ring spins and leans a little, long flat clouds drift. Shadows turn slowly with the sun, and the stones' glow swells and sinks a little. There is one wind, from the left, in gusts: dust drifts as short pen dashes, a curling wind line passes now and then, low banks of fog drift far off, the dry tufts, the cloak and the scarf bend with it, and at night small motes rise around what glows. All of it is drawn as flat marks with clean edges, never as a blur or a soft cloud of dots. The walker, the rabbit, the torch's flame, the cottage's smoke, the flower in bloom and the whispers are the only other movement.
+- With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring, the clouds and the sun stand still, the flame and its light hold one size, the flower and the smoke stand still, the air stands still (dust, fog and motes hang where they are, the wind's lines are left out, tufts and cloak lean a little and hold), and the whispers only fade in place. **Every new animation must have a still version for this setting.**
 - The Impressum is still, like a printed page. No fade-in on scroll, no parallax, no hover animations.
 
 ## Words

@@ -18,6 +18,7 @@ import * as THREE from "three";
 const TILE = 80, TILE_R = 3;          // small things: size of a tile and how many tiles are drawn around you
 const MARKS = 12;                     // pebble marks per tile
 const ROCKS = 1.6, TUFTS = 1.3, CRACKS = 0.9;   // on average per tile
+const TUFT_SWAY = 0.55;   // how far the wind bends a tuft's blades (0 = they stand stiff)
 const ROCK_SHADE = 1.6;   // a small rock's dash of shadow: this many times as long as the rock is high
 const DUNE_TILE = 240, DUNE_R = 3;    // dune lines are long and seen from far: bigger tiles, drawn further out
 const DUNES = 2.4;                    // per dune tile
@@ -171,7 +172,11 @@ export const makeGround = (kit) => {
   const tall = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7, whole: true }), { byPlace: true });
   tall.material.depthWrite = false;
   scene.add(tall);
-  const tallSegs = [], tallFronts = [];
+  // the blades of the tufts are one more set like it, and this one bends with the wind (pen.js, sway)
+  const blades = lines([], inkLine("ink", MARK_W, { over: 0, wob: 0.5, opacity: 0.7, whole: true, sway: TUFT_SWAY }), { byPlace: true });
+  blades.material.depthWrite = false;
+  scene.add(blades);
+  const tallSegs = [], tallFronts = [], bladeSegs = [], bladeFronts = [];
   const drawSmall = layer(small, TILE, TILE_R, (gx, gz, segs) => {
     const spot = (c) => [(gx + hash(gx, gz, c)) * TILE, (gz + hash(gx, gz, c + 1)) * TILE];
     const path = (pts) => { for (let i = 0; i + 1 < pts.length; i++) segs.push(...pts[i], ...pts[i + 1]); };
@@ -202,7 +207,8 @@ export const makeGround = (kit) => {
       const blades = 4 + Math.floor(r(0) * 3);
       for (let b = 0; b < blades; b++) {
         const a = (b / (blades - 1) - 0.5) * 1.5 + (r(1 + b) - 0.5) * 0.25, len = 0.35 + r(8 + b) * 0.5, bx = x + (b / (blades - 1) - 0.5) * 0.22;
-        up([[bx, 0, z], [bx + Math.sin(a) * len * 0.5, Math.cos(a) * len * 0.55, z], [bx + Math.sin(a * 1.35) * len, Math.cos(a * 1.35) * len, z]], z);
+        const blade = [[bx, 0, z], [bx + Math.sin(a) * len * 0.5, Math.cos(a) * len * 0.55, z], [bx + Math.sin(a * 1.35) * len, Math.cos(a * 1.35) * len, z]];
+        for (let i = 0; i + 1 < blade.length; i++) { bladeSegs.push(...blade[i], ...blade[i + 1]); bladeFronts.push(z); }
       }
     }
     // cracks in the dry ground: a crooked line with a short branch
@@ -218,6 +224,7 @@ export const makeGround = (kit) => {
     }
   }, () => {
     pen.setSegs(tall, tallSegs, tallFronts); tallSegs.length = 0; tallFronts.length = 0;
+    pen.setSegs(blades, bladeSegs, bladeFronts); bladeSegs.length = 0; bladeFronts.length = 0;
     rocks.geometry.setDrawRange(0, rockN * 9); rocks.geometry.attributes.position.needsUpdate = true; rockN = 0;
   });
 

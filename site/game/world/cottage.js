@@ -26,10 +26,11 @@ const SPILL_GROW = 1.5;          // the further panes of light are drawn longer 
 const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a share of the window
 // the line of smoke: how tall, how far it leans east, how wide it curls, how many curls, how fast they rise (units a second), how firmly it is drawn,
 // and the pieces it is drawn in (from where to where, as shares of its height): the pen lifts between them
+const SMOKE_WIND = [0.6, 1.7];   // the smoke leans with the wind: this many times SMOKE.lean in still air, and in the hardest gust
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
-  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, cast, SHADE_INK, reduceMotion, put } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, cast, SHADE_INK, reduceMotion, put, wind } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
     const g = new THREE.Group();
@@ -149,7 +150,7 @@ export const makeCottage = (kit) => {
     // two waves of different length climb the line at different speeds, so it never quite repeats; it is still where it leaves the chimney
     const smokeX = (h, t) => {
       const a = h * SMOKE.waves * Math.PI * 2, c = t * SMOKE.speed * SMOKE.waves * Math.PI * 2 / SMOKE.height;
-      return SMOKE.lean * h * h + SMOKE.curl * Math.pow(h, 0.8) * (Math.sin(a - c) + 0.45 * Math.sin(a * 0.43 - c * 0.31 + 1.9));
+      return SMOKE.lean * THREE.MathUtils.lerp(SMOKE_WIND[0], SMOKE_WIND[1], wind.force) * h * h + SMOKE.curl * Math.pow(h, 0.8) * (Math.sin(a - c) + 0.45 * Math.sin(a * 0.43 - c * 0.31 + 1.9));
     };
     // the pen made each piece one stroke, with two points across the line at every step: move those, and the way the line runs there
     const curl = (t) => {
