@@ -153,6 +153,9 @@ const HATCH_VERT_PARS = `
   #ifdef PEN_CAST
   attribute vec4 penCast;                  // a cast shadow: how far this point lies from the foot of its thing (xyz), and the thing's front (w)
   uniform float uPenCut;
+  #endif
+  #ifdef PEN_FLAT
+  uniform vec3 uPenSun, uPenHome;          // how far the sun carries a point per unit of its height (x, z) and how high a shadow lies (y); where the figure stands
   #endif`;
 // a thing that comes too close to the lens sinks into the ground over PEN_SINK units of the way, and its shadow draws in under it
 const HATCH_VERT_BEGIN = `
@@ -170,6 +173,16 @@ const HATCH_VERT_BEGIN = `
   #endif
   #endif`;
 const HATCH_VERT = `
+  #ifdef PEN_FLAT
+  {
+    // the shadow of a figure: its own shape, laid on the ground the way the sun throws it
+    vec4 penF = modelMatrix * vec4(transformed, 1.0);
+    penF.xz += max(penF.y, 0.0) * uPenSun.xz;
+    penF.y = uPenSun.y;
+    mvPosition = viewMatrix * penF;
+    gl_Position = projectionMatrix * mvPosition;
+  }
+  #endif
   vPenWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vPenWN = mat3(modelMatrix) * normal;
   {
@@ -179,6 +192,9 @@ const HATCH_VERT = `
     penO = penOrigin;
     #endif
     vec4 o = modelMatrix * vec4(penO, 1.0);
+    #ifdef PEN_FLAT
+    o = vec4(uPenHome, 1.0);               // every part of the figure shares one place, so the marks run through its whole shadow
+    #endif
     vec4 a = viewMatrix * o;
     a.z = min(a.z, -4.0);
     a = projectionMatrix * a;
@@ -199,7 +215,7 @@ const HATCH_FRAG_PARS = `
   uniform sampler2D tPenHatch;
   uniform vec3 uPenInk, uPenL;
   uniform vec2 uPenRes;
-  uniform float uPenDpr, uPenNight, uPenTone, uPenAngle, uPenFade, uPenScale;
+  uniform float uPenDpr, uPenNight, uPenTone, uPenAngle, uPenFade, uPenScale, uPenShade;
   varying vec3 vPenWP, vPenWN, vPenAnchor;
   #ifdef PEN_OWN
   uniform vec3 uPenLitColor;
@@ -248,6 +264,9 @@ const HATCH_FRAG = `
     float penInk = max(max(penOn.r * penH.r, penOn.g * penH.g), penOn.b * penH.b);
     diffuseColor.rgb = mix(diffuseColor.rgb, uPenInk, penInk * 0.92);
     #endif
+    #ifdef PEN_SHADOW
+    diffuseColor.a *= uPenShade;           // cast shadows pale together when the sun is low
+    #endif
   }`;
 
 export const createPen = (renderer) => {
@@ -260,6 +279,7 @@ export const createPen = (renderer) => {
     tPenHatch: { value: makeHatch(renderer) },
     uPenCut: { value: 1e9 }, uPenQuick: { value: 0 },
     uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
+    uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 },
   };
 
   /* ---------- strokes ---------- */
@@ -395,8 +415,12 @@ export const createPen = (renderer) => {
      own: the mesh holds many things. Each vertex says where its thing sits (attribute penOrigin), so every one keeps its own marks,
           and brings its colours and its thing's front and number (penDay, penNight, penInfo): one material then draws things
           of many colours, lets a thing sink away whole when it comes too close (setCut) and can light one up (light);
-     cast: for the shadows of such things (attributes penOrigin, penCast): each draws in under its thing as that sinks */
-  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false } = {}) => {
+     cast: for the shadows of such things (attributes penOrigin, penCast): each draws in under its thing as that sinks;
+     shadow: a cast shadow. It pales with the sun (setSun), and where two shadows overlap the ground is darkened once, not twice
+             (once: false leaves that out, for a shadow that is faded in and out by itself);
+     flat: the mesh is a figure's own shape, drawn as its shadow: laid on the ground the way the sun throws it.
+           home: where the figure stands (a Vector3 that is kept up to date), so all its parts share one set of marks */
+  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false, shadow = false, once = true, flat = false, home = null } = {}) => {
     mat.defines = { ...(mat.defines || {}) };
     if (marks) mat.defines.PEN_MARKS = ""; else delete mat.defines.PEN_MARKS;
     if (round) mat.defines.PEN_ROUND = ""; else delete mat.defines.PEN_ROUND;
@@ -404,10 +428,14 @@ export const createPen = (renderer) => {
     if (own) mat.defines.PEN_OWN = ""; else delete mat.defines.PEN_OWN;
     if (cast && !own) mat.defines.PEN_CAST = ""; else delete mat.defines.PEN_CAST;
     if (own || cast) mat.defines.PEN_SINK = "2.5"; else delete mat.defines.PEN_SINK;
+    if (shadow) mat.defines.PEN_SHADOW = ""; else delete mat.defines.PEN_SHADOW;
+    if (flat) mat.defines.PEN_FLAT = ""; else delete mat.defines.PEN_FLAT;
+    if (shadow && once) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         tPenHatch: shared.tPenHatch, uPenInk: shared.uPenInk, uPenL: shared.uPenL, uPenRes: shared.uPenRes, uPenDpr: shared.uPenDpr, uPenNight: shared.uPenNight,
         uPenCut: shared.uPenCut, uPenQuick: shared.uPenQuick, uPenLit: shared.uPenLit, uPenLitK: shared.uPenLitK, uPenLitColor: shared.uPenLitColor,
+        uPenSun: shared.uPenSun, uPenShade: shared.uPenShade, uPenHome: { value: home || new THREE.Vector3() },
         uPenTone: { value: tone }, uPenAngle: { value: angle }, uPenFade: { value: fade }, uPenScale: { value: 2.1 * scale / 512 },
       });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + HATCH_VERT_PARS).replace("#include <begin_vertex>", "#include <begin_vertex>" + HATCH_VERT_BEGIN).replace("#include <project_vertex>", "#include <project_vertex>" + HATCH_VERT);
@@ -426,8 +454,10 @@ export const createPen = (renderer) => {
   const setNight = (k, quick = k) => { shared.uPenNight.value = k; shared.uPenQuick.value = quick; };
   // things whose front lies beyond z (toward the lens) have sunk away; they start to sink a little before it
   const setCut = (z) => { shared.uPenCut.value = z; };
+  // where the sun stands: x, z: how far it carries a shadow per unit of height; shade: how dark cast shadows are (0..1)
+  const setSun = (x, z, shade = 1) => { shared.uPenSun.value.x = x; shared.uPenSun.value.z = z; shared.uPenShade.value = shade; };
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, light };
 };
