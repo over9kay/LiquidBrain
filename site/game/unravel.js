@@ -1,10 +1,10 @@
 /* ------------------------------------------------------------------
-   UNRAVEL — how the wanderer ends in the stranger's embrace.
+   UNRAVEL — how the wanderer ends in Ajal's embrace.
 
    The figure loses its colour and is, for a moment, only its drawing.
    Then the drawing comes apart: every line of it is cut into short
    pieces, and one after the other, those nearest him first, the pieces
-   are pulled out long and drawn into the stranger's fog. Some crumble
+   are pulled out long and drawn into Ajal's fog. Some crumble
    instead: they are left behind as dust, which the wind takes.
 
    All pieces together are ONE shape drawn many times over; where each

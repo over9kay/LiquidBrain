@@ -29,7 +29,7 @@ To put the changes on the live site, tell Claude in the project: "adopt my map c
 
 ## Good to know
 
-- The stranger always stands in the shadow of the dry tree: move the tree and he comes along.
+- Ajal always stands in the shadow of the dry tree: move the tree and he comes along.
 - The flower stands a few steps from where a new game starts: move the start and the flower comes along. Someone who has played before keeps their flower where it was.
 - The three tall stones at the front are "Front stone 1 to 3"; the others are numbered from the front.
 - **Night** shows the scene by night, so you can place things by their night look too.

@@ -187,7 +187,7 @@ const setWind = (dt, t) => {
 /* a shadow that follows the sun: pts are points of the thing that casts it, [x, y, z] in the world (its foot and its top
    are enough for a block). The shadow is the outline of all of them laid on the ground. The first point is where its pen
    marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
-   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which the stranger stands) */
+   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which Ajal stands) */
 const casters = [];
 const lay = (c) => {
   const reach = Math.hypot(SUN[0], SUN[1]), [hx, hz] = sunDir(SUN_HOME.turn), sx = c.still ? hx * reach : SUN[0], sz = c.still ? hz * reach : SUN[1], pts = [];

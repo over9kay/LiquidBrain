@@ -31,7 +31,7 @@ const resize = ({ walker, settle, backdrop }) => {
   camera.aspect = aspect;
   const wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]), back = cam.back ? (cam.back - lens.near) / (lens.far - lens.near) : 0;
   for (const key of ["near", "far", "y", "horizon", "fov", "start", "side"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
-  // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
+  // a game that is picked up in the south (where Ajal waits) opens with the lens drawn back, as if you had walked there
   // the flower stands a few steps from where the game began, wherever that was on this screen; from then on it keeps its place
   settle(!cam.back);
   cam.back = cam.back ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
@@ -47,14 +47,14 @@ const resize = ({ walker, settle, backdrop }) => {
   backdrop(lens.horizon);
 };
 
-/* one frame of following the walker. moving and lastMove: this frame's step; asked: the stranger has noticed you */
+/* one frame of following the walker. moving and lastMove: this frame's step; asked: Ajal has noticed you */
 const camTarget = new THREE.Vector3();
 const follow = (dt, walker, moving, lastMove, asked) => {
   // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 30% of the way to the side of the picture
   const wx = walker.position.x, half = cam.back * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
   const lag = THREE.MathUtils.clamp(wx / (AVENUE * 1.5), -1, 1) * lens.side * half;
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
-  // It also draws back while the stranger reaches out to you, so he and his tree stand whole in the picture
+  // It also draws back while Ajal reaches out to you, so he and his tree stand whole in the picture
   if (asked || (moving && lastMove.moved > 0)) {
     const south = asked ? 1 : smooth((lastMove.dz / lastMove.moved - 0.15) / 0.6);
     cam.back += (lens.near + (lens.far - lens.near) * south - cam.back) * (1 - Math.exp(-dt * 1.1));

@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   STRANGER — the figure under the dry tree.
+   AJAL — the figure under the dry tree. Ajal is his name; the game never says it.
    Walk toward the camera (south) for a while and, out of sight until you are
    close, a figure waits in the shadow of a dead desert tree. He is no body at
    all: a standing fog of shadow, made of many flat dark blots that rise slowly
@@ -75,11 +75,11 @@ const SHADOW_LIGHT = "light-dark(#6a5f9a, #3c3660)";
 const BONE = "light-dark(#f6f0e2, #cfc9da)";
 const BONE_SHADE = "light-dark(#d9d0c4, #9f9ab8)";
 
-export const makeStranger = (kit) => {
+export const makeAjal = (kit) => {
   const { scene, pen, flat, tint, inkLine, lines, clip, sinks, hash, cast, SHADOW_PEN, SHADOW_FILL, SHADE_INK, reduceMotion, progress, placed, editable } = kit;
   const at = placed("dry-tree");                       // layout.js may have moved or resized the tree; he stays in its shadow
   const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // ~45 s walk south of the start
-  const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
+  const AJAL = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
   const bloomed = Math.min(BOUGHS, Math.max(0, Math.floor(progress.embraces || 0)));   // how many embraces there have been: so many boughs are in leaf
   const shapeMesh = (pts, mat, z = 0) => {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), mat);
@@ -114,7 +114,7 @@ export const makeStranger = (kit) => {
     // the trunk: it leans one way, then the other, and is thick at the foot
     const trunk = curve([[0.1, 0], [-0.22, 1.1], [0.16, 2.2], [-0.08, 3.25]]);
     const top = trunk[trunk.length - 1];
-    // the three boughs: where each leaves the trunk and the way it takes. The first reaches out over the stranger
+    // the three boughs: where each leaves the trunk and the way it takes. The first reaches out over Ajal
     const WAYS = [
       [trunk[Math.floor(trunk.length * 0.78)], [1.05, 3.35], [2.0, 4.5], [3.05, 5.1]],
       [trunk[Math.floor(trunk.length * 0.9)], [-1.0, 4.0], [-2.1, 4.75], [-2.85, 5.75]],
@@ -160,7 +160,7 @@ export const makeStranger = (kit) => {
     const barkGeo = new THREE.BufferGeometry();
     barkGeo.setAttribute("position", new THREE.Float32BufferAttribute(fills, 3));
     const bark = new THREE.Mesh(barkGeo, flat(BARK, { side: THREE.DoubleSide }));
-    bark.userData.stranger = true;
+    bark.userData.ajal = true;
     g.add(bark, lines(edges, inkLine("ink", TREE.edge, { over: 0, wob: 0.6 })), lines(twigs, inkLine("ink", TREE.twig, { over: 0, wob: 0.4, taper: 0.82 })),
       lines(fine, inkLine("ink", TREE.fine, { over: 0.02, wob: 0.6, breaks: 0.3, opacity: 0.8 })));
 
@@ -197,7 +197,7 @@ export const makeStranger = (kit) => {
     });
 
     // the shadow: the whole tree laid down on the ground by the low sun
-    // It grows long and pales with the sun but does not turn with it: the stranger stands in it
+    // It grows long and pales with the sun but does not turn with it: Ajal stands in it
     const up = ([x, y]) => [DRY.x + x * at.sx, y * at.sy, DRY.z];
     const foot = TREE.trunk / 2 + 0.1, base = [[-foot, -0.4], [foot, -0.4], [foot, 0.4], [-foot, 0.4]].map(([x, z]) => [DRY.x + x * at.sx, 0, DRY.z + z]);
     const sh = cast([...base, ...high.map(up)], { still: true });
@@ -228,7 +228,7 @@ export const makeStranger = (kit) => {
     };
   })();
 
-  const stranger = (() => {
+  const ajal = (() => {
     // He is not a body: he is a standing fog of shadow. Many flat dark blots, each with a clean edge like a drop of ink,
     // rise slowly from the ground through the place where a cloaked figure would stand and thin out toward the top.
     // All of them are ONE shape drawn many times over; where each is, is worked out on the graphics card (as air.js does).
@@ -322,17 +322,17 @@ export const makeStranger = (kit) => {
     // what a click lands on: an unseen card the size of him (the blots themselves are too small and too many to aim at)
     const card = new THREE.Mesh(new THREE.PlaneGeometry(FOG.foot * 2, MASK.y + 0.5), new THREE.MeshBasicMaterial({ visible: false }));
     card.geometry.translate(0, (MASK.y + 0.5) / 2, 0);
-    card.userData.stranger = true;
+    card.userData.ajal = true;
     const g = new THREE.Group();
-    g.position.set(STRANGER.x, 0, STRANGER.z + 0.05);
+    g.position.set(AJAL.x, 0, AJAL.z + 0.05);
     g.scale.setScalar(1.1);
     g.add(fog, mask, card);
     scene.add(g);
     clip(g);
-    sinks(g, STRANGER.z + 0.3);
+    sinks(g, AJAL.z + 0.3);
     const s = {
       g, meshes: [card], face: -1, reachTo: 0,   // face: which side you stand on (-1 left, 1 right); reachTo: 1 while he reaches out. scene.js sets both
-      box: { minX: STRANGER.x - 0.45, maxX: STRANGER.x + 0.45, minZ: STRANGER.z - 0.3, maxZ: STRANGER.z + 0.3 },
+      box: { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 },
     };
     let turned = -1, reach = 0;   // where the mask is turned and how far the arm of fog is out just now: both follow slowly
     // every frame (dt: seconds since the last one, t: seconds since the page opened)
@@ -351,7 +351,7 @@ export const makeStranger = (kit) => {
     return { s, frame, dispose: () => { mat.dispose(); blots.dispose(); } };
   })();
 
-  editable({ id: "dry-tree", label: "Dry tree and the stranger", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true });   // lists it in the local map editor
+  editable({ id: "dry-tree", label: "Dry tree and Ajal", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true });   // lists it in the local map editor
   // at: where he stands; frame: what he does every frame (world() in scene.js calls it)
-  return { dryTree, stranger: stranger.s, at: STRANGER, frame: stranger.frame, dispose: stranger.dispose };
+  return { dryTree, ajal: ajal.s, at: AJAL, frame: ajal.frame, dispose: ajal.dispose };
 };
