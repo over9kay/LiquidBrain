@@ -8,7 +8,7 @@
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, the stranger's
-   question, when day turns to night, saving, and the loop that runs
+   embrace, when day turns to night, saving, and the loop that runs
    it all. What it builds with lives beside it:
      kit.js      the renderer, the pen, colours, helpers, sun and shadows, part()
      lens.js     the camera that follows the walker
@@ -51,7 +51,8 @@ const avenue = part("stones", "Stones", makeStones);             // stones.js: t
 const land = part("ground", "Ground", makeGround, () => ({ avenueEnd: avenue.endZ }));   // ground.js: the plain they stand on
 const mountain = part("mountain", "Mountain", makeMountain);     // mountain.js: the mountain in the north, its gate and its torch
 const cottage = part("cottage", "Places", makeCottage);          // cottage.js
-const { dryTree, stranger, at: STRANGER } = part("stranger", "Places", makeStranger);   // stranger.js: the dry tree in the south and who waits under it
+const south = part("stranger", "Places", makeStranger);   // stranger.js: the dry tree in the south and who waits under it
+const { dryTree, stranger, at: STRANGER } = south;
 
 // air.js: what the wind carries: dust, fog, the wind's own lines, and the motes that rise around what glows
 const air = part("air", "Air", makeAir, () => ({ lamps: () => [...avenue.lamps, ...mountain.lamps] }));
@@ -131,7 +132,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true };
+    return u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true, himself: hit.object === stranger.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -215,9 +216,9 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   if (hit.stranger) {
-    // go and stand before him; he does the rest
-    turnedAway = false;
-    walkTo(new THREE.Vector3(STRANGER.x + (walker.position.x < STRANGER.x ? -1.6 : 1.6), 0, STRANGER.z + 0.4));
+    // from afar: go and stand before him. Already standing before him: step into the fog
+    if (hit.himself && Math.hypot(walker.position.x - STRANGER.x, walker.position.z - STRANGER.z) < EMBRACE_NEAR) embrace();
+    else walkTo(new THREE.Vector3(STRANGER.x + (walker.position.x < STRANGER.x ? -1.6 : 1.6), 0, STRANGER.z + 0.4));
     return;
   }
   if (hit.cottage) {
@@ -238,32 +239,22 @@ renderer.domElement.addEventListener("click", e => {
   marker.position.set(goal().x, 0, goal().z);
   markerAge = 0;
 });
-/* meeting the stranger: he reaches out, the words come, and you may take his embrace */
 // words that float in the sky keep off the planet: a block that would lie on it hangs just below it instead
-// (x, top: where the middle of its lower edge would be, 18 px under which the block's anchor sits: see .tag and .ask in styles.css)
+// (x, top: where the middle of its lower edge would be, 18 px under which the block's anchor sits: see .tag in styles.css)
 const offPlanet = (el, x, top) => {
   const p = sky.planet;
   if (!p) return top;
   const hw = el.offsetWidth / 2, h = el.offsetHeight, nx = THREE.MathUtils.clamp(p.x, x - hw, x + hw), ny = THREE.MathUtils.clamp(p.y, top - 18 - h, top - 18);
   return Math.hypot(nx - p.x, ny - p.y) < p.r + 10 ? p.y + p.r + 14 + h + 18 : top;
 };
-const meet = document.getElementById("meet"), meet1 = document.getElementById("meet-1"), meet2 = document.getElementById("meet-2");
-const meetChoice = document.getElementById("meet-choice");
-const MEET_NEAR = 6.5, MEET_FAR = 10;
-let meeting = null;   // { since } while he is reaching out to you
-let turnedAway = false, ending = null;
-const showMeet = () => {
-  meeting = { since: performance.now() };
-  meet1.hidden = false; meet2.hidden = true; meetChoice.hidden = true;
-  meet.hidden = false;
-};
-const hideMeet = () => { meeting = null; meet.hidden = true; };
-document.getElementById("meet-no").addEventListener("click", () => { hideMeet(); turnedAway = true; });
-document.getElementById("meet-yes").addEventListener("click", () => embrace());
-addEventListener("keydown", e => { if (e.key === "Escape" && meeting) { hideMeet(); turnedAway = true; } });
+/* meeting the stranger. He never speaks: come near and his mask turns to you and an arm of fog reaches out;
+   click him while you stand before him and you step into his embrace, which ends this game */
+const MEET_NEAR = 6.5;      // within this distance he notices you
+const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into the fog; from further off, or on his tree, it only walks you up to him
+let noticed = false;        // he has noticed you and is reaching out
+let ending = null;
 
 const embrace = () => {
-  hideMeet();
   hideTag();
   leaving = true;               // no more walking: this is the end of this game
   held = null;
@@ -272,32 +263,13 @@ const embrace = () => {
 };
 
 const walkerMats = [...wanderer.materials, walkerShadow, walkerLampShadow];
-const meetFrame = (dt, now) => {
+const meetFrame = (dt) => {
   const s = stranger, p = walker.position;
   const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
-  // he turns toward you; the forms inside him keep drifting
+  // close enough: the mask turns to the side you stand on and the fog reaches out (stranger.js draws both)
+  noticed = !ending && d < MEET_NEAR;
   if (!ending) s.face = p.x < STRANGER.x ? -1 : 1;
-  s.art.scale.x = s.face;
-  s.uniforms.uTime.value = reduceMotion ? 20 : now / 1000;
-  // close enough: he reaches out, the words come one by one
-  if (!ending) {
-    if (d > MEET_FAR) turnedAway = false;
-    if (!meeting && !turnedAway && d < MEET_NEAR) showMeet();
-    if (meeting && d > MEET_FAR) hideMeet();
-  }
-  const reachTo = meeting || ending ? 1 : 0;
-  s.reach += (reachTo - s.reach) * (1 - Math.exp(-dt * 2.2));
-  s.uniforms.uReach.value = s.reach;
-  if (meeting) {
-    const a = (now - meeting.since) / 1000;
-    if (a > 2.4 && meet2.hidden) meet2.hidden = false;        // "…final." — a pause — "life is eternal."
-    if (a > 4.0 && meetChoice.hidden) meetChoice.hidden = false;
-    v3.copy(s.top).project(camera);
-    const W = stage.clientWidth, H = stage.clientHeight, mw = meet.offsetWidth / 2;
-    const mx = THREE.MathUtils.clamp((v3.x + 1) / 2 * W, mw + 12, W - mw - 12);
-    meet.style.left = `${mx}px`;
-    meet.style.top = `${offPlanet(meet, mx, THREE.MathUtils.clamp((1 - v3.y) / 2 * H, meet.offsetHeight + 80, H - 20))}px`;
-  }
+  s.reachTo = noticed || ending ? 1 : 0;
   // the embrace: you sink into the tree's shadow, the tree leafs out, then everything goes white
   if (ending && ending.from) {
     ending.t += dt;
@@ -393,6 +365,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
   mountain.frame(t, now);
+  south.frame(dt, t);
   air.frame(dt, t, look);
   lantern.frame(dt, t, walking, stride);
   key.frame();
@@ -401,8 +374,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
 
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
-let litStone = null, litK = 0;
-let stride = 0, walking = 0;   // how far along its step the walker is, and how much it is walking (0..1): the carried lantern swings by these   // the stone that is lit just now, and how far (0..1)
+let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
+let stride = 0, walking = 0;   // how far along its step the walker is, and how much it is walking (0..1): the carried lantern swings by these
 const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -422,12 +395,12 @@ const frame = (now) => {
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
   followHold(now);
-  meetFrame(dt, now);
+  meetFrame(dt);
 
-  follow(dt, walker, moving, lastMove, meeting);   // the lens goes with the walker (lens.js)
+  follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
   stride += lastMove.moved * 3.1;   // the pace of the walker's own legs (characters.js)
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
-  world(dt, t, now, !!(tagStone || meeting), walking, stride);   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
+  world(dt, t, now, !!tagStone, walking, stride);   // while a note hangs in the sky, the clouds' pen lines step back
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);

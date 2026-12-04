@@ -19,7 +19,7 @@ const CLOUD = {
      the sky's own colour shows). White by day, peach in the last light, then rose and plum, and a dark quiet band at night */
   tones: [[0, "#fffdf3", 0.56], [0.36, "#fbd0ac", 0.82], [0.62, "#d2949b", 0.8], [0.82, "#665080", 0.72], [1, "#1c2450", 0.5]],
   lineOpacity: [0.62, 0.3], // the pen line by day and by night
-  hush: 0.25,               // and how much of it is left while a name, a question or the stranger's words hang in the sky
+  hush: 0.25,               // and how much of it is left while a note hangs in the sky
   narrow: 0.7,             // on a phone the strip is pushed together to this, so more than one cloud is in view
   widest: 1.5,             // no screen sees more than this far to each side of the strip: a low, wide one sees longer clouds instead of more of them
   clear: 30,               // the highest cloud stays this many pixels below the title and the menu, however low the sky

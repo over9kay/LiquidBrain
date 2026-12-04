@@ -82,7 +82,7 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 /* text in the scene floats in the world like the torch's whispers: no boxes, a slow drift */
 @keyframes float{0%{translate:0 0;rotate:-.4deg}50%{translate:3px -4px;rotate:.4deg}100%{translate:0 0;rotate:-.4deg}}
 @keyframes appear{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
-.hint,.tag,.ask{font:italic 500 17px/1.25 "Cormorant Garamond",Georgia,serif;letter-spacing:.06em;color:var(--ink);
+.hint,.tag{font:italic 500 17px/1.25 "Cormorant Garamond",Georgia,serif;letter-spacing:.06em;color:var(--ink);
   background:none;border:0;box-shadow:none;animation:float 7s ease-in-out infinite,appear .7s ease-out backwards}
 .hint{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;z-index:2;
   font-size:18px;opacity:.85;white-space:nowrap;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .8s}
@@ -98,21 +98,7 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .tag span{opacity:.8}
 .corner{position:fixed;right:14px;bottom:10px;z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
 .corner:hover{opacity:1}
-.ask{position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 18px));padding:0;
-  display:grid;gap:4px;text-align:center;width:max-content;max-width:min(340px,86vw);animation-duration:6.5s,.6s}
-.ask[hidden]{display:none}
-.ask p{margin:0;font:italic 500 28px/1.1 "Cormorant Garamond",Georgia,serif;letter-spacing:.06em;text-wrap:balance}
-.ask div{display:flex;gap:18px;justify-content:center}
-.ask button{font:inherit;font-size:22px;min-height:44px;min-width:64px;padding:6px 10px;cursor:pointer;
-  border:0;background:none;color:var(--ink);opacity:.75;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
-.ask button:hover{opacity:1}
-.ask #meet-yes{color:light-dark(#9a7420,#f2cf7a);opacity:1}
-.ask button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-@media (prefers-reduced-motion:reduce){.hint,.tag,.ask{animation:none}}
-/* the stranger's words come one line at a time, slowly */
-.meet{gap:10px}
-.meet > [hidden]{display:none}
-.meet p,.meet div{animation:appear 1.6s ease-out backwards}
+@media (prefers-reduced-motion:reduce){.hint,.tag{animation:none}}
 /* the end of a game: everything goes white */
 .whiteout{position:fixed;inset:0;z-index:6;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.8s ease-in}
 .whiteout.on{opacity:1;pointer-events:auto}
