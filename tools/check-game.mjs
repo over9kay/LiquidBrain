@@ -28,7 +28,7 @@ const VIEWS = [
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
   { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 217, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
-  { name: "5b-lantern-standing", size: DESKTOP, save: { walker: { x: -21.5, z: 12 }, night: true } },
+  { name: "5b-lantern-standing", size: DESKTOP, save: { walker: { x: -3, z: 13 }, night: true } },
   { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: 221.7, z: -35.6 }, night: true, lantern: { held: true } } },
   { name: "5d-elder-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 420 } } },
   { name: "5e-door-in-the-rock", size: DESKTOP, save: { walker: { x: 27, z: -1738 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },

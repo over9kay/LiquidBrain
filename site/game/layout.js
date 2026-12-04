@@ -18,8 +18,8 @@ export const layout = {
   "flora-cottage": { dx: -23.251 },
   "flora-start": { dx: -1.47, dz: -2.951 },
   "flower": { dx: 15.635, dz: -5.946 },
-  "lantern": { dx: -40.482, dz: 33.214 },
-  "rabbit": { dz: 50.548 },
+  "lantern": { dx: -31.004, dz: 33.557 },
+  "rabbit": { dx: 36.97, dz: 42.387 },
   "rabbit-tree": { dx: -98.319, dz: 434.94 },
   "rock-door": { dx: 33.165 },
 };
