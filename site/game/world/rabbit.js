@@ -1,6 +1,7 @@
 /* ------------------------------------------------------------------
    RABBIT — the white rabbit and its tree.
-   Off to the left of the avenue sits a white rabbit. Come too close and
+   Off to the left of the avenue sits a white rabbit. While it waits it
+   hops about a little, never far from its spot. Come too close and
    it hops a little further toward an old hollow trunk; follow it long
    enough and it runs into the hole at the trunk's foot.
    (The rabbit's own shape lives in characters.js.)
@@ -40,6 +41,7 @@ const BUNNY_START = { x: -75, z: -12 };
 const SHY = 7.5;          // how close you can get before it runs
 const HOP_AWAY = 11;      // how far it runs each time
 const BUNNY_SPEED = 9;    // how fast it runs, in units a second
+const ROAM = { far: 2.4, wait: [2.5, 7], hops: 3, hop: 0.5, high: 0.13, speed: 2.6 };   // while it waits it hops about a little: how far from its spot at most, how many seconds it sits between two goes (from, to), how many hops a go has at most, how long and how high a hop is, how fast it goes
 const BUNNY_SIZE = 1.15;  // how big the rabbit is drawn
 const ENTER = { time: 0.5, far: 1.5, small: 0.8, hop: 0.16 };   // into the hole: how long the last hop takes, how far it carries, how small the rabbit makes itself, how high it hops
 
@@ -149,12 +151,13 @@ export const makeRabbitAndTree = (kit) => {
     g.scale.setScalar(BUNNY_SIZE);
     scene.add(g);
     figureShadow(rabbit.solids, g.position);   // its shadow has its own shape, and hops as it hops
-    const b = { g, art, rabbit, home, target: null, hop: 0, face: 1, state: "sit", gone: 0 };
+    const b = { g, art, rabbit, home, target: null, hop: 0, face: 1, state: "sit", gone: 0, spot: null, stroll: null, wait: ROAM.wait[0] };
     // where it was last time: still sitting somewhere on the trail, or already inside the trunk
     if (progress.bunny) {
       if (progress.bunny.state === "gone") { b.state = "gone"; g.visible = false; }
       else if (Number.isFinite(progress.bunny.x) && Number.isFinite(progress.bunny.z)) g.position.set(progress.bunny.x, 0, progress.bunny.z);
     }
+    b.spot = g.position.clone();   // the spot it waits at, and hops about near
     return b;
   })();
 
@@ -164,14 +167,35 @@ export const makeRabbitAndTree = (kit) => {
     if (b.state === "gone") return;
     const p = b.g.position, toTree = new THREE.Vector3(tree.door.x - p.x, 0, tree.door.z - p.z);
     if (b.state === "sit") {
-      // idle: a small twitch now and then
-      b.art.position.y = 0;
-      b.rabbit.update(dt, t, false, 0, 0, b.hop);
       const near = Math.hypot(you.x - p.x, you.z - p.z) < SHY;
       if (near) {
         const d = toTree.length();
         b.target = d <= HOP_AWAY + 1.5 ? tree.door.clone() : p.clone().addScaledVector(toTree.normalize(), HOP_AWAY);
         b.state = "run";
+        b.stroll = null;
+        b.hop = 0;
+        return;
+      }
+      if (b.stroll) {
+        // a few small hops to another place near its spot
+        const dx = b.stroll.x - p.x, dz = b.stroll.z - p.z, d = Math.hypot(dx, dz), stepLen = Math.min(d, ROAM.speed * dt);
+        b.rabbit.update(dt, t, true, dx, dz, b.hop);
+        if (d > 0.02) { p.x += (dx / d) * stepLen; p.z += (dz / d) * stepLen; }
+        b.hop += stepLen * Math.PI / ROAM.hop;
+        b.art.position.y = Math.abs(Math.sin(b.hop)) * ROAM.high;
+        if (d <= 0.02) { b.stroll = null; b.hop = 0; b.wait = ROAM.wait[0] + Math.random() * (ROAM.wait[1] - ROAM.wait[0]); }
+        return;
+      }
+      // sitting: a small twitch now and then (characters.js), and after a while it hops on a little.
+      // For those who asked for less motion it stays where it sits
+      b.art.position.y = 0;
+      b.rabbit.update(dt, t, false, 0, 0, b.hop);
+      if (!reduceMotion && (b.wait -= dt) <= 0) {
+        // somewhere within reach of its spot, a whole number of hops away
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * ROAM.far, dx = b.spot.x + Math.cos(a) * r - p.x, dz = b.spot.z + Math.sin(a) * r - p.z, d = Math.hypot(dx, dz);
+        const hops = Math.min(1 + Math.floor(Math.random() * ROAM.hops), Math.floor(d / ROAM.hop));
+        if (hops > 0) b.stroll = new THREE.Vector3(p.x + dx / d * hops * ROAM.hop, 0, p.z + dz / d * hops * ROAM.hop);
+        else b.wait = 0.5;
       }
       return;
     }
@@ -188,6 +212,8 @@ export const makeRabbitAndTree = (kit) => {
         b.hop = 0;
         const atDoor = Math.hypot(p.x - tree.door.x, p.z - tree.door.z) < 0.05;
         b.state = atDoor ? "enter" : "sit";
+        b.spot.copy(p);   // it waits here now
+        b.wait = ROAM.wait[0];
       }
       return;
     }
