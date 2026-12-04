@@ -44,7 +44,7 @@ Rules:
 
 ## Type
 
-- **Cormorant Garamond 500**: the title, headings, and every text that floats in the world (in italic).
+- **Cormorant Garamond 500**: the title, headings, and every text that floats in the world (in its italic, which has font files of its own).
 - **Work Sans 400/500**: everything else.
 - Both are served from `fonts/`. No new fonts, no icon fonts, no emoji as icons.
 - Text in the world floats without a box. Headings use sentence case. No all-caps labels and no monospace.
