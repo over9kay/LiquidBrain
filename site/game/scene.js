@@ -375,7 +375,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   south.frame(dt, t);
   air.frame(dt, t, look);
   lantern.frame(dt, t, walking, stride);
-  key.frame();
+  key.frame(t);
   elder.frame(dt, t);
 };
 

@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   KEY — a key lying on the ground before the cottage, and the
+   KEY — a key standing in the sand before the cottage, and the
    footprints that lead to it from the door.
 
    Neither can be seen by day, nor at night without a light: they only
@@ -7,14 +7,20 @@
    Click the key and the walker picks it up; from then on it hangs on
    the lantern's staff, and the cottage's door can be unlocked.
 
-   Drawn flat on the ground: a small brass shape with a fine outline
-   and three short glints, and the footprints as pairs of pen dashes.
+   The key stands upright, stuck in the sand by its teeth and leaning
+   a little, its flat side toward you: a brass shape with a fine
+   outline and a crown of glints around its ring that twinkles. Lying
+   flat it was too hard to see. The footprints are pairs of pen dashes
+   on the ground.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
 /* tweak freely */
 const AT = [3.4, 5.4];          // where it lies, measured from the cottage's own middle: to the right of the door, out in front
-const SIZE = 1.15;              // how long the key is
+const SIZE = 1.35;              // how long the key is
+const LEAN = 0.3;               // how far it leans over, in radians (0 = bolt upright)
+const SUNK = 0.2;               // how much of its length is stuck in the sand
+const GLINTS = { rays: 7, long: 0.24, pace: 2.4, ink: 0.95 };   // the glints around its ring: how many, their length, how fast they twinkle, how strongly they are drawn
 const BRASS = "light-dark(#d9a93f, #ffc24d)";   // its own colour, by day and by night (it is only ever seen at night)
 const EDGE = 1.6;               // the last stretch of the lantern's light over which a hidden thing fades in
 const PRINTS = 9;               // how many footprints lead from the steps to the key
@@ -24,44 +30,54 @@ const FOUND = 0.5;              // how well lit the key must be before it can be
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeKey = (kit) => {
-  const { scene, flat, inkLine, lines, circleSegs, progress, put, cottage, lantern } = kit;
+  const { scene, flat, inkLine, lines, circleSegs, progress, reduceMotion, put, cottage, lantern } = kit;
   const g = new THREE.Group();
   const home = cottage.spot(AT[0], 0, AT[1]);
   g.position.set(home.x, 0, home.z);
-  g.rotation.y = 0.6;   // it lies askew, as a dropped thing does
+  g.rotation.y = 0.6;   // a turn of its own, which the map editor can change; the drawing itself always faces the lens (art, below)
   scene.add(g);
-  put(g, "key", { label: "Key (seen by lantern light)", size: [1, 0.4, 1] });   // the map editor lists it
+  put(g, "key", { label: "Key (seen by lantern light)", size: [1, SIZE, 1] });   // the map editor lists it
 
-  // the key, lying flat: a ring, a shaft and two teeth
-  const s = SIZE, ring = s * 0.19, fill = flat(BRASS, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  // the key: a ring, a shaft and two teeth, drawn upright in a group that always faces south, toward the lens, however the map
+  // editor has turned the thing; then stood on its teeth and leaned over
+  const s = SIZE, ring = s * 0.19, fill = flat(BRASS, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffset: false, depthWrite: false });
   const shape = new THREE.Shape();
   shape.absarc(0, 0, ring, 0, Math.PI * 2, false);
   const hole = new THREE.Path();
   hole.absarc(0, 0, ring * 0.5, 0, Math.PI * 2, true);
   shape.holes.push(hole);
-  const shaft = new THREE.Shape([[ring * 0.9, -0.03], [s - ring, -0.03], [s - ring, -0.19], [s - ring - 0.07, -0.19], [s - ring - 0.07, -0.1], [s - ring - 0.15, -0.1], [s - ring - 0.15, -0.17], [s - ring - 0.22, -0.17], [s - ring - 0.22, 0.03], [ring * 0.9, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const shaft = new THREE.Shape([[ring * 0.9, -0.04], [s - ring, -0.04], [s - ring, -0.24], [s - ring - 0.09, -0.24], [s - ring - 0.09, -0.12], [s - ring - 0.18, -0.12], [s - ring - 0.18, -0.21], [s - ring - 0.27, -0.21], [s - ring - 0.27, 0.04], [ring * 0.9, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
   const body = new THREE.Mesh(new THREE.ShapeGeometry([shape, shaft], 14), fill);
-  body.rotation.x = -Math.PI / 2;
-  body.position.y = 0.03;
-  body.renderOrder = -0.7;   // over the lantern's light on the ground
-  const flatSegs = (list) => { const out = []; for (let i = 0; i < list.length; i += 3) out.push(list[i], 0.04, -list[i + 1]); return out; };   // (x, y) on the page becomes (x, z) on the ground
   const sp = shaft.getPoints(), outline = [...circleSegs(ring, ring, 16), ...circleSegs(ring * 0.5, ring * 0.5, 10)];
-  for (let i = 0; i < sp.length; i++) { const p = sp[i], q = sp[(i + 1) % sp.length]; if (i < sp.length - 1) outline.push(p.x, p.y, 0, q.x, q.y, 0); }
-  const line = inkLine(kit.SHADE_INK, 0.9, { over: 0, wob: 0.2, opacity: 0 });   // dark ink, to stand against the lit ground
-  // three short glints beside it: they are what catches the eye
-  const glint = inkLine(BRASS, 1.5, { over: 0, wob: 0.3, opacity: 0 });
-  const glints = [[-0.75, 0.55], [-0.2, 0.95], [0.55, 0.8]].flatMap(([a, len]) => { const c = Math.cos(a + Math.PI / 2), si = Math.sin(a + Math.PI / 2), r = ring + 0.16; return [c * r + 0.1, si * r, 0, c * (r + len * 0.3) + 0.1, si * (r + len * 0.3), 0]; });
-  g.add(body, lines(flatSegs(outline), line), lines(flatSegs(glints), glint));
+  for (let i = 0; i < sp.length - 1; i++) outline.push(sp[i].x, sp[i].y, 0.01, sp[i + 1].x, sp[i + 1].y, 0.01);
+  const line = inkLine(kit.SHADE_INK, 1.3, { over: 0, wob: 0.2, opacity: 0 });   // dark ink, to stand against the lit ground
+  // a crown of short glints around the ring: they are what catches the eye
+  const glint = inkLine(BRASS, 1.6, { over: 0, wob: 0.3, opacity: 0 });
+  const glints = [];
+  for (let j = 0; j < GLINTS.rays; j++) {
+    const a = Math.PI * (0.62 + j / (GLINTS.rays - 1) * 1.3), r0 = ring + 0.13, r1 = r0 + GLINTS.long * (j % 2 ? 0.6 : 1);
+    glints.push(Math.cos(a) * r0, Math.sin(a) * r0, 0.01, Math.cos(a) * r1, Math.sin(a) * r1, 0.01);
+  }
+  const rays = lines(glints, glint);
+  const art = new THREE.Group(), stood = new THREE.Group();
+  stood.add(body, lines(outline, line), rays);
+  stood.rotation.z = -Math.PI / 2 + LEAN;   // the shaft points down into the sand, the ring is up
+  stood.position.y = (s - ring) * Math.cos(LEAN) - SUNK;
+  art.rotation.y = -g.rotation.y;
+  art.add(stood);
+  // a few dashes of heaped sand where it goes into the ground
+  art.add(lines([-0.3, 0.03, 0.06, -0.08, 0.03, 0.1, 0.02, 0.03, 0.12, 0.3, 0.03, 0.07, -0.16, 0.03, 0.2, 0.12, 0.03, 0.22], line));
+  g.add(art);
 
   // what the pointer hits: more room than the small drawing itself
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.7, 8));
-  mesh.position.set(s * 0.4, 0.35, 0);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, s + 0.4, 8));
+  mesh.position.set(0, (s + 0.4) / 2, 0);
   mesh.visible = false;
   mesh.userData.key = true;
   mesh.userData.off = true;   // until it is lit
   g.add(mesh);
   g.updateWorldMatrix(true, true);
-  const at = new THREE.Vector3(s * 0.4, 0, 0).applyMatrix4(g.matrixWorld);   // its middle, out on the plain
+  const at = new THREE.Vector3(0, 0, 0).applyMatrix4(g.matrixWorld);   // where it stands, out on the plain
 
   // the footprints: from the foot of the steps to the key, left foot and right foot in turn, each a set of strokes of its own
   // so that each one shows only when the light has reached it
@@ -87,11 +103,14 @@ export const makeKey = (kit) => {
     taken: () => taken,
     take: () => { taken = true; mesh.userData.off = true; },
     // every frame: the key and each footprint show as far as the lantern's light lies on them
-    frame: () => {
+    frame: (t = 0) => {
       const k = taken ? 0 : lit(at.x, at.z);
       g.visible = k > 0.01;
       fill.opacity = line.opacity = k;
-      glint.opacity = k * 0.9;
+      // the glints twinkle: they swell and shrink a little, and hold still for those who asked for less motion
+      const twinkle = reduceMotion ? 1 : 0.8 + 0.2 * Math.sin(t * GLINTS.pace);
+      glint.opacity = k * GLINTS.ink * (reduceMotion ? 1 : 0.75 + 0.25 * Math.sin(t * GLINTS.pace + 1));
+      rays.scale.setScalar(twinkle);
       if (!taken) mesh.userData.off = k < FOUND;
       for (const p of prints) { const o = lit(p.x, p.z) * PRINT.ink; p.m.visible = o > 0.01; p.mat.opacity = o; }
     },
