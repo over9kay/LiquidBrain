@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // the folder Cloudflare publishes (assets.directory in wrangler.jsonc)
-export const SITE = REPO;
+export const SITE = path.join(REPO, "site");
 // the address the site is live at
 export const LIVE = "https://liquidbrain.games";
 
@@ -16,8 +16,11 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
   ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
 
 // the names .assetsignore keeps off the site (it is read like a .gitignore; this project only uses plain names)
-export const ignored = () => fs.readFileSync(path.join(SITE, ".assetsignore"), "utf8")
-  .split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+export const ignored = () => {
+  let text = "";
+  try { text = fs.readFileSync(path.join(SITE, ".assetsignore"), "utf8"); } catch { /* no list: everything in the folder is published */ }
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+};
 
 // every file Cloudflare would publish, as paths from the site's root ("fonts/x.woff2")
 export const published = () => {
@@ -33,17 +36,18 @@ export const published = () => {
   return out.sort();
 };
 
-/* serve a folder on this computer only. all: also serve what is not published (the editor needs that);
-   otherwise the server answers like the live site and hides what .assetsignore lists */
-export const serve = ({ port = 0, root = SITE, all = false } = {}) => new Promise((resolve, reject) => {
-  const skip = new Set(all ? [] : ignored());
+/* serve the site on this computer only, the way the live site answers. beside: folders of the repository that are
+   not published but are served next to the site here, under their own name ("editor" answers at /editor/) */
+export const serve = ({ port = 0, beside = [] } = {}) => new Promise((resolve, reject) => {
+  const skip = new Set(ignored());
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     const parts = rel.split("/").filter(Boolean);
     const send = (code, text) => { res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }); res.end(text); };
-    if (parts.some(p => p === ".." || p.startsWith(".") || skip.has(p))) return send(404, "not found");
-    let file = path.join(root, ...parts);
+    const extra = beside.includes(parts[0]);
+    if (parts.some(p => p === ".." || p.startsWith(".") || (!extra && skip.has(p)))) return send(404, "not found");
+    let file = path.join(extra ? REPO : SITE, ...parts);
     fs.stat(file, (err, st) => {
       if (!err && st.isDirectory()) {
         if (rel && !rel.endsWith("/")) { res.writeHead(302, { location: `/${rel}/${url.search}` }); return res.end(); }

@@ -6,7 +6,7 @@
    (The rabbit's own shape lives in characters.js.)
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { makeRabbit } from "./characters.js";
+import { makeRabbit } from "../characters.js";
 
 export const makeRabbitAndTree = (kit) => {
   const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, cast, figureShadow, FINE, progress, reduceMotion, placed, put, editable } = kit;

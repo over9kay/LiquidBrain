@@ -4,16 +4,16 @@
    2. every file a page, a stylesheet or a script refers to exists and is published
    3. nothing is loaded from outside the site (the Impressum promises that)
    4. every published file is used by something (or is on the short list below)
-   5. tools and notes are not published by accident */
+   5. tools and notes have not ended up inside site/, where they would be published */
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { REPO, SITE, published } from "./site.mjs";
 
 // published on purpose although no page refers to them
-const STANDALONE = [/^index\.html$/, /^impressum\.html$/, /^style-test\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
-// never for visitors: if one of these is published, .assetsignore has a gap
-const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^experiments\//, /^node_modules\//, /^\.github\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /^\.[^/]+$/];
+const STANDALONE = [/^index\.html$/, /^impressum\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
+// never for visitors: if one of these turns up inside site/, it was put in the wrong place
+const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^experiments\//, /^node_modules\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /(^|\/)\.[^/]+$/];
 const problems = [];
 const bad = (file, what) => problems.push(`${file}: ${what}`);
 
@@ -76,14 +76,16 @@ for (const f of scripts) {
 }
 
 // 4. published but unused
-for (const f of files) if (!used.has(f) && !STANDALONE.some(r => r.test(f)) && !PRIVATE.some(r => r.test(f))) bad(f, "is published, but nothing on the site uses it (remove it, or list it in .assetsignore)");
+for (const f of files) if (!used.has(f) && !STANDALONE.some(r => r.test(f)) && !PRIVATE.some(r => r.test(f))) bad(f, "is published, but nothing on the site uses it (remove it, or move it out of site/)");
 
 // 5. private things that would go online
-for (const f of files) if (PRIVATE.some(r => r.test(f))) bad(f, "would be published, but it is not for visitors: add it to .assetsignore");
+for (const f of files) if (PRIVATE.some(r => r.test(f))) bad(f, "would be published, but it is not for visitors: move it out of site/");
 
 // the Cloudflare setup the previews depend on
 try {
   const w = fs.readFileSync(path.join(REPO, "wrangler.jsonc"), "utf8");
+  const dir = /"directory"\s*:\s*"([^"]*)"/.exec(w)?.[1];
+  if (!dir || path.resolve(REPO, dir) !== SITE) bad("wrangler.jsonc", `publishes "${dir}", but the site is the folder site/`);
   if (!/"previews"\s*:/.test(w)) bad("wrangler.jsonc", 'has lost its "previews" block; branch previews fail without it');
 } catch { bad("wrangler.jsonc", "is missing"); }
 

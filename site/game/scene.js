@@ -16,14 +16,14 @@ import { layout } from "./layout.js";
 import { progress, returning, save, reset } from "./progress.js";
 import { createPen } from "./pen.js";
 import { makeWanderer } from "./characters.js";
-import { makeSky } from "./sky.js";
-import { makeStones } from "./stones.js";
-import { makeGround } from "./ground.js";
-import { makeMountain } from "./mountain.js";
-import { makeCottage } from "./cottage.js";
-import { makeStranger } from "./stranger.js";
-import { makeRabbitAndTree } from "./rabbit.js";
-import { makeFlower } from "./flower.js";
+import { makeSky } from "./world/sky.js";
+import { makeStones } from "./world/stones.js";
+import { makeGround } from "./world/ground.js";
+import { makeMountain } from "./world/mountain.js";
+import { makeCottage } from "./world/cottage.js";
+import { makeStranger } from "./world/stranger.js";
+import { makeRabbitAndTree } from "./world/rabbit.js";
+import { makeFlower } from "./world/flower.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)

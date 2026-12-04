@@ -20,7 +20,7 @@
    variants twice a second, as a hand-animated film would.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { makeWanderer } from "./characters.js";
+import { makeWanderer } from "../../game/characters.js";
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let renderer;

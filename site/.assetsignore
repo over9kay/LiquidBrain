@@ -1,0 +1,3 @@
+# Only this folder (site/) is published. Everything in it goes online,
+# except the names listed here.
+.assetsignore

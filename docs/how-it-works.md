@@ -1,6 +1,6 @@
 # Liquid Brain: how it works
 
-What each part of the game does and where its settings are. The rules for changing it are in `CLAUDE.md`, the look is in `docs/design-rules.md`, and the file map is in `README.md`.
+What each part of the game does and where its settings are. The website is the folder `site/`; the game's code is in `site/game/`, with one file per part of the world in `site/game/world/`. Files are named here without their folder. The rules for changing it are in `CLAUDE.md`, the look is in `docs/design-rules.md`, and the file map is in `README.md`.
 
 ## The game and its parts
 
@@ -28,16 +28,16 @@ The home of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Gr
 - **Homepage palette:** `index.html` has `class="home"` on `<html>`, and `:root.home` in `styles.css` overrides the colour tokens for the scene: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground, cool blue-grey shade, coral accents. The dark half of each `light-dark()` pair is the night. The Impressum keeps the original dusk-rose tokens.
 - **Impressum & Datenschutz (`impressum.html`):** a plain page in German, linked from the corner of the homepage. Austrian law expects it on the site, so keep it reachable.
 
-Plain HTML, CSS and JavaScript modules, **no build step and no packages in the game**. three.js (r170) is bundled in `vendor/three/` and nothing is loaded from outside the site. Keep it that way unless there's a real reason to change.
+Plain HTML, CSS and JavaScript modules, **no build step and no packages in the game**. three.js (r170) is bundled in `site/vendor/three/` and nothing is loaded from outside the site. Keep it that way unless there's a real reason to change.
 
-Repo: `github.com/over9kay/LiquidBrain` (branch `main`). Local copy: `C:\AIProjects\portfolio-site\LiquidBrain`, committed and pushed with GitHub Desktop. Changes also arrive as pull requests from other sessions, so **pull before you start working**.
+Repo: `github.com/over9kay/LiquidBrain` (branch `main`). Local copy: `C:\AIProjects\LiquidBrain`, committed and pushed with GitHub Desktop. Changes also arrive as pull requests from other sessions, so **pull before you start working**.
 Contact email used on the site: **liquidbraindesign@gmail.com**.
 
 ## The map editor (local only)
 
-`editor/` holds a small editor for moving, turning and resizing the things on the plain. It is never published: `.assetsignore` lists the folder. Start it with `editor/start-editor.cmd` (or `node editor/server.mjs`); how to use it is in `editor/README.md`.
+`editor/` holds a small editor for moving, turning and resizing the things on the plain. It is never published: it lies outside `site/`. Its own small server shows the site and, beside it, the editor at `/editor/`. Start it with `editor/start-editor.cmd` (or `node editor/server.mjs`); how to use it is in `editor/README.md`.
 
-What it changes is `layout.js`: one entry per thing, as offsets from where the code puts it (`dx`, `dz`, `rot`, `sx`, `sy`, `sz`). Empty means the scene is exactly what the code builds. Names today: `front:1` to `front:3`, `old:<number from the front>`, `cottage`, `rabbit-tree`, `rabbit`, `dry-tree`, `flower`, `start`.
+What it changes is `site/game/layout.js`: one entry per thing, as offsets from where the code puts it (`dx`, `dz`, `rot`, `sx`, `sy`, `sz`). Empty means the scene is exactly what the code builds. Names today: `front:1` to `front:3`, `old:<number from the front>`, `cottage`, `rabbit-tree`, `rabbit`, `dry-tree`, `flower`, `start`.
 
 ### Keeping the editor in step with the scene (read this before adding to the scene)
 
@@ -55,8 +55,8 @@ Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuil
 
 `tools/` holds what checks a change (commands in `package.json`, how to run them in `README.md`):
 
-- `tools/site.mjs`: what the other tools share: where the site's folder is (`SITE`), which files are published (`published()` reads `.assetsignore`), and a small server.
-- `tools/check-files.mjs`: no browser needed. Valid JavaScript, every referred file exists and is published, nothing is loaded from outside, no published file is unused, no tool or note is published. A file that is published on purpose but used by no page goes on `STANDALONE` at its top.
+- `tools/site.mjs`: what the other tools share: where the site's folder is (`SITE`), which files are published (`published()`), and a small server that answers like the live site.
+- `tools/check-files.mjs`: no browser needed. Valid JavaScript, every referred file exists and is published, nothing is loaded from outside, no published file is unused, no tool or note has ended up inside `site/`. A file that is published on purpose but used by no page goes on `STANDALONE` at its top.
 - `tools/check-game.mjs`: opens the game in a hidden browser from a list of views (`VIEWS`: a size and a saved game to start from) and fails on an error, a missing file or a game that never draws. It also opens the Impressum and the map editor. With `--shots` it saves a picture of each view. Motion is held still (reduced motion) so two runs can be compared by eye. The hidden browser has no graphics card: the pictures are not a measure of speed, and they are not compared automatically.
 - `tools/check-live.mjs`: compares every published file with what liquidbrain.games serves.
 - `eslint.config.js`: the linter's rules: real mistakes only, nothing about layout.
@@ -67,7 +67,7 @@ When a new view is worth a picture (a new thing in the world), add a line to `VI
 ## Publishing
 
 - Cloudflare publishes the repository by itself (Workers Builds, Worker `liquidbrain`): `main` goes live at https://liquidbrain.games/, and every other branch gets a preview. The setup is `wrangler.jsonc`; its empty `"previews": {}` block is needed for branch previews.
-- The whole repository root is published, except what `.assetsignore` lists. **A new file or folder that visitors should not get must be added there.**
+- Only the folder `site/` is published (`assets.directory` in `wrangler.jsonc`), and everything in it goes online. **Anything visitors should not get stays outside `site/`.** `site/.assetsignore` can still hide single names inside it.
 - The address of a preview is posted on the pull request by Cloudflare's bot, one address per build. It can take a while to appear.
 - Cloudflare has missed a merge to `main` a few times: no "Workers Builds: liquidbrain" check appears on the merge commit and the site stays as it was. Fix: retry the latest build under the Worker's Deployments in the Cloudflare dashboard, or merge any small commit to `main`.
 - The Datenschutz text in `impressum.html` says nothing is loaded from outside the site. Change that text if this ever changes.

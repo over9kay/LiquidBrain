@@ -11,17 +11,17 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 ## Technical rules
 
 - **No build step and no packages in the game.** Plain HTML, CSS and JavaScript modules, served as they are written. Packages are allowed for tools only (`package.json` holds the tools' packages and commands), never for anything the visitor's browser loads.
-- **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
-- **The repository root is published**, except what `.assetsignore` lists. Add every new file or folder that is not for visitors to `.assetsignore` in the same change.
+- **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `site/vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
+- **Only the folder `site/` is published**, and everything in it goes online. What visitors' browsers load lives there; tools, notes, the editor and experiments live beside it and never inside it.
 - Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it.
 
 ## How the code is organised
 
-- `scene.js` is the stage: camera, colours, shared helpers (the `kit`), the walker, input, day and night, saving, the loop.
-- **One file per part of the world**, each exporting one `makeX(kit)` function (`sky.js`, `stones.js`, `flower.js`, …). A new thing in the world gets a file of its own.
+- The game's code is in `site/game/`. `scene.js` is the stage: camera, colours, shared helpers (the `kit`), the walker, input, day and night, saving, the loop.
+- **One file per part of the world**, in `site/game/world/`, each exporting one `makeX(kit)` function (`sky.js`, `stones.js`, `flower.js`, …). A new thing in the world gets a file of its own there.
 - **Every part is built through `part(name, title, make)` in `scene.js`, and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
 - The editor (`editor/`) runs the real `scene.js` and reads names from it and from the kit. Don't rename something the editor uses without changing the editor in the same pull request.
-- `layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone.
+- `site/game/layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone.
 
 ## How the code is written
 
@@ -29,9 +29,9 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 - **Settings are named constants in capitals at the top of the file**, each with a comment saying what it does. No unexplained numbers in the middle of a function.
 - Every file starts with a comment that says what it draws or does.
 - Comments explain why, in plain words a non-programmer can follow. No leftover `console.log`, no commented-out code.
-- **Colours come from the tokens in `styles.css`**, always as a day and a night pair. See `docs/design-rules.md` for the one exception.
+- **Colours come from the tokens in `site/styles.css`**, always as a day and a night pair. See `docs/design-rules.md` for the one exception.
 - **Every new animation has a still version** for visitors with reduced motion (`reduceMotion` in the kit).
-- **The saved game** (`progress.js`, key `liquidbrain.progress.v1`): a new field gets a default so old saves still load. A change that old saves cannot survive needs a new version in the key and the owner's OK. Distance and play time are saved for later mechanics and are never shown.
+- **The saved game** (`site/game/progress.js`, key `liquidbrain.progress.v1`): a new field gets a default so old saves still load. A change that old saves cannot survive needs a new version in the key and the owner's OK. Distance and play time are saved for later mechanics and are never shown.
 
 ## Before asking for a merge
 

@@ -21,11 +21,11 @@ It needs Node.js. If the black window says Node.js is missing, install the LTS v
 
 ## Save
 
-**Save changes** (Ctrl+S) writes your changes into `layout.js` in the site's folder. Unsaved work survives a reload of the editor page.
+**Save changes** (Ctrl+S) writes your changes into `layout.js` (in the folder `site/game`). Unsaved work survives a reload of the editor page.
 
 To walk through the result as a visitor would, open http://localhost:4173/ (the link "the site itself" in the editor) and reload it after saving.
 
-To put the changes on the live site, tell Claude in the project: "adopt my map changes". Claude takes `layout.js` from your folder and puts it into the site (or commit and push `layout.js` yourself).
+To put the changes on the live site, tell Claude in the project: "adopt my map changes". Claude takes that `layout.js` from your folder and puts it into the site (or commit and push `layout.js` yourself).
 
 ## Good to know
 
