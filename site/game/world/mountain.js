@@ -39,6 +39,8 @@ const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands 
    the haze the mountain pales into with distance, and the torch's light where it falls on rock and ground */
 const ROCK = { lit: "light-dark(#b3c7d8,#3a4672)", shade: "light-dark(#8fa7c2,#2c365e)", dark: "light-dark(#46527c,#151a36)", haze: "light-dark(#eef1ee,#6f6594)", light: "light-dark(#e4edff,#8fb0ff)" };
 const AIR = { near: 260, far: 1900, most: 0.3, back: 0.5 };   // from `far` away the mountain has paled by `most` (0–1); nearer than `near` not at all; the rows behind pale more (back)
+const TORCH_REACH = 30;      // from how far the torch lights whoever walks up to it
+const TORCH_BY_DAY = 0.35;   // how much of that light is left by day (1 = as at night)
 const LIGHT = { wall: 12.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
 const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as a spark at least this big (CSS pixels from its middle to a tip)
 const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
@@ -529,5 +531,7 @@ export const makeMountain = (kit) => {
   };
 
   // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms); night(k) whenever the night value changes
-  return { frame, night };
+  // the torch as a lamp for whoever stands before it: it lights their near side and throws their shadow away from it
+  const lamps = [{ at: new THREE.Vector3(FLAME.x, FLAME.y, FLAME.z), reach: TORCH_REACH, color: new THREE.Color(token(ROCK.light, "dark")), power: () => TORCH_BY_DAY + (1 - TORCH_BY_DAY) * nightK }];
+  return { frame, night, lamps };
 };

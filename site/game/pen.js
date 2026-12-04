@@ -17,6 +17,9 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
+const LAMP_REACH = 1.5;   // a lamp's shadow is at most this many times as long as the thing that casts it is high
+const LAMP_TONE = 0.5;    // how far the side of a figure that faces a lamp turns to the lamp's colour (0..1)
+
 const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 /* the sheet of pen marks: three layers in the three colour channels.
@@ -146,9 +149,10 @@ const HATCH_VERT_PARS = `
   #endif
   #ifdef PEN_OWN
   attribute vec3 penDay, penNight, penInfo; // its colour by day and by night; penInfo: its front (largest z), its number, 1 if the colour flips quickly at dusk
+  attribute float penGlow;                 // how strongly it gives off light of its own (0 = not at all)
   uniform float uPenCut, uPenNight, uPenQuick;
   varying vec3 vPenOwn;
-  varying float vPenId;
+  varying float vPenId, vPenGlow;
   #endif
   #ifdef PEN_CAST
   attribute vec4 penCast;                  // a cast shadow: how far this point lies from the foot of its thing (xyz), and the thing's front (w)
@@ -156,6 +160,9 @@ const HATCH_VERT_PARS = `
   #endif
   #ifdef PEN_FLAT
   uniform vec3 uPenSun, uPenHome;          // how far the sun carries a point per unit of its height (x, z) and how high a shadow lies (y); where the figure stands
+  #ifdef PEN_LAMP
+  uniform vec4 uPenLampAt;                 // a lamp near the figure: where it is (xyz) and how strongly it reaches the figure (w)
+  #endif
   #endif`;
 // a thing that comes too close to the lens sinks into the ground over PEN_SINK units of the way, and its shadow draws in under it
 const HATCH_VERT_BEGIN = `
@@ -177,7 +184,15 @@ const HATCH_VERT = `
   {
     // the shadow of a figure: its own shape, laid on the ground the way the sun throws it
     vec4 penF = modelMatrix * vec4(transformed, 1.0);
+    #ifdef PEN_LAMP
+    // thrown by a lamp, not by the sun: away from the lamp, and longer the nearer a point is to the lamp's own height
+    float penUp = max(penF.y, 0.0);
+    vec2 penAway = penF.xz - uPenLampAt.xz;
+    float penFar = length(penAway);
+    penF.xz += penAway / max(penFar, 0.001) * min(penFar * penUp / max(uPenLampAt.y - penUp, 0.05), penUp * PEN_LAMP_REACH);
+    #else
     penF.xz += max(penF.y, 0.0) * uPenSun.xz;
+    #endif
     penF.y = uPenSun.y;
     mvPosition = viewMatrix * penF;
     gl_Position = projectionMatrix * mvPosition;
@@ -203,6 +218,7 @@ const HATCH_VERT = `
   #ifdef PEN_OWN
   vPenOwn = mix(penDay, penNight, mix(uPenNight, uPenQuick, penInfo.z));
   vPenId = penInfo.y;
+  vPenGlow = penGlow;
   #endif
   // all the way down: gone as one, never a slice of it. A shadow goes first, or a low stone would end as a dark patch
   #ifdef PEN_OWN
@@ -219,9 +235,13 @@ const HATCH_FRAG_PARS = `
   varying vec3 vPenWP, vPenWN, vPenAnchor;
   #ifdef PEN_OWN
   uniform vec3 uPenLitColor;
-  uniform float uPenLit, uPenLitK;
+  uniform float uPenLit, uPenLitK, uPenGlow;
   varying vec3 vPenOwn;
-  varying float vPenId;
+  varying float vPenId, vPenGlow;
+  #endif
+  #ifdef PEN_LAMP
+  uniform vec4 uPenLampAt;
+  uniform vec3 uPenLampColor;
   #endif
   float penHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float penNoise(vec3 p) {
@@ -234,8 +254,8 @@ const HATCH_FRAG_PARS = `
 const HATCH_FRAG = `
   {
     #ifdef PEN_OWN
-    // its own colour, and the one thing that is lit up turns to light
-    diffuseColor.rgb = mix(vPenOwn, uPenLitColor, uPenLitK * (1.0 - step(0.5, abs(vPenId - uPenLit))));
+    // its own colour. It turns toward light as far as it glows by itself, and the one thing that is lit up turns further
+    diffuseColor.rgb = mix(vPenOwn, uPenLitColor, max(uPenLitK * (1.0 - step(0.5, abs(vPenId - uPenLit))), vPenGlow * uPenGlow));
     #endif
     vec3 penN = normalize(vPenWN) * (gl_FrontFacing ? 1.0 : -1.0);
     float penShade = smoothstep(0.03, -0.03, dot(penN, uPenL));     // lit or not: two flat tones, never a gradient
@@ -267,6 +287,14 @@ const HATCH_FRAG = `
     #ifdef PEN_SHADOW
     diffuseColor.a *= uPenShade;           // cast shadows pale together when the sun is low
     #endif
+    #ifdef PEN_LAMP
+    #ifdef PEN_FLAT
+    diffuseColor.a *= uPenLampAt.w;        // a lamp's shadow is as dark as the lamp is near and bright
+    #else
+    // the side of a figure that faces a lamp takes the lamp's light: one flat paler tone with a clean edge
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPenLampColor, PEN_LAMP_TONE * uPenLampAt.w * step(0.2, dot(penN, normalize(uPenLampAt.xyz - vPenWP))));
+    #endif
+    #endif
   }`;
 
 export const createPen = (renderer) => {
@@ -279,7 +307,7 @@ export const createPen = (renderer) => {
     tPenHatch: { value: makeHatch(renderer) },
     uPenCut: { value: 1e9 }, uPenQuick: { value: 0 },
     uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
-    uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 },
+    uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 }, uPenGlow: { value: 0 },
   };
 
   /* ---------- strokes ---------- */
@@ -419,8 +447,11 @@ export const createPen = (renderer) => {
      shadow: a cast shadow. It pales with the sun (setSun), and where two shadows overlap the ground is darkened once, not twice
              (once: false leaves that out, for a shadow that is faded in and out by itself);
      flat: the mesh is a figure's own shape, drawn as its shadow: laid on the ground the way the sun throws it.
-           home: where the figure stands (a Vector3 that is kept up to date), so all its parts share one set of marks */
-  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false, shadow = false, once = true, flat = false, home = null } = {}) => {
+           home: where the figure stands (a Vector3 that is kept up to date), so all its parts share one set of marks;
+     lamp: { at, color }: a lamp near the figure, kept up to date by the scene. at is a Vector4: where the lamp is, and in w how
+           strongly it reaches the figure (0..1). On a round figure the side facing the lamp takes its colour; with flat, the
+           shadow is the one the lamp throws, away from it, instead of the sun's */
+  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false, shadow = false, once = true, flat = false, home = null, lamp = null } = {}) => {
     mat.defines = { ...(mat.defines || {}) };
     if (marks) mat.defines.PEN_MARKS = ""; else delete mat.defines.PEN_MARKS;
     if (round) mat.defines.PEN_ROUND = ""; else delete mat.defines.PEN_ROUND;
@@ -430,12 +461,14 @@ export const createPen = (renderer) => {
     if (own || cast) mat.defines.PEN_SINK = "2.5"; else delete mat.defines.PEN_SINK;
     if (shadow) mat.defines.PEN_SHADOW = ""; else delete mat.defines.PEN_SHADOW;
     if (flat) mat.defines.PEN_FLAT = ""; else delete mat.defines.PEN_FLAT;
-    if (shadow && once) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
+    if (lamp) Object.assign(mat.defines, { PEN_LAMP: "", PEN_LAMP_REACH: LAMP_REACH.toFixed(2), PEN_LAMP_TONE: LAMP_TONE.toFixed(2) }); else delete mat.defines.PEN_LAMP;
+    if ((shadow || (flat && lamp)) && once) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         tPenHatch: shared.tPenHatch, uPenInk: shared.uPenInk, uPenL: shared.uPenL, uPenRes: shared.uPenRes, uPenDpr: shared.uPenDpr, uPenNight: shared.uPenNight,
         uPenCut: shared.uPenCut, uPenQuick: shared.uPenQuick, uPenLit: shared.uPenLit, uPenLitK: shared.uPenLitK, uPenLitColor: shared.uPenLitColor,
         uPenSun: shared.uPenSun, uPenShade: shared.uPenShade, uPenHome: { value: home || new THREE.Vector3() },
+        uPenGlow: shared.uPenGlow, uPenLampAt: { value: lamp ? lamp.at : new THREE.Vector4() }, uPenLampColor: { value: lamp ? lamp.color : new THREE.Color() },
         uPenTone: { value: tone }, uPenAngle: { value: angle }, uPenFade: { value: fade }, uPenScale: { value: 2.1 * scale / 512 },
       });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + HATCH_VERT_PARS).replace("#include <begin_vertex>", "#include <begin_vertex>" + HATCH_VERT_BEGIN).replace("#include <project_vertex>", "#include <project_vertex>" + HATCH_VERT);
@@ -456,8 +489,10 @@ export const createPen = (renderer) => {
   const setCut = (z) => { shared.uPenCut.value = z; };
   // where the sun stands: x, z: how far it carries a shadow per unit of height; shade: how dark cast shadows are (0..1)
   const setSun = (x, z, shade = 1) => { shared.uPenSun.value.x = x; shared.uPenSun.value.z = z; shared.uPenShade.value = shade; };
+  // how strongly things that give off light of their own glow just now (0..1; each thing's own share is its penGlow)
+  const setGlow = (k) => { shared.uPenGlow.value = k; };
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, setGlow, light };
 };

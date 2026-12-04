@@ -22,7 +22,7 @@ Rules:
 - Use the tokens. Don't write a new colour into a part of the world. The one exception is a thing with a palette of its own, declared as named constants at the top of its file with a day and a night value each (as `flower.js` does).
 - If a new tone is needed, mix it from the existing ones. No neon, no pure black (`#000`), no pure white text on colour.
 - The sky is the only gradient. Everything else is a **flat fill**, the way a wash sits inside an ink line. No glossy gradients, glows, blur or drop shadows.
-- **Light is drawn**: a flat paler shape with a clean or dashed rim and a few short rays (the cottage's windows, the torch).
+- **Light is drawn**: a flat paler shape with a clean or dashed rim and a few short rays (the cottage's windows, the torch, the glowing stones). A thing that gives off light turns a flat step paler itself; nothing blurs or blooms.
 - **Shadows are shapes**, not blur: a darker flat shape on the ground, hatched with pen lines. A moving figure's shadow has the figure's own shape.
 - Light comes from the left: left and front faces are lighter, the faces turned away are darker and hatched, and cast shadows fall to the right. The sun moves, slowly, but it stays on the left: shadows turn, stretch and pale, and never fall to the left.
 - **Night is the same scene in the dark values.** Every tinted colour stores both versions. Ink for shade marks stays dark at night.
@@ -52,7 +52,7 @@ Rules:
 
 ## Motion
 
-- The sky moves slowly: the planet turns, its ring spins and leans a little, long flat clouds drift. Shadows turn slowly with the sun. The walker, the rabbit, the torch's flame, the cottage's smoke, the flower in bloom and the whispers are the only other movement.
+- The sky moves slowly: the planet turns, its ring spins and leans a little, long flat clouds drift. Shadows turn slowly with the sun, and the stones' glow swells and sinks a little. The walker, the rabbit, the torch's flame, the cottage's smoke, the flower in bloom and the whispers are the only other movement.
 - With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring, the clouds and the sun stand still, the flame and its light hold one size, the flower and the smoke stand still, and the whispers only fade in place. **Every new animation must have a still version for this setting.**
 - The Impressum is still, like a printed page. No fade-in on scroll, no parallax, no hover animations.
 

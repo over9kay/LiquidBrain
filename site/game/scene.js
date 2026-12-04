@@ -222,14 +222,16 @@ const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}
 };
 // the shadow of a figure made of solid parts (the wanderer, the rabbit): every part is drawn once more, laid flat on the
 // ground by the pen, so the shadow has the figure's own shape and moves as it moves. home: where the figure stands
-const figureShadow = (solids, home) => {
-  const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, flat: true, home });
-  for (const m of solids) {
+// lamp: { at, color } (see "lamps", below): the shadow is then the one that lamp throws, away from it, and as dark as the lamp is near
+const figureShadow = (solids, home, lamp = null) => {
+  const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, shadow: !lamp, flat: true, home, lamp });
+  mat.userData.meshes = solids.map(m => {
     const s = new THREE.Mesh(m.geometry, mat);
     s.frustumCulled = false;   // it lies beside the figure, not where the part itself is
-    s.renderOrder = -0.8;
+    s.renderOrder = lamp ? -0.79 : -0.8;   // the sun's shadows first: where a lamp's shadow falls on one, the ground is not darkened again
     m.add(s);
-  }
+    return s;
+  });
   return mat;
 };
 
@@ -294,7 +296,14 @@ const { dryTree, stranger, at: STRANGER } = part("stranger", "Places", makeStran
 // the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
 // behind each rounded part; the small hard-edged bits (hood tip, scarf tail) are dark enough without,
 // and the legs are two bare strokes of ink.
-const wanderer = makeWanderer({ flat: figure, reduceMotion });
+/* lamps: things that give off light the wanderer can walk into (the glowing stones, the torch, the cottage's windows).
+   A part lists its own by returning lamps: [{ at (Vector3), reach, color, power() }]; power is 0..1 just now (0 by day
+   for a lamp that only burns at night). The nearest one that reaches the wanderer lights the side turned to it and throws
+   a second shadow away from it. walkerLamp is what the pen is told: where that lamp is and, in at.w, how strongly it reaches */
+const LAMP_SHADE = 0.8;    // how dark the shadow a lamp throws can get, measured against the sun's
+const LAMP_TURN = 5;       // how quickly the light comes up and goes down as you walk in and out of it (higher = quicker)
+const walkerLamp = { at: new THREE.Vector4(0, 3, 0, 0), color: new THREE.Color("#fff3cf"), from: null };
+const wanderer = makeWanderer({ flat: (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true, lamp: walkerLamp }), reduceMotion });
 const walker = wanderer.group;
 scene.add(walker);
 const walkerShells = [];
@@ -322,6 +331,8 @@ for (const m of wanderer.solids) {
 }
 // its shadow: the figure's own shape on the ground, walking as it walks
 const walkerShadow = figureShadow(wanderer.solids, walker.position);
+// …and the one a lamp throws, when a lamp is near
+const walkerLampShadow = figureShadow(wanderer.solids, walker.position, walkerLamp);
 const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
 const fresh = !progress.walker;   // a new game: resize() puts the walker at the lens's start
 walker.position.set(0, 0, LENS.wide.start);
@@ -609,7 +620,7 @@ const embrace = () => {
   walkTo(new THREE.Vector3(STRANGER.x + stranger.face * 1.25, 0, STRANGER.z + 0.15), () => { ending.from = walker.position.clone(); });
 };
 
-const walkerMats = [...wanderer.materials, walkerShadow];
+const walkerMats = [...wanderer.materials, walkerShadow, walkerLampShadow];
 const meetFrame = (dt, now) => {
   const s = stranger, p = walker.position;
   const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
@@ -643,7 +654,7 @@ const meetFrame = (dt, now) => {
     p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
     walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
     if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; }   // no more outline: only a fading shape
-    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow || m === walkerLampShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
     const g = ending.t - 2.4;   // leaves come back
     for (const leaf of dryTree.leaves) {
       const lk = smooth((g - leaf.userData.delay) / 1.6);
@@ -724,6 +735,23 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
+/* which lamp reaches the wanderer just now, and how strongly. One at a time: the light of the last one goes down before the next comes up */
+const lampFrame = (dt) => {
+  let best = null, most = 0;
+  for (const p of Object.values(parts)) for (const l of p.result.lamps || []) {
+    const d = Math.hypot(l.at.x - walker.position.x, l.at.z - walker.position.z);
+    if (d >= l.reach) continue;
+    const k = l.power() * smooth(1 - d / l.reach);
+    if (k > most) { most = k; best = l; }
+  }
+  const L = walkerLamp;
+  if (best !== L.from && L.at.w < 0.02) { L.from = best; if (best) { L.at.set(best.at.x, best.at.y, best.at.z, L.at.w); L.color.copy(best.color); } }
+  const aim = best && best === L.from ? most * LAMP_SHADE : 0;
+  L.at.w = reduceMotion ? aim : L.at.w + (aim - L.at.w) * (1 - Math.exp(-dt * LAMP_TURN));
+  const shows = L.at.w > 0.004;
+  for (const m of walkerLampShadow.userData.meshes) m.visible = shows;
+};
+
 /* ---------- saving ---------- */
 let saveIn = 2;
 const store = () => {
@@ -769,6 +797,7 @@ const world = (dt, t, now, quiet) => {
   stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
 
   sky.frame(t, quiet);
+  avenue.frame(t);
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
   mountain.frame(t, now);
@@ -795,6 +824,7 @@ const frame = (now) => {
   if (!moving) lastMove.moved = 0;
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved);
   moveBunny(dt, t, walker.position);
+  lampFrame(dt);
   followHold(now);
   meetFrame(dt, now);
 
