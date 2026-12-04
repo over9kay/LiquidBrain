@@ -8,6 +8,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Stones light up under the pointer (old, worn ones only faintly).
 - Click the planet to switch between day and night.
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
+- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light.
 - Out on the plain: a white rabbit, a cottage, a dry tree with a stranger, and a mountain with a torch at the end of the avenue.
 
 ## Start it on your own computer
@@ -71,6 +72,9 @@ site/                     The website: only this folder is published
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
+      lantern.js          The lantern on its staff, and its light
+      key.js              The key before the cottage and the footprints, seen by lantern light
+      elder.js            The old wanderer who comes out of the cottage and walks to the mountain
 editor/                   The local map editor, see editor/README.md
 tools/                    The start command and the checks
 docs/                     How the game works, and the design rules

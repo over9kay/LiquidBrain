@@ -18,6 +18,9 @@ const CLOAK_FLAP = 0.03;    // how much the hem flaps in it
 const SCARF_BLOWN = 0.9;    // how far it lifts the scarf's tail, in radians
 const SCARF_FLAP = 0.16;    // how much the tail flaps in it
 const STILL_AIR = { x: 1, z: 0, force: 0 };
+/* the old wanderer (the one who comes out of the cottage): the same figure, years on */
+const OLD_STOOP = 0.09;     // how far he bends forward, in radians
+const OLD_BEARD = { long: 0.42, wide: 0.115, deep: 0.085 };   // his beard: half its length, half its width, half its depth
 
 const turnToward = (from, to, k) => {
   let d = (to - from) % (Math.PI * 2);
@@ -28,13 +31,14 @@ const turnToward = (from, to, k) => {
 
 /* ---------- the wanderer ----------
    A traveller in a long pale cloak with a red hood and scarf, a bedroll
-   on the back. The model faces +z (toward the camera) when heading is 0. */
-export const makeWanderer = ({ flat, reduceMotion = false }) => {
+   on the back. The model faces +z (toward the camera) when heading is 0.
+   old: the same wanderer grown old: faded clothes, a long white beard, a stoop. */
+export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const group = new THREE.Group();          // stays upright and unturned (the shadow hangs on it)
   const model = new THREE.Group();          // turns to face where you walk
   group.add(model);
-  const cloth = flat("light-dark(#f4ead6, #cfc6ba)");
-  const red = flat("light-dark(#c8574a, #8f4650)");
+  const cloth = flat(old ? "light-dark(#e3dccb, #b4aca6)" : "light-dark(#f4ead6, #cfc6ba)");
+  const red = flat(old ? "light-dark(#a8665c, #74464f)" : "light-dark(#c8574a, #8f4650)");
   const skin = flat("light-dark(#d8a273, #a98466)");
   const ink = flat("ink");   // the legs are drawn in the pen's own ink
   const LEG = 0.74;          // from the hip down to the ground
@@ -75,6 +79,16 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), red), headPivot);
   tip.position.set(0, 0.27, -0.2);
   tip.rotation.x = -1.9;
+  // the old one's beard: long and white, from the chin down over the chest. It nods with the head
+  const materials = [cloth, red, skin, ink];
+  if (old) {
+    const white = flat("light-dark(#fbf9f3, #e2ddd6)");
+    const beard = add(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), white), headPivot);
+    beard.scale.set(OLD_BEARD.wide, OLD_BEARD.long, OLD_BEARD.deep);
+    beard.position.set(0, 0.07 - OLD_BEARD.long, 0.15);
+    beard.rotation.x = -0.12;
+    materials.push(white);
+  }
   const scarf = add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 8, 16), red));
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 1.52;
@@ -114,7 +128,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     const bob = Math.abs(Math.cos(stride)) * 0.05 * speed;
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm;
     model.position.y = bob;
-    model.rotation.x = 0.1 * speed;
+    model.rotation.x = 0.1 * speed + (old ? OLD_STOOP : 0);
     model.rotation.z = Math.sin(stride) * 0.035 * speed;
     cloak.scale.set(1 + breath, 1 + breath * 1.5, 1 + breath);
     // the cloak: its hem trails behind, swings with the legs and flutters
@@ -145,7 +159,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     bed.position.y = 1.22 + bob * 0.4;
   };
 
-  return { group, model, solids, materials: [cloth, red, skin, ink, roll], update, setHeading: h => { heading = h; } };
+  return { group, model, solids, materials: [...materials, roll], update, setHeading: h => { heading = h; } };
 };
 
 /* ---------- the white rabbit ----------

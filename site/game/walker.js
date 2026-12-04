@@ -18,17 +18,14 @@ import { makeWanderer } from "./characters.js";
 const LAMP_SHADE = 0.8;    // how dark the shadow a lamp throws can get, measured against the sun's
 const LAMP_TURN = 5;       // how quickly the light comes up and goes down as you walk in and out of it (higher = quicker)
 
-const makeWalker = () => {
-  const walkerLamp = { at: new THREE.Vector4(0, 3, 0, 0), color: new THREE.Color("#fff3cf"), from: null };
-  const wanderer = makeWanderer({ flat: (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true, lamp: walkerLamp }), reduceMotion });
-  const walker = wanderer.group;
-  scene.add(walker);
-  const walkerShells = [];
+/* the wanderer's outline: an ink shell behind each rounded part (this is used for the old wanderer too, world/elder.js) */
+const outline = (wanderer) => {
+  const shells = [];
   for (const m of wanderer.solids) {
     const type = m.geometry.type;
     if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry") continue;
     if (type === "CapsuleGeometry" && Math.abs(m.rotation.z) > 1) m.position.z = -0.41;   // the bedroll: clear of the cloak, so its outline stays whole
-    if (type !== "LatheGeometry") { walkerShells.push(pen.shell(m)); continue; }
+    if (type !== "LatheGeometry") { shells.push(pen.shell(m)); continue; }
     // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
     // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
     const g = m.geometry, n = g.parameters.points.length, segs = g.parameters.segments;
@@ -44,8 +41,17 @@ const makeWalker = () => {
     const idx = Array.from(g.index.array);
     for (let i = 1; i < segs - 1; i++) idx.push(0, n * (i + 1), n * i);
     sg.setIndex(idx);
-    walkerShells.push(pen.shell(m, sg));
+    shells.push(pen.shell(m, sg));
   }
+  return shells;
+};
+
+const makeWalker = () => {
+  const walkerLamp = { at: new THREE.Vector4(0, 3, 0, 0), color: new THREE.Color("#fff3cf"), from: null };
+  const wanderer = makeWanderer({ flat: (name, extra = {}) => pen.hatch(flat(name, { polygonOffset: false, ...extra }), { marks: false, round: true, lamp: walkerLamp }), reduceMotion });
+  const walker = wanderer.group;
+  scene.add(walker);
+  const walkerShells = outline(wanderer);
   // its shadow: the figure's own shape on the ground, walking as it walks
   const walkerShadow = figureShadow(wanderer.solids, walker.position);
   // …and the one a lamp throws, when a lamp is near
@@ -71,4 +77,4 @@ const makeWalker = () => {
   return { wanderer, walker, walkerShells, walkerShadow, walkerLampShadow, lampFrame };
 };
 
-export { makeWalker };
+export { makeWalker, outline };

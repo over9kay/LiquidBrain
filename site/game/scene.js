@@ -2,7 +2,9 @@
    HOMEPAGE SCENE — the inked plain at dusk, as a place you can walk.
    Click the ground to walk there. Stones light up under the pointer,
    the planet in the sky switches between day and night, and a wilted
-   flower near the start blooms again when you visit it.
+   flower near the start blooms again when you visit it. A lantern on a
+   staff can be picked up; by its light, at night, a key is found that
+   unlocks the cottage, and what comes out of it walks to the mountain.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, the stranger's
@@ -13,7 +15,8 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js.
+   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js,
+   lantern.js, key.js, elder.js.
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -31,6 +34,9 @@ import { makeStranger } from "./world/stranger.js";
 import { makeRabbitAndTree } from "./world/rabbit.js";
 import { makeFlower } from "./world/flower.js";
 import { makeAir } from "./world/air.js";
+import { makeLantern } from "./world/lantern.js";
+import { makeKey } from "./world/key.js";
+import { makeElder } from "./world/elder.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -58,6 +64,13 @@ wanderer.update(0, 0, false, 0, 0, 0, wind);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny } = part("rabbit", "Places", makeRabbitAndTree);
+
+/* ---------- the lantern on its staff, the key it shows, and the old wanderer the key lets out (lantern.js, key.js, elder.js) ---------- */
+const lantern = part("lantern", "Places", makeLantern);
+lantern.carriedBy(wanderer.model);   // a game in which it was taken before picks it up again
+const key = part("key", "Places", makeKey, () => ({ cottage, lantern }));
+lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it hangs on the staff
+const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, stranger] }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
@@ -90,7 +103,7 @@ const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacle
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -100,7 +113,7 @@ const pick = (e) => {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   // ignore anything the near clip has cut away, and every block of stone that is on its way down…
-  let hit = ray.intersectObjects(meshes, false).find(h => h.object === avenue.mesh ? sunk(avenue.frontAt(h.faceIndex)) === 0 : h.point.z <= nearClip.constant);
+  let hit = ray.intersectObjects(meshes, false).find(h => h.object.userData.off ? false : h.object === avenue.mesh ? sunk(avenue.frontAt(h.faceIndex)) === 0 : h.point.z <= nearClip.constant);
   // …those are tested as they are drawn: squashing a block toward the ground is the same as stretching the ray upward
   for (const front of avenue.fronts) {
     const g = sunk(front);
@@ -116,7 +129,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true };
+    return u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true };
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -168,6 +181,13 @@ const followHold = (now) => {
 };
 
 const FLOWER_NEAR = 0.95;   // how close the walker comes to the flower
+const TAKE_NEAR = 0.85;     // how close it comes to a thing it picks up (the lantern, the key)
+// go and stand by a thing, on the side you come from; then do what you came for (at once, if you already stand there)
+const reach = (at, near, then) => {
+  const p = walker.position, dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz) || 1;
+  if (d < near + 0.3) then();
+  else walkTo(new THREE.Vector3(at.x + dx / d * near, 0, at.z + dz / d * near), then);
+};
 let tapped = null;          // { stone, until }: the stone you clicked last
 renderer.domElement.addEventListener("click", e => {
   if (leaving) return;
@@ -184,6 +204,9 @@ renderer.domElement.addEventListener("click", e => {
     else walkTo(new THREE.Vector3(flower.at.x + dx / d * FLOWER_NEAR, 0, flower.at.z + dz / d * FLOWER_NEAR), () => flower.bloom());
     return;
   }
+  if (hit.lantern) { reach(lantern.at, TAKE_NEAR, () => lantern.take()); return; }
+  // the key hangs on the lantern's staff from then on, where you can see that you have it
+  if (hit.key) { reach(key.at, TAKE_NEAR, () => { key.take(); lantern.key(true); }); return; }
   if (hit.tree) {
     walkTo(new THREE.Vector3(tree.door.x + 1.2, 0, tree.door.z + 1.4));
     showTreeNote();
@@ -196,8 +219,10 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   if (hit.cottage) {
-    walkTo(cottage.front);
-    showCottageNote();
+    // with the key the door is unlocked and swings open; without it the house stays shut. Once it is open there is nothing more to say
+    if (cottage.unlocked()) walkTo(cottage.front);
+    else if (key.taken()) walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });
+    else { walkTo(cottage.front); showCottageNote(); }
     return;
   }
   if (hit.stone) {
@@ -277,7 +302,7 @@ const meetFrame = (dt, now) => {
     const k = smooth(ending.t / 2.4);
     p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
     walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
-    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; }   // no more outline: only a fading shape
+    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; if (lantern.held()) lantern.hide(); }   // no more outline: only a fading shape
     for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow || m === walkerLampShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
     const g = ending.t - 2.4;   // leaves come back
     for (const leaf of dryTree.leaves) {
@@ -325,6 +350,11 @@ const store = () => {
   progress.playtime = +progress.playtime.toFixed(1);
   progress.night = nightAim === 1;
   progress.flower = { x: flower.at.x, z: flower.at.z, bloomed: flower.bloomed() };
+  progress.lantern = lantern.held() ? { held: true } : null;
+  progress.key = key.taken();
+  progress.door = cottage.unlocked();
+  progress.elder = elder.saved();
+  progress.gate = mountain.door.isOpen();
   save();
 };
 addEventListener("pagehide", store);
@@ -337,7 +367,7 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 /* what the world does by itself, every frame, wherever the lens is: things near the lens sink away, the ground's small things
    are drawn around the spot looked at (look), the sky ends at the horizon, and each part moves in its own way.
    The game and the map editor both run this; a part's new per-frame work belongs in here. */
-const world = (dt, t, now, quiet) => {
+const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   land.far.position.set(camera.position.x, 0, camera.position.z);
   for (const s of sinking) {
     const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
@@ -362,11 +392,15 @@ const world = (dt, t, now, quiet) => {
   flower.frame(dt, t);
   mountain.frame(t, now);
   air.frame(dt, t, look);
+  lantern.frame(dt, t, walking, stride);
+  key.frame();
+  elder.frame(dt, t);
 };
 
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
-let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
+let litStone = null, litK = 0;
+let stride = 0, walking = 0;   // how far along its step the walker is, and how much it is walking (0..1): the carried lantern swings by these   // the stone that is lit just now, and how far (0..1)
 const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -389,7 +423,9 @@ const frame = (now) => {
   meetFrame(dt, now);
 
   follow(dt, walker, moving, lastMove, meeting);   // the lens goes with the walker (lens.js)
-  world(dt, t, now, !!(tagStone || meeting));   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
+  stride += lastMove.moved * 3.1;   // the pace of the walker's own legs (characters.js)
+  walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
+  world(dt, t, now, !!(tagStone || meeting), walking, stride);   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
