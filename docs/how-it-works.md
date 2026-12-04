@@ -50,6 +50,19 @@ A part that lists nothing appears in the editor under "Not editable yet" (today:
 
 Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuild(name)`, `night(k)`, the lens hooks) and hands the game's part of the frame over when `editorStage.frame` is set; the site never sets it. In the editor the map is built as a new visitor finds it (`progress` is empty). The walker's start and the flower are placed in `settle()` in `scene.js`; the flower stands a few steps from the start and moves with it, and a returning visitor keeps the flower where their game saved it.
 
+## The checks
+
+`tools/` holds what checks a change (commands in `package.json`, how to run them in `README.md`):
+
+- `tools/site.mjs`: what the other tools share: where the site's folder is (`SITE`), which files are published (`published()` reads `.assetsignore`), and a small server.
+- `tools/check-files.mjs`: no browser needed. Valid JavaScript, every referred file exists and is published, nothing is loaded from outside, no published file is unused, no tool or note is published. A file that is published on purpose but used by no page goes on `STANDALONE` at its top.
+- `tools/check-game.mjs`: opens the game in a hidden browser from a list of views (`VIEWS`: a size and a saved game to start from) and fails on an error, a missing file or a game that never draws. It also opens the Impressum and the map editor. With `--shots` it saves a picture of each view. Motion is held still (reduced motion) so two runs can be compared by eye. The hidden browser has no graphics card: the pictures are not a measure of speed, and they are not compared automatically.
+- `tools/check-live.mjs`: compares every published file with what liquidbrain.games serves.
+- `eslint.config.js`: the linter's rules: real mistakes only, nothing about layout.
+- `.github/workflows/check.yml` runs the first three on every pull request and attaches the pictures to the run. `.github/workflows/live.yml` runs the live check after every merge to `main`.
+
+When a new view is worth a picture (a new thing in the world), add a line to `VIEWS`.
+
 ## Publishing
 
 - Cloudflare publishes the repository by itself (Workers Builds, Worker `liquidbrain`): `main` goes live at https://liquidbrain.games/, and every other branch gets a preview. The setup is `wrangler.jsonc`; its empty `"previews": {}` block is needed for branch previews.

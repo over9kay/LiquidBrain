@@ -1,0 +1,29 @@
+# After a merge to main: wait for Cloudflare, then make sure liquidbrain.games really
+# serves what is on main. A red run here means Cloudflare missed the merge.
+name: Live site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Give Cloudflare time to build
+        run: sleep 120
+      - name: Compare the live site with main
+        run: node tools/check-live.mjs

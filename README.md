@@ -12,10 +12,28 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 
 ## Start it on your own computer
 
-Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, either:
+Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, open a terminal in this folder and run:
 
-- double-click `editor/start-editor.cmd` (Windows). It opens the map editor, and the game itself is at http://localhost:4173/ while the black window stays open; or
-- run `node editor/server.mjs` in this folder and open http://localhost:4173/.
+```
+npm start
+```
+
+Then open http://localhost:8080/. Nothing needs installing for this.
+
+For the map editor, double-click `editor/start-editor.cmd` (or run `npm run editor`); see `editor/README.md`.
+
+## Checks
+
+GitHub runs these on every pull request, so nothing has to be installed to get them. To run them on your own computer, run `npm install` and `npx playwright install chromium` once (this downloads a test browser), then:
+
+| Command | What it does |
+| --- | --- |
+| `npm run check` | All three checks below, one after the other |
+| `npm run check:files` | Missing files, unused files, anything loaded from outside the site, files published by mistake |
+| `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
+| `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
+| `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
+| `npm run check:live` | Compares liquidbrain.games with this folder (GitHub runs it after every merge) |
 
 ## What's where
 
@@ -41,8 +59,12 @@ style-test.html, .js  First trial of the pen look (not linked from the site)
 fonts/                Cormorant Garamond and Work Sans, with their licences
 vendor/three/         three.js r170 (don't edit)
 editor/               The local map editor (never published), see editor/README.md
+tools/                The start command and the checks
 docs/                 How the game works, and the design rules
 CLAUDE.md             The rules for working on this project
+package.json          The commands (npm start, npm run check) and the tools' packages
+eslint.config.js      What the linter looks for
+.github/workflows/    The checks GitHub runs
 wrangler.jsonc        Cloudflare setup
 .assetsignore         What is not published
 ```

@@ -1,0 +1,20 @@
+/* The linter looks for real mistakes only: names that don't exist, things never used,
+   code that can't run. It has no opinion on how the code is laid out. */
+import js from "@eslint/js";
+import globals from "globals";
+
+const rules = {
+  ...js.configs.recommended.rules,
+  "no-unused-vars": ["error", { args: "none", caughtErrors: "none", varsIgnorePattern: "^_" }],
+  "no-empty": ["error", { allowEmptyCatch: true }],
+};
+
+export default [
+  { ignores: ["vendor/**", "editor/vendor/**", "node_modules/**", "tools/shots/**"] },
+  // what runs in the visitor's browser, and the editor's page
+  { files: ["*.js", "editor/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
+  // what runs in Node: the tools and the editor's server
+  { files: ["tools/**/*.mjs", "editor/*.mjs", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node }, rules },
+  // the game start check hands small functions to the browser
+  { files: ["tools/check-game.mjs"], languageOptions: { globals: { ...globals.node, document: "readonly", localStorage: "readonly" } } },
+];

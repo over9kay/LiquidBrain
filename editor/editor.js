@@ -23,7 +23,7 @@ try {
 let S;
 try { ({ editorStage: S } = await import("../scene.js")); } catch (e) { console.error(e); fail("The scene didn't start:\n" + e.message); }
 if (!S) fail("This version of scene.js has no hook for the editor (editorStage).");
-const { THREE, scene, camera, renderer, pen, kit, layout } = S;
+const { THREE, scene, camera, renderer, kit, layout } = S;
 
 /* ---------- the layout: what is saved, and what you are working on ---------- */
 const DRAFT = "liquidbrain-map-editor-draft";
