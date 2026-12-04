@@ -22,6 +22,13 @@ const FAR_ROWS = 15;      // rows behind the tall stones at the front; their gap
 const PAIR_ROWS = 6;      // of those, the first few still hold a stone on both sides; further on only one
 const FRONT = [7.1, 10.6, 8.8];   // the tall stones at the front, by height: 1 = front right, 2 = front left, 3 = the next one back on the right…
 const OLD = ["broken", "slab", "fallen"];   // the worn-down kinds: their light is very weak
+/* the stones' own light. A stone glows by itself, faintly by day and clearly at night; the worn-down kinds hardly at all (LIGHT) */
+const GLOW = { day: 0.16, night: 0.75, breath: 0.07, pace: 0.8 };   // how far its faces turn to light by day and by night (times LIGHT), how much the glow swells and sinks, and how fast
+/* an upright stone also throws light on the ground: two rounds, one inside the other, a rim of dashes and a few short rays */
+const POOL = { reach: 3.4, inner: 0.58, day: 0.07, night: 0.28, rim: [0.12, 0.6], dashes: 22, rays: 7 };   // reach: how far beyond the stone's foot; inner: the inner round's share of it; day, night: how strong each round is; rim: the ink of dashes and rays by day and by night
+const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";   // the light on the ground and its ink
+const UPRIGHT = ["tall", "standing", "leaning"];     // the kinds that throw light on the ground and on you
+const LAMP = { y: 4, reach: 12 };           // for whoever walks by: how high a stone's light sits, and from how far it reaches you
 const SHADOW_TRIS = 6;                      // room for a block's shadow: the outline of eight points is at most six triangles
 const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light under the pointer (0..1)
 
@@ -37,7 +44,7 @@ const SIGNS = [
 ];
 
 export const makeStones = (kit) => {
-  const { scene, pen, token, flat, inkLine, hash, hull, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable } = kit;
+  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable } = kit;
 
   /* ---------- where they stand ---------- */
   const slots = FRONT.slice();
@@ -73,7 +80,7 @@ export const makeStones = (kit) => {
   /* ---------- one stone ----------
      A stone is a block with four corners on the ground and four on top. The top is narrower (taper), may be
      pushed sideways (lean) and each upright edge may be cut short (cut: 1 = full height), which gives slanted and broken tops. */
-  const pos = [], nor = [], org = [], day = [], night = [], info = [], owner = [], faceFront = [];
+  const pos = [], nor = [], org = [], day = [], night = [], info = [], glow = [], owner = [], faceFront = [];
   const inkSegs = [], inkFronts = [], fineSegs = [], fineFronts = [];
   const shOrg = [], shFront = [], casts = [];   // casts: what each block needs to lay its shadow anew when the sun moves
   const bodies = [];
@@ -101,7 +108,7 @@ export const makeStones = (kit) => {
     const top = base.map((b, i) => v(b, full[i], f.cut[i]));
     const o = [cx, 0, cz], front = Math.max(...base.map(p => p[2]), ...top.map(p => p[2])) + 0.05;
     const tri = (a, b, d, n, col) => {
-      for (const p of [a, b, d]) { pos.push(...p); nor.push(...n); org.push(...o); day.push(col.day.r, col.day.g, col.day.b); night.push(col.night.r, col.night.g, col.night.b); info.push(front, id, col.swap); }
+      for (const p of [a, b, d]) { pos.push(...p); nor.push(...n); org.push(...o); day.push(col.day.r, col.day.g, col.day.b); night.push(col.night.r, col.night.g, col.night.b); info.push(front, id, col.swap); glow.push(stone.light); }
       owner.push(stone); faceFront.push(front);
     };
     // sides: front, right, back, left. A face turned from the light is the darker tone (the pen hatches it); the others keep the colours of their row
@@ -211,6 +218,7 @@ export const makeStones = (kit) => {
   geo.setAttribute("penDay", new THREE.Float32BufferAttribute(day, 3));
   geo.setAttribute("penNight", new THREE.Float32BufferAttribute(night, 3));
   geo.setAttribute("penInfo", new THREE.Float32BufferAttribute(info, 3));
+  geo.setAttribute("penGlow", new THREE.Float32BufferAttribute(glow, 1));
   const mesh = new THREE.Mesh(geo, pen.hatch(new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { own: true }));
   mesh.frustumCulled = false;   // the avenue is always in view somewhere
   scene.add(mesh);
@@ -253,8 +261,56 @@ export const makeStones = (kit) => {
   };
   sun();
 
+  /* ---------- the light the upright stones throw on the ground ----------
+     All of it is one shape and two sets of strokes. Each point remembers how far it lies from its stone, so the light draws
+     in under the stone when that sinks away before the lens, like its shadow. */
+  const poolPos = [], poolOrg = [], poolCast = [], rimSegs = [], rimFronts = [], lamps = [];
+  let glowK = 0;   // how far into the night: 0 day .. 1 night
+  for (const st of stones) {
+    if (!UPRIGHT.includes(st.kind)) continue;
+    const b = st.body, [cx, cz] = b.at, foot = Math.max(...b.base.map(p => Math.hypot(p[0] - cx, p[2] - cz))), R = foot + POOL.reach;
+    // a round that is not quite round, drawn by an unsteady hand
+    const edge = (a, r) => { const w = 1 + (hash(b.id, Math.round(a * 7), 31) - 0.5) * 0.1; return [Math.cos(a) * r * w, Math.sin(a) * r * w]; };
+    for (const r of [R, foot + POOL.reach * POOL.inner]) {
+      for (let j = 0; j < 28; j++) {
+        const p = edge((j / 28) * Math.PI * 2, r), q = edge(((j + 1) % 28 / 28) * Math.PI * 2, r);
+        for (const [x, z] of [[0, 0], p, q]) { poolPos.push(cx + x, 0.021, cz + z); poolOrg.push(cx, 0, cz); poolCast.push(x, 0, z, b.front); }
+      }
+    }
+    const stroke = (a, r0, r1) => { rimSegs.push(cx + Math.cos(a) * r0, 0.03, cz + Math.sin(a) * r0, cx + Math.cos(a) * r1, 0.03, cz + Math.sin(a) * r1); rimFronts.push(b.front); };
+    // the rim: dashes along the edge of the light…
+    for (let j = 0; j < POOL.dashes; j++) {
+      const a = ((j + hash(b.id, j, 32) * 0.5) / POOL.dashes) * Math.PI * 2, len = 0.16 + hash(b.id, j, 33) * 0.14;
+      rimSegs.push(cx + Math.cos(a) * R * 1.05, 0.03, cz + Math.sin(a) * R * 1.05, cx + Math.cos(a + len) * R * 1.05, 0.03, cz + Math.sin(a + len) * R * 1.05); rimFronts.push(b.front);
+    }
+    // …and a few short rays beyond it
+    for (let j = 0; j < POOL.rays; j++) { const a = ((j + 0.2 + hash(b.id, j, 34) * 0.6) / POOL.rays) * Math.PI * 2; stroke(a, R * 1.13, R * (1.2 + hash(b.id, j, 35) * 0.1)); }
+    lamps.push({ at: new THREE.Vector3(cx, LAMP.y, cz), reach: foot + LAMP.reach, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => glowK });
+  }
+  const poolGeo = new THREE.BufferGeometry();
+  poolGeo.setAttribute("position", new THREE.Float32BufferAttribute(poolPos, 3));
+  poolGeo.setAttribute("normal", new THREE.Float32BufferAttribute(poolPos.map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+  poolGeo.setAttribute("penOrigin", new THREE.Float32BufferAttribute(poolOrg, 3));
+  poolGeo.setAttribute("penCast", new THREE.Float32BufferAttribute(poolCast, 4));
+  const poolMat = pen.hatch(flat(POOL_COLOR, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }), { marks: false, cast: true });
+  const pools = new THREE.Mesh(poolGeo, poolMat);
+  pools.frustumCulled = false;
+  pools.renderOrder = -0.75;   // the light fills the shadows it falls in; it lies under every line
+  scene.add(pools);
+  const rimMat = inkLine(POOL_COLOR, 1.6, { over: 0, wob: 0.4, opacity: 0, whole: true });
+  scene.add(pen.strokes(rimSegs, rimMat, { fronts: rimFronts }));
+
+  // every frame: the glow swells and sinks a little (it holds still for those who asked for less motion)
+  const frame = (t) => {
+    const breath = reduceMotion ? 1 : 1 + GLOW.breath * Math.sin(t * GLOW.pace), mix = (a, b) => (a + (b - a) * glowK) * breath;
+    pen.setGlow(mix(GLOW.day, GLOW.night));
+    poolMat.opacity = mix(POOL.day, POOL.night);
+    rimMat.opacity = mix(POOL.rim[0], POOL.rim[1]);
+  };
+
   return {
-    stones, obstacles, mesh, sun,
+    stones, obstacles, mesh, sun, frame, lamps,
+    night: (k) => { glowK = k; },
     endZ: rowZ[rowZ.length - 1],
     // which stone a hit on the shape belongs to, and the front of the very block that was hit (a stone, or the piece broken off it)
     at: (faceIndex) => owner[faceIndex],

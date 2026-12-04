@@ -15,6 +15,7 @@ const LAMP = "#ffcf75";          // the lit panes at night
 const CURTAIN = "#f0a44c";       // the curtain in the wide window, seen against the lamp
 const CELLAR = "#2f3d70";        // the cellar window at night: no lamp down there, only the night sky in the glass
 const LAMP_LIT = [0.3, 0.42];    // the lamp is lit while the dusk passes between these (0 = day, 1 = night)
+const LAMP_REACH = 11;           // from how far the lit windows light whoever walks up to the house
 const SPILL = "#ffd27a";         // the light the windows throw on the ground…
 const SPILL_STRENGTH = 0.8;      // …and how strong it is at full night (0 = none, 1 = solid)
 // the shape a window throws: it begins `near` in front of its wall and ends `far` out, and is `widen` times the window's width at either end.
@@ -198,6 +199,8 @@ export const makeCottage = (kit) => {
       top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
       above: world(0, RIDGE + 1.7, 0), // … and over the chimney where a narrow screen has no room beside it
       front: world(-2.4, 0, z1 + 3.2),
+      // the lit windows as a lamp for whoever stands before the house
+      lamps: [{ at: world(0, 3.7, z1 + 0.2), reach: LAMP_REACH, color: new THREE.Color(SPILL), power: () => lit * dark }],
       // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
       night: (k) => {
         lit = smooth((k - LAMP_LIT[0]) / (LAMP_LIT[1] - LAMP_LIT[0]));
