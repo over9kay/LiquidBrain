@@ -371,9 +371,8 @@ let saveIn = 2;
 const store = () => {
   if (ending) return;   // the game is over: a new one starts fresh
   progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) };
-  const bp = bunny.g.position;
-  // a rabbit caught mid-hop is saved where it was heading, sitting
-  const at = bunny.state === "run" && bunny.target ? bunny.target : bp;
+  // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
+  const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
   progress.distance = +progress.distance.toFixed(2);
   progress.playtime = +progress.playtime.toFixed(1);
