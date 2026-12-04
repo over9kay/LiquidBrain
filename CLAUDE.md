@@ -10,7 +10,7 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 
 ## Technical rules
 
-- **No build step and no packages in the game.** Plain HTML, CSS and JavaScript modules, served as they are written. Packages are allowed for tools only, never for anything the visitor's browser loads.
+- **No build step and no packages in the game.** Plain HTML, CSS and JavaScript modules, served as they are written. Packages are allowed for tools only (`package.json` holds the tools' packages and commands), never for anything the visitor's browser loads.
 - **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
 - **The repository root is published**, except what `.assetsignore` lists. Add every new file or folder that is not for visitors to `.assetsignore` in the same change.
 - Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it.
@@ -35,14 +35,15 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 
 ## Before asking for a merge
 
-1. Start a local server in the folder (`python3 -m http.server`, or `node editor/server.mjs` which serves the site at http://localhost:4173/) and open the game. Opening `index.html` directly does not work.
-2. Check that it starts with no errors in the browser console, at phone width (360px) and desktop width (1280px), by day and by night (click the planet).
-3. If the scene changed, open the editor (http://localhost:4173/editor/) and check it starts and lists what it should.
-4. For a visible change, take pictures of it for the owner.
-5. Update `docs/how-it-works.md` and `README.md` when what they describe has changed.
+1. Run `npm run check` (after `npm install` once, and `npx playwright install chromium` if no test browser is there). It runs the file check, the linter and the game start check: the game at phone and desktop size, by day and by night, the Impressum and the map editor. All three must pass. GitHub runs the same on every pull request (the "Check" workflow).
+2. For a visible change, look at it yourself: `npm start` serves the game at http://localhost:8080/ (opening `index.html` directly does not work). `npm run shots` saves pictures of fixed views to `tools/shots/`; show the owner the ones that changed.
+3. If the scene changed, check in the editor (`npm run editor`, http://localhost:4173/editor/) that the new thing is listed.
+4. Update `docs/how-it-works.md` and `README.md` when what they describe has changed.
+
+A check that fails is fixed, never switched off or loosened to get it green. If a check itself is wrong, say so and change it in the open.
 
 ## How changes land
 
 - Work on a branch and open a pull request. Cloudflare builds a preview for it; its address is posted on the pull request by Cloudflare's bot.
 - **Merge only when the owner says so**, each time. Squash-merge.
-- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. If none does, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.
+- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.

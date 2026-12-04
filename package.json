@@ -1,0 +1,22 @@
+{
+  "name": "liquidbrain",
+  "private": true,
+  "description": "Tools for working on liquidbrain.games. The game itself uses no packages.",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "editor": "node editor/server.mjs",
+    "check": "npm run check:files && npm run lint && npm run check:game",
+    "check:files": "node tools/check-files.mjs",
+    "lint": "eslint .",
+    "check:game": "node tools/check-game.mjs",
+    "shots": "node tools/check-game.mjs --shots",
+    "check:live": "node tools/check-live.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "playwright": "1.63.0"
+  }
+}

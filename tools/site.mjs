@@ -1,0 +1,61 @@
+/* What the site is made of, for the tools in this folder: where the published files are,
+   which of them are published at all (.assetsignore), and a small server that serves them. */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// the folder Cloudflare publishes (assets.directory in wrangler.jsonc)
+export const SITE = REPO;
+// the address the site is live at
+export const LIVE = "https://liquidbrain.games";
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
+
+// the names .assetsignore keeps off the site (it is read like a .gitignore; this project only uses plain names)
+export const ignored = () => fs.readFileSync(path.join(SITE, ".assetsignore"), "utf8")
+  .split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+
+// every file Cloudflare would publish, as paths from the site's root ("fonts/x.woff2")
+export const published = () => {
+  const skip = new Set(ignored()), out = [];
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (skip.has(e.name)) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r); else out.push(r);
+    }
+  };
+  walk(SITE, "");
+  return out.sort();
+};
+
+/* serve a folder on this computer only. all: also serve what is not published (the editor needs that);
+   otherwise the server answers like the live site and hides what .assetsignore lists */
+export const serve = ({ port = 0, root = SITE, all = false } = {}) => new Promise((resolve, reject) => {
+  const skip = new Set(all ? [] : ignored());
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    const parts = rel.split("/").filter(Boolean);
+    const send = (code, text) => { res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }); res.end(text); };
+    if (parts.some(p => p === ".." || p.startsWith(".") || skip.has(p))) return send(404, "not found");
+    let file = path.join(root, ...parts);
+    fs.stat(file, (err, st) => {
+      if (!err && st.isDirectory()) {
+        if (rel && !rel.endsWith("/")) { res.writeHead(302, { location: `/${rel}/${url.search}` }); return res.end(); }
+        file = path.join(file, "index.html");
+      }
+      fs.readFile(file, (e, data) => {
+        if (e) return send(404, "not found");
+        res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
+        res.end(data);
+      });
+    });
+  });
+  server.on("error", reject);
+  server.listen(port, "127.0.0.1", () => resolve({ server, url: `http://localhost:${server.address().port}`, close: () => new Promise(r => server.close(r)) }));
+});

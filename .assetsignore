@@ -13,5 +13,11 @@ CLAUDE.md
 docs
 .editorconfig
 
+# Tools and their setup: for working on the site, not part of it
+tools
+package.json
+package-lock.json
+eslint.config.js
+
 # The local map editor: never published
 editor

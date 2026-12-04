@@ -1,0 +1,87 @@
+/* npm run check:game: open the real game in a hidden browser and make sure it starts.
+
+   It loads the homepage at desktop and phone size, by day and by night, then the Impressum and
+   the local map editor. A page fails if it reports an error, asks for a file that is missing,
+   or (for the game and the editor) never gets as far as drawing.
+
+   With --shots it also saves a picture of each view to tools/shots/, with the motion held
+   still so two runs can be compared by eye. The hidden browser draws without a graphics card:
+   the pictures are for looking at, not for measuring, and say nothing about speed.
+
+   Needs Playwright (npm install, then npx playwright install chromium). */
+import fs from "node:fs";
+import path from "node:path";
+import { REPO, serve } from "./site.mjs";
+
+const SHOTS = process.argv.includes("--shots");
+const OUT = path.join(REPO, "tools", "shots");
+const KEY = "liquidbrain.progress.v1";   // the saved game (progress.js)
+const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 360, height: 740 };
+const WAIT = 30000;                       // how long a page may take to start, in ms
+const SETTLE = 1500;                      // time for the first frames before the picture is taken
+
+// each view: a saved game to start from (null: a new visitor), so the walker stands where the picture should be taken
+const VIEWS = [
+  { name: "1-start-day", size: DESKTOP, save: null },
+  { name: "2-start-night", size: DESKTOP, save: { night: true } },
+  { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
+  { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 236, z: -128 }, night: true } },
+  { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
+  { name: "6-phone-day", size: PHONE, save: null },
+  { name: "7-phone-night", size: PHONE, save: { night: true } },
+];
+
+let chromium;
+try { ({ chromium } = await import("playwright")); }
+catch { console.error("Playwright is not installed. Run:  npm install  and then  npx playwright install chromium"); process.exit(2); }
+
+const site = await serve();                 // as visitors get it
+const local = await serve({ all: true });   // with the editor, as on the owner's computer
+const browser = await chromium.launch();
+const failures = [];
+if (SHOTS) fs.mkdirSync(OUT, { recursive: true });
+
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS }) => {
+  const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", deviceScaleFactor: 1 });
+  if (save !== undefined) await context.addInitScript(([key, value]) => {
+    try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
+  }, [KEY, save && JSON.stringify(save)]);
+  const page = await context.newPage();
+  const found = [];
+  page.on("console", m => { if (m.type() === "error") found.push(`error in the console: ${m.text()}`); });
+  // once a script has failed the page will never draw: no use waiting for it
+  let giveUp;
+  const broken = new Promise((_, no) => { giveUp = () => setTimeout(() => no(new Error("a script failed while it was starting")), 500); });
+  broken.catch(() => {});
+  page.on("pageerror", e => { found.push(`script error: ${e.message}`); giveUp(); });
+  page.on("requestfailed", r => found.push(`could not load ${r.url()}`));
+  page.on("response", r => { if (r.status() >= 400) found.push(`${r.status()} for ${r.url()}`); });
+  page.on("request", r => { if (!r.url().startsWith("http://localhost") && !/^(data|blob|about):/.test(r.url())) found.push(`asks for something outside the site: ${r.url()}`); });
+  try {
+    await page.goto(url, { waitUntil: "load", timeout: WAIT });
+    if (ready) await Promise.race([page.waitForFunction(ready, null, { timeout: WAIT }), broken]);
+    await page.waitForTimeout(SETTLE);
+    if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+  } catch (e) {
+    found.push(`did not start: ${e.message.split("\n")[0]}`);
+  }
+  await context.close();
+  console.log(`${found.length ? "FAILED" : "ok    "}  ${name}`);
+  for (const f of new Set(found)) failures.push(`${name}: ${f}`);
+};
+
+const gameReady = () => document.body.classList.contains("gl-ready") && !document.body.classList.contains("no-gl") && !!document.querySelector("#stage canvas");
+for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
+await visit({ name: "impressum", url: `${site.url}/impressum.html`, shot: false });
+// the editor runs the real scene: if a change to the scene breaks it, this is where it shows
+await visit({ name: "8-map-editor", url: `${local.url}/editor/`, ready: () => document.querySelector("#ed-list")?.children.length > 0 && !document.querySelector("#ed-fail")?.textContent.trim() && !!document.querySelector("canvas") });
+
+await browser.close();
+await site.close();
+await local.close();
+
+if (failures.length) {
+  console.error(`\nGame start check: ${failures.length} problem${failures.length > 1 ? "s" : ""}\n\n- ${failures.join("\n- ")}\n`);
+  process.exit(1);
+}
+console.log(`\nGame start check passed.${SHOTS ? ` Pictures are in tools/shots/.` : ""}`);
