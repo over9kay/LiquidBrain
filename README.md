@@ -58,6 +58,7 @@ site/                     The website: only this folder is published
     lens.js               The camera that follows the walker
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things
+    unravel.js            How the wanderer comes apart in the stranger's embrace
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
@@ -68,7 +69,7 @@ site/                     The website: only this folder is published
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers
       cottage.js          The cottage in the east, its lamp and smoke
-      stranger.js         The dry tree in the south and the stranger under it
+      stranger.js         The dry tree in the south (three boughs, one in leaf per embrace) and the stranger under it
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
