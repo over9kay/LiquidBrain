@@ -421,7 +421,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
   mountain.frame(t, now);
-  south.frame(dt, t);
+  south.frame(dt);
   air.frame(dt, t, look);
   lantern.frame(dt, t, walking, stride);
   key.frame(t);

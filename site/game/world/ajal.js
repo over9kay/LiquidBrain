@@ -50,12 +50,21 @@ const FIGURE = {
   hand: 0.72,            // the one line in it: how far it reaches from the middle toward the rim (1 = to the rim)
   look: 0.07,            // how far it moves toward the side you stand on, so he seems to turn to you
   turn: 2.5,             // how quickly it does that (more = quicker)
+  rim: 1.1,              // the pen for the rim of the round, in pixels at full weight
+  handPen: 1.3,          // and the pen for the line in it
+  hoodRoom: 0.09,        // how much of the hood's dark opening shows around the round
   sleeve: 1.05,          // how long the sleeve is that he lifts toward you
+  cuff: [0.1, 0.06],     // half its width at the shoulder and at its end
+  shoulder: [0.27, 2.36],   // where it hangs from: how far to the side you stand on, and how high
   lift: 1.0,             // how far he lifts it (radians from hanging straight down)
   reach: 1.6,            // how quickly it rises and sinks (more = quicker)
   edge: 1.9,             // the pen for his outline, in pixels at full weight
 };
 const SCALE = 1.1;
+const SHOWN = 0.02;        // the sleeve is drawn once it is lifted this share of the way (below that it is wholly behind him anyway)
+// what he is painted after: the pieces of the wanderer's drawing that fly into him in the embrace (unravel.js paints those
+// at -0.05), so that they vanish under his cloak. His lines come last, so that his own cloak does not cover them
+const PAINT = { sleeve: -0.02, cloak: 0, lines: 0.01 };
 // his palette is his own (see docs/design-rules.md): the dark of his cloak with its shade side, and bone for the round in his hood
 const CLOAK = "light-dark(#2a2533, #15131f)";
 const CLOAK_SHADE = "light-dark(#17141d, #09080f)";
@@ -224,19 +233,23 @@ export const makeAjal = (kit) => {
     const CLOAK_SHAPE = both(HALF);
     // the side turned away from the light: a band along his right edge, as on every solid thing here
     const SHADE = [...HALF.slice(0, -1), [0.02, 3.5], [0.2, 3.3], [0.27, 3.05], [0.26, 2.7], [0.2, 2.45], [0.24, 1.8], [0.3, 0.9], [0.32, 0]];
-    const cloak = flat(CLOAK, { polygonOffset: false }), shade = flat(CLOAK_SHADE, { polygonOffset: false }), ink = inkLine("ink", F.edge, OUTLINE);
+    // his fills are marked see-through (though nothing shows through them) only so that they are painted late: after the
+    // wanderer's flying pieces, which then disappear under him. `painted` sets when a thing is painted (PAINT, above)
+    const late = { polygonOffset: false, transparent: true };
+    const painted = (mesh, when) => { mesh.renderOrder = when; return mesh; };
+    const cloak = flat(CLOAK, late), shade = flat(CLOAK_SHADE, late), ink = inkLine("ink", F.edge, OUTLINE);
     const g = new THREE.Group(), figure = new THREE.Group();
-    figure.add(shapeMesh(CLOAK_SHAPE, cloak), shapeMesh(SHADE, shade, 0.004), lines(loop(CLOAK_SHAPE, 0.012), ink));
+    figure.add(painted(shapeMesh(CLOAK_SHAPE, cloak), PAINT.cloak), painted(shapeMesh(SHADE, shade, 0.004), PAINT.cloak + 0.001), painted(lines(loop(CLOAK_SHAPE, 0.012), ink), PAINT.lines));
     // the opening of the hood, dark, and in it the pale round. It has no eyes and no mouth, only one thin line from its
     // middle: a clock with a single hand, or a face with a scar. What it is, is for you to say
     const oval = (rx, ry, n = 28) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * rx, Math.sin(i / n * Math.PI * 2) * ry]);
-    const hood = shapeMesh(oval(F.face[0] + 0.09, F.face[1] + 0.09), shade, 0.014);
+    const hood = painted(shapeMesh(oval(F.face[0] + F.hoodRoom, F.face[1] + F.hoodRoom), shade, 0.014), PAINT.cloak + 0.002);
     hood.position.y = F.faceAt;
     const face = new THREE.Group();
-    face.add(shapeMesh(oval(...F.face), flat(BONE, { polygonOffset: false })), lines(loop(oval(...F.face), 0.004), inkLine(kit.SHADE_INK, 1.1, { over: 0, wob: 0.4 })));
+    face.add(painted(shapeMesh(oval(...F.face), flat(BONE, late)), PAINT.cloak + 0.003), painted(lines(loop(oval(...F.face), 0.004), inkLine(kit.SHADE_INK, F.rim, { over: 0, wob: 0.4 })), PAINT.lines));
     // the hand shows the hour of the visitor's own clock (twelve at the top, once round in twelve hours). Nothing is sent
     // anywhere: the page only looks at the time. It moves far too slowly to count as motion
-    const hand = new THREE.Group(), handInk = inkLine(kit.SHADE_INK, 1.3, { over: 0, wob: 0 });
+    const hand = new THREE.Group(), handInk = inkLine(kit.SHADE_INK, F.handPen, { over: 0, wob: 0 });
     let hour = -1;
     const tell = () => {
       const now = new Date(), h = (now.getHours() % 12) + Math.floor(now.getMinutes() / 5) / 12;   // in steps of five minutes
@@ -244,16 +257,17 @@ export const makeAjal = (kit) => {
       hour = h;
       const a = h / 12 * Math.PI * 2;
       for (const old of hand.children.slice()) { hand.remove(old); old.geometry.dispose(); }
-      hand.add(lines([0, 0, 0.006, Math.sin(a) * F.face[0] * F.hand, Math.cos(a) * F.face[1] * F.hand, 0.006], handInk));
-      clip(hand);
+      hand.add(painted(lines([0, 0, 0.006, Math.sin(a) * F.face[0] * F.hand, Math.cos(a) * F.face[1] * F.hand, 0.006], handInk), PAINT.lines));
     };
+    tell();   // once now, so that the hand is there when the figure is fitted for the near clip (below)
     face.add(hand);
     face.position.set(0, F.faceAt, 0.02);
     figure.add(hood, face);
-    // the sleeve: it hangs inside the cloak, where it cannot be seen, and lifts out toward you when you come near
-    const sleeve = new THREE.Group(), SLEEVE = [[-0.1, 0], [0.1, 0], [0.06, -F.sleeve], [-0.06, -F.sleeve]];
-    sleeve.add(shapeMesh(SLEEVE, cloak), lines(loop(SLEEVE, 0.006), ink));
-    sleeve.position.set(0, 2.36, 0.03);
+    // the sleeve hangs behind him, where the cloak covers it, and comes out past his edge as he lifts it toward you. When
+    // you step round to his other side it sinks back behind him and comes out there
+    const sleeve = new THREE.Group(), [wide, narrow] = F.cuff, SLEEVE = [[-wide, 0], [wide, 0], [narrow, -F.sleeve], [-narrow, -F.sleeve]];
+    sleeve.add(painted(shapeMesh(SLEEVE, cloak), PAINT.sleeve), painted(lines(loop(SLEEVE, 0.004), ink), PAINT.sleeve + 0.005));
+    sleeve.position.set(0, F.shoulder[1], -0.02);
     sleeve.visible = false;
     figure.add(sleeve);
     figure.scale.setScalar(SCALE);
@@ -281,8 +295,8 @@ export const makeAjal = (kit) => {
       reach += (s.reachTo - reach) * (reduceMotion ? 1 : 1 - Math.exp(-dt * F.reach));
       face.position.x = turned * F.look;
       tell();
-      sleeve.visible = reach > 0.02;
-      sleeve.position.x = turned * 0.3;
+      sleeve.visible = reach > SHOWN;
+      sleeve.position.x = turned * F.shoulder[0];
       sleeve.rotation.z = turned * F.lift * reach;
     };
     frame(0);

@@ -25,7 +25,7 @@ const UNRAVEL = {
   flight: 0.95,          // how long a piece takes to reach him, in seconds
   stretch: 2.6,          // on its way a piece is pulled out to this many times its length (added to its own)
   swirl: 0.4,            // how far a piece swings off the straight way
-  spread: 0.7,           // the pieces go into him over this much of its height
+  spread: 0.7,           // the pieces go into him spread over this much of his height
   dust: 0.28,            // this share of the pieces crumble to dust instead
   dustLife: 3.4,         // how long a grain of dust drifts before it is gone, in seconds
   dustSpeed: 1.5,        // how fast the hardest gust carries it, in units a second
@@ -100,7 +100,7 @@ export const makeUnravel = (wanderer) => {
   geo.setAttribute("position", square.attributes.position);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;   // its pieces are wherever they have flown to, not where the one shape is
-  mesh.renderOrder = -0.05;     // before him, so the pieces vanish under his cloak
+  mesh.renderOrder = -0.05;     // before Ajal, who is painted after it (PAINT in ajal.js), so the pieces vanish under his cloak
   mesh.visible = false;
   scene.add(mesh);
 

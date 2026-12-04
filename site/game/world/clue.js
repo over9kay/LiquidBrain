@@ -20,7 +20,7 @@ const SLAB = { deep: 0.5, lean: 0.09, tip: -0.04, sunk: 0.1 };   // the stone: h
 const OUTLINE_OF_IT = [[-1.42, 0], [-1.4, 0.62], [-1.24, 1.2], [-0.86, 1.52], [-0.2, 1.7], [0.42, 1.62], [0.72, 1.36], [1.06, 1.28], [1.3, 0.82], [1.44, 0]];
 const CORNERS = [0, 3, 5, 6, 7, 8, 9];   // the points of that outline where an edge runs back through the stone
 const CARVE = { size: 0.52, pen: 2.2, ink: 0.9 };   // the carving: how big the letters are (the height of one, about), how thick the cut is in pixels at full weight, how strongly it shows when fully lit
-const SKULL = { size: 0.78, x: -0.86, y: 0.82 };     // the scratched figure: how big, and where on the stone's face (from its middle, from its foot)
+const SCRATCH_AT = { size: 0.78, x: -0.86, y: 0.82 };     // the scratched figure: how big, and where on the stone's face (from its middle, from its foot)
 const NAME = { x: -0.42, y: 0.6 };                 // where the name begins on the stone's face (its left end, the foot of its letters)
 const EDGE = 1.6;                  // the last stretch of the lantern's light over which the carving fades in
 
@@ -84,7 +84,7 @@ export const makeClue = (kit) => {
   const shaky = (pts, id, by) => pts.map(([x, y], i) => [x + (hash(i, id, 61) - 0.5) * by, y + (hash(i, id, 67) - 0.5) * by]);
   const carving = lines([
     ...LETTERS.flatMap((s, i) => chain(shaky(s, i, 0.03), NAME.x, NAME.y, CARVE.size)),
-    ...SCRATCH.flatMap((s, i) => chain(shaky(s, i + 20, 0.05), SKULL.x, SKULL.y, SKULL.size)),
+    ...SCRATCH.flatMap((s, i) => chain(shaky(s, i + 20, 0.05), SCRATCH_AT.x, SCRATCH_AT.y, SCRATCH_AT.size)),
   ], cut);
   slab.add(carving);
   g.add(slab);
