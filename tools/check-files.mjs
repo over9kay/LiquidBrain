@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { REPO, SITE, published } from "./site.mjs";
+import { REPO, SITE, LIVE, published } from "./site.mjs";
 
 // published on purpose although no page refers to them
 const STANDALONE = [/^index\.html$/, /^impressum\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
@@ -57,6 +57,10 @@ for (const f of files.filter(f => f.endsWith(".html"))) {
     refer(f, href, { loads: !/^(canonical|alternate|me|author|license)$/.test(rel) });
   }
   for (const m of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) refer(f, m[1], { loads: false });
+  // the picture for shared links must be a full address: it is this site's own file all the same
+  for (const m of html.matchAll(/<meta\b[^>]*?\s(?:property|name)="(?:og:image|twitter:image)"[^>]*?\scontent="([^"]*)"/g)) {
+    if (m[1].startsWith(`${LIVE}/`)) refer(f, m[1].slice(LIVE.length)); else bad(f, `the share picture must be an address on ${LIVE}: ${m[1]}`);
+  }
   for (const m of html.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) refer(f, m[1]);
 }
 for (const f of files.filter(f => f.endsWith(".css"))) {

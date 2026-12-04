@@ -15,6 +15,6 @@ export default [
   { files: ["site/**/*.js", "editor/*.js", "experiments/**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
   // what runs in Node: the tools and the editor's server
   { files: ["tools/**/*.mjs", "editor/*.mjs", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node }, rules },
-  // the game start check hands small functions to the browser
-  { files: ["tools/check-game.mjs"], languageOptions: { globals: { ...globals.node, document: "readonly", localStorage: "readonly" } } },
+  // these tools hand small functions to the browser
+  { files: ["tools/check-game.mjs", "tools/make-pictures.mjs"], languageOptions: { globals: { ...globals.node, document: "readonly", localStorage: "readonly" } } },
 ];

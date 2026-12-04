@@ -4,7 +4,9 @@
   "compatibility_date": "2026-11-01",
   // Static site: serve the folder site/ as assets (no Worker script).
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    // an address that doesn't exist gets site/404.html
+    "not_found_handling": "404-page"
   },
   // Needed so branch builds (`wrangler preview`) can create Preview deployments.
   "previews": {}
