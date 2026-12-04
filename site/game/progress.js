@@ -8,6 +8,11 @@
    bunny     { x, z, state }  "sit" or "gone" (it went into the trunk)
    night     true while it is night (the planet in the sky switches it)
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
+   lantern   { held }  true once the lantern on its staff has been picked up
+   key       true once the key by the cottage has been found
+   door      true once the cottage's door has been unlocked
+   elder     { d, done }  the old wanderer: how far along his way he is, and whether he has gone into the mountain
+   gate      true once the door in the mountain stands open
    distance  units walked in total (WALK_SPEED is 5.5 units per second)
    playtime  seconds of in-game time (only counts while the page is open)
 
@@ -16,7 +21,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, distance: 0, playtime: 0 });
 
 const load = () => {
   try {

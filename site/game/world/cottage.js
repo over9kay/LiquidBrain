@@ -4,6 +4,9 @@
    a chimney, a door up a few stone steps, and a broken fence leaning
    against the side.
 
+   Its door is shut until it is unlocked with the key that lies before
+   the house (world/key.js); then it swings open and stays open.
+
    By day it stands shut and quiet. At dusk a lamp is lit upstairs:
    the panes turn warm, their light lies on the ground in front, and
    a line of smoke climbs from the chimney.
@@ -26,11 +29,13 @@ const SPILL_GROW = 1.5;          // the further panes of light are drawn longer 
 const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a share of the window
 // the line of smoke: how tall, how far it leans east, how wide it curls, how many curls, how fast they rise (units a second), how firmly it is drawn,
 // and the pieces it is drawn in (from where to where, as shares of its height): the pen lifts between them
+const DOOR_OPEN = 1.95;         // how far the door swings out when it is unlocked, in radians
+const DOOR_TIME = 2.2;         // seconds it takes to swing open
 const SMOKE_WIND = [0.6, 1.7];   // the smoke leans with the wind: this many times SMOKE.lean in still air, and in the hardest gust
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
-  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, cast, SHADE_INK, reduceMotion, put, wind } = kit;
+  const { scene, pen, token, flat, shaded, hollow, inkLine, lines, clip, sinks, boxEdges, cast, SHADE_INK, reduceMotion, put, wind, progress } = kit;
   const COTTAGE = { x: 240, z: -160 }; // well off to the right: out of sight when you arrive
   const cottage = (() => {
     const g = new THREE.Group();
@@ -113,6 +118,17 @@ export const makeCottage = (kit) => {
     door.position.set(-0.6, BASE + 0.95, fp);
     g.add(door);
     frames.push(-1.025, BASE, fl, -1.025, BASE + 1.9, fl, -1.025, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE + 1.9, fl, -0.175, BASE, fl);
+    // the door itself: a leaf of planks in the doorway, hung on its left side. Unlocked, it swings out and leaves the dark doorway open
+    const hinge = new THREE.Group(), leafLines = [], dw = 0.85, dh = 1.9;
+    hinge.position.set(-1.025, BASE, z1 + 0.075);
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(dw, dh), flat("lav-lt", { polygonOffset: false, side: THREE.DoubleSide }));
+    leaf.position.set(dw / 2, dh / 2, 0);
+    for (const x of [dw / 3, dw * 2 / 3]) leafLines.push(x, 0.06, 0.012, x, dh - 0.06, 0.012);
+    leafLines.push(dw - 0.17, dh * 0.47, 0.012, dw - 0.09, dh * 0.47, 0.012);   // a small latch, no more than a dash
+    hinge.add(leaf, lines(leafLines, inkLine(SHADE_INK, 1.1, { over: 0, wob: 0.5 })), lines([0, 0, 0.012, dw, 0, 0.012, dw, 0, 0.012, dw, dh, 0.012, dw, dh, 0.012, 0, dh, 0.012, 0, dh, 0.012, 0, 0, 0.012], inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));
+    g.add(hinge);
+    let doorAim = progress.door ? 1 : 0, doorK = doorAim, doorT = null;   // where the door is heading (0 shut, 1 open), how far it is, and when it was last moved
+    hinge.rotation.y = -DOOR_OPEN * doorK;
     // side window on the left wall (its pane lies between the planks and the frame)
     const sw = x0 - 0.08, sp = x0 - 0.055;
     frames.push(sw, 3.7, -0.5, sw, 3.7, 0.5, sw, 3.7, 0.5, sw, 4.9, 0.5, sw, 4.9, 0.5, sw, 4.9, -0.5, sw, 4.9, -0.5, sw, 3.7, -0.5, sw, 4.3, -0.5, sw, 4.3, 0.5);
@@ -200,6 +216,13 @@ export const makeCottage = (kit) => {
       top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
       above: world(0, RIDGE + 1.7, 0), // … and over the chimney where a narrow screen has no room beside it
       front: world(-2.4, 0, z1 + 3.2),
+      // the door: unlock() lets it swing open, opened() says how far it has (0 shut .. 1 open), unlocked() whether it has been unlocked;
+      // way: the way out of the house, from inside the doorway down the steps (points on the plain, the first ones raised to the floor's height)
+      unlock: () => { doorAim = 1; },
+      unlocked: () => doorAim === 1,
+      opened: () => doorK,
+      way: [world(-0.6, BASE, z1 - 0.5), world(-0.6, BASE, z1 + 0.35), world(-0.7, 0, z1 + 2.3)],
+      spot: world,   // any point of the house, out on the plain (the key lies at one, world/key.js)
       // the lit windows as a lamp for whoever stands before the house
       lamps: [{ at: world(0, 3.7, z1 + 0.2), reach: LAMP_REACH, color: new THREE.Color(SPILL), power: () => lit * dark }],
       // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
@@ -217,6 +240,12 @@ export const makeCottage = (kit) => {
       },
       // every frame: the light on the ground follows the dusk and the lens, and the smoke curls (it stands still for those who asked for less motion)
       frame: (t) => {
+        if (doorK !== doorAim) {
+          doorK = reduceMotion ? doorAim : Math.min(doorAim, doorK + Math.max(0, t - (doorT ?? t)) / DOOR_TIME);
+          const k = smooth(doorK);
+          hinge.rotation.y = -DOOR_OPEN * k;
+        }
+        doorT = t;
         const shows = lit * dark * smooth((pen.shared.uPenCut.value - southStep) / 4);
         spillMat.opacity = SPILL_STRENGTH * shows;
         spill.visible = shows > 0.004;
@@ -228,5 +257,5 @@ export const makeCottage = (kit) => {
       },
     };
   })();
-  return cottage;   // { meshes, box, top, front, night, frame }
+  return cottage;   // { meshes, box, top, front, night, frame, and the door: unlock, unlocked, opened, way, spot }
 };

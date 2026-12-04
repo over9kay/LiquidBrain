@@ -1,0 +1,171 @@
+/* ------------------------------------------------------------------
+   LANTERN — a lantern on a long staff, standing out on the plain.
+
+   Click it and the walker goes over, takes the staff and carries it
+   from then on. By day the lantern is dark. At night it burns: its
+   panes turn warm, a few rays stand around it, and a round of light
+   lies on the ground under it and goes wherever it is carried. Some
+   things on the plain can only be seen in that light (world/key.js).
+
+   Drawn like everything else: flat colours and pen lines. The light is
+   a flat paler shape with a rim of dashes and a few short rays, like
+   the light of the stones.
+------------------------------------------------------------------- */
+import * as THREE from "three";
+
+/* tweak freely */
+const HOME = { x: 24, z: -30 };   // where it stands until it is taken: east of the avenue, in sight from the start
+const STAFF = { tall: 3.1, thick: 0.035, arm: 0.42 };   // the staff: its height, half its thickness at the foot, how far the arm at its top reaches out
+const CAGE = { wide: 0.26, tall: 0.36, drop: 0.2 };     // the lantern itself: its width, its height, how far under the arm it hangs
+const CARRY = { x: 0.52, y: 0.1, z: 0.16, lean: 0.07 }; // carried: where the staff is held beside the walker (to its right, off the ground, a little ahead) and how far it leans forward
+const SWING = { walk: 0.16, wind: 0.1 };                // how far the lantern swings on its hook: with each step, and in the hardest gust (radians)
+const GLASS = ["#e9e3d2", "#ffd27a"];                   // its panes: dark by day, burning at night
+const POOL = { reach: 5.2, inner: 0.56, strength: 0.3, rim: 0.6, dashes: 18, rays: 6 };   // the light on the ground: how far it reaches, the inner round's share of that, how strong each round is, the ink of its rim, how many dashes and rays
+const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";      // the light on the ground and its ink (the stones' light has the same)
+const LAMP_REACH = 7;            // from how far the lantern lights whoever comes up to it while it stands
+const SHADE_Y = 0.025;           // how far above the ground the staff's shadow is drawn
+
+export const makeLantern = (kit) => {
+  const { scene, flat, inkLine, lines, boxEdges, circleSegs, hash, token, SUN, SHADOW_FILL, pen, progress, reduceMotion, wind, put } = kit;
+  const g = new THREE.Group();
+  g.position.set(HOME.x, 0, HOME.z);
+  scene.add(g);
+  put(g, "lantern", { label: "Lantern on its staff", size: [0.9, STAFF.tall + 0.3, 0.9] });   // layout.js may have moved it; the map editor lists it
+  const home = g.position.clone(), homeTurn = g.rotation.y;
+
+  // the staff: a stick of ink, like the walker's legs, a little thinner toward the top, with a short arm for the lantern to hang from
+  const ink = flat("ink", { polygonOffset: false });
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(STAFF.thick * 0.7, STAFF.thick, STAFF.tall, 6), ink);
+  staff.position.y = STAFF.tall / 2;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(STAFF.thick * 0.6, STAFF.thick * 0.6, STAFF.arm, 5), ink);
+  arm.rotation.z = Math.PI / 2;
+  arm.position.set(STAFF.arm / 2, STAFF.tall - 0.12, 0);
+  g.add(staff, arm);
+
+  // the lantern hangs from the end of the arm and swings there
+  const hang = new THREE.Group();
+  hang.position.set(STAFF.arm - 0.03, STAFF.tall - 0.12, 0);
+  g.add(hang);
+  const w = CAGE.wide / 2, top = -CAGE.drop, low = top - CAGE.tall;
+  const glassMat = new THREE.MeshBasicMaterial();
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(CAGE.wide, CAGE.tall, CAGE.wide), glassMat);
+  glass.position.y = (top + low) / 2;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 1.5, 0.14, 4), ink);
+  cap.rotation.y = Math.PI / 4;
+  cap.position.y = top + 0.07;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(CAGE.wide * 1.2, 0.04, CAGE.wide * 1.2), ink);
+  foot.position.y = low - 0.02;
+  const frame = lines([...boxEdges(-w, w, low, top, -w, w), 0, top + 0.14, 0, 0, 0, 0], inkLine(kit.SHADE_INK, 1.3, { over: 0, wob: 0.3 }));   // its bars stay dark against the light
+  hang.add(glass, cap, foot, frame);
+  // a few short rays around it while it burns
+  const raySegs = [];
+  for (let j = 0; j < 7; j++) {
+    const a = -0.45 + (j / 6) * (Math.PI + 0.9), r0 = 0.42 + (j % 2) * 0.05, r1 = r0 + (j % 2 ? 0.13 : 0.24), cy = (top + low) / 2;
+    raySegs.push(Math.cos(a) * r0, cy + Math.sin(a) * r0, 0, Math.cos(a) * r1, cy + Math.sin(a) * r1, 0);
+  }
+  const rayMat = inkLine(POOL_COLOR, 1.5, { over: 0, wob: 0.4, opacity: 0 });
+  const rays = lines(raySegs, rayMat);
+  hang.add(rays);
+  // the key, once it is found, hangs under the lantern's arm until it is used (world/key.js draws the one on the ground)
+  const keyring = lines([0, 0, 0, 0, -0.16, 0, ...circleSegs(0.05, 0.05, 10, 0, -0.21), 0, -0.26, 0, 0, -0.44, 0, 0, -0.38, 0, 0.06, -0.38, 0, 0, -0.43, 0, 0.05, -0.43, 0], inkLine("ink", 1.4, { over: 0, wob: 0.2 }));
+  keyring.position.set(STAFF.arm * 0.42, STAFF.tall - 0.12, 0);
+  keyring.visible = false;
+  g.add(keyring);
+
+  // the light on the ground: two rounds, one inside the other, drawn by an unsteady hand, a rim of dashes and a few rays.
+  // It is not part of the lantern's own group: it lies flat on the ground under it, however the staff is held
+  const pool = new THREE.Group();
+  const poolMat = flat(POOL_COLOR, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
+  const edge = (a, r) => { const k = 1 + 0.035 * Math.sin(a * 3 + 1.1) + 0.025 * Math.sin(a * 5 + 4); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; };   // not quite round
+  [POOL.reach, POOL.reach * POOL.inner].forEach((r, i) => {
+    const pts = [];
+    for (let j = 0; j < 40; j++) pts.push(new THREE.Vector2(...edge((j / 40) * Math.PI * 2, r)));
+    const round = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)), poolMat);
+    round.rotation.x = -Math.PI / 2;
+    round.position.y = 0.021 + i * 0.004;   // the inner one a hair higher: two flat things at the same height would flicker
+    round.renderOrder = -0.75;              // the light fills the shadows it falls in; it lies under every line
+    pool.add(round);
+  });
+  const rimSegs = [];
+  for (let j = 0; j < POOL.dashes; j++) {
+    const a = ((j + hash(7, j, 42) * 0.5) / POOL.dashes) * Math.PI * 2, len = 0.14 + hash(7, j, 43) * 0.12, r = POOL.reach * 1.05;
+    rimSegs.push(Math.cos(a) * r, 0.03, Math.sin(a) * r, Math.cos(a + len) * r, 0.03, Math.sin(a + len) * r);
+  }
+  for (let j = 0; j < POOL.rays; j++) {
+    const a = ((j + 0.2 + hash(7, j, 44) * 0.6) / POOL.rays) * Math.PI * 2, r0 = POOL.reach * 1.13, r1 = POOL.reach * (1.2 + hash(7, j, 45) * 0.08);
+    rimSegs.push(Math.cos(a) * r0, 0.03, Math.sin(a) * r0, Math.cos(a) * r1, 0.03, Math.sin(a) * r1);
+  }
+  const rimMat = inkLine(POOL_COLOR, 1.6, { over: 0, wob: 0.4, opacity: 0 });
+  pool.add(lines(rimSegs, rimMat));
+  scene.add(pool);
+
+  // its shadow: two strokes on the ground, one for the staff and a short heavy one for the lantern, set anew every frame
+  // (a thing this thin has no shape to lay down, and it moves about)
+  const shadeMat = inkLine("ochre-dk", 2.6, { over: 0, wob: 0.2, opacity: SHADOW_FILL.opacity });
+  const cageShade = inkLine("ochre-dk", 9, { over: 0, wob: 0.2, opacity: SHADOW_FILL.opacity });
+  const staffShadow = lines([0, 0, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0], shadeMat, { sub: 0 }), cageShadow = lines([0, 0, 0, 1, 0, 0], cageShade, { sub: 0 });
+  staffShadow.renderOrder = cageShadow.renderOrder = -0.8;   // with the other shadows, under every line
+  scene.add(staffShadow, cageShadow);
+
+  // what the pointer hits while it stands: more room than the thin drawing itself
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, STAFF.tall + 0.4, 8));
+  mesh.position.y = (STAFF.tall + 0.4) / 2;
+  mesh.visible = false;
+  mesh.userData.lantern = true;
+  g.add(mesh);
+
+  const dark = new THREE.Color(GLASS[0]), lit = new THREE.Color(GLASS[1]), nightDark = new THREE.Color(token("lav", "dark"));
+  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => nightK };
+  const spot = new THREE.Vector3(), tip = new THREE.Vector3(), base = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0;
+  const hold = () => {
+    if (!carrier || g.parent === carrier) return;
+    carrier.add(g);
+    g.position.set(CARRY.x, CARRY.y, CARRY.z);
+    g.rotation.set(CARRY.lean, 0, 0);
+    mesh.userData.off = true;   // it can't be clicked any more
+  };
+
+  return {
+    mesh, lamps: [lamp],
+    at: home,                      // where it stands while nobody has taken it
+    held: () => held,
+    // who can carry it: the turning part of the walker's figure. A game in which it was taken before picks it up again at once
+    carriedBy: (model) => { carrier = model; if (held) hold(); },
+    take: () => { held = true; hold(); },
+    key: (shown) => { keyring.visible = shown; },   // the found key hangs on the staff
+    hide: () => { g.visible = pool.visible = staffShadow.visible = cageShadow.visible = false; },   // the walker is gone (the game's end)
+    // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here
+    light: () => ({ x: spot.x, z: spot.z, reach: POOL.reach, power: nightK }),
+    night: (k) => { nightK = k; },
+    // every frame. walking: 0..1, how much the one who carries it is walking; stride: how far along its step it is
+    frame: (dt, t, walking = 0, stride = 0) => {
+      // the lantern swings on its hook with each step and in the wind; it hangs still for those who asked for less motion
+      const aim = reduceMotion ? 0 : (held ? Math.sin(stride) * SWING.walk * walking : 0) + Math.sin(t * 1.9) * SWING.wind * wind.force;
+      swing += (aim - swing) * (1 - Math.exp(-dt * 6));
+      hang.rotation.z = swing;
+      g.updateWorldMatrix(true, true);
+      spot.set(0, (top + low) / 2, 0).applyMatrix4(hang.matrixWorld);
+      tip.set(0, STAFF.tall, 0).applyMatrix4(g.matrixWorld);
+      base.set(0, 0, 0).applyMatrix4(g.matrixWorld);
+      lamp.at.copy(spot);
+      // it burns at night: the panes, the rays, the light on the ground
+      glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(lit, nightK);
+      rayMat.opacity = 0.85 * nightK;
+      rays.visible = pool.visible = g.visible && nightK > 0.01;
+      pool.position.set(spot.x, 0, spot.z);
+      poolMat.opacity = POOL.strength * nightK;
+      rimMat.opacity = POOL.rim * nightK;
+      // the shadows: each point carried along the ground by the sun as far as it stands high
+      const down = (p, into) => into.set(p.x + p.y * SUN[0], SHADE_Y, p.z + p.y * SUN[1]);
+      down(base, a); down(tip, b);
+      const mid = a.clone().lerp(b, 0.5);
+      pen.setSegs(staffShadow, [a.x, a.y, a.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, b.x, b.y, b.z]);
+      down(spot, a);
+      pen.setSegs(cageShadow, [a.x - 0.09, a.y, a.z - 0.05, a.x + 0.09, a.y, a.z + 0.05]);
+      shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - 0.6 * nightK);   // under its own light its shadow all but goes
+    },
+    // only the map editor builds a part a second time: the lantern stands at home again
+    dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); },
+  };
+};
