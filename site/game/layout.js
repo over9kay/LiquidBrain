@@ -13,8 +13,13 @@
    An empty list means: everything stands where the code puts it.
 ------------------------------------------------------------------- */
 export const layout = {
-  "cottage": { dx: 22.567, dz: 116.461, rot: -0.7854 },
-  "dry-tree": { dx: 76.402, dz: 127.515 },
+  "cottage": { dx: -18.343, dz: 116.284, rot: -0.7854 },
+  "dry-tree": { dx: -52.082, dz: -55.101 },
+  "flora-cottage": { dx: -23.251 },
+  "flora-start": { dx: -1.47, dz: -2.951 },
+  "flower": { dx: 15.635, dz: -5.946 },
+  "lantern": { dx: -40.482, dz: 33.214 },
   "rabbit": { dz: 50.548 },
   "rabbit-tree": { dx: -98.319, dz: 434.94 },
+  "rock-door": { dx: 33.165 },
 };
