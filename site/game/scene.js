@@ -22,9 +22,10 @@ import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, c
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { LENS, lens, look, resize as fitLens, follow } from "./lens.js";
 import { makeWalker } from "./walker.js";
+import { makeUnravel } from "./unravel.js";
 import { R, makeWalking } from "./walking.js";
 import { layout } from "./layout.js";
-import { progress, returning, save, reset } from "./progress.js";
+import { progress, returning, save, restart } from "./progress.js";
 import { makeSky } from "./world/sky.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
@@ -253,6 +254,12 @@ const MEET_NEAR = 6.5;      // within this distance he notices you
 const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into the fog; from further off, or on his tree, it only walks you up to him
 let noticed = false;        // he has noticed you and is reaching out
 let ending = null;
+const EMBRACE_HEART = 1.9;  // how high in the fog the wanderer's lines are drawn to
+const EMBRACE_FADE = 0.7;   // the wanderer's colours are gone after this many seconds; its lines stay a moment longer
+const BLOOM_AT = 2.6;       // this many seconds into the embrace the tree's next bough begins to come into leaf
+const BLOOM_LASTS = 3.8;    // and this long after that the game ends in white
+const EMBRACES = 3;         // the tree is in full leaf after this many embraces; more of them change nothing further
+const unravel = makeUnravel(wanderer);
 
 const embrace = () => {
   hideTag();
@@ -270,22 +277,21 @@ const meetFrame = (dt) => {
   noticed = !ending && d < MEET_NEAR;
   if (!ending) s.face = p.x < STRANGER.x ? -1 : 1;
   s.reachTo = noticed || ending ? 1 : 0;
-  // the embrace: you sink into the tree's shadow, the tree leafs out, then everything goes white
+  // the embrace: the wanderer's colours go, its lines are drawn into the fog and the rest blows off as dust (unravel.js);
+  // then one bough of the tree comes into leaf, and everything goes white
   if (ending && ending.from) {
-    ending.t += dt;
-    const k = smooth(ending.t / 2.4);
-    p.lerpVectors(ending.from, dryTree.shadowAt, k * 0.35);
-    walker.scale.set(1 + k * 0.6, Math.max(0.02, 1 - k), 1);
-    if (ending.t > 1.2 && !ending.unlined) { ending.unlined = true; for (const sh of walkerShells) sh.visible = false; if (lantern.held()) lantern.hide(); }   // no more outline: only a fading shape
-    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow || m === walkerLampShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth((ending.t - 1.2) / 1.4)); }
-    const g = ending.t - 2.4;   // leaves come back
-    for (const leaf of dryTree.leaves) {
-      const lk = smooth((g - leaf.userData.delay) / 1.6);
-      leaf.visible = lk > 0;
-      leaf.scale.setScalar(Math.max(0.001, lk));
+    if (!ending.t) {
+      unravel.start(v3.set(STRANGER.x, EMBRACE_HEART, STRANGER.z));
+      for (const sh of walkerShells) sh.visible = false;   // the pieces are the drawing now
+      if (lantern.held()) lantern.hide();
     }
-    dryTree.crownShadow.material.opacity = 0.55 * smooth((g - 0.4) / 2.5);
-    if (g > 3.8 && !ending.white) {
+    ending.t += dt;
+    unravel.frame(ending.t);
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow || m === walkerLampShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth(ending.t / EMBRACE_FADE)); }
+    if (ending.t > EMBRACE_FADE) walker.visible = false;
+    const g = ending.t - BLOOM_AT;   // leaves come to one more bough
+    dryTree.bloom(g);
+    if (g > BLOOM_LASTS && ending.t > unravel.lasts && !ending.white) {
       ending.white = true;
       whiteout.classList.add("on");
       setTimeout(newGame, 2000);
@@ -293,7 +299,8 @@ const meetFrame = (dt) => {
   }
 };
 const whiteout = document.getElementById("whiteout");
-const newGame = () => { reset(); location.reload(); };
+// a new game forgets everything but how often the embrace was taken: the tree keeps its leaves
+const newGame = () => { restart({ embraces: Math.min(EMBRACES, (progress.embraces || 0) + 1) }); location.reload(); };
 
 /* ---------- sizing ---------- */
 const v3 = new THREE.Vector3();

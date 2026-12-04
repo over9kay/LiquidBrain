@@ -120,6 +120,8 @@ const pad = (cx, cy, wide, high, lobes, rnd) => {
   return out;
 };
 const ring = (cx, cy, r, n = 14) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * TAU) * r, cy + Math.sin(i / n * TAU) * r]);
+// the drawing tools, for a plant that is grown elsewhere (the dry tree in stranger.js)
+export const draw = { curve, heading, curl, limb, almond, ring, seeded };
 
 /* ---------- the kinds ----------
    Each grows one plant into `on`, which offers:

@@ -13,6 +13,8 @@
    door      true once the cottage's door has been unlocked
    elder     { d, done }  the old wanderer: how far along his way he is, and whether he has gone into the mountain
    gate      true once the door in the mountain stands open
+   embraces  how often the stranger's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
+             It is the one thing a new game keeps from the games before it
    distance  units walked in total (WALK_SPEED is 5.5 units per second)
    playtime  seconds of in-game time (only counts while the page is open)
 
@@ -21,7 +23,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, embraces: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {
@@ -46,4 +48,9 @@ export const save = () => {
 /* start over (handy while testing): reset() in the console via import, or clear site data */
 export const reset = () => {
   try { localStorage.removeItem(KEY); } catch { /* nothing to remove */ }
+};
+
+/* the embrace ends a game: everything is forgotten except what `keep` holds (how often the embrace has been taken) */
+export const restart = (keep) => {
+  try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* nothing to keep it in: the next game starts from nothing */ }
 };
