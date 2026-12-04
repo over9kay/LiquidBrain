@@ -61,6 +61,14 @@ const STILL_AIR = { x: 1, z: 0, force: 0 };
 const OLD_STOOP = 0.09;     // how far he bends forward, in radians
 const OLD_BEARD = { long: 0.42, wide: 0.115, deep: 0.085 };   // his beard: half its length, half its width, half its depth
 
+/* the walk. The legs stay what they are, two sticks of ink that taper to a point, with no feet; each now bends at a knee */
+const STRIDE = {
+  swing: 0.72,   // how far each leg swings forward and back from the hip, in radians. This sets the length of a step, and the steps
+                 // are counted off against the ground walked, so the leg that carries the figure never slides. How many steps
+                 // a second that makes follows from how fast the figure is moved (WALK_SPEED in walking.js: about three and a half)
+  knee: 0.8,     // how far the knee bends while the leg is brought forward, in radians
+  thigh: 0.5,    // how much of the leg is above the knee (0..1)
+};
 /* kneeling down and reaching into something (the hollow trunk), and the pocket watch that is found there */
 const KNEEL = { drop: 0.4, lean: 0.12, legs: [0.98, 1.12], nod: 0.32 };   // kneeling: how far the figure comes down, how far it bends forward (radians), how far each leg folds back, how far the head bows
 const ARM = { long: 0.85, thick: 0.05, hand: 0.058, at: [0.17, 1.32, 0.1], into: -1.3, up: -1.95, out: -0.4 };   // the arm that comes out from under the cloak: its length, half its thickness, the hand, where the shoulder is, which way it points when it reaches in and when it holds something up (radians, 0 = hanging down), and how far it points away from the body to its own side (less than 0: across the front of the body)
@@ -102,11 +110,21 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const add = (mesh, parent = model) => { parent.add(mesh); solids.push(mesh); return mesh; };
 
   // legs: two thin sticks of ink that taper to a point, poking out from under the cloak. Each swings from the hip
+  // and bends at the knee; the stick is cut in two there, and both halves keep the one taper
+  const STEP = 2 * LEG * Math.sin(STRIDE.swing);   // the ground one step covers: from the leg's furthest reach forward to its furthest back
+  const THIGH = LEG * STRIDE.thigh, SHIN = LEG - THIGH, KNEE_THICK = 0.05 + (0.007 - 0.05) * STRIDE.thigh;
+  const knees = [];
   const legs = [-1, 1].map(side => {
     const hip = new THREE.Group();
     hip.position.set(0.1 * side, LEG, 0);
-    const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.007, LEG, 6), ink), hip);
-    leg.position.y = -LEG / 2;
+    const thigh = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, KNEE_THICK, THIGH, 6), ink), hip);
+    thigh.position.y = -THIGH / 2;
+    const knee = new THREE.Group();
+    knee.position.y = -THIGH;
+    hip.add(knee);
+    knees.push(knee);
+    const shin = add(new THREE.Mesh(new THREE.CylinderGeometry(KNEE_THICK, 0.007, SHIN, 6), ink), knee);
+    shin.position.y = -SHIN / 2;
     hip.rotation.z = 0.05 * side;   // a touch closer together at the feet
     model.add(hip);
     return hip;
@@ -243,16 +261,21 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
     model.rotation.y = heading;
     speed += ((moving ? 1 : 0) - speed) * (1 - Math.exp(-dt * 8));
-    stride += moved * 3.1;
+    stride += moved * Math.PI / STEP;
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
     // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces
     const wx = (air.x * Math.cos(heading) - air.z * Math.sin(heading)) * air.force, wz = (air.x * Math.sin(heading) + air.z * Math.cos(heading)) * air.force;
-    const swing = Math.sin(stride) * 0.62 * speed;
+    const swing = Math.sin(stride) * STRIDE.swing * speed;
     legs[0].rotation.x = swing + (KNEEL.legs[0] - swing) * kneel;
     legs[1].rotation.x = -swing + (KNEEL.legs[1] + swing) * kneel;
-    // weight: a bob twice per stride, a little side to side, leaning into the walk; breathing when still
-    const bob = Math.abs(Math.cos(stride)) * 0.05 * speed;
+    // the knee bends while its leg is brought forward and is straight while the leg carries the weight
+    const bend = Math.cos(stride) * STRIDE.knee * speed * (1 - kneel);
+    knees[0].rotation.x = Math.max(0, -bend);
+    knees[1].rotation.x = Math.max(0, bend);
+    // weight: the body comes down as the legs spread, so the leg that carries it stays on the ground, and rises as they pass
+    // each other; a little side to side, leaning into the walk; breathing when still
+    const bob = -LEG * (1 - Math.cos(swing));
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm;
     model.position.y = bob - KNEEL.drop * kneel;
     model.rotation.x = 0.1 * speed + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;
@@ -291,7 +314,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     headPivot.position.y = 1.6 + breath * 2;
     // the scarf's tail (SCARF): every piece is pulled down by its weight and tugged by wind and walking, each a little later
     // than the one before it, and a slow wave runs along it. Then it is laid on top of whatever it would sink into
-    bed.position.y = BEDROLL.at[1] + bob * 0.4;
+    bed.position.y = BEDROLL.at[1] - bob * 0.15;   // the roll is a moment late in following the body down and up
     const gust = Math.sqrt(air.force) * SCARF.lift;   // a light wind hardly lifts it; a gust takes it up
     const tugX = wx * gust, tugZ = wz * gust - SCARF.trail * speed;
     const wide = calm * (SCARF.wave[0] + SCARF.wave[1] * air.force + SCARF.wave[2] * speed), L = SCARF.long / N;
@@ -364,6 +387,8 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   };
 
   return { group, model, solids, materials: [...materials, roll, leather, brass, dial], update, setHeading: h => { heading = h; },
+    // how far along its step it is (what it carries swings by this)
+    stride: () => stride,
     // turn toward a heading, k of the way (0..1)
     faceTo: (h, k) => { heading = turnToward(heading, h, k); },
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;

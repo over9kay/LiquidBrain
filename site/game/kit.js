@@ -15,7 +15,7 @@ import { progress } from "./progress.js";
 import { createPen } from "./pen.js";
 
 /* layout — tweak freely */
-const WORLD = 1750;        // you can walk this far from the start in every direction (~5 min at WALK_SPEED)
+const WORLD = 1750;        // you can walk this far from the start in every direction (~9 min at WALK_SPEED)
 const SPACING = 36;        // distance between the pairs of stones at the front (the stones behind them stand further and further apart)
 const FIRST_Z = -1;         // z of the front pair
 const AVENUE = 18;         // half width of the path between the rows
