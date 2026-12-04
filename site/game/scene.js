@@ -8,7 +8,7 @@
    In the hollow trunk the rabbit runs to, a pocket watch is found.
 
    This file is the game: it builds the world part by part, and holds
-   the rules of play: what a click does, the notes, the stranger's
+   the rules of play: what a click does, the notes, Ajal's
    embrace, when day turns to night, saving, and the loop that runs
    it all. What it builds with lives beside it:
      kit.js      the renderer, the pen, colours, helpers, sun and shadows, part()
@@ -16,7 +16,7 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js, flora.js,
+   stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, elder.js.
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
@@ -32,12 +32,13 @@ import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
 import { makeCottage } from "./world/cottage.js";
-import { makeStranger } from "./world/stranger.js";
+import { makeAjal } from "./world/ajal.js";
 import { makeRabbitAndTree } from "./world/rabbit.js";
 import { makeFlower } from "./world/flower.js";
 import { makeAir } from "./world/air.js";
 import { makeLantern } from "./world/lantern.js";
 import { makeKey } from "./world/key.js";
+import { makeClue } from "./world/clue.js";
 import { makeElder } from "./world/elder.js";
 import { makeFlora } from "./world/flora.js";
 
@@ -53,8 +54,8 @@ const avenue = part("stones", "Stones", makeStones);             // stones.js: t
 const land = part("ground", "Ground", makeGround, () => ({ avenueEnd: avenue.endZ }));   // ground.js: the plain they stand on
 const mountain = part("mountain", "Mountain", makeMountain);     // mountain.js: the mountain in the north, its gate and its torch
 const cottage = part("cottage", "Places", makeCottage);          // cottage.js
-const south = part("stranger", "Places", makeStranger);   // stranger.js: the dry tree in the south and who waits under it
-const { dryTree, stranger, at: STRANGER } = south;
+const south = part("ajal", "Places", makeAjal);   // ajal.js: the dry tree in the south and who waits under it
+const { dryTree, ajal, at: AJAL } = south;
 
 // air.js: what the wind carries: dust, fog, the wind's own lines, and the motes that rise around what glows
 const air = part("air", "Air", makeAir, () => ({ lamps: () => [...avenue.lamps, ...mountain.lamps] }));
@@ -75,11 +76,12 @@ const lantern = part("lantern", "Places", makeLantern);
 lantern.carriedBy(wanderer.model);   // a game in which it was taken before picks it up again
 const key = part("key", "Places", makeKey, () => ({ cottage, lantern }));
 lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it hangs on the staff
+const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
-const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, stranger, ...flora.obstacles] }));   // elder.js: he goes round the plants too
+const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...flora.obstacles] }));   // elder.js: he goes round the plants too
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -103,13 +105,13 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, stranger, ...flora.obstacles]);
+const { walkTo, step, lastMove, goal } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...flora.obstacles]);
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, ...cottage.meshes, ...dryTree.meshes, ...stranger.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -135,7 +137,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { stranger: true, himself: hit.object === stranger.meshes[0] };   // himself: the figure, not his tree
+    return u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -158,7 +160,7 @@ let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType === "mouse") hoverEv = e; });
 renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if (!tagUntil) hideTag(); renderer.domElement.style.cursor = ""; });
 
-let leaving = false;   // the game is ending (the stranger's embrace): no more walking
+let leaving = false;   // the game is ending (Ajal's embrace): no more walking
 
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
 let held = null; // { id, ev, since, next }
@@ -218,10 +220,10 @@ renderer.domElement.addEventListener("click", e => {
     walkTo(at, hasWatch ? null : () => { if (walker.position.distanceTo(at) < 0.5) fetching = { t: 0, side, from: walker.position.clone() }; });
     return;
   }
-  if (hit.stranger) {
-    // from afar: go and stand before him. Already standing before him: step into the fog
-    if (hit.himself && Math.hypot(walker.position.x - STRANGER.x, walker.position.z - STRANGER.z) < EMBRACE_NEAR) embrace();
-    else walkTo(new THREE.Vector3(STRANGER.x + (walker.position.x < STRANGER.x ? -1.6 : 1.6), 0, STRANGER.z + 0.4));
+  if (hit.ajal) {
+    // from afar: go and stand before him. Already standing before him: step into his shadow
+    if (hit.himself && Math.hypot(walker.position.x - AJAL.x, walker.position.z - AJAL.z) < EMBRACE_NEAR) embrace();
+    else walkTo(new THREE.Vector3(AJAL.x + (walker.position.x < AJAL.x ? -1.6 : 1.6), 0, AJAL.z + 0.4));
     return;
   }
   if (hit.cottage) {
@@ -294,13 +296,13 @@ const fetchFrame = (dt) => {
   if (rise >= 1) done();
 };
 
-/* meeting the stranger. He never speaks: come near and his mask turns to you and an arm of fog reaches out;
+/* meeting Ajal. He never speaks: come near and his skull turns to you and an arm of ink reaches out;
    click him while you stand before him and you step into his embrace, which ends this game */
 const MEET_NEAR = 6.5;      // within this distance he notices you
-const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into the fog; from further off, or on his tree, it only walks you up to him
+const EMBRACE_NEAR = 3;     // a click on him from within this distance is a step into his shadow; from further off, or on his tree, it only walks you up to him
 let noticed = false;        // he has noticed you and is reaching out
 let ending = null;
-const EMBRACE_HEART = 1.9;  // how high in the fog the wanderer's lines are drawn to
+const EMBRACE_HEART = 1.9;  // how high in his shadow the wanderer's lines are drawn to
 const EMBRACE_FADE = 0.7;   // the wanderer's colours are gone after this many seconds; its lines stay a moment longer
 const BLOOM_AT = 2.6;       // this many seconds into the embrace the tree's next bough begins to come into leaf
 const BLOOM_LASTS = 3.8;    // and this long after that the game ends in white
@@ -312,22 +314,22 @@ const embrace = () => {
   leaving = true;               // no more walking: this is the end of this game
   held = null;
   ending = { t: 0, from: null };
-  walkTo(new THREE.Vector3(STRANGER.x + stranger.face * 1.25, 0, STRANGER.z + 0.15), () => { ending.from = walker.position.clone(); });
+  walkTo(new THREE.Vector3(AJAL.x + ajal.face * 1.25, 0, AJAL.z + 0.15), () => { ending.from = walker.position.clone(); });
 };
 
 const walkerMats = [...wanderer.materials, walkerShadow, walkerLampShadow];
 const meetFrame = (dt) => {
-  const s = stranger, p = walker.position;
-  const d = Math.hypot(p.x - STRANGER.x, p.z - STRANGER.z);
-  // close enough: the mask turns to the side you stand on and the fog reaches out (stranger.js draws both)
+  const s = ajal, p = walker.position;
+  const d = Math.hypot(p.x - AJAL.x, p.z - AJAL.z);
+  // close enough: the skull turns to the side you stand on and an arm of ink reaches out (ajal.js draws both)
   noticed = !ending && d < MEET_NEAR;
-  if (!ending) s.face = p.x < STRANGER.x ? -1 : 1;
+  if (!ending) s.face = p.x < AJAL.x ? -1 : 1;
   s.reachTo = noticed || ending ? 1 : 0;
-  // the embrace: the wanderer's colours go, its lines are drawn into the fog and the rest blows off as dust (unravel.js);
+  // the embrace: the wanderer's colours go, its lines are drawn into his shadow and the rest blows off as dust (unravel.js);
   // then one bough of the tree comes into leaf, and everything goes white
   if (ending && ending.from) {
     if (!ending.t) {
-      unravel.start(v3.set(STRANGER.x, EMBRACE_HEART, STRANGER.z));
+      unravel.start(v3.set(AJAL.x, EMBRACE_HEART, AJAL.z));
       for (const sh of walkerShells) sh.visible = false;   // the pieces are the drawing now
       if (lantern.held()) lantern.hide();
     }
@@ -423,6 +425,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   air.frame(dt, t, look);
   lantern.frame(dt, t, walking, stride);
   key.frame(t);
+  clue.frame();
   elder.frame(dt, t);
   trunkFrame(t);
 };

@@ -10,7 +10,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
-- Out on the plain: a white rabbit, a cottage, a dry tree with a stranger, and a mountain with a torch at the end of the avenue.
+- Out on the plain: a white rabbit, a cottage, a dry tree with Ajal, a figure of shadow, under it, and a mountain with a torch at the end of the avenue.
 
 ## Start it on your own computer
 
@@ -53,13 +53,13 @@ site/                     The website: only this folder is published
   vendor/three/           three.js r170 (don't edit)
   game/
     scene.js              The game: builds the world part by part and holds the rules of play
-                          (clicks, notes, the stranger, day and night, saving, the loop)
+                          (clicks, notes, Ajal, day and night, saving, the loop)
     kit.js                What everything is built with: renderer, colours, shared helpers,
                           the sun and the shadows, and part()
     lens.js               The camera that follows the walker
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things
-    unravel.js            How the wanderer comes apart in the stranger's embrace
+    unravel.js            How the wanderer comes apart in Ajal's embrace
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
@@ -70,7 +70,8 @@ site/                     The website: only this folder is published
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers
       cottage.js          The cottage in the east, its lamp and smoke
-      stranger.js         The dry tree in the south (three boughs, one in leaf per embrace) and the stranger under it
+      ajal.js             The dry tree in the south (three boughs, one in leaf per embrace) and Ajal under it
+      clue.js             An old stone whose carving (Ajal's name, a skull) shows only by lantern light at night
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
