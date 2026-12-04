@@ -100,7 +100,7 @@ export const makeUnravel = (wanderer) => {
   geo.setAttribute("position", square.attributes.position);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;   // its pieces are wherever they have flown to, not where the one shape is
-  mesh.renderOrder = -0.05;     // before his strokes, so the pieces vanish under them
+  mesh.renderOrder = -0.05;     // before his lines, so the pieces vanish under them
   mesh.visible = false;
   scene.add(mesh);
 
