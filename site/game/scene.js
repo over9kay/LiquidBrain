@@ -13,10 +13,10 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
-   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js.
+   stones.js, ground.js, mountain.js, cottage.js, stranger.js, rabbit.js, flower.js, air.js.
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
-  SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun } from "./kit.js";
+  SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { LENS, lens, look, resize as fitLens, follow } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { R, makeWalking } from "./walking.js";
@@ -30,6 +30,7 @@ import { makeCottage } from "./world/cottage.js";
 import { makeStranger } from "./world/stranger.js";
 import { makeRabbitAndTree } from "./world/rabbit.js";
 import { makeFlower } from "./world/flower.js";
+import { makeAir } from "./world/air.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -45,12 +46,15 @@ const mountain = part("mountain", "Mountain", makeMountain);     // mountain.js:
 const cottage = part("cottage", "Places", makeCottage);          // cottage.js
 const { dryTree, stranger, at: STRANGER } = part("stranger", "Places", makeStranger);   // stranger.js: the dry tree in the south and who waits under it
 
+// air.js: what the wind carries: dust, fog, the wind's own lines, and the motes that rise around what glows
+const air = part("air", "Air", makeAir, () => ({ lamps: () => [...avenue.lamps, ...mountain.lamps] }));
+
 /* ---------- the walker (walker.js) ---------- */
 const { wanderer, walker, walkerShells, walkerShadow, walkerLampShadow, lampFrame } = makeWalker();
 const fresh = !progress.walker;   // a new game: resize() puts the walker at the lens's start
 walker.position.set(0, 0, LENS.wide.start);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
-wanderer.update(0, 0, false, 0, 0, 0);
+wanderer.update(0, 0, false, 0, 0, 0, wind);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny } = part("rabbit", "Places", makeRabbitAndTree);
@@ -343,6 +347,7 @@ const world = (dt, t, now, quiet) => {
   }
   pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
   setSun(...sunAt(sunTime, Math.max(0, daylight.shown)));
+  setWind(dt, t);
   land.update(look.x, look.z);
 
   // sky gradient ends where the ground begins: far ahead, the way the lens looks (in the game that is always north)
@@ -356,6 +361,7 @@ const world = (dt, t, now, quiet) => {
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
   mountain.frame(t, now);
+  air.frame(dt, t, look);
 };
 
 /* ---------- loop ---------- */
@@ -376,7 +382,7 @@ const frame = (now) => {
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = step(dt);
   if (!moving) lastMove.moved = 0;
-  wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved);
+  wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
   followHold(now);

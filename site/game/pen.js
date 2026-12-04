@@ -19,6 +19,9 @@ import * as THREE from "three";
 
 const LAMP_REACH = 1.5;   // a lamp's shadow is at most this many times as long as the thing that casts it is high
 const LAMP_TONE = 0.5;    // how far the side of a figure that faces a lamp turns to the lamp's colour (0..1)
+// strokes that sway in the wind (strokeMat's sway). lean: how far a blade is pushed over by a steady wind; wave: how far it
+// swings to and fro on top of that; pace: how quickly (all three are multiplied by the stroke's own sway)
+const SWAY = { lean: 0.5, wave: 0.3, pace: 2.4 };
 
 const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -85,6 +88,10 @@ const STROKE_VERT = `
   attribute float aT, aSide, aSeed, aLen;  // aT: 0..1 along the stroke; aLen: its length (negative for a closed loop)
   uniform vec2 uRes;
   uniform float uWidth, uDpr, uOver, uWob, uRef, uSky, uFixed;
+  #ifdef PEN_SWAY
+  uniform vec4 uPenWind;                   // the wind: which way it blows (x, z), how hard just now (0..1), the seconds it goes by
+  uniform float uSway;
+  #endif
   varying float vD, vW, vPw, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
@@ -93,6 +100,12 @@ const STROKE_VERT = `
     // now and then the pen runs a little past an end; most corners simply meet
     float past = step(0.9995, aT) * max(0.0, 2.2 * h1(aSeed + 3.0) - 1.0) - step(aT, 0.0005) * max(0.0, 2.2 * h1(aSeed) - 1.0);
     vec3 P = position + aDir * uOver * past * (1.0 - loop), D = aDir;
+    #ifdef PEN_SWAY
+    // a blade bends with the wind, more the higher up it is: it leans as far as the wind is strong, and a wave of
+    // gusts runs across the plain, so neighbours move one after the other and not all at once
+    float bend = uSway * P.y * P.y * (uPenWind.z * PEN_SWAY_LEAN + PEN_SWAY_WAVE * (0.4 + uPenWind.z) * sin(uPenWind.w * PEN_SWAY_PACE - dot(P.xz, uPenWind.xy) * 0.35 + P.z * 0.21));
+    P.xz += uPenWind.xy * bend;
+    #endif
     #ifdef PEN_WHOLE
     // a thing that comes too close to the lens sinks into the ground as one, and its lines go with it
     float gone = clamp((aFront - uPenCut) / PEN_SINK + 1.0, 0.0, 1.0);
@@ -308,21 +321,25 @@ export const createPen = (renderer) => {
     uPenCut: { value: 1e9 }, uPenQuick: { value: 0 },
     uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
     uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 }, uPenGlow: { value: 0 },
+    uPenWind: { value: new THREE.Vector4(1, 0, 0, 0) },
   };
 
   /* ---------- strokes ---------- */
   /* width: in CSS pixels, at the distance where things are drawn full weight (uRef);
      over: how far the pen may run past an end; wob: how much the line wavers; breaks: how often the pen lifts;
      fixed: the same weight at any distance (for the sky; shared.uSky scales those lines with the size of the sky's drawing);
-     whole: the strokes carry the front of the thing they belong to (strokes(…, { fronts })) and sink away with it when it comes too close (setCut) */
-  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false, whole = false } = {}) => {
+     whole: the strokes carry the front of the thing they belong to (strokes(…, { fronts })) and sink away with it when it comes too close (setCut);
+     sway: the strokes stand on the ground and bend with the wind (setWind), their tips by about this much per unit of height squared (0 = they stand still) */
+  const strokeMat = ({ width = 1.9, over = 0.07, wob = 1.1, breaks = 0, opacity = 1, fixed = false, whole = false, sway = 0 } = {}) => {
     const u = {
       uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky, uPenCut: shared.uPenCut,
       uInk: { value: new THREE.Color("#2b2521") }, uWidth: { value: width }, uOver: { value: over }, uWob: { value: wob },
       uBreak: { value: breaks }, uOpacity: { value: opacity }, uFixed: { value: fixed ? 1 : 0 },
+      uPenWind: shared.uPenWind, uSway: { value: sway },
     };
     const m = new THREE.ShaderMaterial({
-      uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG, defines: whole ? { PEN_WHOLE: "", PEN_SINK: "2.5" } : {},
+      uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG,
+      defines: { ...(whole ? { PEN_WHOLE: "", PEN_SINK: "2.5" } : {}), ...(sway ? { PEN_SWAY: "", PEN_SWAY_LEAN: SWAY.lean.toFixed(2), PEN_SWAY_WAVE: SWAY.wave.toFixed(2), PEN_SWAY_PACE: SWAY.pace.toFixed(2) } : {}) },
       transparent: true, side: THREE.DoubleSide, clipping: true,
     });
     // behave like the other materials of the scene: a colour to tint and an opacity to fade
@@ -489,10 +506,12 @@ export const createPen = (renderer) => {
   const setCut = (z) => { shared.uPenCut.value = z; };
   // where the sun stands: x, z: how far it carries a shadow per unit of height; shade: how dark cast shadows are (0..1)
   const setSun = (x, z, shade = 1) => { shared.uPenSun.value.x = x; shared.uPenSun.value.z = z; shared.uPenShade.value = shade; };
+  // the wind: x, z: which way it blows; force: how hard just now (0..1); time: the seconds it goes by (it stands still when they do)
+  const setWind = (x, z, force, time) => { shared.uPenWind.value.set(x, z, force, time); };
   // how strongly things that give off light of their own glow just now (0..1; each thing's own share is its penGlow)
   const setGlow = (k) => { shared.uPenGlow.value = k; };
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, setGlow, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, setSize, setNight, setCut, setSun, setGlow, setWind, light };
 };

@@ -21,6 +21,7 @@ const STEM_W = 2.7;              // how heavy the stem is drawn (its shadow is d
 const SHADE_Y = 0.025;           // how far above the ground the stem's shadow is drawn
 const SIZE = 1.25;              // the whole flower, larger or smaller
 const BLOOM_TIME = 5;          // seconds from the first stir to the open flower
+const WIND_CALM = 0.6, WIND_GUST = 1.6;   // how much the flower in bloom moves in calm air, and how much the hardest gust adds (1 = as it moved before there was wind)
 /* colours: [wilted by day, wilted by night, in bloom by day, in bloom by night] */
 const STEM = ["#7a5a3c", "#8d7a72", "#5f8f58", "#7fb39a"];
 const LEAF = ["#a5855c", "#6f6068", "#8fbf7a", "#4f8a7c"];
@@ -30,7 +31,7 @@ const HEART = ["#6e5238", "#51465a", "#f6cf6a", "#ffd98a"];
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeFlower = (kit) => {
-  const { scene, pen, inkLine, lines, figureShadow, SUN, SHADOW_FILL, progress, reduceMotion } = kit;
+  const { scene, pen, inkLine, lines, figureShadow, SUN, SHADOW_FILL, progress, reduceMotion, wind: air } = kit;
   const group = new THREE.Group();
   group.rotation.y = -0.45;   // it hangs over to the right, a little toward you
   group.scale.setScalar(SIZE);
@@ -102,7 +103,7 @@ export const makeFlower = (kit) => {
   const tmp = new THREE.Color(), tmp2 = new THREE.Color();
   const pose = (t) => {
     const up = smooth(k / 0.6), green = smooth((k - 0.1) / 0.6), open = smooth((k - 0.45) / 0.55);
-    const night = pen.shared.uPenNight.value, wind = reduceMotion ? 0 : up;
+    const night = pen.shared.uPenNight.value, wind = reduceMotion ? 0 : up * (WIND_CALM + air.force * WIND_GUST);
     for (const { mat, c } of coloured) mat.color.copy(tmp.lerpColors(c[0], c[2], green)).lerp(tmp2.lerpColors(c[1], c[3], green), night);
     // the stem, piece by piece from the ground up
     let x = 0, y = 0, a = 0;
