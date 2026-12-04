@@ -166,9 +166,18 @@ Rules:
 
 ## The map editor (local only)
 
-`editor/` holds a small editor for moving, turning and resizing the things on the plain (stones, cottage, both trees, the rabbit's first seat). It is never published: `.assetsignore` lists the folder. Start it with `editor/start-editor.cmd` (or `node editor/server.mjs`); how to use it is in `editor/README.md`.
+`editor/` holds a small editor for moving, turning and resizing the things on the plain. It is never published: `.assetsignore` lists the folder. Start it with `editor/start-editor.cmd` (or `node editor/server.mjs`); how to use it is in `editor/README.md`.
 
-- What it changes is `layout.js`: one entry per thing, as offsets from where the code puts it (`dx`, `dz`, `rot`, `sx`, `sy`, `sz`). Empty means the scene is exactly what the code builds. Names: `front:<1 to 3>` (the tall stones at the front), `old:<number from the front>` (the others), `cottage`, `rabbit-tree`, `rabbit`, `dry-tree`.
-- Every part reads its entry through `kit.placed(id)` and lists what can be edited in `editables` on what it returns. To make a new thing editable: read `placed("its-name")` where it is positioned, and return an `editables` entry (`id`, `label`, `group`, `x`, `z`, `rot`, `size`, `can`).
-- The editor runs the real `scene.js`. `scene.js` exports `editorStage` for it, builds each part into a group of its own (`into("name")`) so the editor can rebuild one, and hands its frame over when `editorStage.frame` is set. The site itself never sets it.
-- Not editable yet: the mountain and its torch, the ground, the sky, and where a new game starts.
+What it changes is `layout.js`: one entry per thing, as offsets from where the code puts it (`dx`, `dz`, `rot`, `sx`, `sy`, `sz`). Empty means the scene is exactly what the code builds. Names today: `front:1` to `front:3`, `old:<number from the front>`, `cottage`, `rabbit-tree`, `rabbit`, `dry-tree`, `flower`, `start`.
+
+### Keeping the editor in step with the scene (read this before adding to the scene)
+
+The editor has no list of its own. It runs the real `scene.js` and reads the scene's list of parts, so it follows the scene as long as three rules hold:
+
+1. **Every part of the world is built through `part(name, title, make)` in `scene.js`**, never by calling a `make…` function directly. `part()` gives the part a group of its own and the helpers below, and lets the editor rebuild it.
+2. **Every thing that stands somewhere goes through `put()` (or `placed()` + `editable()`).** For a new thing: give it a `THREE.Group`, set its position, add it to `kit.scene`, then call `put(group, "its-name", { label: "Its name", size: [w, h, d] })`. That applies `layout.js` to it and lists it in the editor; `size` may be left out (it is measured). Compute shadows and the box you can't walk through from the group's world matrix *after* `put()`, as `cottage.js` does, so they follow. A thing that is not an object of its own (the stones are one merged shape) reads `placed("name")` itself and calls `editable({ id, label, x, z, rot, size, can })`. `can` is any of `"move turn size"`.
+3. **What a part does every frame is called from `world()` in `scene.js`**, not from the game's part of `frame()`. `world()` runs for the site and for the editor. A part's `night(k)` is found by itself; a part that adds things outside its group (to the page, to the camera) returns a `dispose()` if it lists anything editable.
+
+A part that lists nothing appears in the editor under "Not editable yet" (today: sky, ground, mountain), so a forgotten `put()` is visible there. After changing the scene, open the editor once (`node editor/server.mjs`, http://localhost:4173/editor/) and check that it starts without errors and the new thing is in the list.
+
+Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuild(name)`, `night(k)`, the lens hooks) and hands the game's part of the frame over when `editorStage.frame` is set; the site never sets it. In the editor the map is built as a new visitor finds it (`progress` is empty). The walker's start and the flower are placed in `settle()` in `scene.js`; the flower stands a few steps from the start and moves with it, and a returning visitor keeps the flower where their game saved it.

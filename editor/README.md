@@ -1,6 +1,6 @@
 # Map editor (only on your own computer)
 
-A small editor for the homepage scene: pick a stone, the cottage, a tree or the rabbit, then move it, turn it or change its size. It is not part of the published site.
+A small editor for the homepage scene: pick a stone, the cottage, a tree, the rabbit, the flower or the starting point, then move it, turn it or change its size. It is not part of the published site.
 
 ## Start it
 
@@ -30,6 +30,10 @@ To put the changes on the live site, tell Claude in the project: "adopt my map c
 ## Good to know
 
 - The stranger always stands in the shadow of the dry tree: move the tree and he comes along.
+- The flower stands a few steps from where a new game starts: move the start and the flower comes along. Someone who has played before keeps their flower where it was.
 - The three tall stones at the front are "Front stone 1 to 3"; the others are numbered from the front.
-- The mountain, the torch, the ground and the sky can't be edited here yet.
-- The editor always shows daytime and the map as a new visitor finds it.
+- **Night** shows the scene by night, so you can place things by their night look too.
+- The first view is the game's own. As soon as you look down at the map, the planet and the clouds step aside.
+- "Not editable yet" at the end of the list names what can't be moved here: the sky, the ground and the mountain.
+- The editor shows the map as a new visitor finds it.
+- New things added to the scene later appear in the list by themselves.

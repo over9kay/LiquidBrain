@@ -166,16 +166,54 @@ const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[i
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, boxEdges, circleSegs, shadowMat,
   SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
 
-/* ---------- the parts of the world, each in a file of its own ---------- */
-// each part draws into a group of its own, so the map editor can take one away and build it again
-const groups = {};
-const into = (name) => { const g = groups[name] = new THREE.Group(); scene.add(g); return { ...kit, scene: g }; };
-const sky = makeSky(kit);                       // sky.js: the planet, its ring, the clouds, the stars
-const avenue = makeStones(into("stones"));       // stones.js: the avenue of stones
-const land = makeGround({ ...kit, avenueEnd: avenue.endZ });   // ground.js: the plain they stand on
-const mountain = makeMountain(kit);             // mountain.js: the mountain in the north, its gate and its torch
-const cottage = makeCottage(into("cottage"));   // cottage.js
-const { dryTree, stranger, at: STRANGER } = makeStranger(into("stranger"));   // stranger.js: the dry tree in the south and who waits under it
+/* ---------- the parts of the world, each in a file of its own ----------
+   EVERY part is built through part(name, title, make). That is what keeps the local map editor (editor/) in step with
+   the scene without anyone touching the editor: it finds the parts here, and can take one away and build it again.
+   A part draws into a group of its own (kit.scene) and is handed two more helpers:
+
+     put(obj, "name", { label, size })   sets obj (already standing at its coded place) where layout.js wants it
+                                         (moved, turned, resized) and lists it in the editor. Returns the layout entry.
+     editable({ id, label, x, z, rot, size, can })   lists a thing in the editor that reads placed(id) by itself
+                                         (the stones do: they are one merged shape, not objects).
+
+   A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
+   and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
+const editorStage = { frame: null };   // filled at the end of this file; the editor sets .frame, the site never does
+const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk }
+const build = (name) => {
+  const p = parts[name], t0 = tinted.length, s0 = sinking.length, again = !!p.result;
+  p.group = new THREE.Group();
+  p.editables = [];
+  scene.add(p.group);
+  const editable = (e) => { p.editables.push(Object.defineProperties({ label: e.id, group: p.title, rot: 0, can: "move turn size" }, Object.getOwnPropertyDescriptors(e))); };
+  const put = (obj, id, e = {}) => {
+    const at = placed(id);
+    obj.position.x += at.dx; obj.position.z += at.dz;
+    obj.rotation.y += at.rot;
+    obj.scale.set(obj.scale.x * at.sx, obj.scale.y * at.sy, obj.scale.z * at.sz);
+    obj.updateMatrixWorld(true);
+    const entry = { id, x: obj.position.x, z: obj.position.z, rot: obj.rotation.y, ...e };
+    if (e.size) entry.size = [e.size[0] * at.sx, e.size[1] * at.sy, e.size[2] * at.sz];
+    // no size given: the room the thing takes up, measured when the editor first asks (by then it is built)
+    else { let size = null; Object.defineProperty(entry, "size", { enumerable: true, get: () => size || (size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).toArray().map(v => Math.max(0.6, v))) }); }
+    editable(entry);
+    return at;
+  };
+  // in the editor the map is shown as a new visitor finds it, not as your own saved game left it
+  const made = p.make({ ...kit, ...(p.more ? p.more() : null), progress: editorStage.frame ? {} : progress, scene: p.group, put, editable }) || {};
+  p.tints = tinted.slice(t0);
+  p.sunk = sinking.slice(s0);
+  p.result = again ? Object.assign(p.result, made) : made;   // the same object as before: whoever holds it sees the new part
+  return p.result;
+};
+// title: the heading the part's things stand under in the editor; more: what the part needs besides the kit
+const part = (name, title, make, more = null) => { parts[name] = { name, title, make, more }; return build(name); };
+const sky = part("sky", "Sky", makeSky);                         // sky.js: the planet, its ring, the clouds, the stars
+const avenue = part("stones", "Stones", makeStones);             // stones.js: the avenue of stones
+const land = part("ground", "Ground", makeGround, () => ({ avenueEnd: avenue.endZ }));   // ground.js: the plain they stand on
+const mountain = part("mountain", "Mountain", makeMountain);     // mountain.js: the mountain in the north, its gate and its torch
+const cottage = part("cottage", "Places", makeCottage);          // cottage.js
+const { dryTree, stranger, at: STRANGER } = part("stranger", "Places", makeStranger);   // stranger.js: the dry tree in the south and who waits under it
 
 /* ---------- the walker ---------- */
 // the wanderer (characters.js): a small cloaked 3D figure in two flat tones. Its outline is an ink shell
@@ -227,10 +265,22 @@ if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(pro
 wanderer.update(0, 0, false, 0, 0, 0);
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
-const { tree, bunny, move: moveBunny } = makeRabbitAndTree(into("rabbit"));
+const { tree, bunny, move: moveBunny } = part("rabbit", "Places", makeRabbitAndTree);
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
-const flower = makeFlower(kit);
+const flower = part("flower", "Places", makeFlower);
+part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
+// where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
+const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
+const flowerHome = () => { const s = startAt(), at = placed("flower"); return { x: +(s.x + 2.4 + at.dx).toFixed(2), z: +(s.z - 3.5 + at.dz).toFixed(2) }; };
+// put the walker and the flower in their places (each only if asked), and tell the editor where both are
+const settle = (anew) => {
+  const s = startAt(), saved = editorStage.frame ? null : progress.flower;
+  if (anew.walker) walker.position.set(s.x, 0, s.z);
+  if (anew.flower) { const at = saved && Number.isFinite(saved.x) && Number.isFinite(saved.z) ? saved : flowerHome(); flower.place(at.x, at.z); }
+  parts.start.editables = [{ id: "start", label: "Where a new game starts", group: "Places", x: s.x, z: s.z, rot: 0, size: [1.2, 2.2, 1.2], can: "move" }];
+  parts.flower.editables = [{ id: "flower", label: "Flower", group: "Places", x: flower.at.x, z: flower.at.z, rot: 0, size: [1.2, 1.4, 1.2], can: "move" }];
+};
 
 /* where you clicked: a small inked ring that fades */
 // circleSegs gives (x, y, 0); turn it into (x, 0, y) so it lies on the ground
@@ -558,12 +608,8 @@ const resize = () => {
   const wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]), back = camBack ? (camBack - lens.near) / (lens.far - lens.near) : 0;
   for (const key of ["near", "far", "y", "horizon", "fov", "start", "side"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
   // a game that is picked up in the south (where the stranger waits) opens with the lens drawn back, as if you had walked there
-  if (fresh && !camBack) walker.position.z = lens.start;
   // the flower stands a few steps from where the game began, wherever that was on this screen; from then on it keeps its place
-  if (!camBack) {
-    const f = progress.flower, at = f && Number.isFinite(f.x) && Number.isFinite(f.z) ? f : { x: 2.4, z: +(lens.start - 3.5).toFixed(2) };
-    flower.place(at.x, at.z);
-  }
+  settle({ walker: fresh && !camBack, flower: !camBack });
   camBack = camBack ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
   camera.fov = lens.fov;
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
@@ -601,7 +647,7 @@ const setNight = (k) => {
   // page text (menu, notes) flips to the dark palette once it is more night than day
   document.documentElement.dataset.theme = k > 0.5 ? "dark" : "light";
   // each part of the world may have a night of its own (k: 0 day .. 1 night)
-  for (const part of [sky, avenue, land, mountain, cottage]) if (part.night) part.night(k);
+  for (const p of Object.values(parts)) if (p.result.night) p.result.night(k);
 };
 
 /* ---------- saving ---------- */
@@ -626,6 +672,33 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) store
 tint({ color: pen.ink }, "ink");
 tint({ color: pen.hatchInk }, SHADE_INK);
 
+/* what the world does by itself, every frame, wherever the lens is: things near the lens sink away, the ground's small things
+   are drawn around the spot looked at (look), the sky ends at the horizon, and each part moves in its own way.
+   The game and the map editor both run this; a part's new per-frame work belongs in here. */
+const look = { x: 0, z: 0 };   // the spot on the ground the lens is looking at
+const world = (dt, t, now, quiet) => {
+  land.far.position.set(camera.position.x, 0, camera.position.z);
+  for (const s of sinking) {
+    const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
+    s.group.scale.y = s.y * Math.max(0.001, 1 - gone);
+    s.group.visible = gone < 0.999;
+    for (const sh of s.shadows) sh.visible = gone < 0.5;
+  }
+  pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
+  land.update(look.x, look.z);
+
+  // sky gradient ends where the ground begins: far ahead, the way the lens looks (in the game that is always north)
+  camera.getWorldDirection(v3); v3.y = 0;
+  if (v3.lengthSq() < 1e-4) v3.set(0, 0, -1);
+  v3.normalize().multiplyScalar(-land.MESA_Z).add(camera.position).setY(0).project(camera);
+  stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
+
+  sky.frame(t, quiet);
+  if (cottage.frame) cottage.frame(t);
+  flower.frame(dt, t);
+  mountain.frame(t, now);
+};
+
 /* ---------- loop ---------- */
 let last = performance.now(), t = 0;
 let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
@@ -634,8 +707,9 @@ const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   t += dt;
-  // the local map editor (editor/) takes over from here: no walking, no clock, its own camera
-  if (editorStage.frame) { editorStage.frame(dt, t, now); requestAnimationFrame(frame); return; }
+  // the local map editor (editor/) takes the game's place: no walking, no clock, its own camera.
+  // What the world does by itself (world(), above) runs for both, so the editor shows the scene as the site draws it
+  if (editorStage.frame) { editorStage.frame(dt, t, now); world(dt, t, now, false); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   progress.playtime += dt;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
@@ -647,7 +721,6 @@ const frame = (now) => {
   moveBunny(dt, t, walker.position);
   followHold(now);
   meetFrame(dt, now);
-  mountain.frame(t, now);
 
   // the lens keeps toward the middle of the avenue: out on the plain the walker stands up to 30% of the way to the side of the picture
   const wx = walker.position.x, half = camBack * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
@@ -662,26 +735,9 @@ const frame = (now) => {
   camTarget.set(wx - lag, lens.y, walker.position.z + camBack);
   if (!camera.userData.placed) { camera.position.copy(camTarget); camera.userData.placed = true; }
   camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3));
-  land.far.position.set(camera.position.x, 0, camera.position.z);
   nearClip.constant = camera.position.z - camBack * 0.55;
-  for (let i = sinking.length - 1; i >= 0; i--) {
-    const s = sinking[i];
-    if (!s.group.parent) { sinking.splice(i, 1); continue; }   // taken away (the map editor builds things anew)
-    const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
-    s.group.scale.y = s.y * Math.max(0.001, 1 - gone);
-    s.group.visible = gone < 0.999;
-    for (const sh of s.shadows) sh.visible = gone < 0.5;
-  }
-  pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
-  land.update(camera.position.x, camera.position.z - camBack);
-
-  // sky gradient ends where the ground begins
-  v3.set(camera.position.x, 0, camera.position.z + land.MESA_Z).project(camera);
-  stage.style.setProperty("--horizon", `${((1 - v3.y) / 2 * 100).toFixed(2)}%`);
-
-  sky.frame(t, !!(tagStone || meeting));   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
-  if (cottage.frame) cottage.frame(t);
-  flower.frame(dt, t);
+  look.x = camera.position.x; look.z = camera.position.z - camBack;
+  world(dt, t, now, !!(tagStone || meeting));   // while a note or the stranger's words hang in the sky, the clouds' pen lines step back
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);
@@ -728,6 +784,18 @@ const frame = (now) => {
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");
 
-/* ---------- for the local map editor (editor/): the stage and the makers of the parts it can rebuild. The site itself never uses this ---------- */
-export const editorStage = { frame: null, THREE, scene, camera, renderer, pen, kit, groups, tinted, layout, walker, land, sky, mountain, nearClip,
-  makers: { stones: makeStones, cottage: makeCottage, stranger: makeStranger, rabbit: makeRabbitAndTree } };
+/* ---------- for the local map editor (editor/). The site itself never uses this ----------
+   The editor sets editorStage.frame and then drives the lens (camera, look, nearClip) itself; rebuild(name) builds a part again
+   after layout.js changed in memory; night(k) shows the scene by day (0) or by night (1). */
+Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
+  rebuild: (name) => {
+    const p = parts[name];
+    if (p.result.dispose) p.result.dispose();
+    scene.remove(p.group);
+    for (const e of p.tints) { const i = tinted.indexOf(e); if (i >= 0) tinted.splice(i, 1); }
+    for (const e of p.sunk) { const i = sinking.indexOf(e); if (i >= 0) sinking.splice(i, 1); }
+    build(name);
+    settle({ walker: true, flower: true });
+  },
+  night: (k) => { shownNight = -1; setNight(k); } });
+export { editorStage };

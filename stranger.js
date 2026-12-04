@@ -8,7 +8,7 @@
 import * as THREE from "three";
 
 export const makeStranger = (kit) => {
-  const { scene, pen, flat, tint, inkLine, lines, clip, sinks, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN, placed } = kit;
+  const { scene, pen, flat, tint, inkLine, lines, clip, sinks, hash, hull, groundPoly, circleSegs, shadowMat, SHADOW_PEN, SUN, placed, editable } = kit;
   const at = placed("dry-tree");                       // layout.js may have moved or resized the tree; he stays in its shadow
   const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // ~45 s walk south of the start
   const STRANGER = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
@@ -192,6 +192,6 @@ export const makeStranger = (kit) => {
     };
   })();
 
-  const editables = [{ id: "dry-tree", label: "Dry tree and the stranger", group: "Places", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true }];
-  return { dryTree, stranger, at: STRANGER, editables };   // at: where he stands
+  editable({ id: "dry-tree", label: "Dry tree and the stranger", x: DRY.x, z: DRY.z, rot: 0, size: [6.2 * at.sx, 7 * at.sy, 1.2], can: "move size", flat: true });   // lists it in the local map editor
+  return { dryTree, stranger, at: STRANGER };   // at: where he stands
 };

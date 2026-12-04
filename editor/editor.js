@@ -36,26 +36,24 @@ try { const d = localStorage.getItem(DRAFT); if (d) setWork(JSON.stringify(clean
 const history = [workText()];
 let at = 0;
 
-/* ---------- building a part of the world again ---------- */
-const PARTS = Object.keys(S.makers), built = {};
+/* ---------- building a part of the world again ----------
+   The scene keeps a list of its parts (scene.js, part()); the editor only ever goes through that list,
+   so a part or a thing added to the scene later shows up here without any change to this file. */
+const P = S.parts;
+const editableParts = () => Object.keys(P).filter(n => P[n].editables.length);
 // materials the parts share with the rest of the scene must outlive a rebuild
 const keep = new Set([kit.shadowMat]);
 {
-  const inParts = new Set();
-  for (const n of PARTS) S.groups[n].traverse(o => inParts.add(o));
-  scene.traverse(o => { if (o.material && !inParts.has(o)) for (const m of [].concat(o.material)) keep.add(m); });
+  const own = new Set();
+  for (const n in P) P[n].group.traverse(o => own.add(o));
+  scene.traverse(o => { if (o.material && !own.has(o)) for (const m of [].concat(o.material)) keep.add(m); });
 }
+let night = 0;
 const rebuild = (name) => {
-  const old = S.groups[name];
-  old.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); });
-  scene.remove(old);
-  if (built[name]) for (const e of built[name].tints) { const i = S.tinted.indexOf(e); if (i >= 0) S.tinted.splice(i, 1); }
-  const g = S.groups[name] = new THREE.Group(), n0 = S.tinted.length;
-  scene.add(g);
-  // progress: {} — the editor shows the map as a new visitor finds it, not where your own rabbit ran off to
-  const part = S.makers[name]({ ...kit, scene: g, progress: {} });
-  built[name] = { part, tints: S.tinted.slice(n0) };
-  syncProxies(name);
+  P[name].group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); });
+  S.rebuild(name);
+  S.night(night);   // a new part comes in day colours: paint the hour again
+  syncProxies();
 };
 
 /* ---------- handles: an unseen box around each thing, to click on and to hang the gizmo on ---------- */
@@ -71,10 +69,10 @@ const paint = () => {
     p.line.material.opacity = id === selected ? 1 : 0.5;
   }
 };
-function syncProxies(name) {
-  const list = built[name].part.editables || [], ids = new Set(list.map(e => e.id));
-  for (const [id, p] of proxies) if (p.part === name && !ids.has(id)) { handles.remove(p.mesh); p.line.material.dispose(); proxies.delete(id); if (selected === id) select(null); }
-  for (const e of list) {
+function syncProxies() {
+  const seen = new Set();
+  for (const name in P) for (const e of P[name].editables) {
+    seen.add(e.id);
     let p = proxies.get(e.id);
     if (!p) {
       const mesh = new THREE.Mesh(boxGeo, pickMat), line = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: 0x1757ff, depthTest: false, transparent: true }));
@@ -83,14 +81,15 @@ function syncProxies(name) {
       line.renderOrder = 10; line.visible = false;
       mesh.add(line);
       handles.add(mesh);
-      proxies.set(e.id, p = { mesh, line, part: name });
+      proxies.set(e.id, p = { mesh, line });
     }
-    p.e = e;
+    p.e = e; p.part = name;
     if (drag && drag.id === e.id) continue;   // the one being dragged follows the mouse, not the other way round
     p.mesh.position.set(e.x, 0, e.z);
     p.mesh.rotation.set(0, e.rot, 0);
     p.mesh.scale.set(...e.size);
   }
+  for (const [id, p] of proxies) if (!seen.has(id)) { handles.remove(p.mesh); p.line.material.dispose(); proxies.delete(id); if (selected === id) select(null); }
 }
 
 /* ---------- the gizmo ---------- */
@@ -115,9 +114,8 @@ tc.addEventListener("dragging-changed", (ev) => {
     const m = proxies.get(selected).mesh;
     drag = { id: selected, from: entry(selected), x: m.position.x, z: m.position.z, rot: m.rotation.y, s: m.scale.clone() };
   } else if (drag) {
-    const part = proxies.get(drag.id).part;
     drag = null;
-    syncProxies(part);
+    syncProxies();
     commit();
   }
 });
@@ -169,17 +167,19 @@ for (const k in fields) fields[k].addEventListener("change", () => {
 });
 
 const buildList = () => {
-  const list = $("ed-list");
+  const list = $("ed-list"), heads = {};
   list.textContent = "";
-  let group = null;
-  for (const name of PARTS) for (const e of built[name].part.editables || []) {
-    if (e.group !== group) { group = e.group; const h = document.createElement("div"); h.className = "g"; h.textContent = group; list.append(h); }
+  const head = (title) => heads[title] || (heads[title] = list.appendChild(Object.assign(document.createElement("section"), { innerHTML: "<div class='g'></div>" })), heads[title].firstChild.textContent = title, heads[title]);
+  for (const name in P) for (const e of P[name].editables) {
     const b = document.createElement("button");
     b.type = "button"; b.dataset.id = e.id;
     b.append(e.label, Object.assign(document.createElement("i"), { textContent: "●", title: "moved, turned or resized" }));
     b.addEventListener("click", () => select(e.id, true));
-    list.append(b);
+    head(e.group).append(b);
   }
+  // parts of the scene that list nothing: there to see, but not to move (yet)
+  const fixed = Object.keys(P).filter(n => !P[n].editables.length).map(n => P[n].title);
+  if (fixed.length) head("Not editable yet").append(Object.assign(document.createElement("div"), { className: "fixed", textContent: [...new Set(fixed)].join(", ") }));
 };
 
 /* ---------- undo, drafts, saving ---------- */
@@ -199,7 +199,8 @@ function commit() {
   if (text !== history[at]) { history.length = ++at; history.push(text); status(""); }
   refresh();
 }
-const jump = (text) => { setWork(text); for (const n of PARTS) rebuild(n); select(selected); refresh(); };
+const rebuildAll = () => { for (const n of editableParts()) rebuild(n); };
+const jump = (text) => { setWork(text); rebuildAll(); select(selected); refresh(); };
 const undo = () => { if (at > 0) jump(history[--at]); };
 const redo = () => { if (at < history.length - 1) jump(history[++at]); };
 const save = async () => {
@@ -224,13 +225,13 @@ const save = async () => {
 $("ed-save").addEventListener("click", save);
 $("ed-undo").addEventListener("click", undo);
 $("ed-redo").addEventListener("click", redo);
-$("ed-discard").addEventListener("click", () => { setWork(savedText); for (const n of PARTS) rebuild(n); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
+$("ed-discard").addEventListener("click", () => { setWork(savedText); rebuildAll(); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
 $("ed-reset").addEventListener("click", () => resetSelected());
 const resetSelected = () => { if (!selected || !(selected in layout)) return; delete layout[selected]; rebuild(proxies.get(selected).part); select(selected); commit(); };
 for (const b of $("ed-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 
 /* ---------- the view: a camera that circles a spot on the ground ---------- */
-const view = { x: 0, z: -12, dist: 62, az: 0, pol: 1.3 }, POL = [0.02, 1.5];
+const view = { x: 0, z: 6, dist: 46, az: 0, pol: 1.5 }, POL = [0.02, 1.5], LEVEL = 1.47;   // LEVEL: from here up the view is the game's own, looking along the plain
 let topBack = null;
 const lookAt = (id) => { const e = proxies.get(id).e; view.x = e.x; view.z = e.z; view.dist = THREE.MathUtils.clamp(Math.max(...e.size) * 4.5, 14, Math.max(view.dist, 14)); };
 $("ed-focus").addEventListener("click", () => selected && lookAt(selected));
@@ -310,35 +311,31 @@ addEventListener("keyup", (ev) => {
 });
 addEventListener("blur", () => held.clear());
 
+$("ed-night").addEventListener("click", () => { night = night ? 0 : 1; S.night(night); $("ed-night").classList.toggle("on", !!night); });
+
 /* ---------- start ---------- */
-for (const n of PARTS) rebuild(n);
+S.frame = () => {};   // from here on the scene builds as the editor wants it (a new visitor's map)
+rebuildAll();
 buildList();
 setMode("translate");
 refresh();
 if (workText() !== savedText) status("Picked up your unsaved changes from last time.");
 $("hint")?.classList.add("gone");
 
-const v3 = new THREE.Vector3();
-S.frame = (dt, t, now) => {
+// the editor's part of a frame: only the lens. Everything the world does by itself is the scene's own code (scene.js, world())
+S.frame = (dt) => {
   // keys move the view
   const go = (a, b) => (held.has(a) || held.has(b) ? 1 : 0), fx = go("arrowright", "d") - go("arrowleft", "a"), fz = go("arrowup", "w") - go("arrowdown", "s");
   if (fx || fz) { const sp = view.dist * 0.9 * dt; view.x += (Math.cos(view.az) * fx - Math.sin(view.az) * fz) * sp; view.z += (-Math.sin(view.az) * fx - Math.cos(view.az) * fz) * sp; }
   const sp = Math.sin(view.pol);
-  camera.position.set(view.x + view.dist * sp * Math.sin(view.az), view.dist * Math.cos(view.pol), view.z + view.dist * sp * Math.cos(view.az));
+  camera.position.set(view.x + view.dist * sp * Math.sin(view.az), Math.max(1.2, view.dist * Math.cos(view.pol)), view.z + view.dist * sp * Math.cos(view.az));
   camera.up.set(0, 1, 0);
-  camera.lookAt(view.x, 0, view.z);
+  camera.lookAt(view.x, view.pol > LEVEL ? camera.position.y : 0, view.z);
   camera.updateMatrixWorld();
   // nothing sinks away or is cut off near the lens in here
   S.nearClip.constant = 1e9;
-  pen.setCut(1e9);
-  S.land.far.position.set(camera.position.x, 0, camera.position.z);
-  S.land.update(view.x, view.z);
-  // the sky's gradient ends at the horizon, wherever that is on screen now
-  v3.set(camera.position.x - Math.sin(view.az) * 5000, 0, camera.position.z - Math.cos(view.az) * 5000).project(camera);
-  S.kit.stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
-  S.sky.frame(t);
-  for (const o of camera.children) o.visible = view.pol > 0.9;   // looking down at the map: the planet would only be in the way
-  S.mountain.frame(t, now);
+  S.look.x = view.x; S.look.z = view.z;
+  // the sky's drawing (planet, clouds, stars) is laid out for a lens that looks along the plain: looking down, it would lie across the map
+  for (const o of camera.children) o.visible = view.pol > LEVEL;
   if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); showSelected(); }
-  renderer.render(scene, camera);
 };

@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { makeRabbit } from "./characters.js";
 
 export const makeRabbitAndTree = (kit) => {
-  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, FINE, progress, reduceMotion, placed } = kit;
+  const { scene, pen, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, boxEdges, groundPoly, hull, shadowMat, SUN, FINE, progress, reduceMotion, placed, put, editable } = kit;
   const TREE = { x: -430, z: -380, w: 2.6, h: 3.8 };   // ~95 s walk from where the rabbit sits
   const BUNNY_START = { x: -75, z: -12 };
   const SHY = 7.5;          // how close you can get before it runs
@@ -18,13 +18,11 @@ export const makeRabbitAndTree = (kit) => {
 
   const tree = (() => {
     // the trunk is built around its own middle and then set down, so layout.js can move, turn or resize it
-    const { w, h } = TREE, x = 0, z = 0, x0 = -w / 2, x1 = w / 2, z0 = -w / 2, z1 = w / 2, at = placed("rabbit-tree");
+    const { w, h } = TREE, x = 0, z = 0, x0 = -w / 2, x1 = w / 2, z0 = -w / 2, z1 = w / 2;
     const g = new THREE.Group();
-    g.position.set(TREE.x + at.dx, 0, TREE.z + at.dz);
-    g.rotation.y = at.rot;
-    g.scale.set(at.sx, at.sy, at.sz);
+    g.position.set(TREE.x, 0, TREE.z);
     scene.add(g);
-    g.updateMatrixWorld();
+    put(g, "rabbit-tree", { label: "Hollow trunk (the rabbit's)", size: [w, h, w] });   // the map editor lists it
     const world = (px, py, pz) => new THREE.Vector3(px, py, pz).applyMatrix4(g.matrixWorld);
     // faces: +x, -x, top, bottom, front (+z), back — lit from the left like the stones
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), [shaded("lav"), flat("ochre-dk"), flat("ochre"), flat("lav"), flat("ochre-dk"), flat("ochre-dk")]);
@@ -54,7 +52,6 @@ export const makeRabbitAndTree = (kit) => {
     const bx = base.map(p => p[0]), bz = base.map(p => p[1]);
     sinks(g, Math.max(...bz), [shadow]);   // it goes into the ground before the lens would cut it open
     const obj = { tree: true, mesh, box: { minX: Math.min(...bx), maxX: Math.max(...bx), minZ: Math.min(...bz), maxZ: Math.max(...bz) }, top: world(x, h + 0.6, z), door: world(x + 0.15, 0, z1 + 0.5) };
-    obj.editable = { id: "rabbit-tree", label: "Hollow trunk (the rabbit's)", group: "Places", x: g.position.x, z: g.position.z, rot: at.rot, size: [w * at.sx, h * at.sy, w * at.sz], can: "move turn size" };
     mesh.userData.tree = obj;
     return obj;
   })();
@@ -125,6 +122,6 @@ export const makeRabbitAndTree = (kit) => {
     }
   };
 
-  const editables = [tree.editable, { id: "rabbit", label: "Rabbit (where it first sits)", group: "Places", x: bunny.home.x, z: bunny.home.z, rot: 0, size: [1.4, 1.2, 1.4], can: "move" }];
-  return { tree, bunny, move: moveBunny, editables };
+  editable({ id: "rabbit", label: "Rabbit (where it first sits)", x: bunny.home.x, z: bunny.home.z, size: [1.4, 1.2, 1.4], can: "move" });   // lists it in the local map editor
+  return { tree, bunny, move: moveBunny };
 };
