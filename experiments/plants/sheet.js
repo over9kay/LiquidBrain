@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   PLANT SHEET — every kind of plant from flora.js, side by side.
+   PLANT SHEET — every kind of plant from the game's flora.js, side by side.
 
    Two of each kind stand on a bare piece of the plain, drawn with the
    game's own pen, colours, sun and wind, with the walker beside them
@@ -10,10 +10,10 @@
    Add ?night to the address to open it by night, and ?seed=3 to open
    it with other plants.
 ------------------------------------------------------------------- */
-import { THREE, stage, reduceMotion, renderer, scene, camera, flat, kit, casters, setNight, setSun, sunAt, setWind, smooth } from "/game/kit.js";
+import { THREE, stage, reduceMotion, renderer, scene, camera, flat, kit, setNight, setSun, sunAt, setWind, smooth } from "/game/kit.js";
 import { lens, resize as fitLens } from "/game/lens.js";
 import { makeWalker } from "/game/walker.js";
-import { makeFlora, kinds } from "./flora.js";
+import { growFlora, kinds } from "/game/world/flora.js";
 
 /* tweak freely */
 const EACH = 2;                 // how many of each kind stand on the sheet
@@ -45,14 +45,14 @@ let flora = null, sheet = [];
 const plant = () => {
   if (flora) {
     scene.remove(flora.group);
-    flora.group.traverse(o => { if (o.geometry) o.geometry.dispose(); const at = casters.findIndex(c => c.mesh === o); if (at >= 0) casters.splice(at, 1); });
+    flora.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
   sheet = [];
   for (const [row, tall] of [[BACK, true], [FRONT, false]]) {
     const mine = kinds.filter(k => k.tall === tall), count = mine.length * EACH;
     mine.forEach((k, i) => { for (let n = 0; n < EACH; n++) sheet.push({ kind: k.id, name: k.name, seed: seed * 100 + i * 10 + n, x: (i * EACH + n - (count - 1) / 2) * row.gap, z: row.z, first: n === 0, gap: row.gap }); });
   }
-  flora = makeFlora(kit, sheet);
+  flora = growFlora(kit, sheet);
   scene.add(flora.group);
 };
 plant();
@@ -83,6 +83,7 @@ const frame = (now) => {
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
   setNight(smooth(nightNow));
   setSun(...sunAt(0, smooth(nightNow)));
+  flora.sun();   // the sheet is not a part of the world, so nobody else tells its shadows that the sun has moved
   setWind(dt, t);
   wanderer.update(dt, t, false, 0, 0, 0, kit.wind);
   lookX += (lookAim - lookX) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 4));
