@@ -1,6 +1,6 @@
 /* npm run check:game: open the real game in a hidden browser and make sure it starts.
 
-   It loads the homepage at desktop and phone size, by day and by night, then the Impressum and
+   It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the Impressum and
    the local map editor. A page fails if it reports an error, asks for a file that is missing,
    or (for the game and the editor) never gets as far as drawing.
 
@@ -21,19 +21,20 @@ const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 360, height: 740 
 const WAIT = 30000;                       // how long a page may take to start, in ms
 const SETTLE = 1500;                      // time for the first frames before the picture is taken
 
-// each view: a saved game to start from (null: a new visitor), so the walker stands where the picture should be taken
+// each view: a saved game to start from, so the walker stands where the picture should be taken. A view is by day unless it
+// says night: true; null is a new visitor, with nothing saved at all: that game begins at night
 const VIEWS = [
-  { name: "1-start-day", size: DESKTOP, save: null },
-  { name: "2-start-night", size: DESKTOP, save: { night: true } },
+  { name: "1-start-day", size: DESKTOP, save: {} },
+  { name: "2-start-night", size: DESKTOP, save: null },
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
   { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 217, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
   { name: "5b-lantern-standing", size: DESKTOP, save: { walker: { x: -3, z: 13 }, night: true } },
   { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: 221.7, z: -35.6 }, night: true, lantern: { held: true } } },
-  { name: "5g-old-stone-by-lantern-light", size: DESKTOP, save: { walker: { x: -38.6, z: 185.6 }, night: true, lantern: { held: true } } },
+  { name: "5g-old-stone-by-lantern-light", size: DESKTOP, save: { walker: { x: 4.83, z: 185.6 }, night: true, lantern: { held: true } } },
   { name: "5d-elder-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 420 } } },
   { name: "5e-door-in-the-rock", size: DESKTOP, save: { walker: { x: 27, z: -1738 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
-  { name: "5f-hollow-trunk-and-watch", size: DESKTOP, save: { walker: { x: -524.5, z: 58.5 }, bunny: { state: "gone" }, watch: true } },   // by the rabbit's trunk, where layout.js has it now, the pocket watch on the bedroll
+  { name: "5f-hollow-trunk-and-watch", size: DESKTOP, save: { walker: { x: -119.83, z: 143.97 }, bunny: { state: "gone" }, watch: true } },   // by the rabbit's trunk, where layout.js has it now, the pocket watch on the bedroll
   // in the room behind the door in the rock (where layout.js has the door now): as you come in, before the dial with the watch still on the bedroll, and with the watch running in the wall
   { name: "5h-room-coming-in", size: DESKTOP, save: { walker: { x: 22.42, z: -1761.8 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
   { name: "5i-room-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 21.92, z: -1768.15 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true } },
@@ -46,10 +47,10 @@ const VIEWS = [
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees
   { name: "5p-rune-plate-by-lantern-light", size: DESKTOP, save: { walker: { x: 60, z: 67 }, night: true, lantern: { held: true }, runes: { lost: { d: "carried", a2: "sand" }, slots: [null, null, null, null] } } },
   // where Ajal stood, once his name has been spelled in the slots: the door in the ground shut, and open at night
-  { name: "5q-door-in-the-ground", size: DESKTOP, save: { walker: { x: -41.6, z: 199.5 }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: false } } },
-  { name: "5r-door-in-the-ground-open", size: DESKTOP, save: { walker: { x: -41.6, z: 199.5 }, night: true, lantern: { held: true }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
-  { name: "6-phone-day", size: PHONE, save: null },
-  { name: "7-phone-night", size: PHONE, save: { night: true } },
+  { name: "5q-door-in-the-ground", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: false } } },
+  { name: "5r-door-in-the-ground-open", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, night: true, lantern: { held: true }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
+  { name: "6-phone-day", size: PHONE, save: {} },
+  { name: "7-phone-night", size: PHONE, save: null },
 ];
 
 let chromium;
@@ -70,7 +71,7 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS }) =
   const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
-  }, [KEY, save && JSON.stringify(save)]);
+  }, [KEY, save && JSON.stringify({ night: false, ...save })]);
   const page = await context.newPage();
   const found = [];
   page.on("console", m => { if (m.type() === "error") found.push(`error in the console: ${m.text()}`); });

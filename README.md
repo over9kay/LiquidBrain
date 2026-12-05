@@ -7,7 +7,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the ground to walk; hold the button down to keep walking. The wanderer stays in the middle of the picture.
 - Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
-- Click the planet to switch between day and night.
+- A new game begins at night. Click the planet to switch between day and night.
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key before the cottage, and what is carved into an old stone near the dry tree.
 - With the key the cottage's door opens, and an old wanderer steps out and walks, very slowly, to a door in the mountain.
@@ -65,7 +65,7 @@ site/                     The website: only this folder is published
                           (clicks, notes, Ajal, day and night, saving, the loop)
     kit.js                What everything is built with: renderer, colours, shared helpers,
                           the sun and the shadows, and part()
-    lens.js               The camera that follows the walker, and comes close to the stone with the slots
+    lens.js               The camera that follows the walker, and comes close to a tall front stone
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things
     unravel.js            How the wanderer comes apart in Ajal's embrace

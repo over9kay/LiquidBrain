@@ -237,6 +237,9 @@ addEventListener("pointercancel", liftFinger);
    to a stop near it, and the lens comes close to it (comeClose in lens.js); there the runestones can be dragged into the slots
    and out again. A click on the ground or the sky, or walking off, takes the lens back to the wanderer; it then stays there
    until you click the stone again or come back to it from further off.
+   The other tall stones at the front (the one with the planet's picture among them) can be looked at in the same way, but only
+   when asked: click one and the wanderer goes to stand before it and the lens comes close. Any click elsewhere but on the
+   planet in the sky, or walking off, ends it.
    While the wind's name stands in the slots the wanderer glides instead of walking (GLIDE in characters.js and walking.js):
    take a stone out, and it walks again.
    Ajal's name: once it stands in the slots, Ajal is gone from under the dry tree and a wooden door lies in the ground where
@@ -246,20 +249,25 @@ const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click
 const GLIDE_FADE = 1.6;     // the seconds it takes for gliding to come and to fade
 let studying = false;       // the lens is close to the rune stone
 let dismissed = false;      // the player sent the lens back: it stays with the wanderer for now
+let visiting = null;        // the other tall front stone the player clicked to look at
+let looking = null;         // that stone, while the lens is close to it
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
 let glideK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer glides (0..1); a game saved with the word standing glides at once
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 const studyFrame = (dt, moving) => {
-  const far = Math.hypot(walker.position.x - runes.stand.x, walker.position.z - runes.stand.z);
+  const from = (at) => Math.hypot(walker.position.x - at.x, walker.position.z - at.z);
+  const far = from(runes.stand), still = !inside && !busy() && !moving;
   if (far > STUDY.away) dismissed = false;
-  const want = !inside && !busy() && !moving && !dismissed && far < STUDY.near;
+  const want = still && !dismissed && !visiting && far < STUDY.near;
   if (want && !studying) { runes.arrive(); store(); }   // a runestone that was carried here is set down with the others
   if (!want && studying && dragging !== null) letGo();
   studying = want;
-  comeClose(want ? runes.view : null);
-  if (want) wanderer.faceTo(Math.atan2(runes.view.x - walker.position.x, runes.view.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
+  looking = still && visiting && from(visiting.stand) < STUDY.near ? visiting : null;
+  const seen = want ? runes.view : looking ? looking.view : null;
+  comeClose(seen);
+  if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
   // the wind's name in the slots: gliding comes, and fades when a stone is taken out
   const aim = runes.word() === "wind" ? 1 : 0;
   glideK = reduceMotion ? aim : THREE.MathUtils.clamp(glideK + Math.sign(aim - glideK) * dt / GLIDE_FADE, 0, 1);
@@ -295,6 +303,7 @@ const followHold = (now) => {
   const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
   if (!pt || pt.distanceTo(camera.position) > 600) return;
   held.used = true;
+  visiting = null;   // walking off by hand: the stone that was being looked at is left behind
   hint.classList.add("gone");
   walkTo(pt, null, true);
 };
@@ -317,6 +326,8 @@ renderer.domElement.addEventListener("click", e => {
   const hit = pick(e);
   // close to the rune stone: a click on the sky or the ground sends the lens back to the wanderer
   if (studying && (!hit || hit.ground)) leaveStone();
+  // and so does any click away from another tall stone that is being looked at, except one on the planet in the sky
+  if (!hit || !(hit.planet || hit.stone === visiting)) visiting = null;
   if (!hit) return;
   hint.classList.add("gone");
   if (hit.planet) { nightAim = nightAim ? 0 : 1; return; }   // the planet turns day into night and night into day
@@ -360,6 +371,8 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.trapdoor) { walkTo(trapdoor.foot, () => { if (walker.position.distanceTo(trapdoor.foot) < 0.6) { trapdoor.swing(); store(); } }); return; }
   // the stone with the slots: go and stand before it, and the lens comes close
   if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(runes.stand); return; }
+  // any other tall stone at the front: the same, to look at what is carved into it
+  if (hit.stone && hit.stone.stand) { visiting = hit.stone; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (looking !== hit.stone) walkTo(hit.stone.stand); return; }
   if (hit.stone) {
     const s = hit.stone, b = s.box;
     const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
@@ -574,7 +587,7 @@ resize();
 /* ---------- day and night ----------
    The world stays as it is until you click the planet in the sky: then day turns
    to night (the site's dark palette, with stars) or night to day, over DUSK seconds.
-   Which of the two it is, is saved with the game. */
+   A new game begins at night (fresh() in progress.js). Which of the two it is, is saved with the game. */
 const DUSK = 3.5;
 // once the pocket watch runs in the dial (room.js), day and night follow the real hour on the visitor's own clock. The planet
 // still turns them over by hand; the next time the real hour turns, it takes over again. Nothing is sent: the page only looks at the time
