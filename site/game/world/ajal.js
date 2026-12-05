@@ -73,7 +73,7 @@ const BONE = "light-dark(#f6f0e2, #cfc9da)";
 export const makeAjal = (kit) => {
   const { scene, pen, flat, inkLine, lines, clip, sinks, cast, SHADOW_PEN, SHADOW_FILL, OUTLINE, reduceMotion, progress, placed, editable } = kit;
   const at = placed("dry-tree");                       // layout.js may have moved or resized the tree; he stays in its shadow
-  const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // ~45 s walk south of the start
+  const DRY = { x: 4 + at.dx, z: 250 + at.dz };        // about a minute's walk south of the start, where the map layout has it
   const AJAL = { x: DRY.x + 3.2, z: DRY.z + 1.5 }; // standing in the tree's shadow
   const bloomed = Math.min(BOUGHS, Math.max(0, Math.floor(progress.embraces || 0)));   // how many embraces there have been: so many boughs are in leaf
   const shapeMesh = (pts, mat, z = 0) => {

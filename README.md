@@ -4,13 +4,17 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 
 ## What you can do in the game
 
-- Click the ground to walk; hold the button down to keep walking.
+- Click the ground to walk; hold the button down to keep walking. The wanderer stays in the middle of the picture.
+- Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
 - Click the planet to switch between day and night.
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
-- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light.
+- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key before the cottage, and what is carved into an old stone near the dry tree.
+- With the key the cottage's door opens, and an old wanderer steps out and walks, very slowly, to a door in the mountain.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
-- Out on the plain: a white rabbit, a cottage, a dry tree with Ajal, a dark hooded figure, under it, and a mountain with a torch at the end of the avenue.
+- Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
+- Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
+- The small button left of the title turns the music on and off; the line below it sets how loud.
 
 ## Start it on your own computer
 
@@ -103,6 +107,7 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 - Rules for changes: `CLAUDE.md`.
 - The look: `docs/design-rules.md`.
 - How each part works and what its settings are called: `docs/how-it-works.md`.
+- Where the work stands, what the owner has decided and what is still open: "Picking up the work" at the end of `docs/how-it-works.md`.
 
 ## Music
 

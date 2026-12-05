@@ -1,6 +1,6 @@
 # Map editor (only on your own computer)
 
-A small editor for the homepage scene: pick a stone, the cottage, a tree, the rabbit, the flower or the starting point, then move it, turn it or change its size. It is not part of the published site.
+A small editor for the homepage scene: pick a stone, the cottage, a tree, the rabbit, the flower, the lantern, the key, the old stone with the name, a cluster of plants or the starting point, then move it, turn it or change its size. It is not part of the published site.
 
 ## Start it
 
@@ -34,6 +34,7 @@ To put the changes on the live site, tell Claude in the project: "adopt my map c
 - The three tall stones at the front are "Front stone 1 to 3"; the others are numbered from the front.
 - **Night** shows the scene by night, so you can place things by their night look too.
 - The first view is the game's own. As soon as you look down at the map, the planet and the clouds step aside.
-- "Not editable yet" at the end of the list names what can't be moved here: the sky, the ground and the mountain.
+- "Not editable yet" at the end of the list names what can't be moved here: the sky, the ground, the air and the old wanderer. Of the mountain only its door can be moved, east and west along the wall.
+- The key stands before the cottage: move the cottage and the key comes along.
 - The editor shows the map as a new visitor finds it.
 - New things added to the scene later appear in the list by themselves.
