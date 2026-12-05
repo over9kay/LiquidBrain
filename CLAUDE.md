@@ -1,11 +1,14 @@
 # Liquid Brain
 
-The website liquidbrain.games is one thing: a small start-screen game, an inked plain you walk through. This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called.
+The website liquidbrain.games is one thing: a small start-screen game, an inked plain you walk through. This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called. If you are new to the project, also read "Picking up the work" at the end of `docs/how-it-works.md`: it says where the work stands and what the owner has already decided.
 
 ## What this is, and is not
 
 - The game is the site. There are no project pages, and nothing in the world links to a project. Don't add them back.
 - `impressum.html` must stay reachable from the homepage (Austrian law expects it).
+- **Everything is built in code.** No imported models and no stored drawings; a figure, a plant or a stone is grown from numbers and curves in its file.
+- **No controls or readouts on the screen.** The title, the first-visit hint, the Impressum link and the words that float in the world are all there is, with one exception the owner asked for: the music's sound button and its volume line beside the title.
+- The wanderer has no feet and no swinging hand. Ajal never speaks and the game never says his name. These and the owner's other decisions are listed in `docs/how-it-works.md` under "Picking up the work".
 - The owner works on Windows and is not a programmer by trade. Explain changes in plain words, and judge visible changes from pictures.
 
 ## Technical rules
@@ -17,7 +20,7 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 
 ## How the code is organised
 
-- The game's code is in `site/game/`. `scene.js` is the game itself: it builds the world part by part and holds the rules of play (clicks, notes, Ajal, day and night, saving, the loop). What it builds with lives beside it: `kit.js` (renderer, colours, the shared helpers handed to every part as `kit`, the sun and the shadows, `part()`), `lens.js` (the camera), `walker.js` (the figure), `walking.js` (finding the way) and `unravel.js` (how the figure comes apart at the game's end). A new rule of play goes into `scene.js`; a new helper that parts share goes into `kit.js`.
+- The game's code is in `site/game/`. `scene.js` is the game itself: it builds the world part by part and holds the rules of play (clicks, notes, Ajal, day and night, saving, the loop). What it builds with lives beside it: `kit.js` (renderer, colours, the shared helpers handed to every part as `kit`, the sun and the shadows, `part()`), `lens.js` (the camera), `walker.js` (the figure), `walking.js` (finding the way) and `unravel.js` (how the figure comes apart at the game's end). Beside these: `pen.js` (how every line, outline and hatching is inked), `characters.js` (the shapes and movements of the wanderer and the rabbit), `progress.js` (the saved game) and `music.js` (the music and its button; loaded by `index.html`, not by `scene.js`, so the map editor stays silent). A new rule of play goes into `scene.js`; a new helper that parts share goes into `kit.js`.
 - **One file per part of the world**, in `site/game/world/`, each exporting one `makeX(kit)` function (`sky.js`, `stones.js`, `flower.js`, …). A new thing in the world gets a file of its own there.
 - **Every part is built in `scene.js` through `part(name, title, make)` (from `kit.js`), and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()` in `scene.js`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
 - The editor (`editor/`) runs the real `scene.js` and reads names from it and from the kit. Don't rename something the editor uses without changing the editor in the same pull request.
@@ -31,7 +34,8 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 - Comments explain why, in plain words a non-programmer can follow. No leftover `console.log`, no commented-out code.
 - **Colours come from the tokens in `site/styles.css`**, always as a day and a night pair. See `docs/design-rules.md` for the one exception.
 - **Every new animation has a still version** for visitors with reduced motion (`reduceMotion` in the kit).
-- **The saved game** (`site/game/progress.js`, key `liquidbrain.progress.v1`): a new field gets a default so old saves still load. A change that old saves cannot survive needs a new version in the key and the owner's OK. Distance and play time are saved for later mechanics and are never shown.
+- **The saved game** (`site/game/progress.js`, key `liquidbrain.progress.v1`): a new field gets a default so old saves still load. A change that old saves cannot survive needs a new version in the key and the owner's OK. Distance and play time are saved for later mechanics and are never shown. The music's on/off and volume are kept apart from the game, under `liquidbrain.sound.v1`, so a new game does not reset them.
+- **Music** is added with `npm run music` from the originals in `Music/`, a folder that is not in git and exists only on the owner's PC. Don't put original music files into `site/`, and note every track's source and licence in `README.md`.
 
 ## Before asking for a merge
 

@@ -39,6 +39,7 @@ Rules:
 
 - Flat, unlit fills (`MeshBasicMaterial`) in the palette tokens, ink outlines as pen strokes, no lighting and no shadows except drawn ones.
 - Simple geometric forms with clear perspective, and one small figure for scale. Everything is built in code; there are no imported models.
+- Figures are drawn as simply as the rest: two flat tones and an ink outline. The wanderer's legs are two thin sticks of ink with a knee and no feet, and no hand swings as it walks. Ajal is its opposite: a dark cloak, a hood, and a pale empty round for a face with one thin line in it.
 - Favour **big empty space**: the sky takes a large part of the picture and the ground is a quiet plain.
 - Good motifs: monoliths, distant mesas, a ringed planet, a lone walker, lamplight. Keep each one simple.
 - Plants are drawn with long, curving lines: stems that bend, branches and tendrils that end in a curl, leaves like almonds, crowns with a scalloped edge. They stand in a few clusters with wide empty plain between them; the avenue itself stays bare.
