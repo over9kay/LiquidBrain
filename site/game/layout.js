@@ -14,12 +14,13 @@
 ------------------------------------------------------------------- */
 export const layout = {
   "cottage": { dx: -18.343, dz: 116.284, rot: -0.7854 },
-  "dry-tree": { dx: -52.082, dz: -55.101 },
+  "dry-tree": { dx: -3.458, dz: -41.68 },
   "flora-cottage": { dx: -23.251 },
-  "flora-start": { dx: -1.47, dz: -2.951 },
+  "flora-start": { dx: 0.14, dz: -2.951 },
   "flower": { dx: 15.635, dz: -5.946 },
   "lantern": { dx: -31.004, dz: 33.557 },
-  "rabbit": { dx: 36.97, dz: 42.387 },
-  "rabbit-tree": { dx: -98.319, dz: 434.94 },
+  "old-stone": { dx: 43.433 },
+  "rabbit": { dx: 34.522, dz: 42.387 },
+  "rabbit-tree": { dx: 306.351, dz: 520.406 },
   "rock-door": { dx: 33.165 },
 };
