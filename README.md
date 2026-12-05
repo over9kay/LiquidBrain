@@ -26,7 +26,7 @@ Browsers don't load the game from a double-clicked file; it needs a small local 
 npm start
 ```
 
-Then open http://localhost:8080/. Nothing needs installing for this.
+Then open http://localhost:8080/. Nothing needs installing for this. Served like this (or by the map editor, at http://localhost:4173/), the game has a debug window for testing: press the key left of the 1 (`^`). The live site does not have it.
 
 For the map editor, double-click `editor/start-editor.cmd` (or run `npm run editor`); see `editor/README.md`.
 
@@ -95,6 +95,8 @@ site/                     The website: only this folder is published
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
+debug/                    The debug window for testing: not published, added to the game only by the
+                          local servers. Open it with the key left of the 1 (see docs/how-it-works.md)
 tools/                    The start command and the checks
 docs/                     How the game works, and the design rules
 experiments/              Trials kept beside the game: the plant sheet

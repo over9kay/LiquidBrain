@@ -71,6 +71,20 @@ A part that lists nothing appears in the editor under "Not editable yet" (today:
 
 Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuild(name)`, `night(k)`, the lens hooks) and hands the game's part of the frame over when `editorStage.frame` is set; the site never sets it. In the editor the map is built as a new visitor finds it (`progress` is empty). The walker's start and the flower are placed in `settle()` in `scene.js`; the flower stands a few steps from the start and moves with it, and a returning visitor keeps the flower where their game saved it.
 
+## The debug window (local only)
+
+`debug/debug.js` is a window for testing the game on the owner's own computer. The folder `debug/` lies beside `site/` and is not published: the live site holds nothing of it. The two local servers add it to the game's page when they hand it out (`withDebug` in `tools/site.mjs` for `npm start`; `DEBUG_TAG` in `editor/server.mjs` for the map editor's server), so it is there at http://localhost:8080/ and at http://localhost:4173/, and nowhere else. The check opens the game without it, as visitors get it.
+
+Open and close it with **the key left of the 1** (`KEY` in `debug.js`: `^` on a German keyboard, `` ` `` on an English one; the game itself uses no keys). Esc or the × closes it too. While it is open it stays open over reloads (`OPEN`, kept for the browser tab only).
+
+- **Story:** one tick box for each thing the saved game remembers (`FLAGS`), and how often the embrace was taken. Where one thing cannot be without another, ticking it ticks the other too (an unlocked door means the key was found).
+- **Runes:** where each of the two lost runestones is, and buttons that spell WIND or AJAL in the slots or empty them. Gliding is tested by spelling WIND; the window does not touch the gliding itself.
+- **Go to:** sets the wanderer down at a place (`places` in `debugTools` in `scene.js`, worked out from where the parts really stand, so the map editor's changes are followed).
+- **Day and night:** switches at once, without the dusk.
+- **Game:** a new game (the tree keeps its leaves), forgetting everything (a very first visit), and the saved game as text: "Copy this game" gives it, "Load the text above" takes one. Kept in a text file, such a text is a bookmark for a moment of the game.
+
+How it works: the world reads the saved game once, when the page loads. So every change but day and night is written into the saved game and the page loads again (`rewrite`, `replace` in `debug.js`; `frozen` in `scene.js` keeps the leaving page from saving over it). What is then seen is exactly what a player with that saved game would see. What the window needs from the game, `scene.js` exports as `debugTools`; that small export is all the published site holds of it, and nothing there uses it. **A new field in the saved game gets a tick box in `FLAGS`, and a new place worth going to a line in `places`.**
+
 ## The checks
 
 `tools/` holds what checks a change (commands in `package.json`, how to run them in `README.md`):
@@ -107,7 +121,7 @@ For whoever starts on this project without having seen what came before (Decembe
 
 - The site is the game and nothing else: no project pages, no links out of the world. The Impressum stays.
 - Everything is built in code. No imported models, no Blender or glTF files, no stored drawings. Outside tools (a 3D or animation generator, for instance) may serve as a reference for how something moves, never as something the game loads.
-- No controls or readouts on the screen. What is allowed: the title, the first-visit hint, the Impressum link, the words that float in the world (notes and whispers), and the sound button with its volume line (it rules the music and the world's small noises).
+- No controls or readouts on the screen. What is allowed: the title, the first-visit hint, the Impressum link, the words that float in the world (notes and whispers), and the sound button with its volume line (it rules the music and the world's small noises). The debug window (above) is the owner's own tool and exists on the owner's computer only (the owner's choice, December 2026): it is never to be published.
 - The wanderer has stick legs with a knee and **no feet**, and **no hand that swings** as it walks. Its arm stays under the cloak until it reaches for something.
 - Ajal never speaks and is never named in the game. His embrace is wordless: no question, no buttons. It ends the game, and only the tree's leaves outlive it.
 - The door in the rock stands east of the steps.

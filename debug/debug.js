@@ -1,0 +1,215 @@
+/* ------------------------------------------------------------------
+   DEBUG — a window for testing the game, on this computer only.
+
+   This folder lies beside site/ and is not published: the live site
+   holds nothing of it. The two local servers (npm start, and the map
+   editor's) add this file to the game's page when they hand it out.
+
+   Open and close it with the key left of the 1 (^ on a German
+   keyboard, ` on an English one). The game itself uses no keys. Esc
+   or the × closes it too. While it is open it stays open over reloads.
+
+   What it does:
+     Story      one tick box for each thing the saved game remembers
+     Runes      where the two lost runestones are, and a word in the slots
+     Go to      set the wanderer down at a place
+     Day/night  switch at once, without the dusk
+     Game       start a new one, or copy a saved game out and put one in
+
+   How it works: the world reads the saved game once, when the page
+   loads. So a change here is written into the saved game and the page
+   loads again: what you then see is exactly what a player with that
+   saved game would see. Only day and night change without a reload.
+
+   What it needs from the game, scene.js hands over as debugTools.
+------------------------------------------------------------------- */
+import { debugTools as tools } from "/game/scene.js";
+import { save, restart, reset } from "/game/progress.js";
+
+const KEY = "Backquote";   // the key that opens and closes it: the one left of the 1, whatever is printed on it
+const OPEN = "liquidbrain.debug";   // kept for this browser tab only (sessionStorage) while the window is open: how far down it is scrolled
+const EMBRACES = 3;        // the dry tree is in full leaf after this many embraces (as in scene.js)
+const FAR = 1e6;           // the old wanderer's way, set further than it is long: he has arrived (elder.js cuts it to the real length)
+const READ_EVERY = 500;    // ms between two looks at where the wanderer stands, while the window is open
+const WORDS = {            // the words the slots know (runes.js), as the names of the runestones, top to bottom; "a2" is the second a
+  wind: ["w", "i", "n", "d"],
+  ajal: ["a", "j", "a2", "l"],
+};
+const LOST = [             // the lost runestones (runes.js): their names in the saved game and in this window
+  { key: "d", label: "Lost d" },
+  { key: "a2", label: "Lost second a" },
+];
+const WHERE = [            // where a lost runestone can be: its word in the saved game and in this window
+  ["sand", "still lost"],
+  ["carried", "on the bedroll"],
+  ["here", "at the rune stone"],
+];
+
+/* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
+   it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
+const FLAGS = [
+  { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
+  { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; } } },
+  { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else p.elder = null; } },
+  { label: "Old wanderer has come out", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; } },
+  { label: "Old wanderer gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
+  { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on) p.inside = false; } },
+  { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
+  { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) p.dial = false; } },
+  { label: "Watch runs in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; } },
+  { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },
+  // spelled out again in the slots, Ajal's name would bring the door straight back: so the slots are emptied with it
+  { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },
+  { label: "Door in the ground open", get: p => !!(p.cellar && p.cellar.open), set: (p, on) => { p.cellar = { open: on }; } },
+];
+
+/* how the window looks: added to the page when it first opens. Its colours are the page's own tokens (styles.css), so it follows day and night like the title does */
+const STYLE = `
+.debug{position:fixed;top:12px;right:12px;z-index:20;box-sizing:border-box;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;
+  padding:10px 14px 14px;background:var(--paper);color:var(--ink);border:var(--line) solid var(--ink);border-radius:6px;
+  font:13px/1.35 "Work Sans",system-ui,sans-serif;pointer-events:auto;user-select:none}
+.debug[hidden]{display:none}
+.debug h2{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin:0 0 2px}
+.debug h3{font:500 11px/1 "Work Sans",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:14px 0 6px}
+.debug label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+.debug input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--ink)}
+.debug .row{display:flex;flex-wrap:wrap;gap:6px}
+.debug .row + .row{margin-top:6px}
+.debug button,.debug select{font:inherit;color:var(--ink);background:none;border:var(--line) solid var(--ink);border-radius:4px;padding:4px 8px;cursor:pointer}
+.debug select{padding:3px 4px;margin-left:auto;max-width:60%}
+.debug option{color:var(--ink);background:var(--paper)}
+.debug button:hover{background:var(--ochre)}
+.debug h2 button{border:0;font-size:20px;line-height:1;padding:2px 6px}
+.debug textarea{box-sizing:border-box;width:100%;height:64px;margin:6px 0;font:11px/1.3 ui-monospace,Consolas,monospace;color:var(--ink);background:none;border:var(--line) solid var(--ink);border-radius:4px;padding:4px;resize:vertical;user-select:text}
+.debug p{margin:6px 0 0;color:var(--soft)}
+`;
+
+// one element of the page: its tag, what to set on it, and what goes inside
+const el = (tag, set = {}, ...inside) => {
+  const e = Object.assign(document.createElement(tag), set);
+  e.append(...inside);
+  return e;
+};
+
+// kept over a reload: that the window is open, and how far down it was scrolled (null: it was closed)
+const remember = (scrolled) => { try { if (scrolled === null) sessionStorage.removeItem(OPEN); else sessionStorage.setItem(OPEN, String(scrolled)); } catch { /* no storage: it closes with the next reload */ } };
+const remembered = () => { try { return sessionStorage.getItem(OPEN); } catch { return null; } };
+
+/* build the window (hidden at first). Returns its toggle(): open it, or close it */
+const makeDebug = () => {
+  // write a change into the saved game and load the page again, so the world is built from it
+  const rewrite = (change) => {
+    const p = tools.current();
+    change(p);
+    save();
+    leave();
+  };
+  // put a whole other saved game in the place of this one (null: none at all, a very first visit)
+  const replace = (game) => {
+    if (game) restart(game); else reset();
+    leave();
+  };
+  // load the page again: nothing saves over what was just written, and the window comes back scrolled to where it was
+  const leave = () => {
+    tools.freeze();
+    remember(panel.scrollTop);
+    location.reload();
+  };
+  const button = (label, click) => el("button", { type: "button", textContent: label, onclick: click });
+  const heading = (text) => el("h3", { textContent: text });
+  const p = tools.current();
+
+  // the story so far
+  const flags = FLAGS.map(f => {
+    const box = el("input", { type: "checkbox", checked: f.get(p) });
+    box.onchange = () => rewrite(g => f.set(g, box.checked));
+    return el("label", {}, box, f.label);
+  });
+  const leaves = el("select", {}, ...Array.from({ length: EMBRACES + 1 }, (_, n) => el("option", { value: n, textContent: n })));
+  leaves.value = Math.min(EMBRACES, p.embraces || 0);
+  leaves.onchange = () => rewrite(g => { g.embraces = +leaves.value; });
+
+  // the runestones
+  const runesOf = (g) => { g.runes = { lost: {}, slots: [null, null, null, null], ...g.runes }; return g.runes; };
+  const lost = LOST.map(l => {
+    const pick = el("select", {}, ...WHERE.map(([value, textContent]) => el("option", { value, textContent })));
+    pick.value = (p.runes && p.runes.lost && p.runes.lost[l.key]) || "sand";
+    // a stone that is not at the rune stone cannot sit in a slot
+    pick.onchange = () => rewrite(g => { const r = runesOf(g); r.lost[l.key] = pick.value; if (pick.value !== "here") r.slots = r.slots.map(k => (k === l.key ? null : k)); });
+    return el("label", {}, l.label, pick);
+  });
+  // a word in the slots needs its lost runestone at the rune stone
+  const spell = (word) => rewrite(g => { const r = runesOf(g); r.slots = word ? [...WORDS[word]] : [null, null, null, null]; for (const k of r.slots) if (LOST.some(l => l.key === k)) r.lost[k] = "here"; });
+
+  // going to places
+  const go = (place) => rewrite(g => { g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2) }; g.inside = !!place.inside; if (place.inside) g.gate = true; });
+
+  // day and night: the one thing that changes without loading the page again
+  const night = el("input", { type: "checkbox", checked: tools.isNight() });
+  night.onchange = () => tools.night(night.checked);
+
+  // the saved game as text: to keep a moment of the game for later, or to try one from somewhere else
+  const text = el("textarea", { spellcheck: false, placeholder: "A saved game, as text" });
+  const said = el("p");
+  const copy = () => {
+    text.value = JSON.stringify(tools.current());
+    text.select();
+    const done = () => { said.textContent = "Copied. Keep it in a text file to come back to this moment."; };
+    if (navigator.clipboard) navigator.clipboard.writeText(text.value).then(done, () => { said.textContent = "It is in the box: copy it from there."; });
+    else said.textContent = "It is in the box: copy it from there.";
+  };
+  const load = () => {
+    let game = null;
+    try { game = JSON.parse(text.value); } catch { /* not a saved game: said below */ }
+    if (!game || typeof game !== "object" || Array.isArray(game)) { said.textContent = "That is not a saved game. Paste the text that Copy gave you."; return; }
+    replace(game);
+  };
+
+  const readout = el("p");
+  const read = () => {
+    const at = tools.where();
+    readout.textContent = `The wanderer stands at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`;
+  };
+
+  const close = button("×", () => toggle());
+  close.setAttribute("aria-label", "Close");
+  const panel = el("div", { className: "debug", hidden: true },
+    el("h2", {}, "Debug", close),
+    readout,
+    heading("Story"), ...flags, el("label", {}, "Embraces (boughs in leaf)", leaves),
+    heading("Runes"), ...lost,
+    el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Empty the slots", () => spell(null))),
+    heading("Go to"), el("div", { className: "row" }, ...tools.places().map(place => button(place.name, () => go(place)))),
+    heading("Day and night"), el("label", {}, night, "Night"),
+    heading("Game"),
+    el("div", { className: "row" }, button("New game (the tree keeps its leaves)", () => replace({ embraces: tools.current().embraces || 0 })), button("Forget everything", () => replace(null))),
+    text,
+    el("div", { className: "row" }, button("Copy this game", copy), button("Load the text above", load)),
+    said);
+  document.head.append(el("style", { textContent: STYLE }));
+  document.body.append(panel);
+  addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) toggle(); });
+
+  let reading = 0;
+  const toggle = () => {
+    panel.hidden = !panel.hidden;
+    clearInterval(reading);
+    if (panel.hidden) { remember(null); return; }
+    panel.scrollTop = +remembered() || 0;
+    remember(panel.scrollTop);
+    night.checked = tools.isNight();   // the planet may have been clicked since
+    read();
+    reading = setInterval(read, READ_EVERY);
+  };
+  return toggle;
+};
+
+// it is only built when it is first asked for, and at once if it was open before the page loaded again
+let flip = null;
+const turn = () => { flip = flip || makeDebug(); flip(); };
+addEventListener("keydown", e => {
+  if (e.code !== KEY || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input, textarea, select")) return;
+  e.preventDefault();
+  turn();
+});
+if (remembered() !== null) turn();
