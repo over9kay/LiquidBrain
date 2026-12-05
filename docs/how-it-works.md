@@ -73,7 +73,7 @@ Other things worth knowing: `scene.js` exports `editorStage` (the parts, `rebuil
 
 ## The debug window (local only)
 
-`debug/debug.js` is a window for testing the game on the owner's own computer. The folder `debug/` lies beside `site/` and is not published: the live site holds nothing of it. The two local servers add it to the game's page when they hand it out (`withDebug` in `tools/site.mjs` for `npm start`; `DEBUG_TAG` in `editor/server.mjs` for the map editor's server), so it is there at http://localhost:8080/ and at http://localhost:4173/, and nowhere else. The check opens the game without it, as visitors get it.
+`debug/debug.js` is a window for testing the game on the owner's own computer. The folder `debug/` lies beside `site/` and is not published: the live site holds nothing of it. The two local servers add it to the game's page when they hand it out (`withDebug` in `tools/site.mjs` for `npm start`; `DEBUG_TAG` in `editor/server.mjs` for the map editor's server), so it is there at http://localhost:8080/ and at http://localhost:4173/, and nowhere else. The quickest way to it on Windows is a double-click on `start-game.cmd` in the project's folder, which starts the first of the two and opens the game in the browser. The check opens the game without it, as visitors get it.
 
 Open and close it with **the key left of the 1** (`KEY` in `debug.js`: `^` on a German keyboard, `` ` `` on an English one; the game itself uses no keys). Esc or the × closes it too. While it is open it stays open over reloads (`OPEN`, kept for the browser tab only).
 

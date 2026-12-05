@@ -20,7 +20,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 
 ## Start it on your own computer
 
-Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, open a terminal in this folder and run:
+Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, double-click `start-game.cmd` in this folder (Windows): a black window opens and stays open, and the game opens in your browser. Close the black window to stop. Or open a terminal in this folder and run:
 
 ```
 npm start
@@ -101,6 +101,7 @@ tools/                    The start command and the checks
 docs/                     How the game works, and the design rules
 experiments/              Trials kept beside the game: the plant sheet
 CLAUDE.md                 The rules for working on this project
+start-game.cmd            Double-click to start the game on this computer (Windows)
 package.json              The commands (npm start, npm run check) and the tools' packages
 eslint.config.js          What the linter looks for
 .github/workflows/        The checks GitHub runs
