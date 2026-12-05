@@ -8,7 +8,9 @@
    In the hollow trunk the rabbit runs to, a pocket watch is found.
    Behind the door in the rock is a dark room with a dial on its wall;
    the watch belongs in it, and once it runs there, day and night
-   follow the real hour.
+   follow the real hour. One of the front stones has four slots for the
+   runestones that stand before it; spell the wind's name there and the
+   wanderer glides instead of walking, for as long as the word stands.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -20,11 +22,11 @@
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, elder.js, room.js.
+   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
-import { LENS, lens, look, resize as fitLens, follow, zoomBy } from "./lens.js";
+import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { makeUnravel } from "./unravel.js";
 import { R, WALK_SPEED, makeWalking } from "./walking.js";
@@ -45,6 +47,8 @@ import { makeClue } from "./world/clue.js";
 import { makeElder } from "./world/elder.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
+import { makeRunes } from "./world/runes.js";
+import { makeRuneClues } from "./world/runeclues.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -82,10 +86,15 @@ const key = part("key", "Places", makeKey, () => ({ cottage, lantern }));
 lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it hangs on the staff
 const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
+/* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js) ---------- */
+const runes = part("runes", "Places", makeRunes, () => ({ avenue }));
+runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
+const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
+
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
-const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...flora.obstacles] }));   // elder.js: he goes round the plants too
+const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...runeClues.obstacles, ...flora.obstacles] }));   // elder.js: he goes round the plants too
 const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -110,7 +119,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal, keepIn } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...flora.obstacles]);
+const { walkTo, step, lastMove, goal, keepIn, glideBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -126,7 +135,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, runes.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -159,7 +168,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.rune ? { rune: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -217,15 +226,52 @@ const liftFinger = e => { if (!fingers.delete(e.pointerId)) return; if (pinch) p
 addEventListener("pointerup", liftFinger);
 addEventListener("pointercancel", liftFinger);
 
+/* the rune stone (world/runes.js): one of the front stones has four slots, and runestones stand before it. Click it, or come
+   to a stop near it, and the lens comes close to it (comeClose in lens.js); there the runestones can be dragged into the slots
+   and out again. A click on the ground or the sky, or walking off, takes the lens back to the wanderer; it then stays there
+   until you click the stone again or come back to it from further off.
+   While the wind's name stands in the slots the wanderer glides instead of walking (GLIDE in characters.js and walking.js):
+   take a stone out, and it walks again */
+const STUDY = { near: 3.2, away: 5 };   // the lens comes close when the wanderer stands still within `near` of its place before the stone; sent away, it comes back once the wanderer has been further off than `away`
+const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click that follows is not a click
+const GLIDE_FADE = 1.6;     // the seconds it takes for gliding to come and to fade
+let studying = false;       // the lens is close to the rune stone
+let dismissed = false;      // the player sent the lens back: it stays with the wanderer for now
+let dragging = null;        // the pointer that drags a runestone just now
+let draggedAt = -1e9;       // when the last one was let go
+let glideK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer glides (0..1); a game saved with the word standing glides at once
+const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+const leaveStone = () => { dismissed = true; };
+const studyFrame = (dt, moving) => {
+  const far = Math.hypot(walker.position.x - runes.stand.x, walker.position.z - runes.stand.z);
+  if (far > STUDY.away) dismissed = false;
+  const want = !inside && !busy() && !moving && !dismissed && far < STUDY.near;
+  if (want && !studying) { runes.arrive(); store(); }   // a runestone that was carried here is set down with the others
+  if (!want && studying && dragging !== null) letGo();
+  studying = want;
+  comeClose(want ? runes.view : null);
+  if (want) wanderer.faceTo(Math.atan2(runes.view.x - walker.position.x, runes.view.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
+  // the wind's name in the slots: gliding comes, and fades when a stone is taken out
+  const aim = runes.word() === "wind" ? 1 : 0;
+  glideK = reduceMotion ? aim : THREE.MathUtils.clamp(glideK + Math.sign(aim - glideK) * dt / GLIDE_FADE, 0, 1);
+  wanderer.glide(smooth(glideK));
+  glideBy(smooth(glideK));
+};
+
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
 let held = null; // { id, ev, since, next }
 const HOLD_AFTER = 220;   // ms before a press counts as holding
 renderer.domElement.addEventListener("pointerdown", e => {
   if (e.button !== 0 || busy() || fingers.size > 1) return;
+  // before the rune stone, a press on a runestone takes hold of it; nobody walks anywhere meanwhile
+  if (studying && runes.grab(pointerAt(e))) { dragging = e.pointerId; renderer.domElement.setPointerCapture(e.pointerId); return; }
   held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
 });
-renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; });
-const letGo = e => { if (held && (!e || e.pointerId === held.id)) { if (held.used) held.suppressUntil = performance.now() + 50; lastHold = held; held = null; } };
+renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) runes.dragTo(pointerAt(e)); });
+const letGo = e => {
+  if (dragging !== null && (!e || e.pointerId === dragging)) { runes.drop(); dragging = null; draggedAt = performance.now(); store(); }
+  if (held && (!e || e.pointerId === held.id)) { if (held.used) held.suppressUntil = performance.now() + 50; lastHold = held; held = null; }
+};
 let lastHold = null;
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);
@@ -256,7 +302,10 @@ renderer.domElement.addEventListener("click", e => {
   // the click that ends a long press only lets go; it shouldn't also count as a click on what lies under it
   if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
   if (performance.now() - pinchedAt < PINCH_QUIET) return;   // nor does a finger lifted after zooming
+  if (performance.now() - draggedAt < DRAG_QUIET) return;    // nor does letting go of a runestone
   const hit = pick(e);
+  // close to the rune stone: a click on the sky or the ground sends the lens back to the wanderer
+  if (studying && (!hit || hit.ground)) leaveStone();
   if (!hit) return;
   hint.classList.add("gone");
   if (hit.planet) { nightAim = nightAim ? 0 : 1; return; }   // the planet turns day into night and night into day
@@ -294,6 +343,10 @@ renderer.domElement.addEventListener("click", e => {
     else { walkTo(cottage.front); showCottageNote(); }
     return;
   }
+  // the lost runestone: pick it up. It hangs on the bedroll until the wanderer comes to the stone with the slots
+  if (hit.rune) { reach(runes.lostAt, TAKE_NEAR, () => { runes.take(); store(); }); return; }
+  // the stone with the slots: go and stand before it, and the lens comes close
+  if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(runes.stand); return; }
   if (hit.stone) {
     const s = hit.stone, b = s.box;
     const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
@@ -546,6 +599,7 @@ const store = () => {
   progress.gate = mountain.door.isOpen();
   progress.watch = hasWatch;
   progress.dial = room.hasWatch();
+  progress.runes = runes.saved();
   save();
 };
 addEventListener("pagehide", store);
@@ -588,6 +642,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   lantern.frame(dt, t, walking, stride);
   key.frame(t);
   clue.frame();
+  runes.frame(dt);
+  runeClues.frame();
   elder.frame(dt, t);
   trunkFrame(t);
 };
@@ -621,6 +677,7 @@ const frame = (now) => {
   fetchFrame(dt);
   setFrame(dt);
   meetFrame(dt);
+  studyFrame(dt, moving);
 
   follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
@@ -636,12 +693,12 @@ const frame = (now) => {
   let over = null;
   if (hoverEv) {
     const hit = pick(hoverEv);
-    renderer.domElement.style.cursor = hit ? "pointer" : "";
+    renderer.domElement.style.cursor = dragging !== null ? "grabbing" : studying && runes.over(pointerAt(hoverEv)) ? "grab" : hit ? "pointer" : "";
     if (hit && hit.stone) over = hit.stone;
   }
   if (tapped && now > tapped.until) tapped = null;
   if (!over && tapped) over = tapped.stone;
-  if (leaving) over = null;
+  if (leaving || studying) over = null;   // close to the rune stone the pointer is busy with the runestones: the stone does not flare up under it
   if (over !== litStone && litK < 0.03) litStone = over;   // one light at a time: the last one goes out first
   litK += ((over && over === litStone ? 1 : 0) - litK) * (1 - Math.exp(-dt * (over === litStone ? 9 : 16)));
   avenue.light(litK > 0.004 ? litStone : null, litK);

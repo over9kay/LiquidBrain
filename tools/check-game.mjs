@@ -39,6 +39,12 @@ const VIEWS = [
   { name: "5i-room-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 21.92, z: -1768.15 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true } },
   { name: "5j-room-watch-in-the-dial", size: DESKTOP, save: { walker: { x: 20.4, z: -1766.6 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
   { name: "5k-room-phone", size: PHONE, save: { walker: { x: 22.42, z: -1767 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
+  // before the front stone with the slots, where the lens comes close: two runestones set in, then the wind's name whole (the stones lit, the wanderer floating), and on a phone
+  { name: "5l-rune-stone", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: "sand", slots: ["w", "i", null, null] } } },
+  { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: "here", slots: ["w", "i", "n", "d"] } } },
+  { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: "here", slots: [null, null, null, null] } } },
+  { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees
+  { name: "5p-rune-plate-by-lantern-light", size: DESKTOP, save: { walker: { x: 60, z: 67 }, night: true, lantern: { held: true }, runes: { lost: "carried", slots: [null, null, null, null] } } },
   { name: "6-phone-day", size: PHONE, save: null },
   { name: "7-phone-night", size: PHONE, save: { night: true } },
 ];
