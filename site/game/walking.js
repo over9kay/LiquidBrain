@@ -12,15 +12,16 @@ import { progress } from "./progress.js";
 const WALK_SPEED = 3.3;    // units per second: a calm walk, about three and a half of the wanderer's steps (STRIDE in characters.js)
 const R = 0.45;            // walker radius
 /* gliding (the wind's runes stand in the front stone, see scene.js): faster, and like something sliding on ice it gathers way
-   and runs out softly instead of starting and stopping at once */
-const GLIDE = { speed: 7.6, start: 0.9, stop: 3.5 };   // units per second at full glide; the seconds it takes to gather way; over how many units before its goal it slows down
+   and runs out softly instead of starting and stopping at once. Its speed has a skater's rhythm: every push of a leg drives
+   it forward, and it eases off a little before the next (the push comes from the figure, GLIDE in characters.js) */
+const GLIDE = { speed: 9.6, coast: 0.3, start: 0.9, stop: 4 };   // units per second at the top of a push; how much of that speed is lost again by the time the next push begins (0..1); the seconds it takes to gather way; over how many units before its goal it slows down
 
 const makeWalking = (walker, obstacles) => {
   const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
   const PLAIN = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
   let BOUNDS = PLAIN;   // the ground the walker may stand on: the plain, or a room it has gone into (keepIn)
   let path = [], onArrive = null, stuckFor = 0, detours = 0;
-  let glide = 0, way = 0;   // how much it glides instead of walking (0..1), and how much way it has gathered (0..1)
+  let glide = 0, way = 0, push = 1;   // how much it glides instead of walking (0..1), how much way it has gathered (0..1), and how far along the figure's push is (0: about to push, 1: at its full)
 
   const pushOut = (p) => {
     for (const s of obstacles) {
@@ -101,7 +102,7 @@ const makeWalking = (walker, obstacles) => {
     let left = dist;
     for (let i = 1; i < path.length; i++) left += path[i - 1].distanceTo(path[i]);
     way = Math.min(1, way + dt / GLIDE.start);
-    const pace = WALK_SPEED + (Math.max(WALK_SPEED, GLIDE.speed * Math.min(way * (2 - way), Math.sqrt(left / GLIDE.stop))) - WALK_SPEED) * glide;
+    const pace = WALK_SPEED + (Math.max(WALK_SPEED, GLIDE.speed * (1 - GLIDE.coast * (1 - push)) * Math.min(way * (2 - way), Math.sqrt(left / GLIDE.stop))) - WALK_SPEED) * glide;
     const want = Math.min(dist, pace * dt);
     const before = p.clone();
     p.x += (dx / dist) * want;
@@ -121,8 +122,8 @@ const makeWalking = (walker, obstacles) => {
   // goal: where the walk is heading first (the next corner on the way, or the place itself)
   // keepIn(box): from now on the walker stays inside this box (a room); keepIn(null): it has the plain again. A walk under way ends
   const keepIn = (box) => { BOUNDS = box || PLAIN; path = []; onArrive = null; };
-  // glideBy(k): how much the walker glides instead of walking, 0..1
-  return { walkTo, step, lastMove, goal: () => path[0], keepIn, glideBy: (k) => { glide = k; } };
+  // glideBy(k, drive): how much the walker glides instead of walking, 0..1, and how far along the figure's push is, 0..1
+  return { walkTo, step, lastMove, goal: () => path[0], keepIn, glideBy: (k, drive = 1) => { glide = k; push = drive; } };
 };
 
 export { R, WALK_SPEED, makeWalking };

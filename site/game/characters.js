@@ -70,14 +70,18 @@ const STRIDE = {
   thigh: 0.5,    // how much of the leg is above the knee (0..1)
 };
 /* gliding: the wanderer floats a little above the ground and moves like a skater on ice: long, slow pushes with one leg and
-   then the other, the body leaning into each, the path weaving a little from side to side. The legs do not step */
+   then the other, the body leaning into each, the path weaving a little from side to side. The legs do not step.
+   Each push has two halves: the leg drives out quickly, and is then drawn back in slowly while the figure coasts. How fast
+   the figure travels follows the leg (push(), read by scene.js and handed to walking.js): quicker as it drives, easing off
+   as it coasts */
 const GLIDE = {
   lift: 0.2,       // how high above the ground it floats
   float: 0.035,    // how far it rises and sinks as it floats…
   pace: 1.5,       // …and how fast
-  stroke: 7.5,     // the ground covered by one push, in units (walking: one step is about one unit)
-  back: 0.8,       // how far the pushing leg reaches back, in radians
-  side: 0.4,       // …and out to its side
+  stroke: 12,      // the ground covered by one push, in units (walking: one step is about one unit)
+  drive: 0.36,     // how much of a push is the leg driving out (0..1); the rest of it the leg is drawn back in while the figure coasts
+  back: 0.95,      // how far the pushing leg reaches back, in radians
+  side: 0.46,      // …and out to its side
   trail: 0.14,     // how far both legs hang back while it floats
   knee: 0.32,      // how far the knee of the leg that carries is bent
   lean: 0.2,       // how far the body leans forward while it moves, in radians
@@ -87,6 +91,8 @@ const GLIDE = {
   cloak: 1.5,      // how much further back the cloak and the scarf stream than in a walk
   pose: 0.75,      // with reduced motion: where in a push the legs are held (-1..1)
 };
+const EVEN_PUSH = 0.5;   // with reduced motion: the push the pace is held at, so it glides at one even, middling speed
+const ease = (k) => k * k * (3 - 2 * k);   // 0..1, setting off and arriving softly
 /* kneeling down and reaching into something (the hollow trunk), and the pocket watch that is found there */
 const KNEEL = { drop: 0.4, lean: 0.12, legs: [0.98, 1.12], nod: 0.32 };   // kneeling: how far the figure comes down, how far it bends forward (radians), how far each leg folds back, how far the head bows
 const ARM = { long: 0.85, thick: 0.05, hand: 0.058, at: [0.17, 1.32, 0.1], into: -1.3, up: -1.95, out: -0.4 };   // the arm that comes out from under the cloak: its length, half its thickness, the hand, where the shoulder is, which way it points when it reaches in and when it holds something up (radians, 0 = hanging down), and how far it points away from the body to its own side (less than 0: across the front of the body)
@@ -274,7 +280,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     return p.x + (q.x - p.x) * THREE.MathUtils.clamp((y - p.y) / (q.y - p.y), 0, 1);
   };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
-  let glide = 0, push = 0;   // how much it glides instead of walking (0..1, see glide below), and how far along its pushes it is
+  let glide = 0, push = 0, drive = 0;   // how much it glides instead of walking (0..1, see glide below), how far along its pushes it is, and how far out the pushing leg is just now (0..1)
   /* moving: are we walking; dx, dz: this frame's movement direction; moved: distance covered; t: seconds;
      air: the wind just now ({ x, z, force }, see kit.js): it carries the cloak and the scarf's tail */
   const update = (dt, t, moving, dx, dz, moved, air = STILL_AIR) => {
@@ -285,13 +291,18 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     // walking counts its steps against the ground; gliding counts its long pushes the same way, and takes no steps
     stride += moved * Math.PI / STEP * (1 - g);
     push += moved * Math.PI / GLIDE.stroke * g;
+    // come to rest, it gathers itself: the next time it sets off, it sets off with a whole new push
+    if (!moving && speed < 0.02) push = Math.ceil(push / Math.PI - 1e-6) * Math.PI;
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
     // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces
     const wx = (air.x * Math.cos(heading) - air.z * Math.sin(heading)) * air.force, wz = (air.x * Math.sin(heading) + air.z * Math.cos(heading)) * air.force;
     const swing = Math.sin(stride) * STRIDE.swing * speed * (1 - g);
     // a skater's push: each leg in turn reaches back and out to its side while the other carries, its knee a little bent
-    const skate = (reduceMotion ? GLIDE.pose : Math.sin(push)) * speed, pushes = [Math.max(0, -skate), Math.max(0, skate)];
+    // (one leg, then the other). Within one push the leg drives out quickly and is drawn back in slowly
+    const along = push / Math.PI, part = along - Math.floor(along), leg = Math.floor(along) % 2 ? -1 : 1;
+    drive = part < GLIDE.drive ? ease(part / GLIDE.drive) : 1 - ease((part - GLIDE.drive) / (1 - GLIDE.drive));
+    const skate = (reduceMotion ? GLIDE.pose : leg * drive) * speed, pushes = [Math.max(0, -skate), Math.max(0, skate)];
     const back = (i) => (GLIDE.trail + GLIDE.back * pushes[i]) * g;
     legs[0].rotation.x = swing + back(0) + (KNEEL.legs[0] - swing) * kneel;
     legs[1].rotation.x = -swing + back(1) + (KNEEL.legs[1] + swing) * kneel;
@@ -428,6 +439,9 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     kneel: (k, out = 0, up = 0, side = armSide) => { kneel = k; reach = out; lift = up; armSide = side; },
     // gliding: k 0 (it walks) .. 1 (it floats above the ground and moves like a skater, GLIDE)
     glide: (k) => { glide = k; },
+    // how far out the pushing leg is just now, 0 (drawn in, about to push) .. 1 (the push is at its full). The figure's speed
+    // follows this (walking.js). With reduced motion the legs hold one pose, so the pace is held even, too
+    push: () => (reduceMotion ? EVEN_PUSH : drive),
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
     watch: (shown, away = 1) => { fob.visible = shown; stowed = away; } };
 };

@@ -264,7 +264,7 @@ const studyFrame = (dt, moving) => {
   const aim = runes.word() === "wind" ? 1 : 0;
   glideK = reduceMotion ? aim : THREE.MathUtils.clamp(glideK + Math.sign(aim - glideK) * dt / GLIDE_FADE, 0, 1);
   wanderer.glide(smooth(glideK));
-  glideBy(smooth(glideK));
+  glideBy(smooth(glideK), wanderer.push());
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
   if (runes.word() === "ajal" && !trapdoor.shown() && !ending) { ajal.leave(); trapdoor.appear(); store(); }
 };
