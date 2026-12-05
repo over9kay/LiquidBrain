@@ -69,7 +69,6 @@ footer a{color:var(--soft)}
 .doc h1{font-size:clamp(36px,5vw,52px);margin:24px 0 18px}
 .doc h2{font-size:28px;margin:32px 0 8px}
 .doc p{margin:0 0 10px}
-.note{border:var(--line) solid var(--ink);background:var(--peach);color:#23201d;padding:14px 18px;margin:0 0 24px}
 
 /* homepage: the walkable plain fills the screen */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -87,7 +86,6 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .hint{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;z-index:2;
   font-size:18px;opacity:.85;white-space:nowrap;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .8s}
 .hint.gone{opacity:0}
-/* a low, wide screen (a phone held sideways): the walker stands where the hint would be, so it moves into the corner */
 /* at the mountain's gate the dark cleft rises behind the title and the menu: there the words get a pale edge, as lettering over a dark panel does */
 .home .top a{transition:text-shadow .8s}
 .home.at-gate .top a{text-shadow:1.5px 0 0 var(--lav-lt),-1.5px 0 0 var(--lav-lt),0 1.5px 0 var(--lav-lt),0 -1.5px 0 var(--lav-lt),1px 1px 0 var(--lav-lt),-1px 1px 0 var(--lav-lt),1px -1px 0 var(--lav-lt),-1px -1px 0 var(--lav-lt)}
@@ -131,6 +129,7 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 body.no-gl .nogl{display:flex}
 body.no-gl .hint{display:none}
 @media (max-width:600px){.hint{font-size:16px;bottom:max(36px,env(safe-area-inset-bottom));white-space:normal;text-align:center;width:max-content}}
+/* a low, wide screen (a phone held sideways): the walker stands where the hint would be, so it moves into the corner */
 @media (max-height:480px){.hint{left:max(16px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));transform:none;text-align:left;white-space:normal;width:max-content;max-width:40vw;text-wrap:balance}}
 
 /* the torch's whispers at the mountain */
