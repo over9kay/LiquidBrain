@@ -15,7 +15,8 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Once the old wanderer has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it and runs, and from then on day and night follow the real hour. The pale patch on the floor is the way out.
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
-- The small button left of the title turns the music on and off; the line below it sets how loud.
+- Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
+- The small button left of the title turns the music and these noises on and off; the line below it sets how loud.
 
 ## Start it on your own computer
 
@@ -72,6 +73,7 @@ site/                     The website: only this folder is published
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
     music.js              The music and its control beside the title (sound button, volume line)
+    sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
       sky.js              The planet, its ring, the clouds, the stars

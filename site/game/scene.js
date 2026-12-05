@@ -22,12 +22,14 @@
      lens.js     the camera that follows the walker
      walker.js   the figure you walk with
      walking.js  how it finds its way
+     sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
+import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { makeUnravel } from "./unravel.js";
@@ -665,6 +667,9 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
 let last = performance.now(), t = 0;
 let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
 let stride = 0, walking = 0;   // how far along its step the walker is, and how much it is walking (0..1): the carried lantern swings by these
+// a leg reaches furthest forward half way through each step: that is when it comes down, and when the step is heard
+const footfalls = (s) => Math.floor(s / Math.PI - 0.5);
+let fallen = footfalls(0);   // how many footfalls there have been (the count goes on from game to game, only a change in it matters)
 const frame = (now) => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -694,6 +699,8 @@ const frame = (now) => {
 
   follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
+  sounds.wind(wind.force, inside);   // the wind is heard as hard as it blows; inside the rock only a rest of it
+  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside ? "stone" : "sand"); }   // sand out on the plain, the stone floor inside the rock
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   world(dt, t, now, !!tagStone, walking, stride);   // while a note hangs in the sky, the clouds' pen lines step back
 
