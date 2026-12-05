@@ -225,7 +225,7 @@ const figureShadow = (solids, home, lamp = null) => {
   mat.userData.meshes = solids.map(m => {
     const s = new THREE.Mesh(m.geometry, mat);
     s.frustumCulled = false;   // it lies beside the figure, not where the part itself is
-    s.renderOrder = lamp ? -0.79 : -0.8;   // the sun's shadows first: where a lamp's shadow falls on one, the ground is not darkened again
+    s.renderOrder = lamp ? -0.74 : -0.8;   // the sun's shadows first, then the light on the ground (-0.75), then a lamp's shadow on top of that light
     m.add(s);
     return s;
   });
