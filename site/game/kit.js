@@ -3,7 +3,7 @@
 
    The renderer and the pen, the colours (each with a day and a night
    value), the materials and lines, small shared helpers, the sun and
-   the shadows that follow it, and part(): the one way a part of the
+   the shadows that follow it, the sounds (sounds.js), and part(): the one way a part of the
    world is built, which is also what lets the local map editor find it.
 
    scene.js runs the game with all this; the parts of the world
@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { layout } from "./layout.js";
 import { progress } from "./progress.js";
 import { createPen } from "./pen.js";
+import { sounds } from "./sounds.js";
 
 /* layout — tweak freely */
 const WORLD = 1750;        // you can walk this far from the start in every direction (~9 min at WALK_SPEED)
@@ -237,7 +238,8 @@ const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[i
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, boxEdges, circleSegs, shadowMat,
-  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed };
+  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed,
+  sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
 /* ---------- the parts of the world, each in a file of its own ----------
    EVERY part is built through part(name, title, make). That is what keeps the local map editor (editor/) in step with
