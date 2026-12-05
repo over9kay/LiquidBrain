@@ -6,7 +6,7 @@
 
    walker    { x, z }  where the figure stands
    bunny     { x, z, state }  "sit" or "gone" (it went into the trunk)
-   night     true while it is night (the planet in the sky switches it)
+   night     true while it is night (the planet in the sky switches it). A new game begins at night
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
    lantern   { held }  true once the lantern on its staff has been picked up
    key       true once the key by the cottage has been found
@@ -32,7 +32,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {
