@@ -11,6 +11,8 @@
    follow the real hour. One of the front stones has four slots for the
    runestones that stand before it; spell the wind's name there and the
    wanderer glides instead of walking, for as long as the word stands.
+   Spell Ajal's name there and he is gone from under his tree; a wooden
+   door lies in the ground where he stood.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -22,7 +24,7 @@
      walking.js  how it finds its way
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js.
+   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -49,6 +51,7 @@ import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
 import { makeRuneClues } from "./world/runeclues.js";
+import { makeTrapdoor } from "./world/trapdoor.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -87,8 +90,10 @@ lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it
 const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
 /* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js) ---------- */
-const runes = part("runes", "Places", makeRunes, () => ({ avenue }));
+const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
 runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
+const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
+if (trapdoor.shown()) ajal.leave();   // a game in which his name was spelled before: he is gone
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
@@ -119,7 +124,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal, keepIn, glideBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, goal, keepIn, glideBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -135,7 +140,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, runes.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -168,7 +173,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.rune ? { rune: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -231,7 +236,9 @@ addEventListener("pointercancel", liftFinger);
    and out again. A click on the ground or the sky, or walking off, takes the lens back to the wanderer; it then stays there
    until you click the stone again or come back to it from further off.
    While the wind's name stands in the slots the wanderer glides instead of walking (GLIDE in characters.js and walking.js):
-   take a stone out, and it walks again */
+   take a stone out, and it walks again.
+   Ajal's name: once it stands in the slots, Ajal is gone from under the dry tree and a wooden door lies in the ground where
+   he stood (world/trapdoor.js). That stays so when the stones are taken out again, until a new game begins */
 const STUDY = { near: 3.2, away: 5 };   // the lens comes close when the wanderer stands still within `near` of its place before the stone; sent away, it comes back once the wanderer has been further off than `away`
 const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click that follows is not a click
 const GLIDE_FADE = 1.6;     // the seconds it takes for gliding to come and to fade
@@ -256,6 +263,8 @@ const studyFrame = (dt, moving) => {
   glideK = reduceMotion ? aim : THREE.MathUtils.clamp(glideK + Math.sign(aim - glideK) * dt / GLIDE_FADE, 0, 1);
   wanderer.glide(smooth(glideK));
   glideBy(smooth(glideK));
+  // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
+  if (runes.word() === "ajal" && !trapdoor.shown() && !ending) { ajal.leave(); trapdoor.appear(); store(); }
 };
 
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */
@@ -344,7 +353,9 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   // the lost runestone: pick it up. It hangs on the bedroll until the wanderer comes to the stone with the slots
-  if (hit.rune) { reach(runes.lostAt, TAKE_NEAR, () => { runes.take(); store(); }); return; }
+  if (hit.rune) { reach(runes.lostAt(hit.rune), TAKE_NEAR, () => { runes.take(hit.rune); store(); }); return; }
+  // the door in the ground: go to its foot; there it swings open. What is below is not decided yet: nobody goes down
+  if (hit.trapdoor) { walkTo(trapdoor.foot, () => { if (walker.position.distanceTo(trapdoor.foot) < 0.6) { trapdoor.swing(); store(); } }); return; }
   // the stone with the slots: go and stand before it, and the lens comes close
   if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(runes.stand); return; }
   if (hit.stone) {
@@ -523,7 +534,7 @@ const meetFrame = (dt) => {
   const s = ajal, p = walker.position;
   const d = Math.hypot(p.x - AJAL.x, p.z - AJAL.z);
   // close enough: his face turns to the side you stand on and he lifts a sleeve toward you (ajal.js draws both)
-  noticed = !ending && d < MEET_NEAR;
+  noticed = !ending && !trapdoor.shown() && d < MEET_NEAR;
   if (!ending) s.face = p.x < AJAL.x ? -1 : 1;
   s.reachTo = noticed || ending ? 1 : 0;
   // the embrace: the wanderer's colours go, its lines are drawn into him and the rest blows off as dust (unravel.js);
@@ -600,6 +611,7 @@ const store = () => {
   progress.watch = hasWatch;
   progress.dial = room.hasWatch();
   progress.runes = runes.saved();
+  progress.cellar = trapdoor.saved();
   save();
 };
 addEventListener("pagehide", store);
@@ -643,6 +655,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   key.frame(t);
   clue.frame();
   runes.frame(dt);
+  trapdoor.frame(dt);
   runeClues.frame();
   elder.frame(dt, t);
   trunkFrame(t);

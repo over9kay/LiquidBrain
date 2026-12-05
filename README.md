@@ -88,7 +88,8 @@ site/                     The website: only this folder is published
       key.js              The key before the cottage and the footprints, seen by lantern light
       elder.js            The old wanderer who comes out of the cottage and walks to the mountain
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
-      runes.js            The runestones, the lost one, and the four slots for them in a front stone
+      runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
+      trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md

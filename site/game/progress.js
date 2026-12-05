@@ -17,8 +17,11 @@
    inside    true while the walker is in the room behind the door in the mountain
    dial      true once the pocket watch has been set into the dial in that room: it runs, and day and night
              follow the real hour
-   runes     { lost, slots }  the runestones: where the lost one is ("sand", "carried" on the bedroll, or "here" at the
-             front stone), and which letter sits in each of the stone's four slots, top to bottom (null: empty)
+   runes     { lost, slots }  the runestones: where each lost one is ({ d, a2 }: "sand", "carried" on the bedroll, or
+             "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
+             (its letter, "a2" for the second a, null: empty)
+   cellar    { open }  set once Ajal's name has been spelled in the slots: he is gone, and a wooden door lies in the
+             ground where he stood; open: true once it has been opened
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
              It is the one thing a new game keeps from the games before it
    distance  units walked in total (WALK_SPEED is 3.3 units per second)
@@ -29,7 +32,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, runes: null, embraces: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: false, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {
