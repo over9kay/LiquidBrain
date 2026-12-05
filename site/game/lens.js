@@ -29,13 +29,14 @@ const zoom = { now: 1, aim: 1 };   // the zoom in use, and the one asked for: fo
 // ask for a zoom this many times the one asked for so far (above 1: further off), kept within the limits
 const zoomBy = (times) => { zoom.aim = THREE.MathUtils.clamp(zoom.aim * times, ZOOM.closest, ZOOM.furthest); };
 const look = { x: 0, z: 0 };   // the spot on the ground the lens is looking at
-/* coming close to one thing (the front stone with the slots for the runestones): the lens leaves the walker and stands before
+/* coming close to one thing (a tall stone at the front of the avenue): the lens leaves the walker and stands before
    that thing, low enough for the sand at its foot to be in the picture. back: how far before it, on a tall screen and on a
    wide one; y: how high; time: the seconds the way there and back takes; clip: how far before the lens things are cut away meanwhile */
 const CLOSE = { back: [9.4, 10], y: 2.3, time: 1.1, clip: 1.2 };
 const close = { at: null, aim: 0, k: 0, wide: 1 };   // what the lens comes close to ({ x, z }), whether it should, how far along it is, and how wide the screen is (0 tall .. 1 wide)
-// comeClose({ x, z }): stand before that spot; comeClose(null): go back to the walker
-const comeClose = (at) => { close.aim = at ? 1 : 0; if (at) close.at = at; };
+// comeClose({ x, z }): stand before that spot; comeClose(null): go back to the walker.
+// Asked for another spot while it is still close to one, it first goes all the way back to the walker: it never hops from thing to thing
+const comeClose = (at) => { if (at && close.k > 0 && close.at !== at) at = null; close.aim = at ? 1 : 0; if (at) close.at = at; };
 
 /* fit the lens to the screen. walker: the figure it follows. settle(first): called once the lens knows where a game starts on
    this screen and before it takes its distance (first: true the very first time); backdrop(horizon): where the sky's horizon sits */

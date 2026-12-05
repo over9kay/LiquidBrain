@@ -37,7 +37,6 @@ const LOST = [
 ];
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
 const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"] };   // the words the slots know, top to bottom
-const VIEW = { beside: 3.1, before: 1.0 };                        // where the wanderer stands to look at the stone: this far beside its middle (on the avenue's side) and before its foot
 const DRAG = { out: 0.45, snap: 0.62, low: 0.45, ease: 14, quick: 30, reach: 1.25, least: 20 };   // dragging: how far before the stone's face a lifted runestone is held, how near a slot it must be let go to go in, how low it can be carried, how quickly a stone glides to its place and follows the pointer, how much room around a stone still grabs it (times its size, and at least so many pixels)
 const LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", face: 0.6, rays: 0.85, time: 1.2 };       // a word that stands: the light on its stones (the stones' own light has this colour), how strong it is on the stones' faces and in the rays beside them, and the seconds it takes to come and go
 
@@ -223,8 +222,8 @@ export const makeRunes = (kit) => {
     host,                                             // the stone with the slots: a click on it walks the wanderer to it
     meshes: lostOnes.map(s => s.mesh),                // the lost runestones in the sand: what the pointer hits (userData.rune names the stone)
     lostAt: (key) => stones.find(s => s.key === key).at,   // where a lost runestone stands
-    stand: new THREE.Vector3(foot.x - host.side * VIEW.beside, 0, foot.z + VIEW.before),   // where the wanderer stands to look
-    view: { x: foot.x, z: foot.z },                   // what the lens comes close to
+    stand: host.stand,                                // where the wanderer stands to look (VIEW in stones.js)
+    view: host.view,                                  // what the lens comes close to
     word,                                             // the word that stands in the slots just now ("wind", "ajal"), or null
     carriedBy: (model) => { carrier = model; for (const s of lostOnes) s.place(); },
     take: (key) => { const s = stones.find(s => s.key === key); if (s.where === "sand") { s.where = "carried"; s.place(); } },
