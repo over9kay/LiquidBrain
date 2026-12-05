@@ -1,8 +1,8 @@
 /* ------------------------------------------------------------------
    SOUNDS — the small noises of the world: the wanderer's steps in the
    sand (and on the stone floor inside the rock), a stone grinding into
-   a stone socket, and the blue torch: the hush of its flame and the
-   whispers that come out of it.
+   a stone socket, the wind over the plain, and the blue torch: the
+   hush of its flame and the whispers that come out of it.
 
    Like everything else here they are made in code, not loaded: each one
    is a stretch of plain hiss, cut to shape (how it swells and fades)
@@ -15,6 +15,7 @@
      sounds.grind(false)        a stone is pulled out again (no settling knock)
      sounds.whisper(near, side) one whisper; near 0..1, side -1 left .. 1 right
      sounds.torch(near)         how near the torch is just now, 0..1 (called every frame)
+     sounds.wind(force, inside) how hard the wind blows just now, 0..1, and whether one is inside the rock (called every frame)
 
    Nothing sounds until music.js plugs this in: that file owns the sound
    button and the volume line, and both rule these sounds too. The map
@@ -29,8 +30,8 @@ const HISS_SECONDS = 2;
    low, high: the part of the hiss that is let through, in hertz (sand is a soft "shff", stone a short dull tap);
    apart: how far left and right the two feet are set from each other (0 = both in the middle, 1 = one in each ear) */
 const STEP = {
-  sand: { loud: 0.15, rise: 0.03, fade: 0.17, low: 700, high: 3200, apart: 0.12 },
-  stone: { loud: 0.3, rise: 0.004, fade: 0.07, low: 250, high: 1300, apart: 0.12 },
+  sand: { loud: 0.09, rise: 0.03, fade: 0.17, low: 700, high: 3200, apart: 0.12 },
+  stone: { loud: 0.18, rise: 0.004, fade: 0.07, low: 250, high: 1300, apart: 0.12 },
 };
 // how much one step differs from the next in loudness and colour (0 = all the same)
 const STEP_VARIES = 0.25;
@@ -52,10 +53,16 @@ const WHISPER = { loud: 0.3, lasts: [0.9, 1.7], words: [2, 4], voice: [900, 2700
    depth: how much it wavers (0 = steady); turn: seconds it takes to follow as you come nearer or go */
 const TORCH = { loud: 0.08, pitch: 420, flutter: [5.1, 8.3], depth: 0.3, turn: 0.4 };
 
+/* the wind over the plain, which swells and sinks with the same gusts that bend the tufts and the cloak (kit.js):
+   loud: how loud between gusts and in the hardest gust; pitch: how dull it is between gusts and how bright in the hardest one (hertz);
+   ring: how much of a tone it has (higher = more of a whistle); turn: seconds it takes to follow the gusts;
+   inside: how much of it is left inside the rock (0 = none) */
+const WIND = { loud: [0.02, 0.07], pitch: [240, 700], ring: 1.1, turn: 0.7, inside: 0.2 };
+
 // what music.js hands over: the browser's sound, the one line everything here goes out through, and the hiss
 let ctx = null, out = null, hiss = null;
-// the torch's hush, once it has been heard for the first time
-let bed = null;
+// the torch's hush, once it has been heard for the first time; and the wind, once it has blown
+let bed = null, air = null;
 // which foot comes next (-1 left, 1 right)
 let foot = 1;
 
@@ -163,6 +170,21 @@ const torch = (near) => {
   bed.level.gain.setTargetAtTime(TORCH.loud * near, ctx.currentTime, TORCH.turn);
 };
 
+const wind = (force, inside = false) => {
+  if (!live()) return;
+  if (!air) {
+    const tone = filter("lowpass", WIND.pitch[0], WIND.ring), level = volume(0);
+    chain(cut(ctx.currentTime, 0, 0.5), tone, level, out);
+    air = { tone, level, force: -1, inside };
+  }
+  // this is asked every frame: only a real change is passed on
+  if (Math.abs(force - air.force) < 0.01 && inside === air.inside) return;
+  air.force = force; air.inside = inside;
+  const at = ctx.currentTime, mix = ([a, b]) => a + (b - a) * force;
+  air.tone.frequency.setTargetAtTime(mix(WIND.pitch), at, WIND.turn);
+  air.level.gain.setTargetAtTime(mix(WIND.loud) * (inside ? WIND.inside : 1), at, WIND.turn);
+};
+
 /* music.js calls these two: plugSounds once, with the browser's sound, as soon as there is one;
    soundLevel whenever the button or the volume line changes (0 = silent), over so many seconds so that it never clicks */
 const plugSounds = (context) => {
@@ -182,6 +204,6 @@ const soundLevel = (value, seconds) => {
   out.gain.linearRampToValueAtTime(value, now + seconds);
 };
 
-const sounds = { step, grind, whisper, torch };
+const sounds = { step, grind, whisper, torch, wind };
 
 export { sounds, plugSounds, soundLevel };

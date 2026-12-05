@@ -629,6 +629,7 @@ const frame = (now) => {
 
   follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
+  sounds.wind(wind.force, inside);   // the wind is heard as hard as it blows; inside the rock only a rest of it
   if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside ? "stone" : "sand"); }   // sand out on the plain, the stone floor inside the rock
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   world(dt, t, now, !!tagStone, walking, stride);   // while a note hangs in the sky, the clouds' pen lines step back
