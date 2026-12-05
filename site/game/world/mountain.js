@@ -52,12 +52,13 @@ const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as
 const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
 const HEAR = 120;               // the whispers begin this close to the wall
+const HEAR_FULL = 45;           // and from this close they, and the flame's hush, are as loud as they get (sounds.js)
 const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300], fine: [300, 110] };   // each set of lines comes in between these two distances (the contour is always there, and only gains weight)
 
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 
 export const makeMountain = (kit) => {
-  const { scene, camera, stage, pen, token, tint, inkLine, lines, hash, circleSegs, boxEdges, reduceMotion, WORLD, progress, placed, editable, editing } = kit;
+  const { scene, camera, stage, pen, token, tint, inkLine, lines, hash, circleSegs, boxEdges, reduceMotion, WORLD, progress, placed, editable, editing, sounds } = kit;
   const v3 = new THREE.Vector3();
   const WALL_Z = -WORLD - WALL_BACK;
   const FLAME = { x: 0, y: TORCH_Y + 1.2, z: WALL_Z + 0.75 };   // the middle of the flame: the light is drawn around it
@@ -516,6 +517,7 @@ export const makeMountain = (kit) => {
   night(0);
   const fade = ([far, near], d) => smooth((far - d) / (far - near));
   const FADED = [["structure", 0.62], ["built", 1], ["fine", 0.5]];   // the sets that come in with nearness, and how strong each gets
+  const HEARD = [HEAR, HEAR_FULL];
   const LIGHT_SEEN = [LIGHT.seen, LIGHT.seen * 0.5], LIGHT_BY_DAY = [LIGHT.seen * 0.7, LIGHT.seen * 0.25];
   const frame = (t, now, hush = false) => {
     const camDist = camera.position.z - WALL_Z, W = stage.clientWidth, H = stage.clientHeight;
@@ -552,11 +554,14 @@ export const makeMountain = (kit) => {
     spark.visible = far > 0.01;
     spark.scale.setScalar(px * (reduceMotion ? 1 : 0.92 + 0.16 * still));
     spark.material.opacity = far * (0.75 + 0.25 * nightK);
-    // whispers only when you are close enough to hear them
+    // whispers only when you are close enough to hear them, and louder the closer you are; under them the flame's own hush
+    const near = hush ? 0 : fade(HEARD, camDist);
+    sounds.torch(near);
     // close to the gate the dark cleft rises behind the title and the menu: the page gives those words a pale edge there (styles.css)
     if ((camDist < 90) !== atGate) { atGate = camDist < 90; document.documentElement.classList.toggle("at-gate", atGate); }
     if (camDist < HEAR && now > nextWhisper && !hush) {
       whisper(camDist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+      sounds.whisper(near, whisperSide);   // heard from the side it drifts to
       nextWhisper = now + (reduceMotion ? 2600 : 700 + Math.random() * 1300);
     }
     for (let i = whispers.length - 1; i >= 0; i--) {

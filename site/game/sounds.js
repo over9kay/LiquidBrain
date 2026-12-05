@@ -1,0 +1,187 @@
+/* ------------------------------------------------------------------
+   SOUNDS — the small noises of the world: the wanderer's steps in the
+   sand (and on the stone floor inside the rock), a stone grinding into
+   a stone socket, and the blue torch: the hush of its flame and the
+   whispers that come out of it.
+
+   Like everything else here they are made in code, not loaded: each one
+   is a stretch of plain hiss, cut to shape (how it swells and fades)
+   and coloured (which part of the hiss is let through). No two steps
+   or whispers come out quite the same.
+
+   The game asks for a sound by name, through the kit:
+     sounds.step("sand")        one footfall ("stone" inside the rock)
+     sounds.grind()             a stone is pushed into a socket and settles
+     sounds.grind(false)        a stone is pulled out again (no settling knock)
+     sounds.whisper(near, side) one whisper; near 0..1, side -1 left .. 1 right
+     sounds.torch(near)         how near the torch is just now, 0..1 (called every frame)
+
+   Nothing sounds until music.js plugs this in: that file owns the sound
+   button and the volume line, and both rule these sounds too. The map
+   editor does not load music.js, so there every call here does nothing.
+------------------------------------------------------------------- */
+
+// seconds of hiss that are made once and then cut from, again and again
+const HISS_SECONDS = 2;
+
+/* a footfall, for each kind of ground:
+   loud: how loud (1 would be as loud as it goes); rise, fade: seconds it takes to come and to go;
+   low, high: the part of the hiss that is let through, in hertz (sand is a soft "shff", stone a short dull tap);
+   apart: how far left and right the two feet are set from each other (0 = both in the middle, 1 = one in each ear) */
+const STEP = {
+  sand: { loud: 0.15, rise: 0.03, fade: 0.17, low: 700, high: 3200, apart: 0.12 },
+  stone: { loud: 0.3, rise: 0.004, fade: 0.07, low: 250, high: 1300, apart: 0.12 },
+};
+// how much one step differs from the next in loudness and colour (0 = all the same)
+const STEP_VARIES = 0.25;
+
+/* stone grinding on stone:
+   loud: how loud; lasts: seconds; catches: how many times a second the stone catches and slips;
+   high: nothing above this (hertz) is left of the rumble; grit, gritAt: how much of a higher, sandy scrape lies over it, and where (hertz);
+   knock, knockAt: how loud the stone settles at the end, and how deep that knock is (hertz) */
+const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritAt: 2300, knock: 0.22, knockAt: 85 };
+
+/* a whisper from the torch:
+   loud: how loud right at the gate; lasts: seconds, shortest and longest; words: how many beats it has, fewest and most;
+   voice: the span (hertz) its tone wanders in, like a mouth changing shape; narrow: how much of a tone it has (higher = more voice, less breath);
+   air, airAt: how much plain breath lies over it, and from where up (hertz); aside: how far to its side it is heard (0..1) */
+const WHISPER = { loud: 0.3, lasts: [0.9, 1.7], words: [2, 4], voice: [900, 2700], narrow: 5, air: 0.12, airAt: 4500, aside: 0.5 };
+
+/* the hush of the torch's flame, heard under the whispers:
+   loud: how loud right at the gate; pitch: where it sits (hertz); flutter: how many times a second it wavers (two waves, as the drawn flame has);
+   depth: how much it wavers (0 = steady); turn: seconds it takes to follow as you come nearer or go */
+const TORCH = { loud: 0.08, pitch: 420, flutter: [5.1, 8.3], depth: 0.3, turn: 0.4 };
+
+// what music.js hands over: the browser's sound, the one line everything here goes out through, and the hiss
+let ctx = null, out = null, hiss = null;
+// the torch's hush, once it has been heard for the first time
+let bed = null;
+// which foot comes next (-1 left, 1 right)
+let foot = 1;
+
+// a browser stops the sound while the page is hidden or switched off: a sound asked for then is dropped, not kept for later
+const live = () => ctx && ctx.state === "running";
+const vary = (v, by) => v * (1 + (Math.random() * 2 - 1) * by);
+const between = ([a, b]) => a + Math.random() * (b - a);
+// up from nothing and down to nothing again, once (k: 0..1)
+const swell = (k) => Math.sin(Math.PI * k);
+
+const chain = (...nodes) => { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); };
+const filter = (type, frequency, Q = 0.7) => {
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = frequency; f.Q.value = Q;
+  return f;
+};
+const volume = (value) => { const g = ctx.createGain(); g.gain.value = value; return g; };
+// to one side (-1 left .. 1 right); a browser too old for that plays it in the middle
+const pan = (side) => {
+  if (!ctx.createStereoPanner) return volume(1);
+  const p = ctx.createStereoPanner();
+  p.pan.value = side;
+  return p;
+};
+// a stretch of the hiss from a place picked by chance; rate below 1 plays it slower, which makes it deeper and coarser
+const cut = (at, seconds, rate = 1) => {
+  const s = ctx.createBufferSource();
+  s.buffer = hiss; s.loop = true; s.playbackRate.value = rate;
+  s.start(at, Math.random() * HISS_SECONDS);
+  if (seconds) s.stop(at + seconds + 0.05);
+  return s;
+};
+
+const step = (ground = "sand") => {
+  if (!live()) return;
+  const S = STEP[ground] || STEP.sand, at = ctx.currentTime, fade = vary(S.fade, STEP_VARIES);
+  const g = volume(0);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vary(S.loud, STEP_VARIES), at + S.rise);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + S.rise + fade);
+  foot = -foot;
+  chain(cut(at, S.rise + fade), filter("highpass", S.low), filter("lowpass", vary(S.high, STEP_VARIES)), g, pan(foot * S.apart), out);
+};
+
+const grind = (settles = true) => {
+  if (!live()) return;
+  const G = GRIND, at = ctx.currentTime, lasts = vary(G.lasts, 0.15);
+  // the stone does not slide evenly: it catches and slips, many times a second
+  const shape = new Float32Array(Math.ceil(lasts * G.catches) + 1);
+  for (let i = 1; i < shape.length - 1; i++) shape[i] = G.loud * Math.pow(swell(i / (shape.length - 1)), 0.6) * (0.35 + 0.65 * Math.random());
+  const g = volume(0);
+  g.gain.setValueCurveAtTime(shape, at, lasts);
+  const stone = cut(at, lasts, 0.5), grit = volume(G.grit);
+  chain(stone, filter("lowpass", G.high), g, out);
+  chain(stone, filter("bandpass", G.gritAt, 1.2), grit, g);
+  if (!settles) return;
+  // it settles: a short deep knock, with a dull tap over it for small loudspeakers that cannot play the deep part
+  const then = at + lasts - 0.04, k = volume(0), tone = ctx.createOscillator();
+  tone.frequency.setValueAtTime(G.knockAt, then);
+  tone.frequency.exponentialRampToValueAtTime(G.knockAt * 0.55, then + 0.12);
+  k.gain.setValueAtTime(0, then);
+  k.gain.linearRampToValueAtTime(G.knock, then + 0.005);
+  k.gain.exponentialRampToValueAtTime(0.0001, then + 0.18);
+  chain(tone, k, out);
+  tone.start(then); tone.stop(then + 0.22);
+  chain(cut(then, 0.18, 0.5), filter("lowpass", 500), k);
+};
+
+const whisper = (near = 1, side = 0) => {
+  if (!live() || near <= 0) return;
+  const W = WHISPER, at = ctx.currentTime, lasts = between(W.lasts), words = Math.round(between(W.words));
+  // its loudness goes up and down in beats, like words one cannot make out
+  const shape = new Float32Array(64), turn = Math.random() * Math.PI;
+  for (let i = 1; i < shape.length - 1; i++) {
+    const k = i / (shape.length - 1);
+    shape[i] = W.loud * near * Math.sqrt(swell(k)) * Math.pow(0.15 + 0.85 * Math.abs(Math.sin(Math.PI * k * words + turn)), 1.5);
+  }
+  const g = volume(0);
+  g.gain.setValueCurveAtTime(shape, at, lasts);
+  // its tone wanders from one place to the next with every beat
+  const voice = filter("bandpass", between(W.voice), W.narrow);
+  for (let i = 1; i <= words; i++) voice.frequency.linearRampToValueAtTime(between(W.voice), at + lasts * i / words);
+  const src = cut(at, lasts);
+  chain(src, voice, g, pan(Math.max(-1, Math.min(1, side)) * W.aside), out);
+  chain(src, filter("highpass", W.airAt), volume(W.air), g);
+};
+
+const torch = (near) => {
+  if (!live()) return;
+  if (!bed) {
+    if (near <= 0) return;
+    const waver = volume(1), level = volume(0);
+    for (const hz of TORCH.flutter) {
+      const wave = ctx.createOscillator();
+      wave.frequency.value = hz;
+      chain(wave, volume(TORCH.depth / TORCH.flutter.length), waver.gain);
+      wave.start();
+    }
+    chain(cut(ctx.currentTime, 0, 0.6), filter("bandpass", TORCH.pitch, 0.6), waver, level, out);
+    bed = { level, near: 0 };
+  }
+  // this is asked every frame: only a real change is passed on
+  if (Math.abs(near - bed.near) < 0.01 && (near > 0 || bed.near === 0)) return;
+  bed.near = near;
+  bed.level.gain.setTargetAtTime(TORCH.loud * near, ctx.currentTime, TORCH.turn);
+};
+
+/* music.js calls these two: plugSounds once, with the browser's sound, as soon as there is one;
+   soundLevel whenever the button or the volume line changes (0 = silent), over so many seconds so that it never clicks */
+const plugSounds = (context) => {
+  if (ctx) return;
+  ctx = context;
+  out = volume(0);
+  out.connect(ctx.destination);
+  hiss = ctx.createBuffer(1, Math.ceil(HISS_SECONDS * ctx.sampleRate), ctx.sampleRate);
+  const data = hiss.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+};
+const soundLevel = (value, seconds) => {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  out.gain.cancelScheduledValues(now);
+  out.gain.setValueAtTime(out.gain.value, now);
+  out.gain.linearRampToValueAtTime(value, now + seconds);
+};
+
+const sounds = { step, grind, whisper, torch };
+
+export { sounds, plugSounds, soundLevel };

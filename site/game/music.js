@@ -13,10 +13,15 @@
    are remembered in the browser, apart from the saved game, so a new
    game keeps them.
 
+   The same button and slider rule the world's small noises (steps,
+   the torch, stone on stone): those are made in sounds.js, which this
+   file plugs in and turns up and down together with the music.
+
    This file is loaded by index.html, not by scene.js: the map editor
-   runs the scene and has no music.
+   runs the scene and has no music, and no other sound either.
 ------------------------------------------------------------------- */
 import { TRACKS } from "../music/tracks.js";
+import { plugSounds, soundLevel } from "./sounds.js";
 
 // where the choice (on or off, how loud) is kept in the browser
 const KEY = "liquidbrain.sound.v1";
@@ -122,13 +127,16 @@ const tune = () => {
       gain = ctx.createGain();
       gain.gain.value = 0;
       gain.connect(ctx.destination);
+      plugSounds(ctx);   // the world's small noises (sounds.js) go out through the same sound
     }
     ctx.resume().catch(() => {});
     playNext();
     // until the first track has begun there is nothing to turn up: it comes in by itself when it starts
     if (begun) fadeTo(level(), TURN);
+    soundLevel(level(), TURN);
   } else if (ctx) {
     fadeTo(0, TURN);
+    soundLevel(0, TURN);
     // stopped clocks use no power: the track waits where it is
     pause = setTimeout(() => ctx.suspend().catch(() => {}), TURN * 1000 + 50);
   }
@@ -148,7 +156,8 @@ const touch = (e) => {
   if (wanted() && (!ctx || ctx.state !== "running")) tune();
 };
 
-if (box && Context && TRACKS.length) {
+// (with no track in the list the control still shows: it rules the world's small noises too)
+if (box && Context) {
   slider.max = String(STEPS);
   show();
   box.hidden = false;
