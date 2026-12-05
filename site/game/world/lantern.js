@@ -115,9 +115,10 @@ export const makeLantern = (kit) => {
   g.add(mesh);
 
   const dark = new THREE.Color(GLASS[0]), lit = new THREE.Color(GLASS[1]), nightDark = new THREE.Color(token("lav", "dark"));
-  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => nightK };
+  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => burns() };
   const spot = new THREE.Vector3(), tip = new THREE.Vector3(), base = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
-  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0;
+  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0, indoors = false;
+  const burns = () => (indoors ? 1 : nightK);   // how much it burns just now: at night, and inside the rock whatever the hour
   const hold = () => {
     if (!carrier || g.parent === carrier) return;
     carrier.add(g);
@@ -136,7 +137,9 @@ export const makeLantern = (kit) => {
     key: (shown) => { keyring.visible = shown; },   // the found key hangs on the staff
     hide: () => { g.visible = pool.visible = staffShadow.visible = cageShadow.visible = false; },   // the walker is gone (the game's end)
     // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here
-    light: () => ({ x: spot.x, z: spot.z, reach: POOL.reach, power: nightK }),
+    light: () => ({ x: spot.x, z: spot.z, reach: POOL.reach, power: burns() }),
+    // carried into the rock (world/room.js) it burns by day too: it is always dark in there. The sun does not reach it, so its shadow stays outside
+    inside: (yes) => { indoors = yes; },
     night: (k) => { nightK = k; },
     // every frame. walking: 0..1, how much the one who carries it is walking; stride: how far along its step it is
     frame: (dt, t, walking = 0, stride = 0) => {
@@ -150,12 +153,14 @@ export const makeLantern = (kit) => {
       base.set(0, 0, 0).applyMatrix4(g.matrixWorld);
       lamp.at.copy(spot);
       // it burns at night: the panes, the rays, the light on the ground
-      glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(lit, nightK);
-      rayMat.opacity = 0.85 * nightK;
-      rays.visible = pool.visible = g.visible && nightK > 0.01;
+      const on = burns();
+      glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(lit, on);
+      rayMat.opacity = 0.85 * on;
+      rays.visible = pool.visible = g.visible && on > 0.01;
+      staffShadow.visible = cageShadow.visible = g.visible && !indoors;
       pool.position.set(spot.x, 0, spot.z);
-      poolMat.opacity = POOL.strength * nightK;
-      rimMat.opacity = POOL.rim * nightK;
+      poolMat.opacity = POOL.strength * on;
+      rimMat.opacity = POOL.rim * on;
       // the shadows: each point carried along the ground by the sun as far as it stands high
       const down = (p, into) => into.set(p.x + p.y * SUN[0], SHADE_Y, p.z + p.y * SUN[1]);
       down(base, a); down(tip, b);
@@ -163,7 +168,7 @@ export const makeLantern = (kit) => {
       pen.setSegs(staffShadow, [a.x, a.y, a.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, b.x, b.y, b.z]);
       down(spot, a);
       pen.setSegs(cageShadow, [a.x - 0.09, a.y, a.z - 0.05, a.x + 0.09, a.y, a.z + 0.05]);
-      shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - 0.6 * nightK);   // under its own light its shadow all but goes
+      shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - 0.6 * on);   // under its own light its shadow all but goes
     },
     // only the map editor builds a part a second time: the lantern stands at home again
     dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); },
