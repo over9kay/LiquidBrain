@@ -287,6 +287,9 @@ export const makeAjal = (kit) => {
     const s = {
       g, meshes: [card], face: -1, reachTo: 0,   // face: which side you stand on (-1 left, 1 right); reachTo: 1 while he reaches out. scene.js sets both
       box: { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 },
+      // his name has been spelled in the front stone (scene.js, "Ajal's name"): he is gone from here. Nothing of him is
+      // drawn or can be clicked, and the place where he stood can be walked over
+      leave: () => { figure.visible = false; card.userData.off = true; s.box.minX = s.box.maxX = AJAL.x; s.box.minZ = s.box.maxZ = AJAL.z - 1e6; },
     };
     let turned = -1, reach = 0;   // where the face is turned and how far the sleeve is lifted just now: both follow slowly
     // every frame (dt: seconds since the last one). With reduced motion nothing glides: face and sleeve are where they belong at once

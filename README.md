@@ -65,7 +65,7 @@ site/                     The website: only this folder is published
                           (clicks, notes, Ajal, day and night, saving, the loop)
     kit.js                What everything is built with: renderer, colours, shared helpers,
                           the sun and the shadows, and part()
-    lens.js               The camera that follows the walker
+    lens.js               The camera that follows the walker, and comes close to the stone with the slots
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things
     unravel.js            How the wanderer comes apart in Ajal's embrace
@@ -90,6 +90,9 @@ site/                     The website: only this folder is published
       key.js              The key before the cottage and the footprints, seen by lantern light
       elder.js            The old wanderer who comes out of the cottage and walks to the mountain
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
+      runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
+      trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots
+      runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
 tools/                    The start command and the checks

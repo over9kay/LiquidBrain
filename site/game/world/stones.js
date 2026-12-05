@@ -9,6 +9,11 @@
    A stone lights up while the pointer is over it (or when you tap it):
    clearly if it still stands, very faintly if it is an old, worn one.
 
+   One of the front stones shows the planet in the sky and a small
+   figure lifting an arm to it (PLANET): a picture of what a click on
+   the planet does. The other front stone of that pair holds the slots
+   for the runestones (world/runes.js draws those).
+
    All of them are one shape with one material, and their outlines,
    carvings and shadows are one set of strokes each, so the whole
    avenue costs a handful of draw calls however long it is.
@@ -31,6 +36,9 @@ const UPRIGHT = ["tall", "standing", "leaning"];     // the kinds that throw lig
 const LAMP = { y: 4, reach: 12 };           // for whoever walks by: how high a stone's light sits, and from how far it reaches you
 const SHADOW_TRIS = 6;                      // room for a block's shadow: the outline of eight points is at most six triangles
 const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light under the pointer (0..1)
+/* the picture of the planet on one of the front stones: the ringed planet, bright on its left and dark on its right (day and
+   night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
+const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
 const arc = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
@@ -42,6 +50,26 @@ const SIGNS = [
   [[[-0.55, 0.55], [0.55, 0.55], [0.55, -0.55], [-0.55, -0.55], [-0.55, 0.05], [0.1, 0.05]]],   // a squared coil
   [[[-0.6, -0.2], [0, 0.6]], [[0, 0.6], [0.6, -0.2]], [[-0.35, -0.65], [0.35, -0.65]]],   // a peak over a bar
 ];
+// the planet's picture, as pen paths around the planet's middle (one unit is PLANET.size)
+const planetSign = () => {
+  const P = PLANET, c = Math.cos(P.tilt), si = Math.sin(P.tilt), paths = [arc(P.globe, 0, Math.PI * 2, 18)];
+  // the ring: all of it but the stretch that runs behind the globe
+  let run = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = Math.PI + (i / 40) * Math.PI * 2, x = Math.cos(a) * P.ring[0], y = Math.sin(a) * P.ring[1], p = [x * c - y * si, x * si + y * c];
+    if (Math.sin(a) > 0 && Math.hypot(...p) < P.globe * 1.04) { if (run.length > 1) paths.push(run); run = []; } else run.push(p);
+  }
+  if (run.length > 1) paths.push(run);
+  // its right half lies in the dark: a few upright pen lines; its left half shines: short rays; two small stars on the dark side
+  for (const x of [0.14, 0.27, 0.39]) { const y = Math.sqrt(P.globe * P.globe - x * x) * 0.82; paths.push([[x, y], [x, -y]]); }
+  for (const a of [2.1, 2.55, 3.75, 4.2]) paths.push([[Math.cos(a) * 0.66, Math.sin(a) * 0.66], [Math.cos(a) * 0.84, Math.sin(a) * 0.84]]);
+  for (const [x, y] of [[0.74, 0.62], [1.02, 0.3]]) paths.push([[x - 0.07, y], [x + 0.07, y]], [[x, y - 0.07], [x, y + 0.07]]);
+  // the figure: a cloak, a head, an arm lifted to the planet, and three dashes that lead from the hand up to it
+  const f = P.figure;
+  paths.push([[-0.3, f - 0.5], [0, f + 0.24], [0.3, f - 0.5], [-0.3, f - 0.5]], arc(0.13, 0, Math.PI * 2, 8, 0, f + 0.38), [[0.09, f + 0.08], [0.3, f + 0.6]]);
+  for (const k of [0.2, 0.5, 0.8]) { const y = f + 0.72 + k * (-P.globe - 0.3 - f - 0.72); paths.push([[0.32 - k * 0.16, y], [0.3 - k * 0.16, y + 0.16]]); }
+  return paths;
+};
 
 export const makeStones = (kit) => {
   const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable } = kit;
@@ -155,6 +183,7 @@ export const makeStones = (kit) => {
     return {
       line: (pts) => path(pts.map(([u, w]) => put(at(u, w)))),
       sign: (k, u, w, size) => { const o = at(u, w); for (const p of SIGNS[k % SIGNS.length]) path(p.map(([x, y]) => put(o, x * size, y * size))); },
+      draw: (paths, u, w, size) => { const o = at(u, w); for (const p of paths) path(p.map(([x, y]) => put(o, x * size, y * size))); },
     };
   };
 
@@ -193,13 +222,15 @@ export const makeStones = (kit) => {
     const b = body(form(kind, i, tall), side, z, out, stone, at);
     editable({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
-    Object.assign(stone, { id: b.id, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
+    Object.assign(stone, { id: b.id, name, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     stones.push(stone);
     obstacles.push(stone);
     // carving: the two notches every upright stone has, a sign of its own on each tall stone at the front and on some of the others, a crack here and there
     const pen2 = carve(b), upright = kind === "tall" || kind === "standing" || kind === "leaning";
-    if (upright) pen2.line([[0.2, 0.82], [0.2, 0.7]]), pen2.line([[0.2, 0.5], [0.2, 0.45]]);
-    if (kind === "tall") pen2.sign(i, 0.58, 0.64, 0.62);
+    const planet = tall && i === PLANET.stone;   // this one shows the planet instead of the notches and a sign
+    if (upright && !planet) pen2.line([[0.2, 0.82], [0.2, 0.7]]), pen2.line([[0.2, 0.5], [0.2, 0.45]]);
+    if (planet) pen2.draw(planetSign(), PLANET.at[0], PLANET.at[1], PLANET.size);
+    else if (kind === "tall") pen2.sign(i, 0.58, 0.64, 0.62);
     else if (upright && r(3) < 0.55) pen2.sign(Math.floor(r(4) * 97), 0.56, 0.6, 0.42);
     if (!tall && kind !== "fallen" && r(5) < 0.5) { const u = 0.55 + r(6) * 0.3; pen2.line([[u, 1], [u - 0.06, 0.86], [u + 0.03, 0.74], [u - 0.03, 0.63]]); }
     if (kind === "fallen") pen2.line([[0.3 + r(6) * 0.4, 1], [0.34 + r(6) * 0.4, 0.45]]);

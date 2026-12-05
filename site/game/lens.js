@@ -6,7 +6,8 @@
    the walker in the middle of the picture, draws back while you walk
    toward it and comes close again when you walk away (follow).
    Scrolling, or two fingers on a phone, brings it a little closer
-   or takes it a little further off (zoomBy).
+   or takes it a little further off (zoomBy). It can also leave the
+   walker for a while and come close to one thing (comeClose).
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, camera, nearClip, smooth } from "./kit.js";
 
@@ -28,6 +29,13 @@ const zoom = { now: 1, aim: 1 };   // the zoom in use, and the one asked for: fo
 // ask for a zoom this many times the one asked for so far (above 1: further off), kept within the limits
 const zoomBy = (times) => { zoom.aim = THREE.MathUtils.clamp(zoom.aim * times, ZOOM.closest, ZOOM.furthest); };
 const look = { x: 0, z: 0 };   // the spot on the ground the lens is looking at
+/* coming close to one thing (the front stone with the slots for the runestones): the lens leaves the walker and stands before
+   that thing, low enough for the sand at its foot to be in the picture. back: how far before it, on a tall screen and on a
+   wide one; y: how high; time: the seconds the way there and back takes; clip: how far before the lens things are cut away meanwhile */
+const CLOSE = { back: [9.4, 10], y: 2.3, time: 1.1, clip: 1.2 };
+const close = { at: null, aim: 0, k: 0, wide: 1 };   // what the lens comes close to ({ x, z }), whether it should, how far along it is, and how wide the screen is (0 tall .. 1 wide)
+// comeClose({ x, z }): stand before that spot; comeClose(null): go back to the walker
+const comeClose = (at) => { close.aim = at ? 1 : 0; if (at) close.at = at; };
 
 /* fit the lens to the screen. walker: the figure it follows. settle(first): called once the lens knows where a game starts on
    this screen and before it takes its distance (first: true the very first time); backdrop(horizon): where the sky's horizon sits */
@@ -37,6 +45,7 @@ const resize = ({ walker, settle, backdrop }) => {
   renderer.setSize(w, h, false);
   pen.setSize(w, h, renderer.getPixelRatio());
   camera.aspect = aspect;
+  close.wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]);
   const wide = THREE.MathUtils.smoothstep(aspect, LENS_MIX[0], LENS_MIX[1]), back = cam.back ? (cam.back - lens.near) / (lens.far - lens.near) : 0;
   for (const key of ["near", "far", "y", "horizon", "fov", "start"]) lens[key] = THREE.MathUtils.lerp(LENS.tall[key], LENS.wide[key], wide);
   // a game that is picked up in the south (where Ajal waits) opens with the lens drawn back, as if you had walked there
@@ -70,6 +79,14 @@ const follow = (dt, walker, moving, lastMove, asked) => {
   camera.position.set(walker.position.x, lens.y * zoom.now, walker.position.z + dist);
   nearClip.constant = camera.position.z - dist * 0.55;
   look.x = camera.position.x; look.z = camera.position.z - dist;
+  // coming close to a thing: the lens glides from its place behind the walker to its place before that thing, and back
+  close.k = reduceMotion ? close.aim : THREE.MathUtils.clamp(close.k + Math.sign(close.aim - close.k) * dt / CLOSE.time, 0, 1);
+  if (close.k > 0 && close.at) {
+    const k = smooth(close.k), back = THREE.MathUtils.lerp(CLOSE.back[0], CLOSE.back[1], close.wide), mix = (a, b) => a + (b - a) * k;
+    camera.position.set(mix(camera.position.x, close.at.x), mix(camera.position.y, CLOSE.y), mix(camera.position.z, close.at.z + back));
+    nearClip.constant = mix(nearClip.constant, close.at.z + back - CLOSE.clip);
+    look.x = camera.position.x; look.z = mix(look.z, close.at.z);
+  }
 };
 
-export { LENS, lens, cam, look, resize, follow, zoomBy };
+export { LENS, lens, cam, look, resize, follow, zoomBy, comeClose };

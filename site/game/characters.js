@@ -69,6 +69,24 @@ const STRIDE = {
   knee: 0.8,     // how far the knee bends while the leg is brought forward, in radians
   thigh: 0.5,    // how much of the leg is above the knee (0..1)
 };
+/* gliding: the wanderer floats a little above the ground and moves like a skater on ice: long, slow pushes with one leg and
+   then the other, the body leaning into each, the path weaving a little from side to side. The legs do not step */
+const GLIDE = {
+  lift: 0.2,       // how high above the ground it floats
+  float: 0.035,    // how far it rises and sinks as it floats…
+  pace: 1.5,       // …and how fast
+  stroke: 7.5,     // the ground covered by one push, in units (walking: one step is about one unit)
+  back: 0.8,       // how far the pushing leg reaches back, in radians
+  side: 0.4,       // …and out to its side
+  trail: 0.14,     // how far both legs hang back while it floats
+  knee: 0.32,      // how far the knee of the leg that carries is bent
+  lean: 0.2,       // how far the body leans forward while it moves, in radians
+  roll: 0.13,      // how far it leans over the carrying leg with each push
+  weave: 0.16,     // how far the body swings to either side of its way with each push, in units
+  turn: 4.5,       // how quickly it turns (walking turns at 9): a skater draws curves
+  cloak: 1.5,      // how much further back the cloak and the scarf stream than in a walk
+  pose: 0.75,      // with reduced motion: where in a push the legs are held (-1..1)
+};
 /* kneeling down and reaching into something (the hollow trunk), and the pocket watch that is found there */
 const KNEEL = { drop: 0.4, lean: 0.12, legs: [0.98, 1.12], nod: 0.32 };   // kneeling: how far the figure comes down, how far it bends forward (radians), how far each leg folds back, how far the head bows
 const ARM = { long: 0.85, thick: 0.05, hand: 0.058, at: [0.17, 1.32, 0.1], into: -1.3, up: -1.95, out: -0.4 };   // the arm that comes out from under the cloak: its length, half its thickness, the hand, where the shoulder is, which way it points when it reaches in and when it holds something up (radians, 0 = hanging down), and how far it points away from the body to its own side (less than 0: across the front of the body)
@@ -94,7 +112,8 @@ const turnToward = (from, to, k) => {
    on the back. The model faces +z (toward the camera) when heading is 0.
    old: the same wanderer grown old: faded clothes, a long white beard, a stoop.
    Returned besides the usual: kneel(k, reach, lift, side) poses the figure kneeling with an arm out,
-   faceTo(heading, k) turns it, and watch(shown, stowed) shows the pocket watch in its hand or on its back. */
+   faceTo(heading, k) turns it, watch(shown, stowed) shows the pocket watch in its hand or on its back,
+   and glide(k) makes it float and move like a skater instead of walking. */
 export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const group = new THREE.Group();          // stays upright and unturned (the shadow hangs on it)
   const model = new THREE.Group();          // turns to face where you walk
@@ -255,34 +274,47 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     return p.x + (q.x - p.x) * THREE.MathUtils.clamp((y - p.y) / (q.y - p.y), 0, 1);
   };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
+  let glide = 0, push = 0;   // how much it glides instead of walking (0..1, see glide below), and how far along its pushes it is
   /* moving: are we walking; dx, dz: this frame's movement direction; moved: distance covered; t: seconds;
      air: the wind just now ({ x, z, force }, see kit.js): it carries the cloak and the scarf's tail */
   const update = (dt, t, moving, dx, dz, moved, air = STILL_AIR) => {
-    if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9));
+    const g = glide * (1 - kneel);   // kneeling, it stands on the ground like anyone
+    if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * (9 + (GLIDE.turn - 9) * g)));
     model.rotation.y = heading;
     speed += ((moving ? 1 : 0) - speed) * (1 - Math.exp(-dt * 8));
-    stride += moved * Math.PI / STEP;
+    // walking counts its steps against the ground; gliding counts its long pushes the same way, and takes no steps
+    stride += moved * Math.PI / STEP * (1 - g);
+    push += moved * Math.PI / GLIDE.stroke * g;
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
     // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces
     const wx = (air.x * Math.cos(heading) - air.z * Math.sin(heading)) * air.force, wz = (air.x * Math.sin(heading) + air.z * Math.cos(heading)) * air.force;
-    const swing = Math.sin(stride) * STRIDE.swing * speed;
-    legs[0].rotation.x = swing + (KNEEL.legs[0] - swing) * kneel;
-    legs[1].rotation.x = -swing + (KNEEL.legs[1] + swing) * kneel;
+    const swing = Math.sin(stride) * STRIDE.swing * speed * (1 - g);
+    // a skater's push: each leg in turn reaches back and out to its side while the other carries, its knee a little bent
+    const skate = (reduceMotion ? GLIDE.pose : Math.sin(push)) * speed, pushes = [Math.max(0, -skate), Math.max(0, skate)];
+    const back = (i) => (GLIDE.trail + GLIDE.back * pushes[i]) * g;
+    legs[0].rotation.x = swing + back(0) + (KNEEL.legs[0] - swing) * kneel;
+    legs[1].rotation.x = -swing + back(1) + (KNEEL.legs[1] + swing) * kneel;
+    legs[0].rotation.z = -0.05 - GLIDE.side * pushes[0] * g;
+    legs[1].rotation.z = 0.05 + GLIDE.side * pushes[1] * g;
     // the knee bends while its leg is brought forward and is straight while the leg carries the weight
-    const bend = Math.cos(stride) * STRIDE.knee * speed * (1 - kneel);
-    knees[0].rotation.x = Math.max(0, -bend);
-    knees[1].rotation.x = Math.max(0, bend);
+    const bend = Math.cos(stride) * STRIDE.knee * speed * (1 - kneel) * (1 - g);
+    knees[0].rotation.x = Math.max(0, -bend) + GLIDE.knee * (1 - pushes[0]) * speed * g;
+    knees[1].rotation.x = Math.max(0, bend) + GLIDE.knee * (1 - pushes[1]) * speed * g;
     // weight: the body comes down as the legs spread, so the leg that carries it stays on the ground, and rises as they pass
     // each other; a little side to side, leaning into the walk; breathing when still
     const bob = -LEG * (1 - Math.cos(swing));
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm;
-    model.position.y = bob - KNEEL.drop * kneel;
-    model.rotation.x = 0.1 * speed + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;
-    model.rotation.z = Math.sin(stride) * 0.035 * speed;
+    // gliding it floats: lifted off the ground, rising and sinking slowly, leaning into its way and over the leg that carries,
+    // and swinging a little to either side of its way with each push
+    const weave = -skate * GLIDE.weave * g * calm;
+    model.position.set(Math.cos(heading) * weave, bob - KNEEL.drop * kneel + (GLIDE.lift + Math.sin(t * GLIDE.pace) * GLIDE.float * calm) * g, -Math.sin(heading) * weave);
+    model.rotation.x = (0.1 + (GLIDE.lean - 0.1) * g) * speed + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;
+    model.rotation.z = Math.sin(stride) * 0.035 * speed * (1 - g) + skate * GLIDE.roll * g;
     cloak.scale.set(1 + breath, 1 + breath * 1.5, 1 + breath);
     // the cloak (CLOAK): wind and walking carry the hem; each stretch of cloth follows the one above it a little later
-    const aimX = wx * CLOAK.blown, aimZ = wz * CLOAK.blown - CLOAK.trail * speed;
+    const stream = 1 + (GLIDE.cloak - 1) * g;   // gliding is faster: cloak and scarf stream further back
+    const aimX = wx * CLOAK.blown, aimZ = wz * CLOAK.blown - CLOAK.trail * speed * stream;
     sway.forEach((w, j) => {
       const to = j ? sway[j - 1] : { x: aimX, z: aimZ }, k = settled && calm ? 1 - Math.exp(-dt * CLOAK.follow * (j ? 1 : 2)) : 1;
       w.x += (to.x - w.x) * k; w.z += (to.z - w.z) * k;
@@ -316,7 +348,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     // than the one before it, and a slow wave runs along it. Then it is laid on top of whatever it would sink into
     bed.position.y = BEDROLL.at[1] - bob * 0.15;   // the roll is a moment late in following the body down and up
     const gust = Math.sqrt(air.force) * SCARF.lift;   // a light wind hardly lifts it; a gust takes it up
-    const tugX = wx * gust, tugZ = wz * gust - SCARF.trail * speed;
+    const tugX = wx * gust, tugZ = wz * gust - SCARF.trail * speed * stream;
     const wide = calm * (SCARF.wave[0] + SCARF.wave[1] * air.force + SCARF.wave[2] * speed), L = SCARF.long / N;
     spine[0].copy(knot.position);
     for (let i = 0; i < N; i++) {
@@ -394,6 +426,8 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;
     // side: which arm, 1 or -1 (the one on the side you see)
     kneel: (k, out = 0, up = 0, side = armSide) => { kneel = k; reach = out; lift = up; armSide = side; },
+    // gliding: k 0 (it walks) .. 1 (it floats above the ground and moves like a skater, GLIDE)
+    glide: (k) => { glide = k; },
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
     watch: (shown, away = 1) => { fob.visible = shown; stowed = away; } };
 };
