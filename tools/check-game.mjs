@@ -34,6 +34,11 @@ const VIEWS = [
   { name: "5d-elder-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 420 } } },
   { name: "5e-door-in-the-rock", size: DESKTOP, save: { walker: { x: 27, z: -1738 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
   { name: "5f-hollow-trunk-and-watch", size: DESKTOP, save: { walker: { x: -524.5, z: 58.5 }, bunny: { state: "gone" }, watch: true } },   // by the rabbit's trunk, where layout.js has it now, the pocket watch on the bedroll
+  // in the room behind the door in the rock (where layout.js has the door now): as you come in, before the dial with the watch still on the bedroll, and with the watch running in the wall
+  { name: "5h-room-coming-in", size: DESKTOP, save: { walker: { x: 22.42, z: -1761.8 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
+  { name: "5i-room-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 21.92, z: -1768.15 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true } },
+  { name: "5j-room-watch-in-the-dial", size: DESKTOP, save: { walker: { x: 20.4, z: -1766.6 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
+  { name: "5k-room-phone", size: PHONE, save: { walker: { x: 22.42, z: -1767 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
   { name: "6-phone-day", size: PHONE, save: null },
   { name: "7-phone-night", size: PHONE, save: { night: true } },
 ];

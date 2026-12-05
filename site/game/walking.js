@@ -14,7 +14,8 @@ const R = 0.45;            // walker radius
 
 const makeWalking = (walker, obstacles) => {
   const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
-  const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
+  const PLAIN = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
+  let BOUNDS = PLAIN;   // the ground the walker may stand on: the plain, or a room it has gone into (keepIn)
   let path = [], onArrive = null, stuckFor = 0, detours = 0;
 
   const pushOut = (p) => {
@@ -109,7 +110,9 @@ const makeWalking = (walker, obstacles) => {
   };
 
   // goal: where the walk is heading first (the next corner on the way, or the place itself)
-  return { walkTo, step, lastMove, goal: () => path[0] };
+  // keepIn(box): from now on the walker stays inside this box (a room); keepIn(null): it has the plain again. A walk under way ends
+  const keepIn = (box) => { BOUNDS = box || PLAIN; path = []; onArrive = null; };
+  return { walkTo, step, lastMove, goal: () => path[0], keepIn };
 };
 
-export { R, makeWalking };
+export { R, WALK_SPEED, makeWalking };

@@ -12,6 +12,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key before the cottage, and what is carved into an old stone near the dry tree.
 - With the key the cottage's door opens, and an old wanderer steps out and walks, very slowly, to a door in the mountain.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
+- Once the old wanderer has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it and runs, and from then on day and night follow the real hour. The pale patch on the floor is the way out.
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - The small button left of the title turns the music on and off; the line below it sets how loud.
@@ -86,6 +87,7 @@ site/                     The website: only this folder is published
       lantern.js          The lantern on its staff, and its light
       key.js              The key before the cottage and the footprints, seen by lantern light
       elder.js            The old wanderer who comes out of the cottage and walks to the mountain
+      room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
 tools/                    The start command and the checks

@@ -517,7 +517,7 @@ export const makeMountain = (kit) => {
   const fade = ([far, near], d) => smooth((far - d) / (far - near));
   const FADED = [["structure", 0.62], ["built", 1], ["fine", 0.5]];   // the sets that come in with nearness, and how strong each gets
   const LIGHT_SEEN = [LIGHT.seen, LIGHT.seen * 0.5], LIGHT_BY_DAY = [LIGHT.seen * 0.7, LIGHT.seen * 0.25];
-  const frame = (t, now) => {
+  const frame = (t, now, hush = false) => {
     const camDist = camera.position.z - WALL_Z, W = stage.clientWidth, H = stage.clientHeight;
     // the air between you and the mountain: pale from far away, its full colour close up; its lines come in one set after the other
     U.uAir.value = AIR.most * (smooth((camDist - AIR.near) / (AIR.far - AIR.near)) + 0.25 * smooth((camDist - AIR.far) / 1700));
@@ -555,20 +555,20 @@ export const makeMountain = (kit) => {
     // whispers only when you are close enough to hear them
     // close to the gate the dark cleft rises behind the title and the menu: the page gives those words a pale edge there (styles.css)
     if ((camDist < 90) !== atGate) { atGate = camDist < 90; document.documentElement.classList.toggle("at-gate", atGate); }
-    if (camDist < HEAR && now > nextWhisper) {
+    if (camDist < HEAR && now > nextWhisper && !hush) {
       whisper(camDist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
       nextWhisper = now + (reduceMotion ? 2600 : 700 + Math.random() * 1300);
     }
     for (let i = whispers.length - 1; i >= 0; i--) {
       const w = whispers[i], k = (now - w.born) / w.life;
-      if (k >= 1 || camDist >= HEAR + 40) { w.el.remove(); whispers.splice(i, 1); continue; }
+      if (k >= 1 || camDist >= HEAR + 40 || hush) { w.el.remove(); whispers.splice(i, 1); continue; }
       v3.copy(w.from).addScaledVector(w.drift, k).project(camera);
       w.el.style.transform = `translate(${((v3.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v3.y) / 2 * H).toFixed(1)}px) translate(${w.hold}, -50%)`;
       w.el.style.opacity = (Math.min(1, k * 4, (1 - k) * 2.5) * 0.9).toFixed(2);
     }
   };
 
-  // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms); night(k) whenever the night value changes
+  // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms; hush: no whispers, for one who is inside the rock); night(k) whenever the night value changes
   // the torch as a lamp for whoever stands before it: it lights their near side and throws their shadow away from it
   const lamps = [{ at: new THREE.Vector3(FLAME.x, FLAME.y, FLAME.z), reach: TORCH_REACH, color: new THREE.Color(token(ROCK.light, "dark")), power: () => TORCH_BY_DAY + (1 - TORCH_BY_DAY) * nightK }];
   // only the map editor builds a part a second time: the box for the gate's whisper is on the page, not in the scene

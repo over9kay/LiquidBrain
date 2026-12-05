@@ -272,6 +272,8 @@ export const makeSky = (kit) => {
   const ringCos = Math.cos(TILT), ringSin = Math.sin(TILT);
   let hush = 1, lineNow = CLOUD.lineOpacity[0];   // the pen lines' strength: how much words in the sky hold them back, and what day or night gives them
   const api = {
+    // inside the mountain (world/room.js) there is no sky: the whole backdrop is put away, and brought back on the way out
+    show: (yes) => { sky.visible = yes; },
     far,   // the clouds and the stars (the map editor, whose camera looks down, puts them away)
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {

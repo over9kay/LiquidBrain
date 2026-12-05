@@ -41,6 +41,7 @@ TYPE    Cormorant Garamond for titles (fine, like a pen line), Work Sans for tex
   --rose:light-dark(#ec9d86,#8f5f86);
   --ink:light-dark(#2b2521,#ece6dc);
   --soft:light-dark(#4f4a45,#c3bfd6);
+  --rock-dark:light-dark(#1c2034,#141830); /* the dark inside the mountain: the same by day and by night, or nearly */
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -125,6 +126,10 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 /* the end of a game: everything goes white */
 .whiteout{position:fixed;inset:0;z-index:6;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.8s ease-in}
 .whiteout.on{opacity:1;pointer-events:auto}
+/* inside the mountain (the room behind the door in the rock) there is no sky: the page behind the scene is the rock's dark.
+   .shade is that same dark drawn over everything for a moment while the walker goes through the door; the game sets how much */
+.home.inside .stage{background:var(--rock-dark)}
+.shade{position:fixed;inset:0;z-index:6;background:var(--rock-dark);opacity:0;pointer-events:none}
 .nogl{display:none;position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--ink)}
 body.no-gl .nogl{display:flex}
 body.no-gl .hint{display:none}
