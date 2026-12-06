@@ -39,6 +39,7 @@ const PROUD = 0.45;       // how far his middle stands out of the stone's face: 
 const REACH = 1.5;        // how far he can turn from looking straight out of the window (radians): further round, the stone itself is in the way
 const LIFT = 0.5;         // how high the pointing arm is held: 0 = hanging down into a hole, 1 = held up high (as characters.js counts it); a little over level, toward a stone far off
 const WATCH = { out: 6, aside: 1.5 };   // where the wanderer stands to watch: this far before the stone's face, and this far from its middle toward the avenue
+const FACE = { right: "peach", left: "lav-lt" };   // the colour of a stone's front face, on the right of the avenue and on the left (as stones.js paints them): a slab cut from it has the same
 const DARK = "light-dark(#3a3340, #141c3a)";   // the dark behind a window or a door, as under the door in the ground
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -61,6 +62,7 @@ export const makeWindows = (kit) => {
     const right = rise.clone().cross(out).normalize(), up = out.clone().cross(right);
     return {
       out, up,
+      side: stone.side > 0 ? "right" : "left",   // which side of the avenue it stands on (its colour, FACE)
       hinge: stone.side > 0 ? 1 : -1,   // which edge of an opening its slab hangs on (its x): the one away from the avenue, so that the slab does not swing between the one who looks out and the stone he points at
       top: Math.min(b.top[0][1], b.top[1][1]),   // how high its top edge is, at its lower corner
       // a point of the face: y high above the ground, across along it, proud out of it
@@ -70,8 +72,8 @@ export const makeWindows = (kit) => {
   };
 
   const ink = inkLine("ink", 1.8, OUTLINE);
-  const pale = shaded("lav-lt"), side = shaded("lav");
-  const slabMats = [side, side, pale, side, pale, pale];   // a slab of the stone: its face and its top are the stone's pale tone, its edges a step darker (the pen hatches what is turned from the light)
+  // a slab of the stone is the colour of the face it was cut from, all over (the pen hatches the sides turned from the light)
+  const slabMat = { right: shaded(FACE.right), left: shaded(FACE.left) };
   const darkMat = hollow(DARK, { polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const rect = (x0, x1, y0, y1, z) => [x0, y0, z, x1, y0, z, x1, y0, z, x1, y1, z, x1, y1, z, x0, y1, z, x0, y1, z, x0, y0, z];
 
@@ -87,7 +89,7 @@ export const makeWindows = (kit) => {
     const frame = lines(rect(-wide / 2, wide / 2, 0, tall, 0.05), ink);
     const hinge = new THREE.Group();
     hinge.position.set(f.hinge * wide / 2, 0, 0.05);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(wide, tall, thick), slabMats);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(wide, tall, thick), slabMat[f.side]);
     slab.position.set(-f.hinge * wide / 2, tall / 2, -thick / 2);
     const h = wide / 2, d = thick, edges = [];
     for (const [x0, y0, z0, x1, y1, z1] of [[-h, 0, 0, h, 0, 0], [h, 0, 0, h, tall, 0], [h, tall, 0, -h, tall, 0], [-h, tall, 0, -h, 0, 0], [-h, 0, -d, -h, tall, -d], [h, 0, -d, h, tall, -d], [-h, 0, 0, -h, 0, -d], [h, 0, 0, h, 0, -d], [-h, tall, 0, -h, tall, -d], [h, tall, 0, h, tall, -d]]) edges.push(x0, y0, z0, x1, y1, z1);
