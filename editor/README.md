@@ -8,6 +8,8 @@ A small editor for the homepage scene: pick a stone, the cottage, a tree, the ra
 2. Double-click `start-editor.cmd`. A black window opens and stays open, and the editor opens in your browser at http://localhost:4173/editor/
 3. When you are done, close the black window.
 
+Before the editor starts, the folder is brought up to the newest version of the game when that is safe. Map changes you have saved but not yet handed over are never overwritten: if the newest version changes `layout.js` too, nothing is updated and the black window says so.
+
 It needs Node.js. If the black window says Node.js is missing, install the LTS version from https://nodejs.org and double-click again.
 
 ## Use it
