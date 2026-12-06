@@ -6,6 +6,9 @@
    panes turn warm, a few rays stand around it, and a round of light
    lies on the ground under it and goes wherever it is carried. Some
    things on the plain can only be seen in that light (world/key.js).
+   While it burns it is the one light that throws true shadows: of its
+   own staff, of whoever carries it, and of every thing its light falls
+   on (kit.js, "the shadows the carried lantern throws").
 
    Drawn like everything else: flat colours and pen lines. The light is
    a flat paler shape with a rim of dashes and a few short rays, like
@@ -31,7 +34,7 @@ const LAMP_REACH = 7;            // from how far the lantern lights whoever come
 const SHADE_Y = 0.025;           // how far above the ground the staff's shadow is drawn
 
 export const makeLantern = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, circleSegs, hash, token, SUN, SHADOW_FILL, pen, progress, reduceMotion, wind, put } = kit;
+  const { scene, flat, inkLine, lines, boxEdges, circleSegs, hash, token, SUN, SHADOW_FILL, pen, progress, reduceMotion, wind, put, figureShadow, lanternLight } = kit;
   const g = new THREE.Group();
   g.position.set(HOME.x, 0, HOME.z);
   scene.add(g);
@@ -81,7 +84,7 @@ export const makeLantern = (kit) => {
   // It is not part of the lantern's own group: it lies flat on the ground under it, however the staff is held
   const pool = new THREE.Group();
   const poolMat = flat(POOL_COLOR, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
-  const edge = (a, r) => { const k = 1 + 0.035 * Math.sin(a * 3 + 1.1) + 0.025 * Math.sin(a * 5 + 4); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; };   // not quite round
+  const edge = (a, r) => { const k = pen.round(a); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; };   // not quite round (the pen ends the lantern's shadows at this same edge)
   [POOL.reach, POOL.reach * POOL.inner].forEach((r, i) => {
     const pts = [];
     for (let j = 0; j < 40; j++) pts.push(new THREE.Vector2(...edge((j / 40) * Math.PI * 2, r)));
@@ -104,13 +107,18 @@ export const makeLantern = (kit) => {
   pool.add(lines(rimSegs, rimMat));
   scene.add(pool);
 
-  // its shadow: two strokes on the ground, one for the staff and a short heavy one for the lantern, set anew every frame
-  // (a thing this thin has no shape to lay down, and it moves about)
+  // its shadow in the sun: two strokes on the ground, one for the staff and a short heavy one for the lantern, set anew every frame
+  // (a thing this thin has no shape to lay down, and it moves about). They are gone while it burns: then the staff's shadow is
+  // the one its own light throws (staffShade, below)
   const shadeMat = inkLine("ochre-dk", 2.6, { over: 0, wob: 0.2, opacity: SHADOW_FILL.opacity });
   const cageShade = inkLine("ochre-dk", 9, { over: 0, wob: 0.2, opacity: SHADOW_FILL.opacity });
   const staffShadow = lines([0, 0, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0], shadeMat, { sub: 0 }), cageShadow = lines([0, 0, 0, 1, 0, 0], cageShade, { sub: 0 });
   staffShadow.renderOrder = cageShadow.renderOrder = -0.8;   // with the other shadows, under every line
   scene.add(staffShadow, cageShadow);
+  // the shadow the burning lantern throws of its own staff: a line that runs from the staff's foot straight away from the light
+  // and grows wider as it goes. (The arm and the lantern's own frame are level with the flame or above it: they throw none.)
+  const base = new THREE.Vector3();   // where the staff's foot is just now
+  figureShadow([staff], base, "lantern");
 
   // what the pointer hits while it stands: more room than the thin drawing itself
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, STAFF.tall + 0.4, 8));
@@ -120,8 +128,8 @@ export const makeLantern = (kit) => {
   g.add(mesh);
 
   const dark = new THREE.Color(GLASS[0]), lit = new THREE.Color(GLASS[1]), nightDark = new THREE.Color(token("lav", "dark"));
-  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => burns() };
-  const spot = new THREE.Vector3(), tip = new THREE.Vector3(), base = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => burns(), trueShadows: true };
+  const spot = new THREE.Vector3(), tip = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0), plumb = new THREE.Quaternion(), turned = new THREE.Quaternion(), tilt = new THREE.Euler();
   let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0, blown = 0, couched = 0, indoors = false;
   const burns = () => (indoors ? 1 : nightK);   // how much it burns just now: at night, and inside the rock whatever the hour
@@ -175,6 +183,8 @@ export const makeLantern = (kit) => {
       tip.set(0, STAFF.tall, 0).applyMatrix4(g.matrixWorld);
       base.set(0, 0, 0).applyMatrix4(g.matrixWorld);
       lamp.at.copy(spot);
+      // the shadows its light throws: none inside the rock (the floor in there is darker than any shadow) and none once it is gone
+      lanternLight(spot, g.visible && !indoors ? burns() : 0, POOL.reach);
       // it burns at night: the panes, the rays, the light on the ground
       const on = burns();
       glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(lit, on);
@@ -191,7 +201,7 @@ export const makeLantern = (kit) => {
       pen.setSegs(staffShadow, [a.x, a.y, a.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, b.x, b.y, b.z]);
       down(spot, a);
       pen.setSegs(cageShadow, [a.x - 0.09, a.y, a.z - 0.05, a.x + 0.09, a.y, a.z + 0.05]);
-      shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - 0.6 * on);   // under its own light its shadow all but goes
+      shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - on);   // under its own light the moon's shadow of it is gone
     },
     // only the map editor builds a part a second time: the lantern stands at home again
     dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); },

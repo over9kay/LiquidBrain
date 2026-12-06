@@ -188,7 +188,9 @@ const setWind = (dt, t) => {
 /* a shadow that follows the sun: pts are points of the thing that casts it, [x, y, z] in the world (its foot and its top
    are enough for a block). The shadow is the outline of all of them laid on the ground. The first point is where its pen
    marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
-   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which Ajal stands) */
+   still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which Ajal stands);
+   flat: [x, z]: the thing is a flat cut-out that faces you and stands at that spot. The lantern throws its shadow as if it
+   were round (lanternCast, below). Whatever casts a shadow here is given one by the lantern too */
 const casters = [];
 const lay = (c) => {
   const reach = Math.hypot(SUN[0], SUN[1]), [hx, hz] = sunDir(SUN_HOME.turn), sx = c.still ? hx * reach : SUN[0], sz = c.still ? hz * reach : SUN[1], pts = [];
@@ -205,7 +207,7 @@ const lay = (c) => {
   }
   at.needsUpdate = true;
 };
-const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}) => {
+const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat = null } = {}) => {
   const max = pts.length * (pad ? 4 : 1) - 2, o = [pts[0][0], pts[0][2]], g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 9), 3));
   g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(max * 9).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -214,6 +216,7 @@ const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}
   mesh.frustumCulled = false;   // its outline changes with the sun
   mesh.renderOrder = -0.8;      // under every line
   const c = { pts, mesh, pad, still, max, o };
+  c.lit = lanternCast(pts, { flat, shows: () => mesh.visible && mesh.material.opacity > 0.05 });
   casters.push(c);
   lay(c);
   return mesh;
@@ -221,7 +224,21 @@ const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false } = {}
 // the shadow of a figure made of solid parts (the wanderer, the rabbit): every part is drawn once more, laid flat on the
 // ground by the pen, so the shadow has the figure's own shape and moves as it moves. home: where the figure stands
 // lamp: { at, color } (see "lamps", below): the shadow is then the one that lamp throws, away from it, and as dark as the lamp is near
+// lamp: "lantern": the shadow the carried lantern throws, laid down along its rays (pen.js, lantern)
 const figureShadow = (solids, home, lamp = null) => {
+  if (lamp === "lantern") {
+    const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, shadow: false, flat: true, home, lantern: true });
+    mat.userData.meshes = solids.map(m => {
+      const s = new THREE.Mesh(m.geometry, mat);
+      s.frustumCulled = false;   // it lies beside the figure, not where the part itself is
+      s.renderOrder = -0.74;     // on top of the light on the ground (-0.75)
+      s.visible = false;         // until the lantern burns near it (lanternLight)
+      m.add(s);
+      return s;
+    });
+    lanternFigures.push({ home, meshes: mat.userData.meshes });
+    return mat;
+  }
   const mat = pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, shadow: !lamp, flat: true, home, lamp });
   mat.userData.meshes = solids.map(m => {
     const s = new THREE.Mesh(m.geometry, mat);
@@ -230,14 +247,79 @@ const figureShadow = (solids, home, lamp = null) => {
     m.add(s);
     return s;
   });
+  if (!lamp) mat.userData.lantern = figureShadow(solids, home, "lantern");   // whatever the sun gives a shadow, the lantern gives one too
   return mat;
+};
+
+/* ---------- the shadows the carried lantern throws ----------
+   The lantern is the one light on the plain that throws true shadows: each point of a thing is carried along the line from
+   the lantern through it, down to the ground. Figures (the wanderer, the rabbit, the lantern's own staff) are laid down in
+   their own shape by the pen (figureShadow, above). Everything else (stones, plants, the house, the trunk) gives a few of
+   its points, as it does for the sun, and the outline of those is laid on the ground here, anew every frame, for the few
+   things the lantern's light reaches. All of those outlines are one shape (lanternShadows). */
+const LANTERN_ROOM = 480;   // how many triangles all the outlines together may take (things beyond that go without)
+const LANTERN_FAR = 40;     // a point level with the lantern, or above it, would land endlessly far away: it lands this many times its distance from the lantern instead, far outside the light
+const lanternFigures = [], lanternCasters = [];
+const lanternShadows = (() => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(LANTERN_ROOM * 9), 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(LANTERN_ROOM * 9).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("penOrigin", new THREE.BufferAttribute(new Float32Array(LANTERN_ROOM * 9), 3));
+  const mesh = new THREE.Mesh(g, pen.hatch(flat("ochre-dk", SHADOW_FILL), { ...SHADOW_PEN, shadow: false, lantern: true, origin: true }));
+  mesh.frustumCulled = false;   // its outlines change every frame
+  mesh.renderOrder = -0.74;     // on top of the light on the ground (-0.75), under every line
+  mesh.visible = false;
+  scene.add(mesh);
+  return mesh;
+})();
+/* a thing the lantern throws a shadow of. pts: points of it, [x, y, z] in the world (the same as for cast());
+   flat: [x, z]: it is a flat cut-out standing at that spot, facing you. Seen from the lantern such a thing would be a mere
+         line whenever the lantern stands beside it, so its points are turned about that spot to face the lantern: its
+         shadow is then the one a round thing of that outline would throw;
+   front: its side nearest the lens, for a thing that sinks into the ground whole when the lens comes close (the stones, the plants);
+   shows(): false while it casts no shadow just now.
+   Returns the entry; take it out of lanternCasters when the thing is gone */
+const lanternCast = (pts, { flat: root = null, front = null, shows = null } = {}) => {
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[2]), x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const c = { pts, root, front, shows, x, z, far: Math.max(...pts.map(p => Math.hypot(p[0] - x, p[2] - z))) };
+  lanternCasters.push(c);
+  return c;
+};
+/* every frame, from the lantern (world/lantern.js): at: where its light is; power: how brightly it burns, 0..1 (0 by day, and
+   where it throws no shadows); reach: how far its light lies on the ground */
+const lanternLight = (at, power, reach) => {
+  pen.setLantern(at, power, reach);
+  const on = power > 0.01, near = reach * 1.1;
+  for (const f of lanternFigures) { const shows = on && Math.hypot(f.home.x - at.x, f.home.z - at.z) < near + 3; for (const m of f.meshes) m.visible = shows; }
+  lanternShadows.visible = on;
+  if (!on) return;
+  const pos = lanternShadows.geometry.attributes.position, org = lanternShadows.geometry.attributes.penOrigin, y = pen.shared.uPenSun.value.y + pen.LANTERN_LIFT, drop = at.y - y;
+  let v = 0;
+  for (const c of lanternCasters) {
+    if (Math.hypot(c.x - at.x, c.z - at.z) > near + c.far || (c.shows && !c.shows())) continue;
+    // a thing that sinks away before the lens is lower by that much, and so is its shadow
+    const gone = c.front === null ? 0 : smooth((c.front - pen.shared.uPenCut.value) / 2.5 + 1);
+    if (gone > 0.9) continue;
+    let ax = 0, az = 0;
+    if (c.root) { const d = Math.hypot(at.x - c.root[0], at.z - c.root[1]) || 1; ax = -(at.z - c.root[1]) / d; az = (at.x - c.root[0]) / d; }   // the line across the lantern's rays, on which a flat thing's points are laid
+    const landed = c.pts.map(([px, py, pz]) => {
+      if (c.root && py > 0) { const dx = px - c.root[0], dz = pz - c.root[1], off = Math.sign(dx || dz) * Math.hypot(dx, dz); px = c.root[0] + ax * off; pz = c.root[1] + az * off; }
+      const under = at.y - py * (1 - gone), k = Math.min(drop / Math.max(under, 1e-6), LANTERN_FAR);
+      return py <= y ? [px, pz] : [at.x + (px - at.x) * k, at.z + (pz - at.z) * k];
+    });
+    const h = hull(landed);
+    if (v + (h.length - 2) * 3 > LANTERN_ROOM * 3) break;
+    for (let i = 0; i + 2 < h.length; i++) for (const p of [h[0], h[i + 1], h[i + 2]]) { pos.setXYZ(v, p[0], y, p[1]); org.setXYZ(v, c.pts[0][0], 0, c.pts[0][2]); v++; }
+  }
+  lanternShadows.geometry.setDrawRange(0, v);
+  pos.needsUpdate = true; org.needsUpdate = true;
 };
 
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, boxEdges, circleSegs, shadowMat,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
@@ -256,9 +338,9 @@ const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figu
    A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
    and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
 const editorStage = { frame: null };   // filled at the end of this file; the editor sets .frame, the site never does
-const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk, casts }
+const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk, casts, lit }
 const build = (name) => {
-  const p = parts[name], t0 = tinted.length, s0 = sinking.length, c0 = casters.length, again = !!p.result;
+  const p = parts[name], t0 = tinted.length, s0 = sinking.length, c0 = casters.length, l0 = lanternCasters.length, again = !!p.result;
   p.group = new THREE.Group();
   p.editables = [];
   scene.add(p.group);
@@ -281,6 +363,7 @@ const build = (name) => {
   p.tints = tinted.slice(t0);
   p.sunk = sinking.slice(s0);
   p.casts = casters.slice(c0);
+  p.lit = lanternCasters.slice(l0);
   p.result = again ? Object.assign(p.result, made) : made;   // the same object as before: whoever holds it sees the new part
   return p.result;
 };
@@ -317,5 +400,5 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
-export { THREE, WORLD, AVENUE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+export { THREE, WORLD, AVENUE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };
