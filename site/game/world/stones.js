@@ -50,6 +50,9 @@ const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light un
    night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
 const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
 const NEW = { w: [2.6, 0.8], d: [2.4, 0.6], h: [5.6, 2.2], taper: 0.9 };   // a stone when the avenue was new: its width, depth and height (the least, and how much more it may be) and how much narrower its top is
+/* the picture of the lantern on the third front stone: the same small cloaked figure, and beside it, held in its hand, a staff
+   taller than itself with a lantern hanging from the arm at its top, rays all around the lantern */
+const CARRIER = { stone: 2, at: [0.36, 0.56], size: 1, staff: 0.5, tall: 1.15, arm: 0.42, cage: [0.36, 0.44], rays: 7 };   // stone: which front stone (2 = the next one back on the right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; staff: how far right of the picture's middle the staff stands; tall: how high it reaches above the middle; arm: how far the arm at its top reaches out; cage: the lantern's width and height; rays: how many rays stand around it
 const VIEW = { beside: 3.1, before: 1.0 };   // where the wanderer stands to look at a tall front stone from close by: this far beside its middle (left or right, whichever side it comes from) and before its foot
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
@@ -80,6 +83,20 @@ const planetSign = () => {
   const f = P.figure;
   paths.push([[-0.3, f - 0.5], [0, f + 0.24], [0.3, f - 0.5], [-0.3, f - 0.5]], arc(0.13, 0, Math.PI * 2, 8, 0, f + 0.38), [[0.09, f + 0.08], [0.3, f + 0.6]]);
   for (const k of [0.2, 0.5, 0.8]) { const y = f + 0.72 + k * (-P.globe - 0.3 - f - 0.72); paths.push([[0.32 - k * 0.16, y], [0.3 - k * 0.16, y + 0.16]]); }
+  return paths;
+};
+
+// the lantern's picture, as pen paths around the picture's middle (one unit is CARRIER.size)
+const carrierSign = () => {
+  const C = CARRIER, foot = -1.5, x = -0.25;   // foot: where figure and staff stand; x: the figure's middle
+  // the figure, as on the planet's stone: a cloak and a head; an arm that reaches out of the cloak to the staff
+  const paths = [[[x - 0.36, foot], [x, foot + 0.9], [x + 0.36, foot], [x - 0.36, foot]], arc(0.16, 0, Math.PI * 2, 8, x, foot + 1.07), [[x + 0.11, foot + 0.6], [C.staff, foot + 0.78]]];
+  // the staff, the arm at its top, and the lantern that hangs from the arm's end: a cage with a small roof and a flame in it
+  const lx = C.staff + C.arm, top = C.tall - 0.22, [w, h] = C.cage, ly = top - h / 2;
+  paths.push([[C.staff, foot], [C.staff, C.tall]], [[C.staff, C.tall - 0.08], [lx, C.tall - 0.08]], [[lx, C.tall - 0.08], [lx, top + 0.08]]);
+  paths.push([[lx - w / 2, top], [lx, top + 0.1], [lx + w / 2, top], [lx + w / 2, top - h], [lx - w / 2, top - h], [lx - w / 2, top]], [[lx, ly - 0.1], [lx, ly + 0.08]]);
+  // its light: short rays all around the lantern, but for the one that would run into the staff
+  for (let j = 0; j < C.rays; j++) { const a = Math.PI * (-0.78 + j * 1.56 / (C.rays - 1)); paths.push([[lx + Math.cos(a) * 0.42, ly + Math.sin(a) * 0.42], [lx + Math.cos(a) * 0.62, ly + Math.sin(a) * 0.62]]); }
   return paths;
 };
 
@@ -246,8 +263,10 @@ export const makeStones = (kit) => {
     // carving: the two notches every upright stone has, a sign of its own on each tall stone at the front and on some of the others, a crack here and there
     const pen2 = carve(b), upright = UPRIGHT.includes(kind);
     const planet = tall && i === PLANET.stone;   // this one shows the planet instead of the notches and a sign
-    if (upright && !planet) pen2.line([[0.2, 0.82], [0.2, 0.7]]), pen2.line([[0.2, 0.5], [0.2, 0.45]]);
+    const carrier = tall && i === CARRIER.stone;   // and this one the figure with the lantern
+    if (upright && !planet && !carrier) pen2.line([[0.2, 0.82], [0.2, 0.7]]), pen2.line([[0.2, 0.5], [0.2, 0.45]]);
     if (planet) pen2.draw(planetSign(), PLANET.at[0], PLANET.at[1], PLANET.size);
+    else if (carrier) pen2.draw(carrierSign(), CARRIER.at[0], CARRIER.at[1], CARRIER.size);
     else if (kind === "tall") pen2.sign(i, 0.58, 0.64, 0.62);
     else if (upright && (whole || r(3) < 0.55)) pen2.sign(Math.floor(r(4) * 97), 0.56, 0.6, 0.42);
     if (!tall && !whole && kind !== "fallen" && r(5) < 0.5) { const u = 0.55 + r(6) * 0.3; pen2.line([[u, 1], [u - 0.06, 0.86], [u + 0.03, 0.74], [u - 0.03, 0.63]]); }
