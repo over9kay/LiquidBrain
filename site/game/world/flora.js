@@ -294,7 +294,7 @@ const KINDS = {
    Returns a group holding all of them in a handful of shapes; for each plant how tall it is (tops); sun(), which lays their
    shadows anew when the sun has moved; and obstacles, the trees and cactus as boxes on the ground for the walker to go round. */
 export const growFlora = (kit, list) => {
-  const { pen, flat, inkLine, lines, hull, SUN, SHADOW_PEN, SHADOW_FILL } = kit;
+  const { pen, flat, inkLine, lines, hull, SUN, SHADOW_PEN, SHADOW_FILL, lanternCast } = kit;
   const group = new THREE.Group();
   const fills = {}, strokes = {};   // colour or pen → everything drawn with it, for all plants
   for (const colour of Object.keys(COLOURS)) fills[colour] = { tree: [], low: [] };
@@ -313,7 +313,11 @@ export const growFlora = (kit, list) => {
       },
       edge: (name, outline, layer) => { for (let i = 0; i < outline.length; i++) stroke(name, outline[i], outline[(i + 1) % outline.length], layer); },
       line: (name, pts, layer) => { for (let i = 0; i + 1 < pts.length; i++) stroke(name, pts[i], pts[i + 1], layer); },
-      shade: (pts) => { shades.push({ root: [p.x, 0, p.z], pts: pts.map(([x, y]) => [p.x + x * size, Math.max(0, y * size), p.z]) }); },
+      shade: (pts) => {
+        const shade = { root: [p.x, 0, p.z], pts: pts.map(([x, y]) => [p.x + x * size, Math.max(0, y * size), p.z]) };
+        shades.push(shade);
+        lanternCast(shade.pts, { flat: [p.x, p.z], front: p.z });   // the lantern throws one too; a plant is a flat cut-out, so it is turned to the light
+      },
     };
     kind.grow(on, rnd);
     if (kind.tall) obstacles.push({ box: { minX: p.x - kind.foot * size, maxX: p.x + kind.foot * size, minZ: p.z - TRUNK_DEEP, maxZ: p.z + TRUNK_DEEP } });

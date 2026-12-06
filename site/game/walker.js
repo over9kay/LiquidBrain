@@ -14,7 +14,8 @@ import { makeWanderer } from "./characters.js";
 /* lamps: things that give off light the wanderer can walk into (the glowing stones, the torch, the cottage's windows).
    A part lists its own by returning lamps: [{ at (Vector3), reach, color, power() }]; power is 0..1 just now (0 by day
    for a lamp that only burns at night). The nearest one that reaches the wanderer lights the side turned to it and throws
-   a second shadow away from it. walkerLamp is what the pen is told: where that lamp is and, in at.w, how strongly it reaches */
+   a second shadow away from it. A lamp that says trueShadows (the lantern) throws its shadows itself, of the wanderer and of
+   everything else its light falls on (kit.js, lanternLight): for that one the second shadow here stays away. walkerLamp is what the pen is told: where that lamp is and, in at.w, how strongly it reaches */
 const LAMP_SHADE = 0.8;    // how dark the shadow a lamp throws can get, measured against the sun's
 const LAMP_TURN = 5;       // how quickly the light comes up and goes down as you walk in and out of it (higher = quicker)
 
@@ -77,7 +78,7 @@ const makeWalker = () => {
     if (best !== L.from && L.at.w < 0.02) { L.from = best; if (best) { L.at.set(best.at.x, best.at.y, best.at.z, L.at.w); L.color.copy(best.color); } }
     const aim = best && best === L.from ? most * LAMP_SHADE : 0;
     L.at.w = reduceMotion ? aim : L.at.w + (aim - L.at.w) * (1 - Math.exp(-dt * LAMP_TURN));
-    const shows = L.at.w > 0.004;
+    const shows = L.at.w > 0.004 && !(L.from && L.from.trueShadows);
     for (const m of walkerLampShadow.userData.meshes) m.visible = shows;
   };
 
