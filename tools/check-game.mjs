@@ -32,7 +32,8 @@ const VIEWS = [
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
   { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 217, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
-  { name: "3b-lantern-picture-on-a-stone", size: DESKTOP, save: { walker: { x: 12, z: -30 } } },   // before the third tall stone, which shows the wanderer with the lantern
+  { name: "3a-lantern-picture-on-a-stone", size: DESKTOP, save: { walker: { x: 12, z: 6 } } },   // before the front right stone, which shows the wanderer with the lantern
+  { name: "3b-planet-picture-on-a-stone", size: DESKTOP, save: { walker: { x: 12, z: -30 } } },   // before the third tall stone, one row further down the road, which shows the planet's picture
   { name: "5b-lantern-standing", size: DESKTOP, save: { walker: { x: -3, z: 13 }, night: true } },
   { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: -7.6, z: 86.2 }, night: true, lantern: { held: true } } },
   { name: "5g-old-stone-by-lantern-light", size: DESKTOP, save: { walker: { x: 4.83, z: 185.6 }, night: true, lantern: { held: true } } },

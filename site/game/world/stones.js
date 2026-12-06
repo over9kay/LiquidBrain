@@ -9,10 +9,13 @@
    A stone lights up while the pointer is over it (or when you tap it):
    clearly if it still stands, very faintly if it is an old, worn one.
 
-   One of the front stones shows the planet in the sky and a small
+   The front right stone shows the small cloaked figure holding a staff
+   with the lantern at its top (CARRIER), for whoever walked past the
+   lantern. The other front stone of that pair holds the slots for the
+   runestones (world/runes.js draws those). One row further down the
+   road, on the right, a stone shows the planet in the sky and the
    figure lifting an arm to it (PLANET): a picture of what a click on
-   the planet does. The other front stone of that pair holds the slots
-   for the runestones (world/runes.js draws those).
+   the planet does.
 
    Each tall stone at the front can be looked at from close by: it
    knows where the wanderer stands for that and what the lens comes
@@ -48,11 +51,11 @@ const SHADOW_TRIS = 6;                      // room for a block's shadow: the ou
 const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light under the pointer (0..1)
 /* the picture of the planet on one of the front stones: the ringed planet, bright on its left and dark on its right (day and
    night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
-const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
+const PLANET = { stone: 2, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (2 = the next one back on the right, further down the road); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
 const NEW = { w: [2.6, 0.8], d: [2.4, 0.6], h: [7.2, 2.4], taper: 0.9, gate: [5, 40], aside: 8 };   // a stone when the avenue was new: its width, depth and height (the least, and how much more it may be) and how much narrower its top is. The avenue then ran on to the mountain: gate: how far before the rock its last two pairs stood; aside: how much further apart those stood than the rest, to leave the way to the door free
-/* the picture of the lantern on the third front stone: the same small cloaked figure, and beside it, held in its hand, a staff
+/* the picture of the lantern on the front right stone, the first one the wanderer comes to: the same small cloaked figure, and beside it, held in its hand, a staff
    taller than itself with a lantern hanging from the arm at its top, rays all around the lantern */
-const CARRIER = { stone: 2, at: [0.36, 0.56], size: 1, staff: 0.5, tall: 1.15, arm: 0.42, cage: [0.36, 0.44], rays: 7 };   // stone: which front stone (2 = the next one back on the right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; staff: how far right of the picture's middle the staff stands; tall: how high it reaches above the middle; arm: how far the arm at its top reaches out; cage: the lantern's width and height; rays: how many rays stand around it
+const CARRIER = { stone: 0, at: [0.36, 0.56], size: 1, staff: 0.5, tall: 1.15, arm: 0.42, cage: [0.36, 0.44], rays: 7 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; staff: how far right of the picture's middle the staff stands; tall: how high it reaches above the middle; arm: how far the arm at its top reaches out; cage: the lantern's width and height; rays: how many rays stand around it
 const VIEW = { beside: 3.1, before: 1.0 };   // where the wanderer stands to look at a tall front stone from close by: this far beside its middle (left or right, whichever side it comes from) and before its foot
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
