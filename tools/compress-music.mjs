@@ -13,7 +13,8 @@
    Tracks that are already done are skipped, so the command can be run again and again. At the end it
    writes site/music/tracks.js, the list the game plays from, out of what lies in site/music/. The tracks
    play in the order of their names; a number in front of the name ("02-evening.mp3") sets the order.
-   The tracks named in FIRST below come before all others: the first of them is the music a visit begins with.
+   PLAYS below can name the tracks the game plays, in their order; the others are then kept ready in
+   site/music/ (and listed under KEPT in tracks.js) but not played, until they are given a use.
 
    To take a track out of the game, delete its two files in site/music/ and run the command again.
    The originals in Music/ are big and stay on this computer (the folder is not put into git).
@@ -39,9 +40,9 @@ const LOUDNESS = -20;
 const HEADROOM = -1.5;
 // what the small files say about themselves when opened in a music player: where the song is from
 const FROM = "liquidbrain.games";
-// the tracks that play before the others, in this order, by the names of their small files (without .ogg or .mp3).
-// The first one is what a visitor hears first; the rest of the tracks follow in the order of their names
-const FIRST = ["sleepingdemon"];
+// the tracks the game plays, in this order, by the names of their small files (without .ogg or .mp3); one alone repeats.
+// The other tracks in site/music/ are kept but not played. An empty list ([]) plays every track, in the order of the names
+const PLAYS = ["sleepingdemon"];
 // formats that have lost nothing, best first: if a track lies in Music/ twice, the copy in one of these is the one used
 const LOSSLESS = ["wav", "flac", "aiff", "aif"];
 
@@ -100,16 +101,22 @@ for (const name of originals) {
 // the list the game plays from: every track that has both of its files
 const have = fs.readdirSync(OUT);
 const tracks = have.filter(f => f.endsWith(".ogg")).map(f => f.slice(0, -4)).filter(b => have.includes(`${b}.mp3`)).sort();
-// those named in FIRST move to the front, in FIRST's order; the sort keeps the others as they were
-const place = (b) => { const at = FIRST.indexOf(b); return at < 0 ? FIRST.length : at; };
-tracks.sort((a, b) => place(a) - place(b));
-const list = `/* The music the game plays, in this order, and then around again.
+// what plays, and what is only kept
+const plays = PLAYS.length ? PLAYS.filter(b => tracks.includes(b)) : tracks;
+const kept = tracks.filter(b => !plays.includes(b));
+for (const b of PLAYS) if (!tracks.includes(b)) { failed = true; console.error(`PLAYS names "${b}", but site/music/ has no such track`); }
+const entry = (b) => `  { ogg: new URL("./${b}.ogg", import.meta.url).href, mp3: new URL("./${b}.mp3", import.meta.url).href },`;
+const list = `/* The music the game plays, in this order, and then around again (one track alone repeats).
    Written by  npm run music  (tools/compress-music.mjs): don't edit it by hand.
    Each track has two files: Opus (.ogg) for current browsers, MP3 for those that cannot play Opus. */
 export const TRACKS = [
-${tracks.map(b => `  { ogg: new URL("./${b}.ogg", import.meta.url).href, mp3: new URL("./${b}.mp3", import.meta.url).href },`).join("\n")}
+${plays.map(entry).join("\n")}
+];
+/* Tracks that lie ready but are not played yet: nothing fetches them until the game gives them a use. */
+export const KEPT = [
+${kept.map(entry).join("\n")}
 ];
 `;
 fs.writeFileSync(path.join(OUT, "tracks.js"), list);
-console.log(`\nsite/music/tracks.js lists ${tracks.length} track${tracks.length === 1 ? "" : "s"}: ${tracks.join(", ") || "none"}`);
+console.log(`\nsite/music/tracks.js: plays ${plays.join(", ") || "nothing"}; kept but not played: ${kept.join(", ") || "none"}`);
 if (failed) process.exit(1);
