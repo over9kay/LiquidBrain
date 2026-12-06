@@ -16,7 +16,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
-- The small button left of the title turns the music and these noises on and off; the line below it sets how loud.
+- The small button left of the title turns the music and these noises on and off; the two lines below it set how loud the music is (left) and how loud the noises are (right).
 
 ## Start it on your own computer
 
@@ -72,7 +72,7 @@ site/                     The website: only this folder is published
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
-    music.js              The music and its control beside the title (sound button, volume line)
+    music.js              The music and its control beside the title (sound button, two volume lines)
     sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
@@ -121,16 +121,16 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 
 ## Music
 
-The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud. The line shows only while the pointer is over the button or the place below it; on a phone it shows for a few seconds after the button was tapped.
+The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, together with the world's small noises (steps, wind, whispers). Below the button are two lines: the left one, with a note under it, sets how loud the music is; the right one, with wind lines under it, sets the small noises. The lines show only while the pointer is over the button or the place below it; on a phone they show for a few seconds after the button was tapped.
 
 To add a track:
 
 1. Put the original file (mp3, wav, flac, ...) into the folder `Music/` beside `site/`. That folder stays on your computer; it is not put into git.
-2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, and rewrites `site/music/tracks.js`.
+2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, labels each file as coming from liquidbrain.games (a music player shows that as the artist, and the original's file name, set apart into words, as the title), and rewrites `site/music/tracks.js`. If a track lies in `Music/` in two formats (`.wav` and `.mp3`), the uncompressed one is used.
 3. Commit what changed in `site/music/`.
 
-The tracks play in the order of their names and then around again; a number in front of the name (`02-evening.mp3`) sets the order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
+Which tracks play is set by `PLAYS` at the top of `tools/compress-music.mjs`: now "Sleeping Demon" alone, which repeats. The other tracks lie ready in `site/music/` but are not played (the owner will decide their use). It comes in softly over a second and a half and goes out over two and a half, at every turn (`FADES` in the same file). To play another track or several in turn, change `PLAYS` and run `npm run music` again; with `PLAYS` empty, every track plays in the order of the names, and a number in front of a name (`02-evening.mp3`) sets that order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is a placeholder until the owner's own music is ready: a royalty-free track, by its file name "Relaxing by the Campfire" by HarumachiMusic (`harumachimusic-relaxing-by-the-campfire-382937.mp3`). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays, and "Moodon" and "Satanicus" are kept for later. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

@@ -1,21 +1,22 @@
 /* ------------------------------------------------------------------
    MUSIC — the quiet music under the game, and the small control for it
-   beside the title: a button that turns it on and off, and a slider
-   below it for how loud it is. The slider shows only while the pointer
-   is over the control (styles.css); on a touch screen, where nothing
-   hovers, it shows for a moment after the control was touched.
+   beside the title: a button that turns the sound on and off, and two
+   sliders below it, one for how loud the music is and one for the
+   world's small noises. The sliders show only while the pointer is
+   over the control (styles.css); on a touch screen, where nothing
+   hovers, they show for a moment after the control was touched.
 
    Browsers let a page make sound only after the visitor has clicked or
    pressed a key, so the music starts with the first click, softly.
    The tracks are listed in ../music/tracks.js, which  npm run music
    writes; they play one after the other and then around again (a single
-   track simply repeats). Whether the music is on and how loud it is
-   are remembered in the browser, apart from the saved game, so a new
-   game keeps them.
+   track simply repeats). Whether the sound is on and how loud each
+   of the two is are remembered in the browser, apart from the saved
+   game, so a new game keeps them.
 
-   The same button and slider rule the world's small noises (steps,
-   the torch, stone on stone): those are made in sounds.js, which this
-   file plugs in and turns up and down together with the music.
+   The world's small noises (steps, the torch, stone on stone) are made
+   in sounds.js, which this file plugs in. All of them go out through
+   one volume there, and the second slider sets it.
 
    This file is loaded by index.html, not by scene.js: the map editor
    runs the scene and has no music, and no other sound either.
@@ -25,9 +26,11 @@ import { plugSounds, soundLevel } from "./sounds.js";
 
 // where the choice (on or off, how loud) is kept in the browser
 const KEY = "liquidbrain.sound.v1";
-// where the slider stands for a new visitor (0 silent, 1 as loud as it goes)
+// where the music's slider stands for a new visitor (0 silent, 1 as loud as it goes)
 const VOLUME = 0.7;
-// how loud the top of the slider is (1 would be the track as it was recorded)
+// where the slider of the small noises stands for a new visitor
+const EFFECTS = 0.7;
+// how loud the top of a slider is (1 would be the track as it was recorded)
 const LOUDEST = 1;
 // seconds the music takes to come in when its first track starts
 const FADE_IN = 3;
@@ -35,20 +38,26 @@ const FADE_IN = 3;
 const TURN = 0.25;
 // the slider counts in these steps
 const STEPS = 100;
-// seconds the slider stays in view on a touch screen after the control was last touched
+// seconds the sliders stay in view on a touch screen after the control was last touched
 const SHOW_FOR = 4;
 
 const box = document.getElementById("sound");
 const button = document.getElementById("sound-button");
-const slider = document.getElementById("sound-volume");
+// the two sliders, each named after the part of the choice it sets
+const sliders = { volume: document.getElementById("sound-music"), effects: document.getElementById("sound-effects") };
 const Context = window.AudioContext || window.webkitAudioContext;
 
 const load = () => {
-  const fresh = { on: true, volume: VOLUME };
+  // volume is the music's (it keeps the name it had when there was one slider), effects the small noises'
+  const fresh = { on: true, volume: VOLUME, effects: EFFECTS };
+  const sound = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
   try {
-    const s = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    const kept = JSON.parse(localStorage.getItem(KEY) || "{}");
+    const s = { ...fresh, ...kept };
     if (typeof s.on !== "boolean") s.on = fresh.on;
-    if (!Number.isFinite(s.volume) || s.volume < 0 || s.volume > 1) s.volume = fresh.volume;
+    if (!sound(s.volume)) s.volume = fresh.volume;
+    // a choice kept from the time of one slider has no second value: the small noises stay as loud as that one made them
+    if (!sound(s.effects)) s.effects = sound(kept.volume) ? kept.volume : fresh.effects;
     return s;
   } catch {
     return fresh;
@@ -76,8 +85,8 @@ let hide = 0;
 const opus = !!document.createElement("audio").canPlayType('audio/ogg; codecs="opus"');
 const filesOf = (track) => opus ? [track.ogg, track.mp3] : [track.mp3];
 
-// the slider's place as loudness: squared, because the ear hears steps of loudness, not of power
-const level = () => LOUDEST * choice.volume * choice.volume;
+// a slider's place as loudness: squared, because the ear hears steps of loudness, not of power
+const level = (place) => LOUDEST * place * place;
 const wanted = () => allowed && choice.on && !document.hidden;
 
 const decode = (data) => new Promise((ok, no) => ctx.decodeAudioData(data, ok, no));
@@ -114,7 +123,7 @@ const playNext = async () => {
   source.start();
   playing = source;
   // the fetching took a moment, and the visitor may have turned the music off meanwhile
-  fadeTo(wanted() ? level() : 0, begun ? TURN : FADE_IN);
+  fadeTo(wanted() ? level(choice.volume) : 0, begun ? TURN : FADE_IN);
   begun = true;
 };
 
@@ -127,13 +136,13 @@ const tune = () => {
       gain = ctx.createGain();
       gain.gain.value = 0;
       gain.connect(ctx.destination);
-      plugSounds(ctx);   // the world's small noises (sounds.js) go out through the same sound
+      plugSounds(ctx);   // the world's small noises (sounds.js) use the same sound, with a volume of their own
     }
     ctx.resume().catch(() => {});
     playNext();
     // until the first track has begun there is nothing to turn up: it comes in by itself when it starts
-    if (begun) fadeTo(level(), TURN);
-    soundLevel(level(), TURN);
+    if (begun) fadeTo(level(choice.volume), TURN);
+    soundLevel(level(choice.effects), TURN);
   } else if (ctx) {
     fadeTo(0, TURN);
     soundLevel(0, TURN);
@@ -145,7 +154,7 @@ const tune = () => {
 const show = () => {
   box.classList.toggle("off", !choice.on);
   button.setAttribute("aria-pressed", String(choice.on));
-  slider.value = String(Math.round(choice.volume * STEPS));
+  for (const [what, slider] of Object.entries(sliders)) slider.value = String(Math.round(choice[what] * STEPS));
 };
 
 /* The first click or key anywhere lets the music start; one on the control itself is the control's business.
@@ -158,7 +167,7 @@ const touch = (e) => {
 
 // (with no track in the list the control still shows: it rules the world's small noises too)
 if (box && Context) {
-  slider.max = String(STEPS);
+  for (const slider of Object.values(sliders)) slider.max = String(STEPS);
   show();
   box.hidden = false;
   addEventListener("click", touch, true);
@@ -166,25 +175,29 @@ if (box && Context) {
   button.addEventListener("click", () => {
     allowed = true;
     choice.on = !choice.on;
-    // turned on with the slider at the bottom would stay silent: lift it to where it starts
-    if (choice.on && choice.volume === 0) choice.volume = VOLUME;
+    // turned on with both sliders at the bottom would stay silent: lift them to where they start
+    if (choice.on && choice.volume === 0 && choice.effects === 0) { choice.volume = VOLUME; choice.effects = EFFECTS; }
     keep(); show(); tune();
   });
-  const slide = () => {
+  // moving a slider turns the sound on; with both at the bottom there is nothing left to hear, and the button shows it as off
+  const slide = (what) => () => {
     allowed = true;
-    choice.volume = slider.value / STEPS;
-    choice.on = choice.volume > 0;
+    choice[what] = sliders[what].value / STEPS;
+    choice.on = choice.volume > 0 || choice.effects > 0;
     keep(); show(); tune();
   };
-  slider.addEventListener("input", slide);
-  slider.addEventListener("change", slide);
-  // a finger cannot hover: touching the control brings the slider out, and it goes again a moment after the last touch, or at a touch elsewhere
+  for (const [what, slider] of Object.entries(sliders)) {
+    slider.addEventListener("input", slide(what));
+    slider.addEventListener("change", slide(what));
+    slider.addEventListener("input", () => { if (box.classList.contains("open")) open(); });
+  }
+  // a finger cannot hover: touching the control brings the sliders out, and they go again a moment after the last touch, or at a touch elsewhere
   const open = () => {
     box.classList.add("open");
     clearTimeout(hide);
     hide = setTimeout(() => box.classList.remove("open"), SHOW_FOR * 1000);
   };
-  // reached with the Tab key, the slider shows as long as the control has the focus (so that Tab can go on from the button to it)
+  // reached with the Tab key, the sliders show as long as the control has the focus (so that Tab can go on from the button to them)
   box.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) box.classList.add("keys"); });
   box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove("keys"); });
   let finger = false;
@@ -192,8 +205,7 @@ if (box && Context) {
     finger = e.pointerType !== "mouse";
     if (finger && !box.contains(e.target)) { clearTimeout(hide); box.classList.remove("open"); }
   }, true);
-  // only once the tap is over: a tap on the place where the hidden slider lies must not move it
+  // only once the tap is over: a tap on the place where a hidden slider lies must not move it
   box.addEventListener("click", () => { if (finger) open(); });
-  slider.addEventListener("input", () => { if (box.classList.contains("open")) open(); });
   document.addEventListener("visibilitychange", tune);
 }
