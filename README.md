@@ -9,10 +9,10 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Stones light up under the pointer (old, worn ones only faintly).
 - A new game begins at night. Click the planet to switch between day and night.
 - Click the wilted flower near the start: the walker goes to it and it blooms again.
-- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key before the cottage, and what is carved into an old stone near the dry tree.
-- With the key the cottage's door opens, and an old wanderer steps out and walks, very slowly, to a door in the mountain.
+- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key in the sand south of the start (behind you as the game begins) with a plate beside it that shows a house and a key, and what is carved into an old stone near the dry tree.
+- With the key the cottage's door opens, and out steps a copy of the wanderer, exactly as it stood at the door, with whatever it carried. He goes to a door in the mountain: on foot that takes a quarter of an hour, and if the wanderer was flying when it opened the door, he flies. Click him from close by and three dots appear above him.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
-- Once the old wanderer has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it and runs, and from then on day and night follow the real hour. The pale patch on the floor is the way out.
+- Once the copy has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it and runs, and from then on day and night follow the real hour. The pale patch on the floor is the way out.
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - Before the front left stone stand six small stones with runes, and one more is lost on the plain. Click the stone and the view comes close; drag the runestones into its four slots. Spell the wind's name there and the wanderer flies instead of walking: it spreads its cloak like a hang glider, leans forward, pulls away to five times its walking speed within three seconds, and from there gets a little faster still for as long as it keeps flying, up to eight times. Sand is kicked up behind it, and at great speed the air shows as thin pen strokes.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
@@ -95,8 +95,9 @@ site/                     The website: only this folder is published
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
       wake.js             The sand a flying wanderer kicks up, and the air it cuts through at great speed
       lantern.js          The lantern on its staff, and its light
-      key.js              The key before the cottage and the footprints, seen by lantern light
-      elder.js            The old wanderer who comes out of the cottage and walks to the mountain
+      key.js              The key south of the start and the footprints, seen by lantern light
+      keyplate.js         The plate beside the key that shows a house and a key
+      copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
       runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
       trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots

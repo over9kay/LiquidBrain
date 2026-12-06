@@ -233,6 +233,17 @@ export const makeRunes = (kit) => {
     word,                                             // the word that stands in the slots just now ("wind", "ajal"), or null
     carriedBy: (model) => { carrier = model; for (const s of lostOnes) s.place(); },
     take: (key) => { const s = stones.find(s => s.key === key); if (s.where === "sand") { s.where = "carried"; s.place(); } },
+    // the lost runestones the wanderer carries on its bedroll just now, by their names
+    carried: () => lostOnes.filter(s => s.where === "carried").map(s => s.key),
+    // a second drawing of a lost runestone, hung on another bedroll just as the wanderer carries it: the one who comes out
+    // of the cottage has everything the wanderer had when it opened the door (world/copy.js)
+    hangOn: (key, model) => {
+      const s = lostOnes.find(s => s.key === key);
+      if (!s) return;
+      const g = tile(s.letter);
+      model.add(g);
+      g.position.set(...s.lost.carry); g.rotation.set(0, Math.PI, CARRY.tilt); g.scale.setScalar(CARRY.size);
+    },
     // the wanderer has come to the stone: the runestones it carries are set down with the others
     arrive: () => {
       for (const s of lostOnes) {

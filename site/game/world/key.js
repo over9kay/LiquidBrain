@@ -1,11 +1,16 @@
 /* ------------------------------------------------------------------
-   KEY — a key standing in the sand before the cottage, and the
-   footprints that lead to it from the door.
+   KEY — a key standing in the sand a little south of where a game
+   starts, behind the lens, and the footprints that lead away from it.
 
    Neither can be seen by day, nor at night without a light: they only
    show where the light of the carried lantern falls (world/lantern.js).
    Click the key and the walker picks it up; from then on it hangs on
    the lantern's staff, and the cottage's door can be unlocked.
+
+   What the key is for is not said in words. A plate beside it shows a
+   house and a key (world/keyplate.js), and the footprints set out from
+   the key toward the cottage, which stands far in the east, out of the
+   picture: whoever dropped the key came from there.
 
    The key stands upright, stuck in the sand by its teeth and leaning
    a little, its flat side toward you: a brass shape with a fine
@@ -16,15 +21,15 @@
 import * as THREE from "three";
 
 /* tweak freely */
-const AT = [3.4, 5.4];          // where it lies, measured from the cottage's own middle: to the right of the door, out in front
+const HOME = { x: -9, z: 84 };  // where it stands: south of the start (a game starts at z 26 on a wide screen and at 58 on a tall one), where the lens does not look
 const SIZE = 1.35;              // how long the key is
 const LEAN = 0.3;               // how far it leans over, in radians (0 = bolt upright)
 const SUNK = 0.2;               // how much of its length is stuck in the sand
 const GLINTS = { rays: 7, long: 0.24, pace: 2.4, ink: 0.95 };   // the glints around its ring: how many, their length, how fast they twinkle, how strongly they are drawn
 const BRASS = "light-dark(#d9a93f, #ffc24d)";   // its own colour, by day and by night (it is only ever seen at night)
 const EDGE = 1.6;               // the last stretch of the lantern's light over which a hidden thing fades in
-const PRINTS = 9;               // how many footprints lead from the steps to the key
-const PRINT = { long: 0.34, apart: 0.17, ink: 0.6 };   // a footprint: its length, how far left and right feet stand apart, how strongly it is drawn
+const PRINTS = 9;               // how many footprints lead away from the key, toward the cottage
+const PRINT = { long: 0.34, apart: 0.17, ink: 0.6, step: 0.62, from: 1.1 };   // a footprint: its length, how far left and right feet stand apart, how strongly it is drawn; how far one is from the next, and how far from the key the first one is
 const FOUND = 0.5;              // how well lit the key must be before it can be clicked (0..1)
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -32,8 +37,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 export const makeKey = (kit) => {
   const { scene, flat, inkLine, lines, circleSegs, progress, reduceMotion, put, cottage, lantern } = kit;
   const g = new THREE.Group();
-  const home = cottage.spot(AT[0], 0, AT[1]);
-  g.position.set(home.x, 0, home.z);
+  g.position.set(HOME.x, 0, HOME.z);
   g.rotation.y = 0.6;   // a turn of its own, which the map editor can change; the drawing itself always faces the lens (art, below)
   scene.add(g);
   put(g, "key", { label: "Key (seen by lantern light)", size: [1, SIZE, 1] });   // the map editor lists it
@@ -79,12 +83,12 @@ export const makeKey = (kit) => {
   g.updateWorldMatrix(true, true);
   const at = new THREE.Vector3(0, 0, 0).applyMatrix4(g.matrixWorld);   // where it stands, out on the plain
 
-  // the footprints: from the foot of the steps to the key, left foot and right foot in turn, each a set of strokes of its own
-  // so that each one shows only when the light has reached it
+  // the footprints: they come from the cottage's steps, far off, and only the last of them are left, the ones nearest the key.
+  // Left foot and right foot in turn, each a set of strokes of its own so that each one shows only when the light has reached it
   const from = cottage.way[cottage.way.length - 1], prints = [];
   for (let i = 0; i < PRINTS; i++) {
-    const k = (i + 0.6) / (PRINTS + 0.4), bend = Math.sin(k * Math.PI) * 0.7;
     const dx = at.x - from.x, dz = at.z - from.z, d = Math.hypot(dx, dz), nx = -dz / d, nz = dx / d, side = i % 2 ? 1 : -1;
+    const k = 1 - (PRINT.from + i * PRINT.step) / d, bend = Math.sin(i / PRINTS * Math.PI) * 0.25;
     const x = from.x + dx * k + nx * (bend + side * PRINT.apart), z = from.z + dz * k + nz * (bend + side * PRINT.apart);
     const hx = dx / d * PRINT.long / 2, hz = dz / d * PRINT.long / 2;
     const mat = inkLine(kit.SHADE_INK, 5, { over: 0, wob: 0.3, opacity: 0 });

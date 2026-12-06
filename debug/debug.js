@@ -29,7 +29,7 @@ import { save, restart, reset } from "/game/progress.js";
 const KEY = "Backquote";   // the key that opens and closes it: the one left of the 1, whatever is printed on it
 const OPEN = "liquidbrain.debug";   // kept for this browser tab only (sessionStorage) while the window is open: how far down it is scrolled
 const EMBRACES = 3;        // the dry tree is in full leaf after this many embraces (as in scene.js)
-const FAR = 1e6;           // the old wanderer's way, set further than it is long: he has arrived (elder.js cuts it to the real length)
+const FAR = 1e6;           // the way of the wanderer's copy, set further than it is long: he has arrived (copy.js cuts it to the real length)
 const READ_EVERY = 500;    // ms between two looks at where the wanderer stands, while the window is open
 const WORDS = {            // the words the slots know (runes.js), as the names of the runestones, top to bottom; "a2" is the second a
   wind: ["w", "i", "n", "d"],
@@ -51,8 +51,10 @@ const FLAGS = [
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
   { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; } } },
   { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else p.elder = null; } },
-  { label: "Old wanderer has come out", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; } },
-  { label: "Old wanderer gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
+  { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; } },
+  // a copy that flies is at the mountain in under two minutes. Ticked here, it changes the copy that is already out, or the next one
+  { label: "Copy flies", get: p => !!(p.elder && p.elder.flies), set: (p, on) => { p.elder = { d: 0, done: false, ...p.elder, flies: on }; p.key = p.door = true; } },
+  { label: "Copy gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
   { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on) p.inside = false; } },
   { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) p.dial = false; } },

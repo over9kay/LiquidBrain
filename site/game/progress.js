@@ -9,9 +9,12 @@
    night     true while it is night (the planet in the sky switches it). A new game begins at night
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
    lantern   { held }  true once the lantern on its staff has been picked up
-   key       true once the key by the cottage has been found
+   key       true once the key south of the start has been found
    door      true once the cottage's door has been unlocked
-   elder     { d, done }  the old wanderer: how far along his way he is, and whether he has gone into the mountain
+   elder     { d, done, lantern, watch, runes, flies }  the wanderer's copy that comes out of the cottage (the name is from when he
+             was an old man; it stays so that older saved games still load): how far along his way he is, whether he has gone
+             into the mountain, and what the wanderer had when it unlocked the door, which he has too: the lantern, the watch
+             on the bedroll, the lost runestones it carried (by name), and whether it was flying
    gate      true once the door in the mountain stands open
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    inside    true while the walker is in the room behind the door in the mountain

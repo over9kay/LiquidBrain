@@ -16,7 +16,7 @@
 
    In the recess beside the steps there is a door with no handle: a
    piece of the wall itself, which nobody can see while it is shut.
-   It opens for the old wanderer when he arrives (world/elder.js), and
+   It opens for the wanderer's copy when he arrives (world/copy.js), and
    then stands open on the dark behind it.
 
    All the rock is one shape in three flat tones (lit, shade, and the
