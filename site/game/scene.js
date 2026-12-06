@@ -610,8 +610,9 @@ startInside();
 
 /* ---------- saving ---------- */
 let saveIn = 2;
+let frozen = false;   // the debug window (further down) has rewritten the saved game and the page is about to load again: nothing may save over it
 const store = () => {
-  if (ending) return;   // the game is over: a new one starts fresh
+  if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
   if (!passing) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
@@ -681,6 +682,38 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
 };
 
 /* ---------- loop ---------- */
+/* ---------- for the debug window (debug/, beside the site). The site itself never uses this ----------
+   The window is a tool for testing on the owner's own computer: it is not published, and only the local servers (npm start, the
+   map editor's) add it to the page. It sets the saved game to any point of the story, goes to places, turns day and night.
+   What it needs from the game is handed over here. */
+const BESIDE = 3;   // "go to" sets the wanderer down this far south of a thing, so it stands before it and not in it
+export const debugTools = {
+  // the saved game as it stands this moment, and a stop to all saving once the window has rewritten it
+  current: () => { store(); return progress; },
+  freeze: () => { frozen = true; },
+  where: () => walker.position,
+  isNight: () => nightAim === 1,
+  night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
+  // the places it can go to. inside: the room behind the door in the rock
+  places: () => {
+    const south = (at, by = BESIDE) => ({ x: at.x, z: at.z + by });
+    const old = clue.box;
+    return [
+      { name: "Start", ...startAt() },
+      { name: "Rune stone", ...south(runes.stand, 0) },
+      { name: "Flower", ...south(flower.at) },
+      { name: "Lantern", ...south(lantern.at) },
+      { name: "Lost runestone (d)", ...south(runes.lostAt("d")) },
+      { name: "Old stone", ...south({ x: (old.minX + old.maxX) / 2, z: old.maxZ }) },
+      { name: "Ajal's tree", ...south(AJAL, BESIDE * 3) },
+      { name: "Hollow trunk", ...south(tree.hole) },
+      { name: "Cottage", ...south(cottage.way[2], 0) },
+      { name: "Door in the rock", ...south(mountain.door.at) },
+      { name: "Inside the room", ...south(room.entry, 0), inside: true },
+    ];
+  },
+};
+
 let last = performance.now(), t = 0;
 let litStone = null, litK = 0;   // the stone that is lit just now, and how far (0..1)
 let stride = 0, walking = 0;   // how far along its step the walker is, and how much it is walking (0..1): the carried lantern swings by these

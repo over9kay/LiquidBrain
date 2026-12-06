@@ -6,7 +6,8 @@
    It does two things, and only for this computer (it listens on
    127.0.0.1): it hands out the site (the folder site/) and, beside
    it, this folder as /editor/, and when the editor's Save button is
-   pressed it writes site/game/layout.js.
+   pressed it writes site/game/layout.js. The game's own page gets
+   the debug window (the folder debug/, see debug/debug.js) added.
    No packages to install; plain Node.
 ------------------------------------------------------------------- */
 import http from "node:http";
@@ -20,6 +21,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // the published site is the folder site/; this folder is served beside it as /editor/, so the editor page can load the real scene
 const SITE = path.resolve(HERE, "..", "site");
 const LAYOUT = path.join(SITE, "game", "layout.js");
+// the debug window: its folder is served as /debug/, and this line is added to the game's page (as tools/site.mjs does for npm start)
+const DEBUG = path.resolve(HERE, "..", "debug");
+const DEBUG_TAG = '<script type="module" src="/debug/debug.js"></script>';
 const PORT = +process.env.PORT || 4173;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -52,8 +56,9 @@ const server = http.createServer(async (req, res) => {
     let rel = decodeURIComponent(url.pathname);
     if (rel.split("/").some(part => part.startsWith("."))) return send(res, 404, "not found");   // .git and friends stay private
     const inEditor = rel === "/editor" || rel.startsWith("/editor/");
-    const root = inEditor ? HERE : SITE;
-    let file = path.join(root, inEditor ? rel.slice("/editor".length) : rel);
+    const inDebug = rel.startsWith("/debug/");
+    const root = inEditor ? HERE : inDebug ? DEBUG : SITE;
+    let file = path.join(root, inEditor ? rel.slice("/editor".length) : inDebug ? rel.slice("/debug".length) : rel);
     if (file !== root && !file.startsWith(root + path.sep)) return send(res, 404, "not found");
     let info = await stat(file).catch(() => null);
     if (info && info.isDirectory()) {
@@ -62,7 +67,8 @@ const server = http.createServer(async (req, res) => {
       info = await stat(file).catch(() => null);
     }
     if (!info || !info.isFile()) return send(res, 404, "not found");
-    const data = await readFile(file);
+    let data = await readFile(file);
+    if (file === path.join(SITE, "index.html")) data = String(data).replace("</body>", `${DEBUG_TAG}\n</body>`);
     res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
     res.end(req.method === "HEAD" ? undefined : data);
   } catch (e) {

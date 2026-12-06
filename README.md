@@ -17,19 +17,23 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Before the front left stone stand six small stones with runes, and one more is lost on the plain. Click the stone and the view comes close; drag the runestones into its four slots. Spell the wind's name there and the wanderer flies instead of walking: it spreads its cloak like a hang glider, leans forward, and gets faster the longer it keeps going, up to three times its walking speed, kicking up sand behind it.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
-- The small button left of the title turns the music and these noises on and off; the line below it sets how loud.
+- The small button left of the title turns the music and these noises on and off; the two lines below it set how loud the music is (left) and how loud the noises are (right).
 
 ## Start it on your own computer
 
-Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, open a terminal in this folder and run:
+Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, double-click `start-game.cmd` in this folder (Windows): a black window opens and stays open, and the game opens in your browser. Close the black window to stop. Before it starts, it brings this folder up to the newest version from GitHub when that is safe (see "Keeping this folder up to date" below). Or open a terminal in this folder and run:
 
 ```
 npm start
 ```
 
-Then open http://localhost:8080/. Nothing needs installing for this.
+Then open http://localhost:8080/. Nothing needs installing for this. Served like this (or by the map editor, at http://localhost:4173/), the game has a debug window for testing: press the key left of the 1 (`^`). The live site does not have it.
 
 For the map editor, double-click `editor/start-editor.cmd` (or run `npm run editor`); see `editor/README.md`.
+
+### Keeping this folder up to date
+
+Both start files first look on GitHub for a newer version of the game and take it, so the folder on your PC does not fall behind. This never costs you work: a file you have changed yourself (the map editor's `layout.js`, say) is never overwritten or set aside. If the newest version changes a file you have changed too, nothing is updated, the black window names the file, and what is in the folder starts as it is. The same happens when the folder is on a branch other than `main` or GitHub cannot be reached. `npm run update` does the update alone, and `npm start` and `npm run editor` start without it.
 
 ## Checks
 
@@ -73,7 +77,7 @@ site/                     The website: only this folder is published
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit: their shapes, the walk, and the wanderer's flight
     progress.js           The saved game (kept in the visitor's browser)
-    music.js              The music and its control beside the title (sound button, volume line)
+    music.js              The music and its control beside the title (sound button, two volume lines)
     sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
@@ -97,10 +101,13 @@ site/                     The website: only this folder is published
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
+debug/                    The debug window for testing: not published, added to the game only by the
+                          local servers. Open it with the key left of the 1 (see docs/how-it-works.md)
 tools/                    The start command and the checks
 docs/                     How the game works, and the design rules
 experiments/              Trials kept beside the game: the plant sheet
 CLAUDE.md                 The rules for working on this project
+start-game.cmd            Double-click to update this folder and start the game (Windows)
 package.json              The commands (npm start, npm run check) and the tools' packages
 eslint.config.js          What the linter looks for
 .github/workflows/        The checks GitHub runs
@@ -120,16 +127,16 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 
 ## Music
 
-The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud. The line shows only while the pointer is over the button or the place below it; on a phone it shows for a few seconds after the button was tapped.
+The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, together with the world's small noises (steps, wind, whispers). Below the button are two lines: the left one, with a note under it, sets how loud the music is; the right one, with wind lines under it, sets the small noises. The lines show only while the pointer is over the button or the place below it; on a phone they show for a few seconds after the button was tapped.
 
 To add a track:
 
 1. Put the original file (mp3, wav, flac, ...) into the folder `Music/` beside `site/`. That folder stays on your computer; it is not put into git.
-2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, and rewrites `site/music/tracks.js`.
+2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, labels each file as coming from liquidbrain.games (a music player shows that as the artist, and the original's file name, set apart into words, as the title), and rewrites `site/music/tracks.js`. If a track lies in `Music/` in two formats (`.wav` and `.mp3`), the uncompressed one is used.
 3. Commit what changed in `site/music/`.
 
-The tracks play in the order of their names and then around again; a number in front of the name (`02-evening.mp3`) sets the order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
+Which tracks play is set by `PLAYS` at the top of `tools/compress-music.mjs`: now "Sleeping Demon" alone, which repeats. The other tracks lie ready in `site/music/` but are not played (the owner will decide their use). It comes in softly over a second and a half and goes out over two and a half, at every turn (`FADES` in the same file). To play another track or several in turn, change `PLAYS` and run `npm run music` again; with `PLAYS` empty, every track plays in the order of the names, and a number in front of a name (`02-evening.mp3`) sets that order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is a placeholder until the owner's own music is ready: a royalty-free track, by its file name "Relaxing by the Campfire" by HarumachiMusic (`harumachimusic-relaxing-by-the-campfire-382937.mp3`). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays, and "Moodon" and "Satanicus" are kept for later. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

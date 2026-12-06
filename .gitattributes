@@ -1,1 +1,2 @@
 editor/*.cmd text eol=crlf
+start-game.cmd text eol=crlf
