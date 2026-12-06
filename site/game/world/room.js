@@ -8,11 +8,16 @@
    At the dial's middle is a hollow the size of the pocket watch, and
    something glints in it.
 
-   Set into the hollow, the watch runs: its hands leave five past
-   twelve for the hour it really is on the visitor's own clock, and one
-   line of light on the great dial points to that hour, as the single
-   hand in Ajal's face does. Nothing is sent anywhere: the page only
-   looks at the time.
+   Set into the hollow, the watch wakes the dial: two hands of light
+   grow out of its middle, a short one and a long one, and stand at
+   five past twelve, as the watch's own hands do. That is the time of
+   now. The hands of light can be taken hold of and turned; each comes
+   to rest on one of the twelve marks. Where both stand is an address,
+   and a few addresses are times (TIMES in kit.js). Set to one of
+   those, the dial answers with a ring of light round its rim, the
+   watch's own hands turn to that time, and outside the door the plain
+   is the plain of that time (scene.js, "the times"). Set to anything
+   else, nothing happens: the watch keeps showing the time you are in.
 
    A pale patch on the floor is the light that falls in through the
    door: that is the way out.
@@ -33,19 +38,21 @@ const CARVE = "light-dark(#c9cde0, #b9bfdc)";   // the pale line of everything c
 const SEAMS = { pen: 1.6, dark: 0.16, lit: 0.6 };   // the lines where floor and walls meet and the beds of the rock: their pen, how much shows in the dark, how much more by the lantern
 const BEDS = [2.9, 5.6, 8.4];                   // heights of the lines between the beds of rock on the walls
 const DIAL = { y: 1.75, ring: 1.45, rim: 1.66, mark: 0.2, pen: 2.2, ink: 0.92, hollow: 0.2 };   // the dial: the height of its middle, its two rings, the length of an hour mark, its pen, how strongly it shows when fully lit, the size of the hollow
-const STAND = { beside: 0.5, off: 0.85 };       // where the wanderer stands to reach the hollow: this far to the left of it, this far from the wall
+const STAND = { beside: 0.5, off: 0.85, aside: 2.6 };   // where the wanderer stands to reach the hollow: this far to the left of it, this far from the wall; aside: and this far to the left while the hands are turned, so that it hides nothing of the dial
 const EDGE = 2.2;                               // the last stretch of the lantern's light over which the carving fades in
 const GLINT = { color: "light-dark(#f2c14e, #ffc24d)", size: 0.12, pace: 2.2, width: 1.5 };   // what glints in the empty hollow (as in the rabbit's trunk): its colour, its size, how fast it twinkles, its pen
 const WALL_LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", strength: 0.2 };   // the lantern's light on the back wall: its colour (the lantern's own) and how strong it is
 const WAY = { color: "light-dark(#dfe7ee, #5a6aa0)", wide: 2.5, spread: 1.1, long: 3.2, strength: 0.42 };   // the light that falls in through the door: its colour by day and by night, its width at the door, how much wider it gets, how far it reaches into the room, how strong it is
-const WATCH = { size: 0.15, case: "light-dark(#d9a93f, #e0b455)", face: "light-dark(#fdfcfa, #f1ecdf)", stopped: [0.044, Math.PI / 6] };   // the watch in the wall: half its width, its brass and its pale face (as in characters.js), and where its hands stand before it runs: five past twelve (hour hand, minute hand; radians, clockwise)
-const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, to: 1.36 };   // the line of light on the dial: the torch's blue, the mountain's own light; half its width at the middle, where it begins and ends (from the dial's middle)
-const START = { hands: 1.2, light: 1.4 };       // once the watch is in the wall: the seconds its hands take to find the hour, and the seconds the line of light takes to grow
+const WATCH = { size: 0.15, case: "light-dark(#d9a93f, #e0b455)", face: "light-dark(#fdfcfa, #f1ecdf)", turn: 3 };   // the watch in the wall: half its width, its brass and its pale face (as in characters.js), and how fast its hands turn to another time (the higher, the faster)
+const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14, knob: 0.085, beat: [0.5, 2.6] };   // the two hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster); knob: the size of the round at each hand's tip, the place to take hold of it; beat: until a hand has first been turned the knobs swell and shrink, to say that they can be: by how much, and how fast. With reduced motion they are simply a little larger
+const START = 1.4;                              // once the watch is in the wall: the seconds the hands of light take to grow
+const ANSWER = { time: 1.8, still: 1.2, at: 0.14, pen: 3, ink: 0.95 };   // the dial's answer when its hands stand at a time: a ring of light round its rim that swells and fades. time: how long that takes, in seconds; still: with reduced motion it simply shows for this long; at: how far outside the rim it runs; its pen; how strong it gets
+const MARKS = 12;                               // the marks on the dial: each hand rests on one of them
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeRoom = (kit) => {
-  const { scene, flat, inkLine, lines, circleSegs, reduceMotion, progress, editable, editing, door, lantern } = kit;
+  const { scene, flat, inkLine, lines, circleSegs, reduceMotion, progress, editable, editing, door, lantern, TIMES } = kit;
   const g = new THREE.Group();
   scene.add(g);
   // the room lies north of the mountain's face, its open side toward the door
@@ -86,8 +93,8 @@ export const makeRoom = (kit) => {
   face.position.set(cx, DIAL.y, north + 0.03);
   g.add(face);
   const marks = [];
-  for (let h = 0; h < 12; h++) {
-    const a = h / 12 * Math.PI * 2, r0 = DIAL.ring - DIAL.mark * (h % 3 ? 1 : 1.7), r1 = DIAL.ring;
+  for (let h = 0; h < MARKS; h++) {
+    const a = h / MARKS * Math.PI * 2, r0 = DIAL.ring - DIAL.mark * (h % 3 ? 1 : 1.7), r1 = DIAL.ring;
     marks.push(Math.sin(a) * r0, Math.cos(a) * r0, 0, Math.sin(a) * r1, Math.cos(a) * r1, 0);
   }
   const cut = inkLine(CARVE, DIAL.pen, { over: 0, wob: 0.5, opacity: 0 });
@@ -119,14 +126,25 @@ export const makeRoom = (kit) => {
   watch.visible = false;
   face.add(watch);
 
-  // the line of light on the great dial: a flat stroke from near the middle to the ring, a little wider at its root
-  const beam = new THREE.Group(), beamMat = flat(HAND.color, { transparent: true, opacity: 0.95 });
-  const stroke = quad([[-HAND.wide, HAND.from, 0], [HAND.wide, HAND.from, 0], [HAND.wide * 0.35, HAND.to, 0], [-HAND.wide * 0.35, HAND.to, 0]], beamMat);
-  stroke.material.side = THREE.DoubleSide;
-  beam.add(stroke);
-  beam.position.z = 0.01;
-  beam.visible = false;
-  face.add(beam);
+  // the two hands of light on the great dial: flat strokes from near the middle outward, a little wider at the root
+  const beamMat = flat(HAND.color, { transparent: true, opacity: 0.95, side: THREE.DoubleSide });
+  const lights = [HAND.short, HAND.long].map((to) => {
+    const beam = new THREE.Group();
+    beam.add(quad([[-HAND.wide, HAND.from, 0], [HAND.wide, HAND.from, 0], [HAND.wide * 0.35, to, 0], [-HAND.wide * 0.35, to, 0]], beamMat));
+    const knob = new THREE.Mesh(new THREE.CircleGeometry(HAND.knob, 16), beamMat);
+    knob.position.y = to;
+    beam.add(knob);
+    beam.userData.knob = knob;
+    beam.position.z = 0.01;
+    beam.visible = false;
+    face.add(beam);
+    return beam;
+  });
+  // the dial's answer: a ring of light just outside its rim
+  const ringInk = inkLine(HAND.color, ANSWER.pen, { over: 0, wob: 0.3, opacity: 0 });
+  const ring = lines(circleSegs(DIAL.rim + ANSWER.at, DIAL.rim + ANSWER.at, 80), ringInk);
+  ring.visible = false;
+  face.add(ring);
 
   /* ---------- light: the lantern's on the back wall, and the door's on the floor ---------- */
   const glowMat = flat(WALL_LIGHT.color, { transparent: true, opacity: 0, depthWrite: false });
@@ -157,29 +175,66 @@ export const makeRoom = (kit) => {
   doorway.userData.doorway = true;
   doorway.updateMatrixWorld(true);
 
-  /* ---------- the clock ---------- */
+  /* ---------- the watch and the hands ---------- */
   let set = !!progress.dial, since = set ? 1e3 : 0, placing = 0;   // is the watch in the wall, for how many seconds, and how far along it is on its way from the hand (0..1)
   const from = new THREE.Vector3(), home = new THREE.Vector3(0, 0, 0.012);
-  const tell = () => {
-    const now = new Date(), m = now.getMinutes() + now.getSeconds() / 60, h = (now.getHours() % 12) + m / 60;
-    return [h / 12 * Math.PI * 2, m / 60 * Math.PI * 2];
-  };
+  const STEP = Math.PI * 2 / MARKS;
+  // where a watch's hands stand for an address: the long one on its mark, the short one a little past its own, as on any watch
+  const onWatch = ([short, long]) => [(short + long / MARKS) * STEP, long * STEP];
+  const time = TIMES[progress.time] ? progress.time : "now";   // the time this game is in: a game saved before there were times is in now
+  const rests = [...TIMES[time]];        // the marks the two hands of light stand on (short, long)
+  const turned = rests.map(m => m * STEP);   // where they are drawn just now (radians, clockwise from straight up)
+  const watchTo = onWatch(TIMES[time]), watchNow = [...watchTo];   // where the watch's own hands belong, and where they are just now
+  let held = -1;      // the hand of light the pointer holds (0 short, 1 long, -1 none)
+  let ready = set;    // the hands of light have grown and can be turned
+  let answer = null;  // seconds since the dial began to answer (null: it does not)
+  let touched = false;   // a hand has been turned in this visit: the knobs need not call for it any more
+  let beat = 0;       // seconds the knobs have been swelling and shrinking
   // the shorter way round from one angle to another, k of the way
   const toward = (a, b, k) => { let turn = (b - a) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2; return a + turn * k; };
+  // where a ray from the lens meets the wall, measured from the dial's middle (null: it misses the wall)
+  const wall = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(north + 0.03)), met = new THREE.Vector3();
+  const onWall = (ray) => (ray.intersectPlane(wall, met) ? { x: met.x - cx, y: met.y - DIAL.y } : null);
+  // how far that spot lies from a hand of light, and which hand it would take hold of (-1: none)
+  const farFrom = (p, i) => {
+    const to = i ? HAND.long : HAND.short, dx = Math.sin(turned[i]), dy = Math.cos(turned[i]), along = THREE.MathUtils.clamp(p.x * dx + p.y * dy, HAND.from, to);
+    return Math.hypot(p.x - dx * along, p.y - dy * along);
+  };
+  const handAt = (ray) => {
+    const p = ready ? onWall(ray) : null;
+    if (!p) return -1;
+    const d = [farFrom(p, 0), farFrom(p, 1)];
+    if (Math.min(...d) > HAND.grip) return -1;
+    // where both lie under the pointer (one on top of the other, or near the middle), the short one is taken near the middle and the long one further out
+    if (Math.abs(d[0] - d[1]) < HAND.grip / 3) return Math.hypot(p.x, p.y) > HAND.short ? 1 : 0;
+    return d[0] < d[1] ? 0 : 1;
+  };
   const show = (dt) => {
     watch.visible = set || placing > 0;
     glint.visible = !watch.visible;
-    if (!watch.visible) { beam.visible = false; return; }
-    if (set) since += dt;
-    const [hour, minute] = tell(), k = set ? (reduceMotion ? 1 : smooth(since / START.hands)) : 0;
-    hands[0].rotation.z = -toward(WATCH.stopped[0], hour, k);
-    hands[1].rotation.z = -toward(WATCH.stopped[1], minute, k);
     watch.position.lerpVectors(from, home, set ? 1 : smooth(placing));
-    // the line of light grows out of the middle once the hands have found the hour, and from then on points to it
-    const grown = set ? (reduceMotion ? 1 : smooth((since - START.hands) / START.light)) : 0;
-    beam.visible = grown > 0.01;
-    beam.rotation.z = -hour;
-    beam.scale.set(1, Math.max(0.01, grown), 1);
+    if (set) since += dt;
+    // the watch's own hands turn to the time you are in
+    hands.forEach((pin, i) => { watchNow[i] = toward(watchNow[i], watchTo[i], reduceMotion ? 1 : 1 - Math.exp(-dt * WATCH.turn)); pin.rotation.z = -watchNow[i]; });
+    // the hands of light grow out of the middle once the watch is in; one that is not held finds its mark
+    const grown = set ? (reduceMotion ? 1 : smooth(since / START)) : 0;
+    ready = grown >= 1;
+    lights.forEach((beam, i) => {
+      if (i !== held) turned[i] = toward(turned[i], rests[i] * STEP, reduceMotion ? 1 : 1 - Math.exp(-dt * HAND.settle));
+      beam.visible = grown > 0.01;
+      beam.rotation.z = -turned[i];
+      beam.scale.set(1, Math.max(0.01, grown), 1);
+      beam.userData.knob.scale.setScalar(touched ? 1 : 1 + HAND.beat[0] * (reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(beat * HAND.beat[1] - i)));
+    });
+    beat += dt;
+    // the answer: the ring swells and fades (with reduced motion it simply shows for a moment)
+    if (answer !== null) {
+      answer += dt;
+      const long = reduceMotion ? ANSWER.still : ANSWER.time;
+      ring.visible = answer < long;
+      ringInk.opacity = ANSWER.ink * (reduceMotion ? 1 : Math.sin(Math.PI * Math.min(1, answer / long)));
+      if (answer >= long) answer = null;
+    }
   };
   show(0);
 
@@ -199,12 +254,27 @@ export const makeRoom = (kit) => {
     entry: new THREE.Vector3(cx, 0, south - 1.8),
     wings: new THREE.Vector3(cx, 0, south + 1.5),          // just outside the picture's floor: where it steps in from, and out to
     before: new THREE.Vector3(cx - STAND.beside, 0, north + STAND.off),   // a little to the left of the hollow, so that the wanderer does not hide it from you
+    aside: new THREE.Vector3(cx - STAND.aside, 0, north + STAND.off),     // further left: where it stands while the hands are turned
+    view: { x: cx, z: north },                             // what the lens comes close to meanwhile: the foot of the dial
     hollow: new THREE.Vector3(cx, DIAL.y, north + 0.05),
     hasWatch: () => set,
     // the watch on its way from the hand into the hollow: k 0..1, at: where the hand holds it (in the world)
     place: (k, at) => { placing = k; if (at) from.copy(face.worldToLocal(at.clone())); },
-    // it is in: from now on it runs
+    // it is in: the hands of light grow
     start: () => { set = true; since = 0; placing = 0; },
+    /* the hands of light. ray: the line from the lens through the pointer (a THREE.Ray).
+       over(ray): is a hand under the pointer; grab(ray): take hold of it (true if there was one); dragTo(ray): turn the held
+       hand toward the pointer; drop(): let go: it comes to rest on the nearest mark. Returns the marks both hands then stand on */
+    over: (ray) => handAt(ray) >= 0,
+    grab: (ray) => { held = handAt(ray); if (held >= 0) touched = true; return held >= 0; },
+    dragTo: (ray) => { const p = held >= 0 ? onWall(ray) : null; if (p && Math.hypot(p.x, p.y) > 0.05) turned[held] = Math.atan2(p.x, p.y); },
+    drop: () => {
+      if (held >= 0) rests[held] = ((Math.round(turned[held] / STEP) % MARKS) + MARKS) % MARKS;
+      held = -1;
+      return [...rests];
+    },
+    // the hands stand at a time, and the plain outside is that time's now (scene.js): the dial answers, the watch's hands turn to it
+    arrive: (id) => { const to = onWatch(TIMES[id]); watchTo[0] = to[0]; watchTo[1] = to[1]; answer = 0; },
     // every frame, while you are in the room
     frame: (dt, t) => {
       doorway.userData.off = !door.isOpen();

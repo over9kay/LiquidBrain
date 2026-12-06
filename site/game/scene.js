@@ -9,8 +9,12 @@
    wanderer itself, as it stood at the door; he goes to the mountain.
    In the hollow trunk the rabbit runs to, a pocket watch is found.
    Behind the door in the rock is a dark room with a dial on its wall;
-   the watch belongs in it, and once it runs there, day and night
-   follow the real hour. One of the front stones has four slots for the
+   the watch belongs in it. Once it is in, the dial has two hands of
+   light that can be turned, and where they stand is a time: outside
+   the door, the plain is then as it was at that time. The first other
+   time is the one when the avenue was new; a small dial cut into the
+   foot of the third tall stone tells how to set the hands for it.
+   One of the front stones has four slots for the
    runestones that stand before it; spell the wind's name there and the
    wanderer flies instead of walking, for as long as the word stands:
    it spreads its cloak like the sail of a hang glider and is carried
@@ -30,9 +34,9 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, room.js, runes.js, runeclues.js, trapdoor.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, room.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, wake.js.
 ------------------------------------------------------------------- */
-import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
+import { THREE, WORLD, TIMES, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
@@ -59,6 +63,7 @@ import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
 import { makeRuneClues } from "./world/runeclues.js";
+import { makeTimeClue } from "./world/timeclue.js";
 import { makeTrapdoor } from "./world/trapdoor.js";
 import { makeWake } from "./world/wake.js";
 
@@ -71,6 +76,9 @@ if (returning) hint.classList.add("gone"); // you have been here before
 /* ---------- the parts of the world, each in a file of its own, each built through part() (kit.js) ---------- */
 const sky = part("sky", "Sky", makeSky);                         // sky.js: the planet, its ring, the clouds, the stars
 const avenue = part("stones", "Stones", makeStones);             // stones.js: the avenue of stones
+const newAvenue = part("newstones", "Stones", makeStones, () => ({ whole: true, like: avenue }));   // stones.js once more: the avenue as it was when it was new, drawn only in that time ("the times" below)
+let time = TIMES[progress.time] ? progress.time : "now";   // the time the plain is in ("the times" below); a game saved before there were times is in now
+const rows = () => (time === "new" ? newAvenue : avenue);   // the avenue that stands in this time
 const land = part("ground", "Ground", makeGround, () => ({ avenueEnd: avenue.endZ }));   // ground.js: the plain they stand on
 const mountain = part("mountain", "Mountain", makeMountain);     // mountain.js: the mountain in the north, its gate and its torch
 const cottage = part("cottage", "Places", makeCottage);          // cottage.js
@@ -78,7 +86,7 @@ const south = part("ajal", "Places", makeAjal);   // ajal.js: the dry tree in th
 const { dryTree, ajal, at: AJAL } = south;
 
 // air.js: what the wind carries: dust, fog, the wind's own lines, and the motes that rise around what glows
-const air = part("air", "Air", makeAir, () => ({ lamps: () => [...avenue.lamps, ...mountain.lamps] }));
+const air = part("air", "Air", makeAir, () => ({ lamps: () => [...rows().lamps, ...mountain.lamps] }));
 
 /* ---------- the walker (walker.js) ---------- */
 const { wanderer, walker, walkerShells, walkerShadow, walkerLampShadow, lampFrame } = makeWalker();
@@ -105,6 +113,7 @@ const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
 runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
 const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
 if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
+const timeClue = part("timeclue", "Places", makeTimeClue, () => ({ avenue, lantern }));   // timeclue.js: a small dial at the foot of a front stone, seen by lantern light: how to set the great dial for another time
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
@@ -135,15 +144,54 @@ const marker = lines(flatRing, inkLine("ink", 1.6, { over: 0, wob: 0, opacity: 0
 scene.add(marker);
 let markerAge = 9;
 
+/* ---------- the times ----------
+   The dial in the rock (world/room.js) can be set to a time (TIMES in kit.js), and the plain outside the door is then the plain
+   of that time. Every time is the same ground under the same sky, with the same mountain; what differs is listed here.
+   now: the game as everyone finds it.
+   new: when the avenue was new. Every stone of the avenue stands whole and upright, each with its sign (the part "newstones"
+        takes the place of "stones"). The dry tree is young: all its boughs are in leaf. Nobody stands under it yet, and there
+        is no door in the ground. The key and its plate are not lost yet, nobody has cut the small dial into the stone's foot,
+        and no copy of the wanderer is on its way. The cottage stands, shut: its key does not turn there.
+   What the wanderer carries, the runestones and the word in the slots, the rabbit, the flower and the planet are the same in
+   every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
+const AWAY = {   // the parts that are not there in a time (by the names they are built under, above)
+  now: ["newstones"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor"],
+};
+const there = (name) => !AWAY[time].includes(name);
+// what stands in the walker's way. The list is filled anew when the time changes: another avenue stands then, and some things are not there
+const inTheWay = [];
+const applyTime = () => {
+  ajal.notYet(time !== "now");
+  dryTree.young(time === "new");
+  inTheWay.length = 0;
+  inTheWay.push(...rows().obstacles, tree, cottage, dryTree, ajal, clue, ...runeClues.obstacles, ...flora.obstacles);
+  if (there("trapdoor")) inTheWay.push(trapdoor);
+  if (there("keyplate")) inTheWay.push(keyPlate);
+};
+applyTime();
+// which parts are drawn: out on the plain all that are there in this time, but not the room; in the room only the room and the
+// lantern that is carried into it. A part that is not there throws no shadow in the lantern's light either. The map editor shows the plain of now, and the room
+const showParts = () => {
+  for (const p of Object.values(parts)) {
+    const away = !there(p.name);
+    for (const c of p.lit) c.away = away;
+    p.group.visible = editorStage.frame ? !away : inside ? p === parts.room || p === parts.lantern : p !== parts.room && !away;
+  }
+};
+// the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
+const partOf = (o) => { for (; o; o = o.parent) for (const p of Object.values(parts)) if (p.group === o) return p.name; return null; };
+// go to another time: the dial has been set to it
+const setTime = (id) => { time = id; applyTime(); showParts(); };
+
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, inTheWay);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
-  if (editorStage.frame) return;
-  parts.room.group.visible = false;   // out on the plain the room is not drawn
-  if (!progress.inside) return;
+  showParts();   // out on the plain the room is not drawn, nor what belongs to another time
+  if (editorStage.frame || !progress.inside) return;
   const p = walker.position, b = room.box;
   if (p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ) p.copy(room.entry);   // the room has moved since: come in by the door
   setInside(true);
@@ -153,7 +201,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -170,7 +218,9 @@ const pick = (e) => {
     return pt ? { ground: pt } : null;
   }
   // ignore anything the near clip has cut away, and every block of stone that is on its way down…
-  let hit = ray.intersectObjects(meshes, false).find(h => h.object.userData.off ? false : h.object === avenue.mesh ? sunk(avenue.frontAt(h.faceIndex)) === 0 : h.point.z <= nearClip.constant);
+  // …and what is not there in this time ("the times")
+  const avenue = rows();
+  let hit = ray.intersectObjects([avenue.mesh, ...meshes], false).find(h => h.object.userData.off || !there(partOf(h.object)) ? false : h.object === avenue.mesh ? sunk(avenue.frontAt(h.faceIndex)) === 0 : h.point.z <= nearClip.constant);
   // …those are tested as they are drawn: squashing a block toward the ground is the same as stretching the ray upward
   for (const front of avenue.fronts) {
     const g = sunk(front);
@@ -268,6 +318,20 @@ let draggedAt = -1e9;       // when the last one was let go
 let flightK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing flies at once
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
+/* the dial in the rock (world/room.js), once the watch is in it: click it and the wanderer goes to stand beside it, and the lens
+   comes close. There its two hands of light can be taken hold of and turned, each to one of the twelve marks. When both stand
+   at a time (TIMES in kit.js) the dial answers and the plain outside is that time's ("the times" above); stone grinds as it
+   changes. A click elsewhere, or walking off, takes the lens back */
+let wantDial = false;       // the player clicked the dial to turn its hands
+let tuning = false;         // the lens is close to the dial: its hands can be turned
+let turning = false;        // the pointer holds a hand of light just now
+const rayAt = (e) => { ray.setFromCamera(pointerAt(e), camera); return ray.ray; };
+const handsAt = ([short, long]) => {
+  const id = Object.keys(TIMES).find(k => TIMES[k][0] === short && TIMES[k][1] === long);
+  if (!id) return;   // no time lies there: nothing happens
+  room.arrive(id);
+  if (id !== time) { setTime(id); sounds.grind(); }
+};
 const studyFrame = (dt, moving) => {
   const from = (at) => Math.hypot(walker.position.x - at.x, walker.position.z - at.z);
   const far = Math.min(...runes.host.stands.map(from)), still = !inside && !busy() && !moving;
@@ -277,7 +341,10 @@ const studyFrame = (dt, moving) => {
   if (!want && studying && dragging !== null) letGo();
   studying = want;
   looking = still && visiting && Math.min(...visiting.stands.map(from)) < STUDY.near ? visiting : null;
-  const seen = want ? runes.view : looking ? looking.view : null;
+  // the dial: the lens is close while the wanderer stands still beside it, asked to
+  tuning = wantDial && inside && !busy() && !moving && room.hasWatch() && walker.position.distanceTo(room.aside) < 0.6;
+  if (!tuning && turning) letGo();
+  const seen = tuning ? room.view : want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
   // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out
@@ -297,11 +364,16 @@ renderer.domElement.addEventListener("pointerdown", e => {
   if (e.button !== 0 || busy() || fingers.size > 1) return;
   // before the rune stone, a press on a runestone takes hold of it; nobody walks anywhere meanwhile
   if (studying && runes.grab(pointerAt(e))) { dragging = e.pointerId; renderer.domElement.setPointerCapture(e.pointerId); return; }
+  // before the dial, a press on a hand of light takes hold of that
+  if (tuning && room.grab(rayAt(e))) { dragging = e.pointerId; turning = true; renderer.domElement.setPointerCapture(e.pointerId); return; }
   held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
 });
-renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) runes.dragTo(pointerAt(e)); });
+renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) { if (turning) room.dragTo(rayAt(e)); else runes.dragTo(pointerAt(e)); } });
 const letGo = e => {
-  if (dragging !== null && (!e || e.pointerId === dragging)) { runes.drop(); dragging = null; draggedAt = performance.now(); store(); }
+  if (dragging !== null && (!e || e.pointerId === dragging)) {
+    if (turning) { turning = false; handsAt(room.drop()); } else runes.drop();
+    dragging = null; draggedAt = performance.now(); store();
+  }
   if (held && (!e || e.pointerId === held.id)) { if (held.used) { held.suppressUntil = performance.now() + 50; endHold(); } lastHold = held; held = null; }   // a flier glides out and comes to rest (walking.js)
 };
 let lastHold = null;
@@ -317,6 +389,7 @@ const followHold = (now) => {
   if (!pt || pt.distanceTo(camera.position) > 600) return;
   held.used = true;
   visiting = null;   // walking off by hand: the stone that was being looked at is left behind
+  wantDial = false;  // and so is the dial
   hint.classList.add("gone");
   walkTo(pt, null, true);
 };
@@ -346,6 +419,7 @@ renderer.domElement.addEventListener("click", e => {
   if (studying && (!hit || hit.ground)) leaveStone();
   // and so does any click away from another tall stone that is being looked at, except one on the planet in the sky
   if (!hit || !(hit.planet || hit.stone === visiting)) visiting = null;
+  if (!hit || !hit.dial) wantDial = false;   // and one away from the dial ends the turning of its hands
   if (!hit) return;
   hint.classList.add("gone");
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
@@ -353,8 +427,13 @@ renderer.domElement.addEventListener("click", e => {
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
   if (hit.doorway) { const at = new THREE.Vector3(mountain.door.at.x, 0, -WORLD); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true); }); return; }
   if (hit.way) { walkTo(room.entry, () => { if (walker.position.distanceTo(room.entry) < 0.6) pass(false); }); return; }
-  // the dial: go and stand before its middle. With the watch on the bedroll and the hollow empty, the wanderer sets it in
-  if (hit.dial) { walkTo(room.before, () => { if (hasWatch && !room.hasWatch() && walker.position.distanceTo(room.before) < 0.5) setting = { t: 0 }; }); return; }
+  // the dial: go and stand before its middle. With the watch on the bedroll and the hollow empty, the wanderer sets it in.
+  // Once the watch is in: go and stand beside the dial; there the lens comes close and the hands can be turned
+  if (hit.dial) {
+    if (room.hasWatch()) { wantDial = true; if (!tuning) walkTo(room.aside); }
+    else walkTo(room.before, () => { if (hasWatch && walker.position.distanceTo(room.before) < 0.5) setting = { t: 0 }; });
+    return;
+  }
   if (hit.flower) {
     // go and stand by it, facing it; then it comes back to life
     const p = walker.position, dx = p.x - flower.at.x, dz = p.z - flower.at.z, d = Math.hypot(dx, dz);
@@ -380,7 +459,7 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.cottage) {
     // with the key the door is unlocked and swings open; without it the house stays shut. Once it is open there is nothing more to say
     if (cottage.unlocked()) walkTo(cottage.front);
-    else if (key.taken()) walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });
+    else if (key.taken() && time === "now") walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });   // in another time its key does not turn
     else { walkTo(cottage.front); showCottageNote(); }
     return;
   }
@@ -473,8 +552,7 @@ let inside = false;         // in the room just now
 let passing = null;         // { to, then, next, far } while the wanderer walks through the door
 const setInside = (yes) => {
   inside = yes;
-  // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the room is not
-  for (const p of Object.values(parts)) p.group.visible = yes ? p === parts.room || p === parts.lantern : p !== parts.room;
+  showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the room is not
   sky.show(!yes);
   for (const m of walkerShadow.userData.meshes) m.visible = !yes;   // the sun does not reach in here
   document.documentElement.classList.toggle("inside", yes);
@@ -514,8 +592,8 @@ const passFrame = (dt) => {
 };
 
 /* setting the watch into the dial. Click the dial with the watch on the bedroll and the wanderer goes to stand before its
-   middle, lifts an arm, takes the watch from its back and sets it into the hollow. There it runs (room.js), and from then on
-   day and night follow the real hour (see "day and night"). Nothing can be clicked while this goes on. With reduced motion
+   middle, lifts an arm, takes the watch from its back and sets it into the hollow. That wakes the dial: two hands of light grow
+   on it (room.js), which can be turned from then on ("the dial", above). Nothing can be clicked while this goes on. With reduced motion
    there is one picture: the arm held up to the watch in the wall */
 const SET = { reach: 0.8, take: 1.0, place: 0.8, back: 0.7 };   // how long each step takes, in seconds: the arm comes out, the watch comes from the back into the hand, it goes into the hollow, the arm sinks
 const SET_STILL = 1.6;      // with reduced motion: how long that one picture is shown
@@ -526,8 +604,9 @@ const setFrame = (dt) => {
   const s = setting;
   if (!s) return;
   s.t += dt;
-  const done = () => { wanderer.kneel(0); setting = null; store(); };
-  const runs = () => { if (!s.runs) { s.runs = true; wanderer.watch(false); room.start(); clockNight = null; } };   // the real hour takes over day and night at once
+  // once it is in, the wanderer steps aside and the lens comes close to the dial: its hands are there to be turned
+  const done = () => { wanderer.kneel(0); setting = null; wantDial = true; walkTo(room.aside); store(); };
+  const runs = () => { if (!s.runs) { s.runs = true; wanderer.watch(false); room.start(); } };
   if (reduceMotion) {
     wanderer.setHeading(NORTH);
     wanderer.kneel(0, 1, 1, 1);
@@ -577,7 +656,7 @@ const meetFrame = (dt) => {
   const s = ajal, p = walker.position;
   const d = Math.hypot(p.x - AJAL.x, p.z - AJAL.z);
   // close enough: his face turns to the side you stand on and he lifts a sleeve toward you (ajal.js draws both)
-  noticed = !ending && !trapdoor.shown() && d < MEET_NEAR;
+  noticed = !ending && !trapdoor.shown() && s.here() && d < MEET_NEAR;
   if (!ending) s.face = p.x < AJAL.x ? -1 : 1;
   s.reachTo = noticed || ending ? 1 : 0;
   // the embrace: the wanderer's colours go, its lines are drawn into him and the rest blows off as dust (unravel.js);
@@ -617,17 +696,7 @@ resize();
    to night (the site's dark palette, with stars) or night to day, over DUSK seconds.
    A new game begins at night (fresh() in progress.js). Which of the two it is, is saved with the game. */
 const DUSK = 3.5;
-// once the pocket watch runs in the dial (room.js), day and night follow the real hour on the visitor's own clock. The planet
-// still turns them over by hand; the next time the real hour turns, it takes over again. Nothing is sent: the page only looks at the time
-const NIGHT_HOURS = { from: 20, until: 6 };   // it is night from this hour in the evening until this hour in the morning
-const realNight = () => { const h = new Date().getHours(); return h >= NIGHT_HOURS.from || h < NIGHT_HOURS.until; };
-let clockNight = progress.dial ? realNight() : null;   // what the real hour said when it was last asked (null: not asked yet)
-let nightAim = (progress.dial ? clockNight : progress.night) ? 1 : 0, nightNow = nightAim;   // where it is heading (0 day, 1 night) and how far along it is
-const clockFrame = () => {
-  if (!room.hasWatch()) return;
-  const n = realNight();
-  if (n !== clockNight) { clockNight = n; nightAim = n ? 1 : 0; }
-};
+let nightAim = progress.night ? 1 : 0, nightNow = nightAim;   // where it is heading (0 day, 1 night) and how far along it is
 
 /* the planet's answer to a click, so that nobody has to wonder whether it was clicked: a stroke of light runs once round the
    planet (sky.js, ANSWER) and the wanderer lifts an arm to it, as the figure on the front right stone does. Then the planet
@@ -678,6 +747,7 @@ const store = () => {
   progress.gate = mountain.door.isOpen();
   progress.watch = hasWatch;
   progress.dial = room.hasWatch();
+  progress.time = time;
   progress.runes = runes.saved();
   progress.cellar = trapdoor.saved();
   save();
@@ -713,6 +783,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
 
   sky.frame(t, quiet, dt, !planetReady());   // the planet goes faint while it rests (see "the planet's answer")
   avenue.frame(t);
+  newAvenue.frame(t);
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
   mountain.frame(t, now, inside);   // no whispers reach into the rock
@@ -726,6 +797,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   runes.frame(dt);
   trapdoor.frame(dt);
   runeClues.frame();
+  timeClue.frame();
   keyPlate.frame();
   copy.frame(dt, t);
   trunkFrame(t);
@@ -744,6 +816,7 @@ export const debugTools = {
   where: () => walker.position,
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
+  times: () => Object.keys(TIMES),   // the times the dial knows, by name
   // the places it can go to. inside: the room behind the door in the rock
   places: () => {
     const south = (at, by = BESIDE) => ({ x: at.x, z: at.z + by });
@@ -778,15 +851,17 @@ const frame = (now) => {
   // the local map editor (editor/) takes the game's place: no walking, no clock, its own camera.
   // What the world does by itself (world(), above) runs for both, so the editor shows the scene as the site draws it
   if (editorStage.frame) { editorStage.frame(dt, t, now); world(dt, t, now, false); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  // asked for first: should anything in this frame go wrong, the game still runs on with the next one and no picture stands frozen
+  requestAnimationFrame(frame);
   progress.playtime += dt;
   sunTime = progress.playtime;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
-  clockFrame();
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
   setNight(smooth(nightNow));
   if (inside) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the rock's dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : step(dt);
+  if (!passing && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
@@ -819,7 +894,7 @@ const frame = (now) => {
   let over = null;
   if (hoverEv) {
     const hit = pick(hoverEv);
-    renderer.domElement.style.cursor = dragging !== null ? "grabbing" : studying && runes.over(pointerAt(hoverEv)) ? "grab" : hit && !(hit.planet && !planetReady()) ? "pointer" : "";
+    renderer.domElement.style.cursor = dragging !== null ? "grabbing" : (studying && runes.over(pointerAt(hoverEv))) || (tuning && room.over(rayAt(hoverEv))) ? "grab" : hit && !(hit.planet && !planetReady()) ? "pointer" : "";
     if (hit && hit.stone) over = hit.stone;
   }
   if (tapped && now > tapped.until) tapped = null;
@@ -827,7 +902,7 @@ const frame = (now) => {
   if (leaving || studying) over = null;   // close to the rune stone the pointer is busy with the runestones: the stone does not flare up under it
   if (over !== litStone && litK < 0.03) litStone = over;   // one light at a time: the last one goes out first
   litK += ((over && over === litStone ? 1 : 0) - litK) * (1 - Math.exp(-dt * (over === litStone ? 9 : 16)));
-  avenue.light(litK > 0.004 ? litStone : null, litK);
+  rows().light(litK > 0.004 ? litStone : null, litK);
   if (tagUntil && now > tagUntil) { tagUntil = 0; hideTag(); }
   if (tagStone) {
     wordAt(tagStone);
@@ -850,7 +925,6 @@ const frame = (now) => {
   }
 
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");

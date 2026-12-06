@@ -68,7 +68,7 @@ const makeWalker = () => {
   /* which lamp reaches the wanderer just now, and how strongly. One at a time: the light of the last one goes down before the next comes up */
   const lampFrame = (dt) => {
     let best = null, most = 0;
-    for (const p of Object.values(parts)) for (const l of p.result.lamps || []) {
+    for (const p of Object.values(parts)) for (const l of p.group.visible ? p.result.lamps || [] : []) {   // a part that is not drawn just now (it belongs to another time) lights nobody
       const d = Math.hypot(l.at.x - walker.position.x, l.at.z - walker.position.z);
       if (d >= l.reach) continue;
       const k = l.power() * smooth(1 - d / l.reach);

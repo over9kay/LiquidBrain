@@ -46,6 +46,12 @@ const VIEWS = [
   { name: "5i-room-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 21.92, z: -1768.15 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true } },
   { name: "5j-room-watch-in-the-dial", size: DESKTOP, save: { walker: { x: 20.4, z: -1766.6 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
   { name: "5k-room-phone", size: PHONE, save: { walker: { x: 22.42, z: -1767 }, inside: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true, watch: true, dial: true } },
+  // the dial set to the time when the avenue was new: the start by day, further up the avenue at night, and the dry tree in full leaf with nobody under it
+  { name: "5u-new-avenue", size: DESKTOP, save: { walker: { x: 0, z: 30 }, lantern: { held: true }, gate: true, watch: true, dial: true, time: "new" } },
+  { name: "5v-new-avenue-night", size: DESKTOP, save: { walker: { x: 0, z: -60 }, night: true, lantern: { held: true }, gate: true, watch: true, dial: true, time: "new" } },
+  { name: "5w-new-avenue-young-tree", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, gate: true, watch: true, dial: true, time: "new" } },
+  // in now, beside the third tall stone at night with the lantern: the small dial cut into its foot
+  { name: "5x-small-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 16.5, z: -33.4 }, night: true, lantern: { held: true } } },
   // before the front stone with the slots, where the lens comes close: two runestones set in, then the wind's name whole (the stones lit, the wanderer floating), and on a phone
   { name: "5l-rune-stone", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "sand", a2: "sand" }, slots: ["w", "i", null, null] } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },

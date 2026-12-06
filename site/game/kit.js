@@ -296,7 +296,7 @@ const lanternLight = (at, power, reach) => {
   const pos = lanternShadows.geometry.attributes.position, org = lanternShadows.geometry.attributes.penOrigin, y = pen.shared.uPenSun.value.y + pen.LANTERN_LIFT, drop = at.y - y;
   let v = 0;
   for (const c of lanternCasters) {
-    if (Math.hypot(c.x - at.x, c.z - at.z) > near + c.far || (c.shows && !c.shows())) continue;
+    if (c.away || Math.hypot(c.x - at.x, c.z - at.z) > near + c.far || (c.shows && !c.shows())) continue;   // away: it belongs to another time than the one you are in (scene.js, "the times")
     // a thing that sinks away before the lens is lower by that much, and so is its shadow
     const gone = c.front === null ? 0 : smooth((c.front - pen.shared.uPenCut.value) / 2.5 + 1);
     if (gone > 0.9) continue;
@@ -315,12 +315,17 @@ const lanternLight = (at, power, reach) => {
   pos.needsUpdate = true; org.needsUpdate = true;
 };
 
+/* the times the dial in the rock can be set to (world/room.js; scene.js holds the rules). Each has an address on the dial:
+   the mark its short hand points to and the mark its long hand points to (0 = straight up, then clockwise, twelve marks).
+   now: the game as everyone finds it, five past twelve, where the pocket watch stopped. new: when the avenue was new */
+const TIMES = { now: [0, 1], new: [7, 4] };
+
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
-  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, reduceMotion, progress, placed,
+  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, reduceMotion, progress, placed,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
 /* ---------- the parts of the world, each in a file of its own ----------
@@ -400,5 +405,5 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
-export { THREE, WORLD, AVENUE, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+export { THREE, WORLD, AVENUE, TIMES, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };

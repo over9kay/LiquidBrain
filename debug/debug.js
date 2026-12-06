@@ -13,6 +13,7 @@
      Story      one tick box for each thing the saved game remembers
      Runes      where the two lost runestones are, and a word in the slots
      Go to      set the wanderer down at a place
+     Time       the time the dial in the rock is set to
      Day/night  switch at once, without the dusk
      Game       start a new one, or copy a saved game out and put one in
 
@@ -40,6 +41,7 @@ const LOST = [             // the lost runestones (runes.js): their names in the
   { key: "d", label: "Lost d" },
   { key: "a2", label: "Lost second a" },
 ];
+const TIME_NAMES = { now: "now", new: "when the avenue was new" };   // the times (TIMES in kit.js), as this window calls them
 const WHERE = [            // where a lost runestone can be: its word in the saved game and in this window
   ["sand", "still lost"],
   ["carried", "on the bedroll"],
@@ -58,8 +60,8 @@ const FLAGS = [
   { label: "Copy gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
   { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on) p.inside = false; } },
   { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
-  { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) p.dial = false; } },
-  { label: "Watch runs in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; } },
+  { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
+  { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },
   // spelled out again in the slots, Ajal's name would bring the door straight back: so the slots are emptied with it
   { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },
@@ -132,6 +134,11 @@ const makeDebug = () => {
   leaves.value = Math.min(EMBRACES, p.embraces || 0);
   leaves.onchange = () => rewrite(g => { g.embraces = +leaves.value; });
 
+  // the time: another one than now needs the watch in the dial
+  const times = el("select", {}, ...tools.times().map(value => el("option", { value, textContent: TIME_NAMES[value] || value })));
+  times.value = tools.times().includes(p.time) ? p.time : "now";
+  times.onchange = () => rewrite(g => { g.time = times.value; if (g.time !== "now") g.dial = g.watch = g.gate = true; });
+
   // the runestones
   const runesOf = (g) => { g.runes = { lost: {}, slots: [null, null, null, null], ...g.runes }; return g.runes; };
   const lost = LOST.map(l => {
@@ -179,7 +186,7 @@ const makeDebug = () => {
   const panel = el("div", { className: "debug", hidden: true },
     el("h2", {}, "Debug", close),
     readout,
-    heading("Story"), ...flags, el("label", {}, "Embraces (boughs in leaf)", leaves),
+    heading("Story"), ...flags, el("label", {}, "Embraces (boughs in leaf)", leaves), el("label", {}, "Time", times),
     heading("Runes"), ...lost,
     el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Spell LAJA", () => spell("laja")), button("Empty the slots", () => spell(null))),
     heading("Go to"), el("div", { className: "row" }, ...tools.places().map(place => button(place.name, () => go(place)))),
