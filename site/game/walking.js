@@ -1,7 +1,9 @@
 /* ------------------------------------------------------------------
    WALKING — how the walker gets from where it stands to where you
-   clicked: straight there, pushed out of whatever stands in the way,
-   and round it along its corners when it gets stuck.
+   clicked: before it sets off it looks for the shortest way round
+   whatever stands in between (wayTo), and walks or flies that way.
+   Should it still run into something, it is pushed out of it and
+   goes round it along its corners.
 
    makeWalking() is called once by scene.js with the walker and the
    things that can't be walked through (each has a box on the ground).
@@ -11,6 +13,13 @@ import { progress } from "./progress.js";
 
 const WALK_SPEED = 3.3;    // units per second: a calm walk, about three and a half of the wanderer's steps (STRIDE in characters.js)
 const R = 0.45;            // walker radius
+/* finding the way (wayTo): the walker may turn at the corners of the things that stand on the plain, a little way off each,
+   and takes the shortest way from corner to corner that touches nothing */
+const WAY = {
+  room: 0.35,      // how far off a thing's corner it turns (on top of its own width)
+  beside: 30,      // only things this near the straight line to its goal are thought of: nothing further off is worth going round
+  tries: 80,       // how many corners it may think on from before it gives up and walks straight (a place shut in on all sides has no way to it)
+};
 /* flying (the wind's runes stand in the front stone, see scene.js): the wanderer spreads its cape and rides the air just above
    the sand (FLIGHT in characters.js). In the air it has weight: it pulls away hard and gathers speed for as long as it keeps
    going, it comes round in a curve instead of turning on the spot, and it has to slow down before the place it is heading for.
@@ -90,18 +99,6 @@ const makeWalking = (walker, obstacles) => {
   const toEdge = (p, ux, uz) => Math.min(
     ux > 0 ? (BOUNDS.maxX - p.x) / ux : ux < 0 ? (BOUNDS.minX - p.x) / ux : Infinity,
     uz > 0 ? (BOUNDS.maxZ - p.z) / uz : uz < 0 ? (BOUNDS.minZ - p.z) / uz : Infinity);
-  const walkTo = (pt, then = null, same = false) => {
-    const t = clampBounds(new THREE.Vector3(pt.x, 0, pt.z));
-    pushOut(t);
-    onArrive = then;
-    // a place the held pointer carries along ahead of it (see FLIGHT.led); not one at the edge of the world or against a stone, which stays where it is
-    led = same && t.x === pt.x && t.z === pt.z;
-    // the same walk with its goal moved (holding the pointer down): keep the way round and what is known of being stuck
-    if (same && path.length) { path[path.length - 1] = t; return; }
-    path = [t];
-    stuckFor = 0;
-    detours = 0;
-  };
   // where the straight way from a to b enters a box (grown by g): how far along the way, 0..1, or Infinity if it passes the box by
   const enters = (b, g, ax, az, bx, bz) => {
     let t0 = 0, t1 = 1;
@@ -116,6 +113,53 @@ const makeWalking = (walker, obstacles) => {
   // does the straight way from a to b pass through a box (grown by g)?
   const crosses = (b, g, ax, az, bx, bz) => enters(b, g, ax, az, bx, bz) < Infinity;
   const blocked = (x, z, but) => obstacles.some(o => o !== but && x > o.box.minX - R && x < o.box.maxX + R && z > o.box.minZ - R && z < o.box.maxZ + R);
+  /* the shortest way from a to b that touches nothing: the corners to turn at, one after the other, and b at the end.
+     From any place it may go straight to any corner it can see (nothing stands in between), so the way is put together from
+     such straight pieces, always thinking on from the corner that promises the shortest way as the crow flies.
+     With no way found, the answer is b alone: it walks straight and goes round what it bumps into (detour) */
+  const wayTo = (a, b) => {
+    const g = R - 0.02;
+    const holds = (o, p) => p.x > o.box.minX - g && p.x < o.box.maxX + g && p.z > o.box.minZ - g && p.z < o.box.maxZ + g;
+    const near = obstacles.filter(o => crosses(o.box, WAY.beside, a.x, a.z, b.x, b.z));
+    // a place that lies in a thing's edge (the walker pressed against it, a goal set against it) can still be left and reached
+    const clear = (p, q) => near.every(o => holds(o, p) || holds(o, q) || !crosses(o.box, g, p.x, p.z, q.x, q.z));
+    if (clear(a, b)) return [b];
+    const m = R + WAY.room, spots = [a, b];
+    for (const o of near) for (const [x, z] of [[o.box.minX - m, o.box.minZ - m], [o.box.maxX + m, o.box.minZ - m], [o.box.maxX + m, o.box.maxZ + m], [o.box.minX - m, o.box.maxZ + m]]) {
+      if (x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ || blocked(x, z, null)) continue;
+      spots.push(new THREE.Vector3(x, 0, z));
+    }
+    const far = spots.map(() => Infinity), from = spots.map(() => -1), done = spots.map(() => false);
+    far[0] = 0;
+    for (let tries = 0; tries < WAY.tries; tries++) {
+      let at = -1, least = Infinity;
+      for (let i = 0; i < spots.length; i++) { if (done[i] || far[i] === Infinity) continue; const all = far[i] + spots[i].distanceTo(b); if (all < least) { least = all; at = i; } }
+      if (at < 0) break;
+      if (at === 1) { const way = []; for (let i = 1; i > 0; i = from[i]) way.unshift(spots[i]); return way; }
+      done[at] = true;
+      for (let i = 1; i < spots.length; i++) {
+        if (done[i]) continue;
+        const d = far[at] + spots[at].distanceTo(spots[i]);
+        if (d < far[i] && clear(spots[at], spots[i])) { far[i] = d; from[i] = at; }
+      }
+    }
+    return [b];
+  };
+  // does nothing at all stand between p and q?
+  const open = (p, q) => !obstacles.some(o => crosses(o.box, R - 0.02, p.x, p.z, q.x, q.z));
+  const walkTo = (pt, then = null, same = false) => {
+    const t = clampBounds(new THREE.Vector3(pt.x, 0, pt.z));
+    pushOut(t);
+    onArrive = then;
+    // a place the held pointer carries along ahead of it (see FLIGHT.led); not one at the edge of the world or against a stone, which stays where it is
+    led = same && t.x === pt.x && t.z === pt.z;
+    const again = same && path.length > 0;
+    path = wayTo(walker.position, t);
+    // the same walk with its goal moved (holding the pointer down): what is known of being stuck is kept
+    if (again) return;
+    stuckFor = 0;
+    detours = 0;
+  };
   // the way round something that stands in the way: along its corners, in whichever direction is shorter,
   // until the goal can be seen. A corner that lies inside another thing is no way round.
   // early: the thing was seen from afar (foresee) and nothing has been bumped into yet
@@ -161,8 +205,9 @@ const makeWalking = (walker, obstacles) => {
     if (fly > 0 && path.length === 1) foresee();
     const target = path[0], p = walker.position;
     const dx = target.x - p.x, dz = target.z - p.z, dist = Math.hypot(dx, dz);
-    // there (a flier does not have to touch a corner on its way round something: near enough will do)
-    if (dist < 0.06 + (path.length > 1 ? FLIGHT.pass * fly : 0)) {
+    // there (a flier does not have to touch a corner on its way round something: near enough will do, once the way on from
+    // where it is lies open. Before that it would only be sent round the same corner again, and hang in the air beside it)
+    if (dist < 0.06 || (path.length > 1 && dist < 0.06 + FLIGHT.pass * fly && open(p, path[1]))) {
       path.shift();
       if (!path.length) { vel.set(0, 0); if (onArrive) { const f = onArrive; onArrive = null; f(); } }
       return path.length > 0;
@@ -224,12 +269,12 @@ const makeWalking = (walker, obstacles) => {
     pushOut(clampBounds(goal));
   };
 
-  // goal: where the walk is heading first (the next corner on the way, or the place itself)
+  // end: the place the walk is heading for
   // keepIn(box): from now on the walker stays inside this box (a room); keepIn(null): it has the plain again. A walk under way ends
   const keepIn = (box) => { BOUNDS = box || PLAIN; path = []; onArrive = null; };
   // flyBy(k): how much the walker flies instead of walking, 0..1
   // letGo(): the pointer that was held down (walkTo with `same`) has been let go
-  return { walkTo, step, lastMove, goal: () => path[0], keepIn, letGo, flyBy: (k) => { fly = k; } };
+  return { walkTo, step, lastMove, end: () => path[path.length - 1], keepIn, letGo, flyBy: (k) => { fly = k; } };
 };
 
 export { R, WALK_SPEED, CAP_SPEED, FLIGHT, swiftness, rushOf, makeWalking };

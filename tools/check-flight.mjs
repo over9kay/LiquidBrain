@@ -17,7 +17,9 @@
      it reaches the cap in any direction; only held close before it does it fly slowly. Let go, it glides out and comes to
      rest with its usual braking instead of stopping dead. And held toward the edge of the world, it brakes for the edge;
    - it flies the same on a fast screen and on a slow one;
-   - walking is one even pace, as it always was.
+   - walking is one even pace, as it always was;
+   - walking to a place behind stones, it finds the way round them before it sets off: it gets there without ever
+     touching one, which would show as steps shorter than its even pace (only where it turns a corner is one step cut short).
 
    Needs Playwright (npm install, then npx playwright install chromium). */
 import { serve } from "./site.mjs";
@@ -32,6 +34,7 @@ const LONGEST = 1 / 20;    // the longest step the game ever takes (scene.js cut
 const CIRCLE = { each: 2, seconds: 5 };   // circling: the place it is heading for is carried round by this many degrees every step, for this long
 const HELD = { far: 8, close: 1, every: 0.09, rest: 6, hard: 1.1, edge: 700 };   // the pointer held down: the place it heads for is kept this many units ahead of it (far, and close), and set anew this often (seconds, as scene.js does); let go, it has to have come to rest within so many seconds, braking no harder than this many times its usual braking (measured from step to step, which comes out a little over); edge: for the flight into the edge of the world it starts this many units before it
 const STONE = { ahead: 700, wide: 4, beyond: 60, within: 4, around: [40, 20] };   // a stone this many units ahead (far enough to meet it near the cap) and this wide and deep, the goal this far behind it; the seconds it may take from the stone to the goal; and from how far before the stone to how far behind it the flight is watched for slowing down
+const WALL = { ahead: 8, wide: 5, deep: 2, gap: 0.6, beyond: 8, room: 12, short: 4 };   // walking: two stones side by side this many units ahead, each this wide and deep, with a gap between them too narrow to pass, the goal this far behind them; and how many units longer than the straight line the way round may be at most; and how many of its steps may be shorter than its even pace (one at each corner it turns, and its last)
 const TURN = { sharp: 90, wide: 10, after: [1, 0.5], keeps: 0.97 };   // a sharp turn and a wide curve, in degrees; how many seconds after each the speed is looked at; and the share of its speed a wide curve has to leave it
 
 let chromium;
@@ -40,7 +43,7 @@ catch { console.error("Playwright is not installed. Run:  npm install  and then 
 
 /* what is measured, in the page. Every flight is a figure of its own on a plain with nothing on it. Speeds come back
    in units a second; `straight` is one long flight from standing, its pace noted every tenth of a second */
-const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD }) => {
+const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD, WALL }) => {
   const { THREE, WORLD } = await import("/game/kit.js");
   const { makeWalking, WALK_SPEED, FLIGHT } = await import("/game/walking.js");
   if (!FLIGHT) return { walk: WALK_SPEED, flight: null };
@@ -152,11 +155,21 @@ const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD }) =>
   const walk = flier(STEP, 0), walked = [];
   walk.to(0, 20);
   walk.run(2, (pace) => walked.push(pace));
+  // walking to a place behind two stones that stand side by side: how far it walks, how many of its steps were cut short, and whether it gets there
+  const wall = () => {
+    const z = WORLD - 10 - WALL.ahead, far = WALL.ahead + WALL.deep + WALL.beyond;
+    const stones = [-1, 1].map(side => ({ box: { minX: side < 0 ? -WALL.gap / 2 - WALL.wide : WALL.gap / 2, maxX: side < 0 ? -WALL.gap / 2 : WALL.gap / 2 + WALL.wide, minZ: z - WALL.deep, maxZ: z } }));
+    const f = flier(STEP, 0, stones);
+    let short = 0, way = 0;
+    f.to(0, far);
+    f.run(60, (pace) => { if (f.moving()) { if (pace < WALK_SPEED - 1e-6) short++; way += pace * STEP; } });
+    return { arrived: !f.moving() && Math.abs(f.walker.position.z - (WORLD - 10 - far)) < 0.1 && Math.abs(f.walker.position.x) < 0.1, short, extra: way - far };
+  };
   const stopped = { far: stop(60), close: stop(3), slow: stop(60, LONGEST), slowClose: stop(3, LONGEST) };
   return {
     walk: WALK_SPEED, flight: { top: FLIGHT.top, reach: FLIGHT.reach, cap: FLIGHT.cap, beyond: FLIGHT.beyond, brake: FLIGHT.brake },
     straight: straight(STEP), screens: SCREENS.map(rate => straight(1 / rate)),
-    stopped, sharp: turn(TURN.sharp, TURN.after[0]), wide: turn(TURN.wide, TURN.after[1]), circle: circle(), stone: stone(), held: { far: hold(HELD.far), close: hold(HELD.close), edge: edge() },
+    stopped, sharp: turn(TURN.sharp, TURN.after[0]), wide: turn(TURN.wide, TURN.after[1]), circle: circle(), stone: stone(), wall: wall(), held: { far: hold(HELD.far), close: hold(HELD.close), edge: edge() },
     walked: [Math.min(...walked), Math.max(...walked)],
   };
 };
@@ -168,7 +181,7 @@ const failures = [], fail = (what) => failures.push(what);
 let m = null;
 try {
   await page.goto(`${site.url}/`, { waitUntil: "load", timeout: WAIT });
-  m = await page.evaluate(measure, { STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD });
+  m = await page.evaluate(measure, { STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD, WALL });
 } catch (e) {
   fail(`the flight could not be measured: ${e.message.split("\n")[0]}`);
 }
@@ -241,6 +254,12 @@ else if (m) {
   }
   // walking
   if (Math.abs(m.walked[0] - m.walk) > 1e-6 || Math.abs(m.walked[1] - m.walk) > 1e-6) fail(`walking is no longer one even pace of ${m.walk}: between ${m.walked[0].toFixed(3)} and ${m.walked[1].toFixed(3)}`);
+  // walking round stones
+  if (!m.wall.arrived) fail("walking to a place behind two stones, it never gets there");
+  else {
+    if (m.wall.short > WALL.short) fail(`walking to a place behind two stones it is held up on the way (${m.wall.short} steps shorter than its even pace): it should find the way round before it sets off and never touch them`);
+    if (m.wall.extra > WALL.room) fail(`walking to a place behind two stones it goes ${m.wall.extra.toFixed(1)} units further than the straight line: the way round should be the short one`);
+  }
 }
 
 if (failures.length) {
