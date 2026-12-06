@@ -47,7 +47,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 const along = (s, from, long) => smooth((s - from) / long);
 
 export const makeWindows = (kit) => {
-  const { scene, shaded, hollow, inkLine, lines, sinks, nearClip, figure, progress, reduceMotion, editing, editable, sounds, wind, avenue, walker, OUTLINE } = kit;
+  const { scene, pen, token, shaded, hollow, inkLine, lines, sinks, nearClip, figure, progress, reduceMotion, editing, editable, sounds, wind, avenue, walker, OUTLINE } = kit;
 
   /* ---------- the face a stone turns to you ----------
      A stone is a block (stones.js): corners 0 front left, 1 front right, 2 back right, 3 back left on the ground, the same on
@@ -72,8 +72,15 @@ export const makeWindows = (kit) => {
   };
 
   const ink = inkLine("ink", 1.8, OUTLINE);
-  // a slab of the stone is the colour of the face it was cut from, all over (the pen hatches the sides turned from the light)
+  // a slab of the stone is the colour of the face it was cut from, all over (the pen hatches the sides turned from the light),
+  // and it glows with the stone: faintly by day, clearly at night (glow(), below, every frame)
   const slabMat = { right: shaded(FACE.right), left: shaded(FACE.left) };
+  const tones = Object.fromEntries(Object.entries(FACE).map(([k, name]) => [k, [new THREE.Color(token(name, "light")), new THREE.Color(token(name, "dark"))]]));
+  let nightK = 0;
+  const glow = (share) => {
+    const k = pen.shared.uPenGlow.value * share, lit = pen.shared.uPenLitColor.value;
+    for (const [side, mat] of Object.entries(slabMat)) mat.color.lerpColors(tones[side][0], tones[side][1], nightK).lerp(lit, k);
+  };
   const darkMat = hollow(DARK, { polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const rect = (x0, x1, y0, y1, z) => [x0, y0, z, x1, y0, z, x1, y0, z, x1, y1, z, x1, y1, z, x0, y1, z, x0, y1, z, x0, y0, z];
 
@@ -227,7 +234,9 @@ export const makeWindows = (kit) => {
     showing: () => (answer ? answer.spot.stone : doorK < doorAim ? door.stone : null),   // the stone that is answering just now
     pointsAt: () => (answer && answer.to && (reduceMotion || answer.t > ends.turn[0] + ends.turn[1] * 0.6) && answer.t < (reduceMotion ? STILL : ends.back[0]) ? answer.to.stone : null),   // the stone he points at, while he does
     saved: () => level,
+    night: (k) => { nightK = k; },
     frame: (dt, t) => {
+      if (spots.length) glow(spots[0].stone.light);   // as strongly as the stone itself glows (its share of the glow, stones.js)
       if (answer) { answer.t += dt; pose(dt, t); }
       if (doorK !== doorAim) { doorK = reduceMotion ? doorAim : Math.min(doorAim, doorK + dt / DOOR.time); setDoor(); }
     },
