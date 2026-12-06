@@ -24,7 +24,7 @@
 <body class="home">
 
 <header class="top">
-  <!-- the control for the music and the world's small noises: shown by game/music.js once it can play -->
+  <!-- the control for the music and the world's small noises: a button for both, and a volume line for each. Shown by game/music.js once it can play -->
   <div class="sound" id="sound" hidden>
     <button type="button" id="sound-button" aria-pressed="true" aria-label="Sound">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -33,7 +33,17 @@
         <path class="mute" d="M15 9.6l4.8 4.8M19.8 9.6L15 14.4"/>
       </svg>
     </button>
-    <div class="vol"><input type="range" id="sound-volume" min="0" max="100" step="1" aria-label="Volume" aria-orientation="vertical"></div>
+    <!-- two lines side by side: how loud the music is, and how loud the world's small noises are -->
+    <div class="vol">
+      <label class="line">
+        <input type="range" id="sound-music" min="0" max="100" step="1" aria-label="Music volume" aria-orientation="vertical">
+        <svg viewBox="0 0 13 13" aria-hidden="true"><path d="M4.6 10V3l5.4-1.2v7"/><circle cx="3.3" cy="10" r="1.3"/><circle cx="8.7" cy="8.8" r="1.3"/></svg>
+      </label>
+      <label class="line">
+        <input type="range" id="sound-effects" min="0" max="100" step="1" aria-label="Sound effects volume" aria-orientation="vertical">
+        <svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1 4.6h6.4a1.7 1.7 0 1 0-1.7-1.7M1 7h10.5M1 9.4h5a1.5 1.5 0 1 1-1.5 1.5"/></svg>
+      </label>
+    </div>
   </div>
   <a class="mark" href="./" aria-current="page">Liquid Brain</a>
 </header>

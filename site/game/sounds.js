@@ -18,7 +18,8 @@
      sounds.wind(force, inside) how hard the wind blows just now, 0..1, and whether one is inside the rock (called every frame)
 
    Nothing sounds until music.js plugs this in: that file owns the sound
-   button and the volume line, and both rule these sounds too. The map
+   button and the two volume lines; the button and the second line rule
+   these sounds. The map
    editor does not load music.js, so there every call here does nothing.
 ------------------------------------------------------------------- */
 
@@ -186,7 +187,7 @@ const wind = (force, inside = false) => {
 };
 
 /* music.js calls these two: plugSounds once, with the browser's sound, as soon as there is one;
-   soundLevel whenever the button or the volume line changes (0 = silent), over so many seconds so that it never clicks */
+   soundLevel whenever the button or the small noises' volume line changes (0 = silent), over so many seconds so that it never clicks */
 const plugSounds = (context) => {
   if (ctx) return;
   ctx = context;

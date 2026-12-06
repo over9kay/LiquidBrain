@@ -16,7 +16,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
-- The small button left of the title turns the music and these noises on and off; the line below it sets how loud.
+- The small button left of the title turns the music and these noises on and off; the two lines below it set how loud the music is (left) and how loud the noises are (right).
 
 ## Start it on your own computer
 
@@ -72,7 +72,7 @@ site/                     The website: only this folder is published
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit
     progress.js           The saved game (kept in the visitor's browser)
-    music.js              The music and its control beside the title (sound button, volume line)
+    music.js              The music and its control beside the title (sound button, two volume lines)
     sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
@@ -118,7 +118,7 @@ Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes
 
 ## Music
 
-The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, the line below it sets how loud. The line shows only while the pointer is over the button or the place below it; on a phone it shows for a few seconds after the button was tapped.
+The game plays quiet music once the visitor has clicked for the first time (browsers allow no sound before that). The button beside the title turns it on and off, together with the world's small noises (steps, wind, whispers). Below the button are two lines: the left one, with a note under it, sets how loud the music is; the right one, with wind lines under it, sets the small noises. The lines show only while the pointer is over the button or the place below it; on a phone they show for a few seconds after the button was tapped.
 
 To add a track:
 
