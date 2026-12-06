@@ -335,7 +335,8 @@ renderer.domElement.addEventListener("click", e => {
   if (!hit || !(hit.planet || hit.stone === visiting)) visiting = null;
   if (!hit) return;
   hint.classList.add("gone");
-  if (hit.planet) { nightAim = nightAim ? 0 : 1; return; }   // the planet turns day into night and night into day
+  // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
+  if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
   if (hit.doorway) { const at = new THREE.Vector3(mountain.door.at.x, 0, -WORLD); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true); }); return; }
   if (hit.way) { walkTo(room.entry, () => { if (walker.position.distanceTo(room.entry) < 0.6) pass(false); }); return; }
@@ -607,6 +608,30 @@ const clockFrame = () => {
   if (n !== clockNight) { clockNight = n; nightAim = n ? 1 : 0; }
 };
 
+/* the planet's answer to a click, so that nobody has to wonder whether it was clicked: a stroke of light runs once round the
+   planet (sky.js, ANSWER) and the wanderer lifts an arm to it, as the figure on the front right stone does. Then the planet
+   rests: while the day turns, and for REST seconds after, it takes no click, goes faint, and the pointer does not show a hand on it.
+   With reduced motion the arm is simply up for a moment */
+const REST = 2;             // seconds the planet rests after the day has turned
+const HAIL = { up: 0.45, hold: 0.8, down: 0.6 };   // the arm: seconds to lift it, to hold it up, to let it sink
+const HAIL_STILL = 1.2;     // with reduced motion: how long the arm is simply up
+const HAIL_TURN = 0.45;     // standing still, the wanderer turns its back to you and this far toward the planet's side (radians)
+let restFor = 0;            // seconds of rest left once the day has turned
+let hail = null;            // { t, right } while the arm is up (right: the planet stands in the right half of the picture)
+const planetReady = () => nightNow === nightAim && restFor <= 0;
+const hailFrame = (dt, moving) => {
+  if (nightNow === nightAim && restFor > 0) restFor -= dt;
+  if (!hail) return;
+  // something else wants the arm (the trunk, the dial), or it flies and its hands hold the cape: the greeting is dropped
+  if (fetching || setting || flightK > 0) { if (!fetching && !setting) wanderer.kneel(0); hail = null; return; }
+  hail.t += dt;
+  const long = reduceMotion ? HAIL_STILL : HAIL.up + HAIL.hold + HAIL.down;
+  if (hail.t >= long) { wanderer.kneel(0); hail = null; return; }
+  const out = reduceMotion ? 1 : Math.min(smooth(hail.t / HAIL.up), smooth((long - hail.t) / HAIL.down));
+  if (!moving) wanderer.faceTo(Math.PI - (hail.right ? HAIL_TURN : -HAIL_TURN), reduceMotion ? 1 : 1 - Math.exp(-dt * 8));
+  wanderer.kneel(0, out, 1, hail.right ? 1 : -1);
+};
+
 let sunTime = 0;   // seconds of play the sun goes by; the map editor leaves it at 0, so there the sun stands at home
 
 startInside();
@@ -665,7 +690,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   v3.normalize().multiplyScalar(-land.MESA_Z).add(camera.position).setY(0).project(camera);
   stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
 
-  sky.frame(t, quiet);
+  sky.frame(t, quiet, dt, !planetReady());   // the planet goes faint while it rests (see "the planet's answer")
   avenue.frame(t);
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
@@ -750,6 +775,7 @@ const frame = (now) => {
   followHold(now);
   fetchFrame(dt);
   setFrame(dt);
+  hailFrame(dt, moving);
   meetFrame(dt);
   studyFrame(dt, moving);
 
@@ -770,7 +796,7 @@ const frame = (now) => {
   let over = null;
   if (hoverEv) {
     const hit = pick(hoverEv);
-    renderer.domElement.style.cursor = dragging !== null ? "grabbing" : studying && runes.over(pointerAt(hoverEv)) ? "grab" : hit ? "pointer" : "";
+    renderer.domElement.style.cursor = dragging !== null ? "grabbing" : studying && runes.over(pointerAt(hoverEv)) ? "grab" : hit && !(hit.planet && !planetReady()) ? "pointer" : "";
     if (hit && hit.stone) over = hit.stone;
   }
   if (tapped && now > tapped.until) tapped = null;

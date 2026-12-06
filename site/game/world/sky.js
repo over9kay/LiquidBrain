@@ -56,6 +56,9 @@ const STARS = {
 };
 // the few large stars, drawn as pen marks: x, y (as for the clouds; the stars stand still) and the length of the long stroke from the middle, in pixels
 const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [1.5, 0.66, 6]];
+// the planet's answer to a click: a stroke of light runs once round its rim, growing as it goes, and fades
+const ANSWER = { time: 1.3, fade: 0.5, still: 0.9, at: 1.16, width: 3.2, pieces: 48 };   // seconds once round; seconds it takes to fade after; with reduced motion, how long the whole ring is simply there; how far out from the planet's middle it runs (1 = the rim); how heavy the stroke is; how many pieces the whole ring is drawn in
+const REST_INK = 0.3;      // while the planet rests and takes no click, its own lines are this faint (1 = as always)
 const PLANET_AT = 5400;    // how far away the planet is drawn: behind the mountain and the far ranges from anywhere on the plain, before the clouds
 const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
 
@@ -98,7 +101,8 @@ export const makeSky = (kit) => {
       }`,
   }));
   planet.add(planetFace);
-  planet.add(lines(circleSegs(1, 1), inkLine("ink", 1.9, SKY)));
+  const rim = lines(circleSegs(1, 1), inkLine("ink", 1.9, SKY));
+  planet.add(rim);
   // ring: a solid outer ellipse and an inner row of dashes that orbit; the far half tucks behind the planet
   const RING_N = 128, DASH_N = 26;
   const ringPoint = (a, rx, ry, tilt) => {
@@ -127,6 +131,23 @@ export const makeSky = (kit) => {
     setSegs(dashes, dashArr);
   };
   turnRing(0, TILT);
+  // the answer to a click (ANSWER): one stroke round the rim, drawn anew while it runs
+  const answerArr = new Float32Array(ANSWER.pieces * 6);
+  const answerLine = lines(Array.from(answerArr), inkLine("peach", ANSWER.width, SKY), { sub: 0 });
+  answerLine.visible = false;
+  planet.add(answerLine);
+  // lay the stroke from the top of the rim round to `upTo` (0..1 of the way round), clockwise; the rest of its pieces lie folded at its end
+  const layAnswer = (upTo) => {
+    const onRim = (k) => { const a = Math.PI / 2 - k * Math.PI * 2; return [Math.cos(a) * ANSWER.at, Math.sin(a) * ANSWER.at, 0]; };
+    for (let i = 0; i < ANSWER.pieces; i++) {
+      answerArr.set(onRim(Math.min(i / ANSWER.pieces, upTo)), i * 6);
+      answerArr.set(onRim(Math.min((i + 1) / ANSWER.pieces, upTo)), i * 6 + 3);
+    }
+    setSegs(answerLine, answerArr);
+  };
+  let answerAt = -1;   // seconds since the planet was clicked (-1: no answer is showing)
+  const planetInk = [rim.material, ring.material, dashes.material];   // the planet's own outline, its ring and the ring's dashes
+  let restNow = 0;     // how far the planet has gone to rest (0 awake .. 1 at rest)
   sky.add(planet);
 
   /* ---------- clouds and stars: the far backdrop ----------
@@ -328,7 +349,22 @@ export const makeSky = (kit) => {
     },
     // the sky keeps moving slowly: the planet turns, its ring spins and leans, the clouds drift
     // quiet: words hang in the sky just now, and the clouds' pen lines step back so none strikes through them
-    frame: (t, quiet = false) => {
+    // the planet answers a click: the stroke of light sets off round its rim
+    answer: () => { answerAt = 0; },
+    // dt: seconds since the last frame; resting: the planet takes no click just now, and shows it by going faint
+    frame: (t, quiet = false, dt = 0, resting = false) => {
+      restNow = reduceMotion ? +resting : THREE.MathUtils.clamp(restNow + (resting ? dt : -dt) / 0.4, 0, 1);
+      for (const m of planetInk) m.opacity = 1 - (1 - REST_INK) * restNow;
+      if (answerAt >= 0) {
+        answerAt += dt;
+        const long = reduceMotion ? ANSWER.still : ANSWER.time + ANSWER.fade;
+        answerLine.visible = answerAt < long;
+        if (!answerLine.visible) answerAt = -1;
+        else {
+          layAnswer(reduceMotion ? 1 : Math.min(1, answerAt / ANSWER.time));
+          answerLine.material.opacity = reduceMotion ? 1 : 1 - THREE.MathUtils.clamp((answerAt - ANSWER.time) / ANSWER.fade, 0, 1);
+        }
+      }
       const to = quiet ? CLOUD.hush : 1;
       if (hush !== to) { hush = reduceMotion || Math.abs(to - hush) < 0.01 ? to : hush + (to - hush) * 0.08; cloudInk.material.opacity = lineNow * hush; }
       if (reduceMotion) return;
