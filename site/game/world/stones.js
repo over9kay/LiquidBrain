@@ -43,7 +43,7 @@ const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light un
 /* the picture of the planet on one of the front stones: the ringed planet, bright on its left and dark on its right (day and
    night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
 const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
-const VIEW = { beside: 3.1, before: 1.0 };   // where the wanderer stands to look at a tall front stone from close by: this far beside its middle (on the avenue's side) and before its foot
+const VIEW = { beside: 3.1, before: 1.0 };   // where the wanderer stands to look at a tall front stone from close by: this far beside its middle (left or right, whichever side it comes from) and before its foot
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
 const arc = (r, a0, a1, n, cx = 0, cy = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
@@ -229,7 +229,7 @@ export const makeStones = (kit) => {
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
     Object.assign(stone, { id: b.id, name, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     // a tall stone can be looked at from close by: where the wanderer stands for that, and the foot of its face, which the lens comes close to
-    if (tall) { const fx = (b.base[0][0] + b.base[1][0]) / 2, fz = (b.base[0][2] + b.base[1][2]) / 2; Object.assign(stone, { stand: new THREE.Vector3(fx - side * VIEW.beside, 0, fz + VIEW.before), view: { x: fx, z: fz } }); }
+    if (tall) { const fx = (b.base[0][0] + b.base[1][0]) / 2, fz = (b.base[0][2] + b.base[1][2]) / 2; Object.assign(stone, { stands: [-1, 1].map(to => new THREE.Vector3(fx + to * VIEW.beside, 0, fz + VIEW.before)), view: { x: fx, z: fz } }); stone.stand = stone.stands[side > 0 ? 0 : 1]; }   // stands: the place at its left and the one at its right; stand: the one on the avenue's side
     stones.push(stone);
     obstacles.push(stone);
     // carving: the two notches every upright stone has, a sign of its own on each tall stone at the front and on some of the others, a crack here and there

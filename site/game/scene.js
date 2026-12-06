@@ -130,7 +130,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -242,7 +242,7 @@ addEventListener("pointercancel", liftFinger);
    and out again. A click on the ground or the sky, or walking off, takes the lens back to the wanderer; it then stays there
    until you click the stone again or come back to it from further off.
    The other tall stones at the front (the one with the planet's picture among them) can be looked at in the same way, but only
-   when asked: click one and the wanderer goes to stand before it and the lens comes close. Any click elsewhere but on the
+   when asked: click one and the wanderer goes to stand before it, at its left or its right, whichever side it comes from, and the lens comes close. Any click elsewhere but on the
    planet in the sky, or walking off, ends it.
    While the wind's name stands in the slots the wanderer flies instead of walking (FLIGHT in characters.js and walking.js):
    take a stone out, and it walks again.
@@ -262,13 +262,13 @@ const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect()
 const leaveStone = () => { dismissed = true; };
 const studyFrame = (dt, moving) => {
   const from = (at) => Math.hypot(walker.position.x - at.x, walker.position.z - at.z);
-  const far = from(runes.stand), still = !inside && !busy() && !moving;
+  const far = Math.min(...runes.host.stands.map(from)), still = !inside && !busy() && !moving;
   if (far > STUDY.away) dismissed = false;
   const want = still && !dismissed && !visiting && far < STUDY.near;
   if (want && !studying) { runes.arrive(); store(); }   // a runestone that was carried here is set down with the others
   if (!want && studying && dragging !== null) letGo();
   studying = want;
-  looking = still && visiting && from(visiting.stand) < STUDY.near ? visiting : null;
+  looking = still && visiting && Math.min(...visiting.stands.map(from)) < STUDY.near ? visiting : null;
   const seen = want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
@@ -320,6 +320,8 @@ const reach = (at, near, then) => {
   else walkTo(new THREE.Vector3(at.x + dx / d * near, 0, at.z + dz / d * near), then);
 };
 let tapped = null;          // { stone, until }: the stone you clicked last
+// where to stand to look at a tall front stone: at its left or at its right (`stands` in stones.js), whichever side you come from
+const standBy = (stone) => stone.stands[walker.position.x < stone.view.x ? 0 : 1];
 renderer.domElement.addEventListener("click", e => {
   if (busy()) return;
   // the click that ends a long press only lets go; it shouldn't also count as a click on what lies under it
@@ -373,18 +375,19 @@ renderer.domElement.addEventListener("click", e => {
   // the door in the ground: go to its foot; there it swings open. What is below is not decided yet: nobody goes down
   if (hit.trapdoor) { walkTo(trapdoor.foot, () => { if (walker.position.distanceTo(trapdoor.foot) < 0.6) { trapdoor.swing(); store(); } }); return; }
   // the stone with the slots: go and stand before it, and the lens comes close
-  if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(runes.stand); return; }
+  if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(standBy(hit.stone)); return; }
   // any other tall stone at the front: the same, to look at what is carved into it
-  if (hit.stone && hit.stone.stand) { visiting = hit.stone; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (looking !== hit.stone) walkTo(hit.stone.stand); return; }
+  if (hit.stone && hit.stone.stand) { visiting = hit.stone; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (looking !== hit.stone) walkTo(standBy(hit.stone)); return; }
   if (hit.stone) {
     const s = hit.stone, b = s.box;
-    const front = new THREE.Vector3(s.side > 0 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
+    // an old stone: stand by its corner, on the side you come from
+    const front = new THREE.Vector3(walker.position.x < (b.minX + b.maxX) / 2 ? b.minX - R - 0.4 : b.maxX + R + 0.4, 0, (b.minZ + b.maxZ) / 2 + 1.2);
     walkTo(front);
     tapped = { stone: s, until: performance.now() + 1600 };   // it lights up for a moment (a finger can't hover)
     return;
   }
   walkTo(hit.ground);
-  marker.position.set(goal().x, 0, goal().z);
+  marker.position.set(end().x, 0, end().z);
   markerAge = 0;
 });
 // words that float in the sky keep off the planet: a block that would lie on it hangs just below it instead
