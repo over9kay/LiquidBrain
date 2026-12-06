@@ -8,6 +8,7 @@
    Scrolling, or two fingers on a phone, brings it a little closer
    or takes it a little further off (zoomBy). It can also leave the
    walker for a while and come close to one thing (comeClose).
+   When the wanderer flies fast the lens tells of the speed (RUSH).
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, camera, nearClip, smooth } from "./kit.js";
 
@@ -29,6 +30,22 @@ const zoom = { now: 1, aim: 1 };   // the zoom in use, and the one asked for: fo
 // ask for a zoom this many times the one asked for so far (above 1: further off), kept within the limits
 const zoomBy = (times) => { zoom.aim = THREE.MathUtils.clamp(zoom.aim * times, ZOOM.closest, ZOOM.furthest); };
 const look = { x: 0, z: 0 };   // the spot on the ground the lens is looking at
+/* flying fast (FLIGHT in walking.js), the lens tells of the speed in two ways.
+   It opens wider, so that the ground at the picture's edges runs past more quickly. opens: by how many degrees at the flight's
+   max speed, and at its hard cap; eases: how quickly it opens and closes again (per second).
+   And when the flier picks up speed it pulls ahead of the lens for a moment, and the lens catches up. lag: how far it pulls
+   ahead, in units, for each unit a second it gains in a second; most: never further than this; back: when it brakes, the lens
+   runs on past it by no more than this; catches: how quickly the lens catches up (per second); notes: how quickly it takes
+   note of a change of speed (per second), so that one uneven frame does not jolt it.
+   With reduced motion the lens does neither: it stays as it is and goes with the flier step for step */
+const RUSH = { opens: [4, 9], eases: 1.5, lag: 0.13, most: 1.5, back: 0.45, catches: 3, notes: 5 };
+const rushing = { open: 0, vx: 0, vz: 0, ax: 0, az: 0, x: 0, z: 0 };   // how many degrees wider the lens is open just now; the flier's speed in the last frame, and how quickly it changes; how far the flier is ahead of the lens
+// the lens's opening as it is just now. A wider lens (tall phone screens, great speed) draws everything smaller: the pen goes finer with it, part of the way
+const openLens = () => {
+  camera.fov = lens.fov + rushing.open;
+  camera.updateProjectionMatrix();
+  pen.shared.uRef.value = 34 * Math.sqrt(Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+};
 /* coming close to one thing (a tall stone at the front of the avenue): the lens leaves the walker and stands before
    that thing, low enough for the sand at its foot to be in the picture. back: how far before it, on a tall screen and on a
    wide one; y: how high; time: the seconds the way there and back takes; clip: how far before the lens things are cut away meanwhile */
@@ -53,20 +70,18 @@ const resize = ({ walker, settle, backdrop }) => {
   // the flower stands a few steps from where the game began, wherever that was on this screen; from then on it keeps its place
   settle(!cam.back);
   cam.back = cam.back ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
-  camera.fov = lens.fov;
   // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
   camera.setViewOffset(w, h, 0, -(lens.horizon - 0.5) * h, w, h);
-  camera.updateProjectionMatrix();
-  // a wider lens (tall phone screens) draws everything smaller: the pen goes finer with it, part of the way
-  pen.shared.uRef.value = 34 * Math.sqrt(Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  openLens();
   // and the sky's lines follow the size of the planet on screen (117 px across half of it is full weight)
   pen.shared.uSky.value = THREE.MathUtils.clamp(Math.sqrt(Math.min(1, aspect) * (aspect < 1 ? 0.3 : 0.26) * h / 234), 0.6, 1);
   // the backdrop sits at a fixed spot on screen
   backdrop(lens.horizon);
 };
 
-/* one frame of following the walker. moving and lastMove: this frame's step; asked: Ajal has noticed you */
-const follow = (dt, walker, moving, lastMove, asked) => {
+/* one frame of following the walker. moving and lastMove: this frame's step; asked: Ajal has noticed you;
+   flying: how much the walker flies (0..1); swift: how near the flight's max speed it is (0..1); rush: how far past it, toward the hard cap (0..1) */
+const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush = 0) => {
   // the lens draws back while you walk toward it and comes close again when you walk away; standing still it stays where it is.
   // It also draws back while Ajal reaches out to you, so he and his tree stand whole in the picture
   if (asked || (moving && lastMove.moved > 0)) {
@@ -78,6 +93,19 @@ const follow = (dt, walker, moving, lastMove, asked) => {
   // the lens goes with the walker step for step, so the walker stays in the middle of the picture
   const dist = cam.back * zoom.now;
   camera.position.set(walker.position.x, lens.y * zoom.now, walker.position.z + dist);
+  // flying fast: the lens opens wider, and a flier that picks up speed pulls ahead of it for a moment (RUSH)
+  if (!reduceMotion && dt > 0) {
+    const R = RUSH, open = flying * (R.opens[0] * swift + (R.opens[1] - R.opens[0]) * rush);
+    if (Math.abs(open - rushing.open) > 1e-4) { rushing.open += (open - rushing.open) * (1 - Math.exp(-dt * R.eases)); openLens(); }
+    const vx = moving ? lastMove.dx / dt : 0, vz = moving ? lastMove.dz / dt : 0, note = 1 - Math.exp(-dt * R.notes);
+    rushing.ax += ((vx - rushing.vx) / dt - rushing.ax) * note; rushing.az += ((vz - rushing.vz) / dt - rushing.az) * note;
+    rushing.vx = vx; rushing.vz = vz;
+    // ahead in the way its speed grows; braking and come to rest, that is back the way it came, and only a little
+    const far = Math.hypot(rushing.ax, rushing.az) * R.lag, most = rushing.ax * vx + rushing.az * vz > 0 ? R.most : R.back;
+    const k = flying * (far > most ? most / far : 1) * R.lag, catches = 1 - Math.exp(-dt * R.catches);
+    rushing.x += (rushing.ax * k - rushing.x) * catches; rushing.z += (rushing.az * k - rushing.z) * catches;
+    camera.position.x -= rushing.x; camera.position.z -= rushing.z;
+  }
   nearClip.constant = camera.position.z - dist * 0.55;
   look.x = camera.position.x; look.z = camera.position.z - dist;
   // coming close to a thing: the lens glides from its place behind the walker to its place before that thing, and back

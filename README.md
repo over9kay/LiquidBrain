@@ -14,7 +14,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
 - Once the old wanderer has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it and runs, and from then on day and night follow the real hour. The pale patch on the floor is the way out.
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
-- Before the front left stone stand six small stones with runes, and one more is lost on the plain. Click the stone and the view comes close; drag the runestones into its four slots. Spell the wind's name there and the wanderer flies instead of walking: it spreads its cloak like a hang glider, leans forward, and gets faster the longer it keeps going, up to three times its walking speed, kicking up sand behind it.
+- Before the front left stone stand six small stones with runes, and one more is lost on the plain. Click the stone and the view comes close; drag the runestones into its four slots. Spell the wind's name there and the wanderer flies instead of walking: it spreads its cloak like a hang glider, leans forward, pulls away to five times its walking speed within three seconds, and from there gets a little faster still for as long as it keeps flying, up to eight times. Sand is kicked up behind it, and at great speed the air shows as thin pen strokes.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
 - The small button left of the title turns the music and these noises on and off; the two lines below it set how loud the music is (left) and how loud the noises are (right).
@@ -41,9 +41,10 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 
 | Command | What it does |
 | --- | --- |
-| `npm run check` | All three checks below, one after the other |
+| `npm run check` | All four checks below, one after the other |
 | `npm run check:files` | Missing files, unused files, anything loaded from outside the site, tools or notes that ended up in `site/` |
 | `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
+| `npm run check:flight` | Flies the wanderer in a hidden browser, step by step, and fails if the flight is not as fast as `FLIGHT` in `site/game/walking.js` says, or no longer stops, turns and flies round things as it should |
 | `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
 | `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
@@ -70,7 +71,8 @@ site/                     The website: only this folder is published
                           (clicks, notes, Ajal, day and night, saving, the loop)
     kit.js                What everything is built with: renderer, colours, shared helpers,
                           the sun and the shadows, and part()
-    lens.js               The camera that follows the walker, and comes close to a tall front stone
+    lens.js               The camera that follows the walker, comes close to a tall front stone,
+                          and opens wider when the wanderer flies fast
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things, and how fast it walks or flies
     unravel.js            How the wanderer comes apart in Ajal's embrace
@@ -91,7 +93,7 @@ site/                     The website: only this folder is published
       rabbit.js           The white rabbit and its hollow trunk
       flower.js           The wilted flower near the start
       air.js              What the wind carries: dust, fog, the wind's lines, motes of light
-      wake.js             The sand a flying wanderer kicks up
+      wake.js             The sand a flying wanderer kicks up, and the air it cuts through at great speed
       lantern.js          The lantern on its staff, and its light
       key.js              The key before the cottage and the footprints, seen by lantern light
       elder.js            The old wanderer who comes out of the cottage and walks to the mountain

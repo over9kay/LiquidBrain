@@ -22,7 +22,7 @@ const KEY = "liquidbrain.progress.v1";   // the saved game (progress.js)
 const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 360, height: 740 };
 const WAIT = 30000;                       // how long a page may take to start, in ms
 const SETTLE = 1500;                      // time for the first frames before the picture is taken
-const FLY = { ahead: 130, far: 6 };       // a view that flies: the pointer is held down this many pixels above the walker (the ground north of it) until the walker has come this many units
+const FLY = { ahead: 130, far: 60 };      // a view that flies: the pointer is held down this many pixels above the walker (the ground north of it) until the walker has come this many units: far enough to be past its max speed, where the sand is a plume and the air shows its streaks
 
 // each view: a saved game to start from, so the walker stands where the picture should be taken. A view is by day unless it
 // says night: true; null is a new visitor, with nothing saved at all: that game begins at night

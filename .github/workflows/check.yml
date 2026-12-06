@@ -1,5 +1,5 @@
 # Runs the checks on every pull request and on main: the file check, the linter,
-# and the game start check in a hidden browser. The pictures it takes are attached to the run.
+# the flight check and the game start check in a hidden browser. The pictures it takes are attached to the run.
 name: Check
 
 on:
@@ -31,6 +31,8 @@ jobs:
         run: npm run lint
       - name: Install the test browser
         run: npx playwright install --with-deps chromium
+      - name: Flight check
+        run: npm run check:flight
       - name: Game start check, with pictures
         run: npm run shots
       - name: Attach the pictures

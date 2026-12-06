@@ -1,8 +1,9 @@
 /* ------------------------------------------------------------------
    SOUNDS — the small noises of the world: the wanderer's steps in the
    sand (and on the stone floor inside the rock), a stone grinding into
-   a stone socket, the wind over the plain, and the blue torch: the
-   hush of its flame and the whispers that come out of it.
+   a stone socket, the wind over the plain, the air that rushes past
+   the wanderer when it flies, and the blue torch: the hush of its
+   flame and the whispers that come out of it.
 
    Like everything else here they are made in code, not loaded: each one
    is a stretch of plain hiss, cut to shape (how it swells and fades)
@@ -16,6 +17,7 @@
      sounds.whisper(near, side) one whisper; near 0..1, side -1 left .. 1 right
      sounds.torch(near)         how near the torch is just now, 0..1 (called every frame)
      sounds.wind(force, inside) how hard the wind blows just now, 0..1, and whether one is inside the rock (called every frame)
+     sounds.rush(speed)         how fast the wanderer flies just now: 0 = it walks or stays in one place, 1 = the flight's hard cap (called every frame)
 
    Nothing sounds until music.js plugs this in: that file owns the sound
    button and the two volume lines; the button and the second line rule
@@ -60,10 +62,16 @@ const TORCH = { loud: 0.08, pitch: 420, flutter: [5.1, 8.3], depth: 0.3, turn: 0
    inside: how much of it is left inside the rock (0 = none) */
 const WIND = { loud: [0.02, 0.07], pitch: [240, 700], ring: 1.1, turn: 0.7, inside: 0.2 };
 
+/* the air that rushes past the flying wanderer: a soft hiss of its own over the wind, which comes up with its speed.
+   loud: how loud at the flight's hard cap (the wind's hardest gust is 0.07); swell: how the loudness comes up with the speed:
+   1 = evenly, more = little at first and most of it near the cap; pitch: how dull it is just under way and how bright at the cap (hertz);
+   ring: how much of a tone it has; turn: seconds it takes to follow the speed */
+const RUSH = { loud: 0.075, swell: 1.4, pitch: [320, 1250], ring: 0.9, turn: 0.3 };
+
 // what music.js hands over: the browser's sound, the one line everything here goes out through, and the hiss
 let ctx = null, out = null, hiss = null;
-// the torch's hush, once it has been heard for the first time; and the wind, once it has blown
-let bed = null, air = null;
+// the torch's hush, once it has been heard for the first time; the wind, once it has blown; and the air past a flier, once it has flown
+let bed = null, air = null, draught = null;
 // which foot comes next (-1 left, 1 right)
 let foot = 1;
 
@@ -186,6 +194,21 @@ const wind = (force, inside = false) => {
   air.level.gain.setTargetAtTime(mix(WIND.loud) * (inside ? WIND.inside : 1), at, WIND.turn);
 };
 
+const rush = (speed) => {
+  if (!live()) return;
+  if (!draught) {
+    if (speed <= 0) return;
+    const tone = filter("lowpass", RUSH.pitch[0], RUSH.ring), level = volume(0);
+    chain(cut(ctx.currentTime, 0, 0.5), tone, level, out);
+    draught = { tone, level, speed: 0 };
+  }
+  // this is asked every frame: only a real change is passed on
+  if (Math.abs(speed - draught.speed) < 0.01 && (speed > 0 || draught.speed === 0)) return;
+  draught.speed = speed;
+  draught.tone.frequency.setTargetAtTime(RUSH.pitch[0] + (RUSH.pitch[1] - RUSH.pitch[0]) * speed, ctx.currentTime, RUSH.turn);
+  draught.level.gain.setTargetAtTime(RUSH.loud * speed ** RUSH.swell, ctx.currentTime, RUSH.turn);
+};
+
 /* music.js calls these two: plugSounds once, with the browser's sound, as soon as there is one;
    soundLevel whenever the button or the small noises' volume line changes (0 = silent), over so many seconds so that it never clicks */
 const plugSounds = (context) => {
@@ -205,6 +228,6 @@ const soundLevel = (value, seconds) => {
   out.gain.linearRampToValueAtTime(value, now + seconds);
 };
 
-const sounds = { step, grind, whisper, torch, wind };
+const sounds = { step, grind, whisper, torch, wind, rush };
 
 export { sounds, plugSounds, soundLevel };
