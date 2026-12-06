@@ -34,6 +34,7 @@ const READ_EVERY = 500;    // ms between two looks at where the wanderer stands,
 const WORDS = {            // the words the slots know (runes.js), as the names of the runestones, top to bottom; "a2" is the second a
   wind: ["w", "i", "n", "d"],
   ajal: ["a", "j", "a2", "l"],
+  laja: ["l", "a", "j", "a2"],
 };
 const LOST = [             // the lost runestones (runes.js): their names in the saved game and in this window
   { key: "d", label: "Lost d" },
@@ -178,7 +179,7 @@ const makeDebug = () => {
     readout,
     heading("Story"), ...flags, el("label", {}, "Embraces (boughs in leaf)", leaves),
     heading("Runes"), ...lost,
-    el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Empty the slots", () => spell(null))),
+    el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Spell LAJA", () => spell("laja")), button("Empty the slots", () => spell(null))),
     heading("Go to"), el("div", { className: "row" }, ...tools.places().map(place => button(place.name, () => go(place)))),
     heading("Day and night"), el("label", {}, night, "Night"),
     heading("Game"),

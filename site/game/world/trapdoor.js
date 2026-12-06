@@ -10,6 +10,9 @@
    up and back, and steps lead down into the dark.
 
    What is down there is not decided yet: nobody can go in.
+
+   Spell his name from the bottom up and the door is gone again, as
+   if it had never lain there; he stands in his place once more.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -108,6 +111,8 @@ export const makeTrapdoor = (kit) => {
   return {
     mesh, box, foot,
     appear: () => { shown = true; show(); },
+    // his name was spelled from the bottom up: the door is gone. Should it come again, it lies shut
+    vanish: () => { shown = false; open = false; swung = 0; show(); },
     shown: () => shown,
     isOpen: () => open,
     swing: () => { open = true; },
