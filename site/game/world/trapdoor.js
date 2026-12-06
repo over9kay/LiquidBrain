@@ -9,7 +9,8 @@
    stand. Click it and the wanderer goes to its foot; the door swings
    up and back, and steps lead down into the dark.
 
-   What is down there is not decided yet: nobody can go in.
+   Click the open door and the wanderer goes down them, to the plain
+   underneath (world/underside.js; scene.js, "the plain underneath").
 
    Spell his name from the bottom up and the door is gone again, as
    if it had never lain there; he stands in his place once more.
@@ -110,6 +111,7 @@ export const makeTrapdoor = (kit) => {
 
   return {
     mesh, box, foot,
+    at: c,   // its middle: under it the stairs come down on the plain underneath
     appear: () => { shown = true; show(); },
     // his name was spelled from the bottom up: the door is gone. Should it come again, it lies shut
     vanish: () => { shown = false; open = false; swung = 0; show(); },

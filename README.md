@@ -100,6 +100,7 @@ site/                     The website: only this folder is published
       copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
       runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
+      underside.js        The plain underneath: the ceiling that is the underside of the plain above, the dry tree's roots hanging from it, and the stairs down and up
       trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots (and gone again when it is spelled from the bottom up)
       timeclue.js         A small dial at the foot of the third front stone, seen by lantern light: how to set the great dial for the time when the avenue was new
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
@@ -143,4 +144,4 @@ Which tracks play is set by `PLAYS` at the top of `tools/compress-music.mjs`: no
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays, and "Moodon" and "Satanicus" are kept for later. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays on the plain, "Satanicus" on the plain underneath, and "Moodon" is kept for later. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.

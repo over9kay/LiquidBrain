@@ -19,7 +19,7 @@ All colours are tokens in `styles.css`. Each token is a pair written with `light
 
 Rules:
 
-- Use the tokens. Don't write a new colour into a part of the world. The one exception is a thing with a palette of its own, declared as named constants at the top of its file with a day and a night value each (as `flower.js` does).
+- Use the tokens. Don't write a new colour into a part of the world. The one exception is a thing with a palette of its own, declared as named constants at the top of its file with a day and a night value each (as `flower.js` does). The plain underneath (`.below` in `styles.css`) is the other: there the finished picture is turned over as a whole, dark for pale and pale for dark with the hues kept, so nothing down there needs a third value; a thing drawn only down there still uses the tokens, chosen for how they look turned over.
 - If a new tone is needed, mix it from the existing ones. No neon, no pure black (`#000`), no pure white text on colour.
 - The sky is the only gradient. Everything else is a **flat fill**, the way a wash sits inside an ink line. No glossy gradients, glows, blur or drop shadows.
 - **Light is drawn**: a flat paler shape with a clean or dashed rim and a few short rays (the cottage's windows, the torch, the glowing stones). A thing that gives off light turns a flat step paler itself; nothing blurs or blooms.
