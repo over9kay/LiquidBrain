@@ -10,6 +10,8 @@
    with the original's file name as its title, set apart into words (SleepingDemon.mp3 becomes "Sleeping Demon"). If the same track lies in Music/ in two formats
    (Moodon.wav and Moodon.mp3), the uncompressed one is used and the other left alone.
 
+   A track named in FADES below also comes in softly and goes out softly.
+
    Tracks that are already done are skipped, so the command can be run again and again. At the end it
    writes site/music/tracks.js, the list the game plays from, out of what lies in site/music/. The tracks
    play in the order of their names; a number in front of the name ("02-evening.mp3") sets the order.
@@ -43,6 +45,10 @@ const FROM = "liquidbrain.games";
 // the tracks the game plays, in this order, by the names of their small files (without .ogg or .mp3); one alone repeats.
 // The other tracks in site/music/ are kept but not played. An empty list ([]) plays every track, in the order of the names
 const PLAYS = ["sleepingdemon"];
+// tracks that come in softly and go out softly, by the names of their small files: seconds of fading at the beginning
+// and at the end. A track that repeats alone then sinks away and rises again at every turn, and does not jump.
+// After a change here, delete that track's two files in site/music/ and run the command again
+const FADES = { sleepingdemon: { in: 1.5, out: 2.5 } };
 // formats that have lost nothing, best first: if a track lies in Music/ twice, the copy in one of these is the one used
 const LOSSLESS = ["wav", "flac", "aiff", "aif"];
 
@@ -59,11 +65,15 @@ if (ffmpeg(["-version"]).error) {
 }
 
 // how much louder or quieter the track must be turned to reach LOUDNESS (in decibels)
-const gainFor = (file) => {
+// ... and how long the track is, in seconds (0 if it cannot be told): a fade at the end needs to know where the end is
+const measure = (file) => {
   const out = ffmpeg(["-i", file, "-map", "0:a:0", "-af", "loudnorm=print_format=json", "-f", "null", "-"]).stderr || "";
   const loud = +/"input_i"\s*:\s*"([-\d.]+)"/.exec(out)?.[1], peak = +/"input_tp"\s*:\s*"([-\d.]+)"/.exec(out)?.[1];
-  if (!Number.isFinite(loud) || !Number.isFinite(peak)) return 0;
-  return Math.min(LOUDNESS - loud, HEADROOM - peak);
+  const length = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(out);
+  return {
+    gain: Number.isFinite(loud) && Number.isFinite(peak) ? Math.min(LOUDNESS - loud, HEADROOM - peak) : 0,
+    seconds: length ? length[1] * 3600 + length[2] * 60 + +length[3] : 0,
+  };
 };
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -88,11 +98,16 @@ for (const name of originals) {
   ];
   const todo = targets.filter(t => !fs.existsSync(t.file) || fs.statSync(t.file).mtimeMs < fs.statSync(from).mtimeMs);
   if (!todo.length) { console.log(`done already  ${name}`); continue; }
-  const gain = gainFor(from);
+  const { gain, seconds } = measure(from);
+  // the loudness first, then the fades (only for a track named in FADES, and only if it is long enough to hold both)
+  const fade = FADES[base];
+  const sound = [`volume=${gain.toFixed(2)}dB`];
+  if (fade && seconds > fade.in + fade.out) sound.push(`afade=t=in:d=${fade.in}`, `afade=t=out:st=${(seconds - fade.out).toFixed(2)}:d=${fade.out}`);
+  else if (fade) { failed = true; console.error(`FAILED  ${name}: its length could not be told, so it cannot be faded`); continue; }
   for (const t of todo) {
     // only the sound: no cover picture and none of the original's tags, just its name and where it is from
     const tags = ["-metadata", `title=${titleOf(path.parse(name).name)}`, "-metadata", `artist=${FROM}`, "-metadata", `comment=From ${FROM}`];
-    const run = ffmpeg(["-y", "-i", from, "-map", "0:a:0", "-map_metadata", "-1", ...tags, "-af", `volume=${gain.toFixed(2)}dB`, "-ac", "2", ...t.codec, t.file]);
+    const run = ffmpeg(["-y", "-i", from, "-map", "0:a:0", "-map_metadata", "-1", ...tags, "-af", sound.join(","), "-ac", "2", ...t.codec, t.file]);
     if (run.status !== 0) { failed = true; console.error(`FAILED  ${name} -> ${path.basename(t.file)}\n${(run.stderr || "").trim().split("\n").slice(-4).join("\n")}`); fs.rmSync(t.file, { force: true }); continue; }
     console.log(`compressed  ${name} (${mb(from)}) -> ${path.basename(t.file)} (${mb(t.file)})`);
   }
