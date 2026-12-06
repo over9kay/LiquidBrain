@@ -68,6 +68,10 @@ const FLAGS = [
   { label: "Door in the ground open", get: p => !!(p.cellar && p.cellar.open), set: (p, on) => { p.cellar = { open: on }; if (!on) p.below = false; } },
   // ticked, it also sets the wanderer down at the foot of the stairs there; unticked, at the door above
   // from the first time on, the one under the dry tree wears a red scarf (the saved count is set to 1, or to 0)
+  // the stone windows down the road answer in turn: ticking one ticks those before it, unticking it unticks those after
+  { label: "First stone window has answered", get: p => (p.windows || 0) >= 1, set: (p, on) => { p.windows = on ? Math.max(1, p.windows || 0) : 0; } },
+  { label: "Second stone window has answered", get: p => (p.windows || 0) >= 2, set: (p, on) => { p.windows = on ? Math.max(2, p.windows || 0) : Math.min(1, p.windows || 0); } },
+  { label: "Door in the third stone open", get: p => (p.windows || 0) >= 3, set: (p, on) => { p.windows = on ? 3 : Math.min(2, p.windows || 0); } },
   { label: "Cloak put on in a game before", get: p => (p.cloaks || 0) > 0, set: (p, on) => { p.cloaks = on ? Math.max(1, p.cloaks || 0) : 0; } },
   { label: "On the plain underneath", get: p => !!p.below, set: (p, on) => { p.below = on; p.inside = false; if (on) p.cellar = { open: true }; const at = tools.stairs(on); p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; } },
 ];
