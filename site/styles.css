@@ -127,6 +127,14 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .corner{position:fixed;right:14px;bottom:10px;z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
 .corner:hover{opacity:1}
 @media (prefers-reduced-motion:reduce){.hint,.tag{animation:none}}
+/* the stick a held finger shows on a touch screen (game/steer.js): an ink ring with four short marks like a compass's, a flat
+   wash inside, and a bead like the volume lines' that the finger pushes about. It comes and goes quickly, and lets every touch through */
+.stick{position:absolute;z-index:2;pointer-events:none;opacity:0;transition:opacity .15s}
+.stick.on{opacity:1}
+.stick .ring{fill:var(--lav-lt);fill-opacity:.35;stroke:var(--ink);stroke-width:var(--line)}
+.stick .tick,.stick .stem{stroke:var(--ink);stroke-width:var(--line);stroke-linecap:round}
+.stick .knob{fill:var(--peach);stroke:var(--ink);stroke-width:var(--line)}
+@media (prefers-reduced-motion:reduce){.stick{transition:none}}
 /* the end of a game: everything goes white */
 .whiteout{position:fixed;inset:0;z-index:6;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.8s ease-in}
 .whiteout.on{opacity:1;pointer-events:auto}

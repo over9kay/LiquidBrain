@@ -1,6 +1,7 @@
 /* ------------------------------------------------------------------
    HOMEPAGE SCENE — the inked plain at dusk, as a place you can walk.
-   Click the ground to walk there. Stones light up under the pointer,
+   Click the ground to walk there, or steer with W A S D; on a phone a
+   held finger shows a small stick to steer with. Stones light up under the pointer,
    the planet in the sky switches between day and night, and a wilted
    flower near the start blooms again when you visit it. A lantern on a
    staff can be picked up; by its light, at night, a key is found south
@@ -34,6 +35,7 @@
      lens.js     the camera that follows the walker
      walker.js   the figure you walk with
      walking.js  how it finds its way
+     steer.js    the keys and the touch stick that steer it by hand
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
@@ -44,6 +46,7 @@ import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nea
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
 import { makeWalker } from "./walker.js";
+import { makeSteer } from "./steer.js";
 import { makeUnravel } from "./unravel.js";
 import { R, WALK_SPEED, CAP_SPEED, swiftness, rushOf, makeWalking } from "./walking.js";
 import { layout } from "./layout.js";
@@ -75,7 +78,7 @@ import { makeWake } from "./world/wake.js";
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
 const touch = matchMedia("(pointer: coarse)").matches;
-if (touch) hint.textContent = "Tap the ground to walk.";
+if (touch) hint.textContent = "Hold a finger down to walk.";
 if (returning) hint.classList.add("gone"); // you have been here before
 
 /* ---------- the parts of the world, each in a file of its own, each built through part() (kit.js) ---------- */
@@ -301,7 +304,7 @@ const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a
 renderer.domElement.addEventListener("pointerdown", e => {
   if (e.pointerType !== "touch" || editorStage.frame) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (fingers.size === 2) { pinch = spread(); held = null; }   // two fingers zoom; the walker does not head for either of them
+  if (fingers.size === 2) { pinch = spread(); held = null; steer.lift(); }   // two fingers zoom; the walker does not head for either of them, and the stick goes
 });
 renderer.domElement.addEventListener("pointermove", e => {
   if (!fingers.has(e.pointerId)) return;
@@ -386,15 +389,18 @@ renderer.domElement.addEventListener("pointerdown", e => {
   if (studying && runes.grab(pointerAt(e))) { dragging = e.pointerId; renderer.domElement.setPointerCapture(e.pointerId); return; }
   // before the dial, a press on a hand of light takes hold of that
   if (tuning && room.grab(rayAt(e))) { dragging = e.pointerId; turning = true; renderer.domElement.setPointerCapture(e.pointerId); return; }
+  // a finger does not lead the walker by where it is: held down it shows the stick to steer with (steer.js, "steering by hand" below)
+  if (e.pointerType === "touch") { if (!editorStage.frame) steer.press(e); return; }
   held = { id: e.pointerId, ev: e, since: performance.now(), next: 0, used: false };
 });
-renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) { if (turning) room.dragTo(rayAt(e)); else runes.dragTo(pointerAt(e)); } });
+renderer.domElement.addEventListener("pointermove", e => { steer.move(e); if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) { if (turning) room.dragTo(rayAt(e)); else runes.dragTo(pointerAt(e)); } });
 const letGo = e => {
   if (dragging !== null && (!e || e.pointerId === dragging)) {
     if (turning) { turning = false; handsAt(room.drop()); } else runes.drop();
     dragging = null; draggedAt = performance.now(); store();
   }
   if (held && (!e || e.pointerId === held.id)) { if (held.used) { held.suppressUntil = performance.now() + 50; endHold(); } lastHold = held; held = null; }   // a flier glides out and comes to rest (walking.js)
+  if (e && steer.lift(e)) stickQuiet = performance.now() + STICK_QUIET;   // the finger that steered is lifted: the tap it leaves behind is not a click
 };
 let lastHold = null;
 addEventListener("pointerup", letGo);
@@ -412,6 +418,37 @@ const followHold = (now) => {
   wantDial = false;  // and so is the dial
   hint.classList.add("gone");
   walkTo(pt, null, true);
+};
+
+/* steering by hand (steer.js): the keys W A S D or the arrow keys, or the stick under a held finger on a touch screen. While
+   it steers, the place the walker heads for is kept a little way ahead of it, the way it is steered, and moved on every frame;
+   the way there is found as for a click (walking.js), so it still goes round what stands in the way. A flier is led as by a
+   held mouse (FLIGHT.led in walking.js): the further ahead the place, the faster it may fly, so pushing the stick only part of
+   the way flies slower. Let go, a walker stops where it is and a flier glides out. On a touch screen a tap on the ground no
+   longer walks: only the stick does, and a tap on a thing still goes to it */
+const STEER = { walk: 1.6, fly: 4.5 };   // how far ahead of the walker that place is kept: walking, and flying with the stick pushed all the way (units)
+const STICK_QUIET = 350;   // ms after a stick is let go in which a tap is ignored
+const steer = makeSteer();
+let steering = false;      // the walker is steered by hand just now
+let stickQuiet = -1e9;     // until when a tap is ignored
+let downBy = "mouse";      // what the last press on the picture was made with: a mouse, a pen or a finger ("touch")
+renderer.domElement.addEventListener("pointerdown", e => { downBy = e.pointerType; }, true);
+const steerFrame = (now) => {
+  steer.frame(now);
+  const w = editorStage.frame || busy() ? null : steer.way();
+  if (!w || w.k === 0) {
+    // let go: a walker stops at once, a flier glides out and comes to rest (walking.js)
+    if (steering && !busy()) { if (flightK > 0) endHold(); else walkTo(walker.position.clone()); }
+    steering = false;
+    return;
+  }
+  steering = true;
+  visiting = null;   // walking off by hand: the stone that was being looked at is left behind
+  wantDial = false;  // and so is the dial
+  hint.classList.add("gone");
+  const ahead = Math.max(STEER.walk, THREE.MathUtils.lerp(STEER.walk, STEER.fly * w.k, smooth(flightK)));
+  // the lens looks north without turning (lens.js): up on the screen is north on the plain, right is east
+  walkTo(new THREE.Vector3(walker.position.x + w.x * ahead, 0, walker.position.z + w.y * ahead), null, true);
 };
 
 const FLOWER_NEAR = 0.95;   // how close the walker comes to the flower
@@ -434,6 +471,7 @@ renderer.domElement.addEventListener("click", e => {
   if (lastHold && lastHold.used && performance.now() < lastHold.suppressUntil) { lastHold = null; return; }
   if (performance.now() - pinchedAt < PINCH_QUIET) return;   // nor does a finger lifted after zooming
   if (performance.now() - draggedAt < DRAG_QUIET) return;    // nor does letting go of a runestone
+  if (performance.now() < stickQuiet) return;                // nor does lifting the finger that steered with the stick
   const hit = pick(e);
   // close to the rune stone: a click on the sky or the ground sends the lens back to the wanderer
   if (studying && (!hit || hit.ground)) leaveStone();
@@ -517,6 +555,7 @@ renderer.domElement.addEventListener("click", e => {
     tapped = { stone: s, until: performance.now() + 1600 };   // it lights up for a moment (a finger can't hover)
     return;
   }
+  if (downBy === "touch") return;   // on a touch screen the stick walks, not a tap on the ground (steering by hand, above)
   walkTo(hit.ground);
   marker.position.set(end().x, 0, end().z);
   markerAge = 0;
@@ -1013,6 +1052,7 @@ const frame = (now) => {
   lampFrame(dt);
   if (inside) for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in there is darker than any shadow
   followHold(now);
+  steerFrame(now);
   fetchFrame(dt);
   setFrame(dt);
   hailFrame(dt, moving);
