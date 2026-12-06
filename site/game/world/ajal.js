@@ -290,6 +290,8 @@ export const makeAjal = (kit) => {
       // his name has been spelled in the front stone (scene.js, "Ajal's name"): he is gone from here. Nothing of him is
       // drawn or can be clicked, and the place where he stood can be walked over
       leave: () => { figure.visible = false; card.userData.off = true; s.box.minX = s.box.maxX = AJAL.x; s.box.minZ = s.box.maxZ = AJAL.z - 1e6; },
+      // his name has been spelled there from the bottom up: he stands under his tree again, as he did before
+      comeBack: () => { figure.visible = true; card.userData.off = false; Object.assign(s.box, { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 }); },
     };
     let turned = -1, reach = 0;   // where the face is turned and how far the sleeve is lifted just now: both follow slowly
     // every frame (dt: seconds since the last one). With reduced motion nothing glides: face and sleeve are where they belong at once
