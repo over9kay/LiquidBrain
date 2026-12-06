@@ -317,15 +317,23 @@ const lanternLight = (at, power, reach) => {
 
 /* the times the dial in the rock can be set to (world/room.js; scene.js holds the rules). Each has an address on the dial:
    the mark its short hand points to and the mark its long hand points to (0 = straight up, then clockwise, twelve marks).
-   now: the game as everyone finds it, five past twelve, where the pocket watch stopped. new: when the avenue was new */
-const TIMES = { now: [0, 1], new: [7, 4] };
+   now: the game as everyone finds it, five past twelve, where the pocket watch stopped. new: when the avenue was new.
+   ajal: his hour, the hour it really is where the visitor sits, as the hand in his face shows it (world/ajal.js). Its address
+   moves on with the visitor's clock, so it is worked out each time it is asked for */
+const TIMES = { now: [0, 1], new: [7, 4], get ajal() { const d = new Date(); return [d.getHours() % 12, Math.floor(d.getMinutes() / 5)]; } };
+// do two hands stand at his hour? His face has only one hand and nobody can read the minutes off it to the mark, so the long hand
+// may stand on the mark before or after the minute, and the short one, from half past on, on the next hour as on any watch
+const isHisHour = (short, long) => {
+  const d = new Date(), h = d.getHours() % 12, m = d.getMinutes() / 5;
+  return (short === h || (m >= 6 && short === (h + 1) % 12)) && (long === Math.floor(m) || long === Math.ceil(m) % 12);
+};
 
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
-  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, reduceMotion, progress, placed,
+  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
 /* ---------- the parts of the world, each in a file of its own ----------
@@ -405,5 +413,5 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
-export { THREE, WORLD, AVENUE, TIMES, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+export { THREE, WORLD, AVENUE, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };

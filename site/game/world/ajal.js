@@ -19,6 +19,10 @@
    but every embrace brings one bough into leaf and blossom, and the tree
    remembers: after three embraces it stands in full leaf.
 
+   Once a wanderer has put on his empty cloak on the plain underneath
+   (world/cloak.js), the figure under the tree in every game after wears
+   a red scarf: the tail of it hangs from his hood.
+
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { draw } from "./flora.js";
@@ -66,9 +70,16 @@ const SHOWN = 0.02;        // the sleeve is drawn once it is lifted this share o
 // at -0.05), so that they vanish under his cloak. His lines come last, so that his own cloak does not cover them
 const PAINT = { sleeve: -0.02, cloak: 0, lines: 0.01 };
 // his palette is his own (see docs/design-rules.md): the dark of his cloak with its shade side, and bone for the round in his hood
-const CLOAK = "light-dark(#2a2533, #15131f)";
-const CLOAK_SHADE = "light-dark(#17141d, #09080f)";
-const BONE = "light-dark(#f6f0e2, #cfc9da)";
+export const CLOAK = "light-dark(#2a2533, #15131f)";
+export const CLOAK_SHADE = "light-dark(#17141d, #09080f)";
+export const BONE = "light-dark(#f6f0e2, #cfc9da)";
+// the red scarf he wears once a wanderer has put on his cloak in an earlier game (world/cloak.js): the wanderer's own red (characters.js)
+export const SCARF_RED = "light-dark(#c8574a, #8f4650)";
+// the right half of his outline, from the hem up over the shoulder and round the hood to its tip (in his own measures, FIGURE).
+// The cloak that lies on the plain underneath (world/cloak.js) is cut to it too
+export const CLOAK_HALF = [[0.62, 0], [0.57, 0.9], [0.46, 1.8], [0.37, 2.45], [0.42, 2.62], [0.455, 2.85], [0.44, 3.08], [0.37, 3.3], [0.24, 3.47], [0.1, 3.57], [0, 3.6]];
+// the tail of that scarf: knotted under the hood on his right and hanging down past the edge of his cloak
+export const SCARF_TAIL = [[0.24, 2.58], [0.4, 2.55], [0.63, 1.82], [0.53, 1.7], [0.29, 2.4]];
 
 export const makeAjal = (kit) => {
   const { scene, pen, flat, inkLine, lines, clip, sinks, cast, SHADOW_PEN, SHADOW_FILL, OUTLINE, reduceMotion, progress, placed, editable } = kit;
@@ -235,8 +246,7 @@ export const makeAjal = (kit) => {
     // cloak and hood, a darker side away from the light, a firm outline; in the hood a pale round with nothing in it.
     const F = FIGURE;
     const both = (half) => [...half, ...half.slice().reverse().map(([x, y]) => [-x, y])];   // a right half, mirrored into a whole outline
-    // the right half of his outline, from the hem up over the shoulder and round the hood to its tip
-    const HALF = [[F.hem, 0], [0.57, 0.9], [0.46, 1.8], [0.37, 2.45], [0.42, 2.62], [0.455, 2.85], [0.44, 3.08], [0.37, 3.3], [0.24, 3.47], [0.1, 3.57], [0, F.tall]];
+    const HALF = CLOAK_HALF;
     const CLOAK_SHAPE = both(HALF);
     // the side turned away from the light: a band along his right edge, as on every solid thing here
     const SHADE = [...HALF.slice(0, -1), [0.02, 3.5], [0.2, 3.3], [0.27, 3.05], [0.26, 2.7], [0.2, 2.45], [0.24, 1.8], [0.3, 0.9], [0.32, 0]];
@@ -277,6 +287,11 @@ export const makeAjal = (kit) => {
     sleeve.position.set(0, F.shoulder[1], -0.02);
     sleeve.visible = false;
     figure.add(sleeve);
+    // a wanderer has put on his cloak in an earlier game (progress.cloaks): the one who stands here now wears a red scarf
+    if (progress.cloaks > 0) {
+      const tail = painted(shapeMesh(SCARF_TAIL, flat(SCARF_RED, late), 0.018), PAINT.cloak + 0.004);
+      figure.add(tail, painted(lines(loop(SCARF_TAIL, 0.02), ink), PAINT.lines));
+    }
     figure.scale.setScalar(SCALE);
     g.add(figure);
 

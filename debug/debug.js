@@ -41,7 +41,7 @@ const LOST = [             // the lost runestones (runes.js): their names in the
   { key: "d", label: "Lost d" },
   { key: "a2", label: "Lost second a" },
 ];
-const TIME_NAMES = { now: "now", new: "when the avenue was new" };   // the times (TIMES in kit.js), as this window calls them
+const TIME_NAMES = { now: "now", new: "when the avenue was new", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
 const WHERE = [            // where a lost runestone can be: its word in the saved game and in this window
   ["sand", "still lost"],
   ["carried", "on the bedroll"],
@@ -67,6 +67,8 @@ const FLAGS = [
   { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on) p.below = false; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },
   { label: "Door in the ground open", get: p => !!(p.cellar && p.cellar.open), set: (p, on) => { p.cellar = { open: on }; if (!on) p.below = false; } },
   // ticked, it also sets the wanderer down at the foot of the stairs there; unticked, at the door above
+  // from the first time on, the one under the dry tree wears a red scarf (the saved count is set to 1, or to 0)
+  { label: "Cloak put on in a game before", get: p => (p.cloaks || 0) > 0, set: (p, on) => { p.cloaks = on ? Math.max(1, p.cloaks || 0) : 0; } },
   { label: "On the plain underneath", get: p => !!p.below, set: (p, on) => { p.below = on; p.inside = false; if (on) p.cellar = { open: true }; const at = tools.stairs(on); p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; } },
 ];
 
@@ -194,7 +196,7 @@ const makeDebug = () => {
     heading("Go to"), el("div", { className: "row" }, ...tools.places().map(place => button(place.name, () => go(place)))),
     heading("Day and night"), el("label", {}, night, "Night"),
     heading("Game"),
-    el("div", { className: "row" }, button("New game (the tree keeps its leaves)", () => replace({ embraces: tools.current().embraces || 0 })), button("Forget everything", () => replace(null))),
+    el("div", { className: "row" }, button("New game (the tree keeps its leaves, Ajal his scarf)", () => replace({ embraces: tools.current().embraces || 0, cloaks: tools.current().cloaks || 0 })), button("Forget everything", () => replace(null))),
     text,
     el("div", { className: "row" }, button("Copy this game", copy), button("Load the text above", load)),
     said);

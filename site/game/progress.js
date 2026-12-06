@@ -19,7 +19,8 @@
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    inside    true while the walker is in the room behind the door in the mountain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
-   time      the time the dial is set to, and so the time the plain is in: "now", or "new" (when the avenue was new)
+   time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
+             (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)
    below     true while the walker is on the plain underneath, down the steps of the door in the ground
    runes     { lost, slots }  the runestones: where each lost one is ({ d, a2 }: "sand", "carried" on the bedroll, or
              "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
@@ -28,7 +29,8 @@
              ground where he stood; open: true once it has been opened. null again once his name has been spelled
              there from the bottom up: he is back, and the door is gone
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
-             It is the one thing a new game keeps from the games before it
+   cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
+             the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
    distance  units walked in total (WALK_SPEED is 3.3 units per second)
    playtime  seconds of in-game time (only counts while the page is open)
 
@@ -37,7 +39,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {
@@ -64,7 +66,7 @@ export const reset = () => {
   try { localStorage.removeItem(KEY); } catch { /* nothing to remove */ }
 };
 
-/* the embrace ends a game: everything is forgotten except what `keep` holds (how often the embrace has been taken) */
+/* an ending ends a game: everything is forgotten except what `keep` holds (how often the embrace was taken, and the cloak put on) */
 export const restart = (keep) => {
   try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* nothing to keep it in: the next game starts from nothing */ }
 };

@@ -42,6 +42,11 @@ const STEPS = 100;
 const BELOW = KEPT.filter(track => track.ogg.includes("satanicus"));
 // seconds the music takes to go quiet when the wanderer changes plains, before the other music comes
 const CROSS = 1.5;
+// the track of the ending (scene.js, "the empty cloak"): it comes in when the cloak is put on and plays on into the first night of
+// the new game, once; after it the plain's own music comes again
+const ENDING = KEPT.filter(track => track.ogg.includes("moodon"));
+// where the page remembers, across the new game's loading, that the ending's music is to go on (only for this visit to the site)
+const ENDING_KEY = "liquidbrain.ending";
 // seconds the sliders stay in view on a touch screen after the control was last touched
 const SHOW_FOR = 4;
 
@@ -111,22 +116,28 @@ const fadeTo = (value, seconds) => {
   gain.gain.linearRampToValueAtTime(value, now + seconds);
 };
 
+// the ending's music is wanted: from the moment the cloak is put on until it has played once in the new game
+let ending = (() => { try { return sessionStorage.getItem(ENDING_KEY) === "1"; } catch { return false; } })();
+const endingDone = () => { ending = false; try { sessionStorage.removeItem(ENDING_KEY); } catch { /* nothing kept */ } };
 const playNext = async () => {
-  // which music: the plain's own list, or underneath that plain's one track (scene.js marks the page while the wanderer is there)
-  const down = BELOW.length > 0 && document.documentElement.classList.contains("below"), list = down ? BELOW : TRACKS;
+  // which music: the ending's, the plain's own list, or underneath that plain's one track (scene.js marks the page while the wanderer is there)
+  const end = ending && ENDING.length > 0, down = !end && BELOW.length > 0 && document.documentElement.classList.contains("below");
+  const list = end ? ENDING : down ? BELOW : TRACKS;
   if (fetching || playing || !list.length) return;
   fetching = true;
-  const buffer = await fetchTrack(list[down ? 0 : next % list.length]);
+  const buffer = await fetchTrack(list[end || down ? 0 : next % list.length]);
   fetching = false;
   // no file of this track could be played: stay silent, the game goes on without music
-  if (!buffer) return;
-  if (!down) next += 1;
+  if (!buffer) { if (end) endingDone(); return; }
+  if (!end && !down) next += 1;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.loop = list.length === 1;
+  source.loop = !end && list.length === 1;
   source.below = down;
+  source.ending = end;
   source.connect(gain);
-  source.onended = () => { playing = null; playNext(); };
+  // the ending's music plays once, in the new game (the page that ends a game is gone long before it ends there)
+  source.onended = () => { playing = null; if (source.ending) endingDone(); playNext(); };
   source.start();
   playing = source;
   // the fetching took a moment, and the visitor may have turned the music off meanwhile
@@ -161,7 +172,19 @@ const tune = () => {
 // the wanderer has changed plains: the music that plays goes quiet and stops, and the other plain's music comes
 addEventListener("liquidbrain:place", () => {
   const old = playing;
-  if (!ctx || !old || old.below === document.documentElement.classList.contains("below")) return;
+  // (the ending's music plays on wherever the wanderer goes)
+  if (!ctx || !old || old.ending || old.below === document.documentElement.classList.contains("below")) return;
+  fadeTo(0, CROSS);
+  setTimeout(() => { try { old.stop(); } catch { /* it had ended by itself */ } }, CROSS * 1000);
+});
+// the cloak has been put on: whatever plays goes quiet, and Moodon comes. The page that comes next (the new game) plays it again
+// from its first click, and only after that does the plain's own music come back
+addEventListener("liquidbrain:ending", () => {
+  ending = true;
+  try { sessionStorage.setItem(ENDING_KEY, "1"); } catch { /* the new game will simply start with its own music */ }
+  const old = playing;
+  if (!ctx || !old || old.ending) return;
+  old.onended = () => { playing = null; playNext(); };
   fadeTo(0, CROSS);
   setTimeout(() => { try { old.stop(); } catch { /* it had ended by itself */ } }, CROSS * 1000);
 });

@@ -75,7 +75,7 @@ site/                     The website: only this folder is published
                           and opens wider when the wanderer flies fast
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things, and how fast it walks or flies
-    unravel.js            How the wanderer comes apart in Ajal's embrace
+    unravel.js            How the wanderer comes apart in Ajal's embrace, and under his cloak at the other ending
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit: their shapes, the walk, and the wanderer's flight
     progress.js           The saved game (kept in the visitor's browser)
@@ -101,6 +101,7 @@ site/                     The website: only this folder is published
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
       runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
       underside.js        The plain underneath: the ceiling that is the underside of the plain above, the dry tree's roots hanging from it, and the stairs down and up
+      cloak.js            Ajal's empty cloak on the plain underneath, his face beside it, and the cloak as the wanderer puts it on (the second ending)
       trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots (and gone again when it is spelled from the bottom up)
       timeclue.js         A small dial at the foot of the third front stone, seen by lantern light: how to set the great dial for the time when the avenue was new
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
@@ -144,4 +145,4 @@ Which tracks play is set by `PLAYS` at the top of `tools/compress-music.mjs`: no
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays on the plain, "Satanicus" on the plain underneath, and "Moodon" is kept for later. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: "Sleeping Demon" plays on the plain, "Satanicus" on the plain underneath, and "Moodon" at the ending, when the wanderer puts on the empty cloak. The three tracks, "Sleeping Demon" (`sleepingdemon`), "Moodon" (`moodon`) and "Satanicus" (`satanicus`), are each an `.ogg` and an `.mp3`, all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
