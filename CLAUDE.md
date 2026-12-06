@@ -7,7 +7,7 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 - The game is the site. There are no project pages, and nothing in the world links to a project. Don't add them back.
 - `impressum.html` must stay reachable from the homepage (Austrian law expects it).
 - **Everything is built in code.** No imported models and no stored drawings; a figure, a plant or a stone is grown from numbers and curves in its file.
-- **No controls or readouts on the screen.** The title, the first-visit hint, the Impressum link and the words that float in the world are all there is, with one exception the owner asked for: the music's sound button and its volume line beside the title.
+- **No controls or readouts on the screen.** The title, the first-visit hint, the Impressum link and the words that float in the world are all there is, with one exception the owner asked for: the sound button beside the title, with its two volume lines (music, and the world's small noises).
 - The wanderer has no feet and no swinging hand. Ajal never speaks and the game never says his name. These and the owner's other decisions are listed in `docs/how-it-works.md` under "Picking up the work".
 - The owner works on Windows and is not a programmer by trade. Explain changes in plain words, and judge visible changes from pictures.
 
