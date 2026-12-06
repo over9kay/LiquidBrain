@@ -125,7 +125,7 @@ export const makeRabbitAndTree = (kit) => {
     clip(g);
     // its shadow follows the sun: the stump and its bough laid down on the ground
     const high = [...left, ...splinters, ...right, ...bough, tip].filter((_, i) => i % 3 === 0);
-    const shadow = cast([[-TRUNK.body, 0, -0.3], [TRUNK.body, 0, -0.3], [TRUNK.body, 0, 0.3], [-TRUNK.body, 0, 0.3], ...high.map(([x, y]) => [x, y, 0])].map(([x, y, z]) => world(x, y, z).toArray()));
+    const shadow = cast([[-TRUNK.body, 0, -0.3], [TRUNK.body, 0, -0.3], [TRUNK.body, 0, 0.3], [-TRUNK.body, 0, 0.3], ...high.map(([x, y]) => [x, y, 0])].map(([x, y, z]) => world(x, y, z).toArray()), { flat: [world(0, 0, 0).x, world(0, 0, 0).z] });
     scene.add(shadow);
     const a = world(-TRUNK.body, 0, -TRUNK.deep[0]), b = world(TRUNK.body, 0, TRUNK.deep[1]);
     const box = { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) };

@@ -29,7 +29,7 @@
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js, wake.js.
 ------------------------------------------------------------------- */
-import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
+import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
@@ -551,7 +551,8 @@ const embrace = () => {
   walkTo(new THREE.Vector3(AJAL.x + ajal.face * 1.25, 0, AJAL.z + 0.15), () => { ending.from = walker.position.clone(); });
 };
 
-const walkerMats = [...wanderer.materials, walkerShadow, walkerLampShadow];
+const walkerShades = [walkerShadow, walkerLampShadow, walkerShadow.userData.lantern];   // its shadows: the sun's, a lamp's, the lantern's
+const walkerMats = [...wanderer.materials, ...walkerShades];
 const meetFrame = (dt) => {
   const s = ajal, p = walker.position;
   const d = Math.hypot(p.x - AJAL.x, p.z - AJAL.z);
@@ -569,7 +570,7 @@ const meetFrame = (dt) => {
     }
     ending.t += dt;
     unravel.frame(ending.t);
-    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (m === walkerShadow || m === walkerLampShadow ? SHADOW_FILL.opacity : 1) * (1 - smooth(ending.t / EMBRACE_FADE)); }
+    for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (walkerShades.includes(m) ? SHADOW_FILL.opacity : 1) * (1 - smooth(ending.t / EMBRACE_FADE)); }
     if (ending.t > EMBRACE_FADE) walker.visible = false;
     const g = ending.t - BLOOM_AT;   // leaves come to one more bough
     dryTree.bloom(g);
@@ -843,6 +844,7 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
     for (const e of p.tints) { const i = tinted.indexOf(e); if (i >= 0) tinted.splice(i, 1); }
     for (const e of p.sunk) { const i = sinking.indexOf(e); if (i >= 0) sinking.splice(i, 1); }
     for (const e of p.casts) { const i = casters.indexOf(e); if (i >= 0) casters.splice(i, 1); }
+    for (const e of p.lit) { const i = lanternCasters.indexOf(e); if (i >= 0) lanternCasters.splice(i, 1); }
     build(name);
     settle({ walker: true, flower: true });
   },

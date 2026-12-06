@@ -195,11 +195,11 @@ export const makeAjal = (kit) => {
     // It grows long and pales with the sun but does not turn with it: Ajal stands in it
     const up = ([x, y]) => [DRY.x + x * at.sx, y * at.sy, DRY.z];
     const foot = TREE.trunk / 2 + 0.1, base = [[-foot, -0.4], [foot, -0.4], [foot, 0.4], [-foot, 0.4]].map(([x, z]) => [DRY.x + x * at.sx, 0, DRY.z + z]);
-    const sh = cast([...base, ...high.map(up)], { still: true });
+    const sh = cast([...base, ...high.map(up)], { still: true, flat: [DRY.x, DRY.z] });
     scene.add(sh);
     // each bough's crown throws a shadow of its own, which fills in as its leaves come
     for (const [b, bough] of boughs.entries()) {
-      bough.shadow = cast(bough.buds.map(bud => up(bud.at)), { still: true, pad: [0.6, 0.4], y: 0.025,
+      bough.shadow = cast(bough.buds.map(bud => up(bud.at)), { still: true, flat: [DRY.x, DRY.z], pad: [0.6, 0.4], y: 0.025,
         mat: pen.hatch(flat("ochre-dk", { ...SHADOW_FILL, opacity: b < bloomed ? TREE.shade : 0 }), { ...SHADOW_PEN, once: false }) });
       scene.add(bough.shadow);
     }

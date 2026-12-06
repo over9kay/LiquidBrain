@@ -77,7 +77,7 @@ const planetSign = () => {
 };
 
 export const makeStones = (kit) => {
-  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable } = kit;
+  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable, lanternCast } = kit;
 
   /* ---------- where they stand ---------- */
   const slots = FRONT.slice();
@@ -171,6 +171,7 @@ export const makeStones = (kit) => {
     const bx = base.map(p => p[0]), bz = base.map(p => p[2]), h = Math.max(...top.map(p => p[1]));
     casts.push({ id, base, top, front, h, x0: Math.min(...bx), x1: Math.max(...bx), z0: Math.min(...bz), z1: Math.max(...bz) });
     for (let i = 0; i < SHADOW_TRIS * 3; i++) { shOrg.push(...o); shFront.push(front); }
+    lanternCast([...base, ...top], { front });   // and the lantern throws one of its own, where its light falls on the stone
     // what you can't walk through: the foot, and as far as the stone hangs over it up to the height of your head
     const reach = base.map((p, i) => v(p, top[i], Math.min(1, 2.1 / Math.max(top[i][1], 0.01)))), ax = [...bx, ...reach.map(p => p[0])], az = [...bz, ...reach.map(p => p[2])];
     const b = { id, base, top, front, h, at: [cx, cz], form: f, box: { minX: Math.min(...ax), maxX: Math.max(...ax), minZ: Math.min(...az), maxZ: Math.max(...az) } };

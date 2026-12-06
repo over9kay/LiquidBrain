@@ -19,6 +19,25 @@ import * as THREE from "three";
 
 const LAMP_REACH = 1.5;   // a lamp's shadow is at most this many times as long as the thing that casts it is high
 const LAMP_TONE = 0.5;    // how far the side of a figure that faces a lamp turns to the lamp's colour (0..1)
+/* the carried lantern is the one light that throws true shadows: every point of a thing is carried along the straight line
+   from the lantern through it until that line meets the ground. Its round of light on the ground is not quite a circle:
+   ROUND holds its waves ([how deep, how many round the circle, where the first begins]). The lantern draws its light with
+   round() and the pen ends the lantern's shadows at the very same edge, so the two always fit */
+const LANTERN_SHADE = 0.8;   // how dark a shadow the lantern throws gets, measured against the sun's
+const LANTERN_LIFT = 0.006;  // how far above the sun's shadows the lantern's lie (two flat things at one height would flicker)
+const ROUND = [[0.035, 3, 1.1], [0.025, 5, 4]];
+const round = (a) => 1 + ROUND.reduce((k, [deep, waves, from]) => k + deep * Math.sin(a * waves + from), 0);
+const ROUND_RULE = `
+  uniform vec4 uPenLantern;                // the lantern: where its light is (xyz) and how brightly it burns (w, 0..1)
+  uniform float uPenPool;                  // how far its light reaches on the ground
+  varying vec3 vPenLand;                   // where on the ground this spot of a shadow lies: (x, z) = xy / z
+  // how much of this spot lies inside the lantern's round of light (0..1, with an edge one pixel wide)
+  float penInPool() {
+    vec2 g = vPenLand.xy / vPenLand.z - uPenLantern.xz;
+    float r = length(g), a = atan(-g.y, g.x);
+    float edge = uPenPool * (1.0${ROUND.map(([deep, waves, from]) => ` + ${deep.toFixed(3)} * sin(a * ${waves.toFixed(1)} + ${from.toFixed(2)})`).join("")});
+    return clamp((edge - r) / max(fwidth(r), 1e-4) + 0.5, 0.0, 1.0);
+  }`;
 // strokes that sway in the wind (strokeMat's sway). lean: how far a blade is pushed over by a steady wind; wave: how far it
 // swings to and fro on top of that; pace: how quickly (all three are multiplied by the stroke's own sway)
 const SWAY = { lean: 0.5, wave: 0.3, pace: 2.4 };
@@ -182,6 +201,10 @@ const HATCH_VERT_PARS = `
   #ifdef PEN_LAMP
   uniform vec4 uPenLampAt;                 // a lamp near the figure: where it is (xyz) and how strongly it reaches the figure (w)
   #endif
+  #endif
+  #if defined(PEN_SHADOW) || defined(PEN_LANTERN)
+  uniform vec4 uPenLantern;                // the lantern: where its light is (xyz) and how brightly it burns (w)
+  varying vec3 vPenLand;                   // where on the ground this point of a shadow lies: (x, z) = xy / z
   #endif`;
 // a thing that comes too close to the lens sinks into the ground over PEN_SINK units of the way, and its shadow draws in under it
 const HATCH_VERT_BEGIN = `
@@ -203,6 +226,15 @@ const HATCH_VERT = `
   {
     // the shadow of a figure: its own shape, laid on the ground the way the sun throws it
     vec4 penF = modelMatrix * vec4(transformed, 1.0);
+    #ifdef PEN_LANTERN
+    // thrown by the lantern: each point goes along the line from the lantern through it, down to the ground. The further
+    // under the lantern a point is (penUnder), the nearer it lands; a point level with the lantern lands endlessly far away
+    // and one above it throws no shadow at all. Kept as a division still to be done (the fourth number), so the page is cut
+    // off rightly where a shape reaches up past the lantern
+    float penUnder = uPenLantern.y - penF.y, penDrop = uPenLantern.y - uPenSun.y - PEN_LANTERN_LIFT;
+    penF = vec4(uPenLantern.x * penUnder + (penF.x - uPenLantern.x) * penDrop, (uPenSun.y + PEN_LANTERN_LIFT) * penUnder, uPenLantern.z * penUnder + (penF.z - uPenLantern.z) * penDrop, penUnder);
+    vPenLand = penF.xzw;
+    #else
     #ifdef PEN_LAMP
     // thrown by a lamp, not by the sun: away from the lamp, and longer the nearer a point is to the lamp's own height
     float penUp = max(penF.y, 0.0);
@@ -213,12 +245,19 @@ const HATCH_VERT = `
     penF.xz += max(penF.y, 0.0) * uPenSun.xz;
     #endif
     penF.y = uPenSun.y;
+    #ifdef PEN_SHADOW
+    vPenLand = vec3(penF.xz, 1.0);
+    #endif
+    #endif
     mvPosition = viewMatrix * penF;
     gl_Position = projectionMatrix * mvPosition;
   }
   #endif
   vPenWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vPenWN = mat3(modelMatrix) * normal;
+  #if (defined(PEN_SHADOW) || defined(PEN_LANTERN)) && !defined(PEN_FLAT)
+  vPenLand = vec3(vPenWP.xz, 1.0);         // a shadow that already lies on the ground
+  #endif
   {
     // where the thing itself sits on the page: the marks are pinned there
     vec3 penO = vec3(0.0);
@@ -261,6 +300,9 @@ const HATCH_FRAG_PARS = `
   #ifdef PEN_LAMP
   uniform vec4 uPenLampAt;
   uniform vec3 uPenLampColor;
+  #endif
+  #if defined(PEN_SHADOW) || defined(PEN_LANTERN)
+  ${ROUND_RULE}
   #endif
   float penHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float penNoise(vec3 p) {
@@ -308,6 +350,15 @@ const HATCH_FRAG = `
     #endif
     #ifdef PEN_SHADOW
     diffuseColor.a *= uPenShade;           // cast shadows pale together when the sun is low
+    // the lantern is far brighter than the moon: inside its round of light the sun's and the moon's shadows are gone,
+    // and only the ones the lantern throws itself are left
+    if (uPenLantern.w > 0.0) diffuseColor.a *= 1.0 - uPenLantern.w * penInPool();
+    if (diffuseColor.a < 0.004) discard;
+    #endif
+    #ifdef PEN_LANTERN
+    // a shadow the lantern throws: only where its light falls, and as dark as it burns
+    diffuseColor.a *= uPenLantern.w * PEN_LANTERN_SHADE * penInPool();
+    if (diffuseColor.a < 0.004) discard;
     #endif
     #ifdef PEN_LAMP
     #ifdef PEN_FLAT
@@ -331,6 +382,7 @@ export const createPen = (renderer) => {
     uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
     uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 }, uPenGlow: { value: 0 },
     uPenWind: { value: new THREE.Vector4(1, 0, 0, 0) },
+    uPenLantern: { value: new THREE.Vector4(0, 3, 0, 0) }, uPenPool: { value: 5 },
   };
 
   /* ---------- strokes ---------- */
@@ -478,25 +530,30 @@ export const createPen = (renderer) => {
            home: where the figure stands (a Vector3 that is kept up to date), so all its parts share one set of marks;
      lamp: { at, color }: a lamp near the figure, kept up to date by the scene. at is a Vector4: where the lamp is, and in w how
            strongly it reaches the figure (0..1). On a round figure the side facing the lamp takes its colour; with flat, the
-           shadow is the one the lamp throws, away from it, instead of the sun's */
-  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false, shadow = false, once = true, flat = false, home = null, lamp = null } = {}) => {
+           shadow is the one the lamp throws, away from it, instead of the sun's;
+     lantern: a shadow the carried lantern throws (setLantern): it shows only inside the lantern's round of light and is as
+           dark as the lantern burns. With flat, the mesh is a figure's own shape and the pen lays it on the ground along the
+           lantern's rays; without, the shape already lies on the ground where it belongs (kit.js lays those);
+     origin: the mesh holds many things, each vertex says where its thing sits (attribute penOrigin), and nothing more */
+  const hatch = (mat, { marks = true, tone = -1, angle = -0.95, fade = 4.5, scale = 1.5, round = false, own = false, cast = false, shadow = false, once = true, flat = false, home = null, lamp = null, lantern = false, origin = false } = {}) => {
     mat.defines = { ...(mat.defines || {}) };
     if (marks) mat.defines.PEN_MARKS = ""; else delete mat.defines.PEN_MARKS;
     if (round) mat.defines.PEN_ROUND = ""; else delete mat.defines.PEN_ROUND;
-    if (own || cast) mat.defines.PEN_ORIGIN = ""; else delete mat.defines.PEN_ORIGIN;
+    if (own || cast || origin) mat.defines.PEN_ORIGIN = ""; else delete mat.defines.PEN_ORIGIN;
     if (own) mat.defines.PEN_OWN = ""; else delete mat.defines.PEN_OWN;
     if (cast && !own) mat.defines.PEN_CAST = ""; else delete mat.defines.PEN_CAST;
     if (own || cast) mat.defines.PEN_SINK = "2.5"; else delete mat.defines.PEN_SINK;
     if (shadow) mat.defines.PEN_SHADOW = ""; else delete mat.defines.PEN_SHADOW;
     if (flat) mat.defines.PEN_FLAT = ""; else delete mat.defines.PEN_FLAT;
     if (lamp) Object.assign(mat.defines, { PEN_LAMP: "", PEN_LAMP_REACH: LAMP_REACH.toFixed(2), PEN_LAMP_TONE: LAMP_TONE.toFixed(2) }); else delete mat.defines.PEN_LAMP;
-    if ((shadow || (flat && lamp)) && once) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
+    if (lantern) Object.assign(mat.defines, { PEN_LANTERN: "", PEN_LANTERN_SHADE: LANTERN_SHADE.toFixed(2), PEN_LANTERN_LIFT: LANTERN_LIFT.toFixed(4) }); else delete mat.defines.PEN_LANTERN;
+    if ((shadow || lantern || (flat && lamp)) && once) { mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp; }
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, {
         tPenHatch: shared.tPenHatch, uPenInk: shared.uPenInk, uPenL: shared.uPenL, uPenRes: shared.uPenRes, uPenDpr: shared.uPenDpr, uPenNight: shared.uPenNight,
         uPenCut: shared.uPenCut, uPenQuick: shared.uPenQuick, uPenLit: shared.uPenLit, uPenLitK: shared.uPenLitK, uPenLitColor: shared.uPenLitColor,
         uPenSun: shared.uPenSun, uPenShade: shared.uPenShade, uPenHome: { value: home || new THREE.Vector3() },
-        uPenGlow: shared.uPenGlow, uPenLampAt: { value: lamp ? lamp.at : new THREE.Vector4() }, uPenLampColor: { value: lamp ? lamp.color : new THREE.Color() },
+        uPenGlow: shared.uPenGlow, uPenLantern: shared.uPenLantern, uPenPool: shared.uPenPool, uPenLampAt: { value: lamp ? lamp.at : new THREE.Vector4() }, uPenLampColor: { value: lamp ? lamp.color : new THREE.Color() },
         uPenTone: { value: tone }, uPenAngle: { value: angle }, uPenFade: { value: fade }, uPenScale: { value: 2.1 * scale / 512 },
       });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>" + HATCH_VERT_PARS).replace("#include <begin_vertex>", "#include <begin_vertex>" + HATCH_VERT_BEGIN).replace("#include <project_vertex>", "#include <project_vertex>" + HATCH_VERT);
@@ -530,6 +587,8 @@ export const createPen = (renderer) => {
     mat.needsUpdate = true;
     return mat;
   };
+  // the carried lantern: where its light is, how brightly it burns (0..1; 0 = it throws no shadows) and how far its light reaches on the ground
+  const setLantern = (at, power, reach) => { shared.uPenLantern.value.set(at.x, at.y, at.z, power); shared.uPenPool.value = reach; };
   // the wind: x, z: which way it blows; force: how hard just now (0..1); time: the seconds it goes by (it stands still when they do)
   const setWind = (x, z, force, time) => { shared.uPenWind.value.set(x, z, force, time); };
   // how strongly things that give off light of their own glow just now (0..1; each thing's own share is its penGlow)
@@ -537,5 +596,5 @@ export const createPen = (renderer) => {
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, light };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, setLantern, round, light, LANTERN_LIFT };
 };
