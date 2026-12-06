@@ -18,8 +18,8 @@
    gate      true once the door in the mountain stands open
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    inside    true while the walker is in the room behind the door in the mountain
-   dial      true once the pocket watch has been set into the dial in that room: it runs, and day and night
-             follow the real hour
+   dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
+   time      the time the dial is set to, and so the time the plain is in: "now", or "new" (when the avenue was new)
    runes     { lost, slots }  the runestones: where each lost one is ({ d, a2 }: "sand", "carried" on the bedroll, or
              "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
              (its letter, "a2" for the second a, null: empty)
@@ -36,7 +36,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", runes: null, cellar: null, embraces: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {

@@ -209,6 +209,13 @@ export const makeAjal = (kit) => {
       g, meshes: [bark],
       box: { minX: DRY.x - foot * at.sx, maxX: DRY.x + foot * at.sx, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
       bloomed,   // how many of its three boughs are in leaf
+      // in the time when the avenue was new the tree is young: every bough is in leaf, however many embraces there were.
+      // Back in the time of now it is as it was: only the boughs the embraces brought into leaf
+      young: (yes) => boughs.forEach((bough, b) => {
+        const on = yes || b < bloomed;
+        for (const sprig of bough.sprigs) { sprig.visible = on; sprig.scale.setScalar(on ? 1 : 0.001); }
+        bough.shadow.material.opacity = on ? TREE.shade : 0;
+      }),
       // bring the next bare bough into leaf: since is how many seconds ago that began (scene.js calls this every frame of the embrace)
       bloom: (since) => {
         const bough = boughs[bloomed];
@@ -289,9 +296,21 @@ export const makeAjal = (kit) => {
       box: { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 },
       // his name has been spelled in the front stone (scene.js, "Ajal's name"): he is gone from here. Nothing of him is
       // drawn or can be clicked, and the place where he stood can be walked over
-      leave: () => { figure.visible = false; card.userData.off = true; s.box.minX = s.box.maxX = AJAL.x; s.box.minZ = s.box.maxZ = AJAL.z - 1e6; },
+      leave: () => { left = true; show(); },
       // his name has been spelled there from the bottom up: he stands under his tree again, as he did before
-      comeBack: () => { figure.visible = true; card.userData.off = false; Object.assign(s.box, { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 }); },
+      comeBack: () => { left = false; show(); },
+      // in another time than now nobody stands here yet (scene.js, "the times"); whether his name was spelled is kept for the way back
+      notYet: (yes) => { early = yes; show(); },
+      here: () => !left && !early,
+    };
+    let left = false, early = false;   // gone because his name was spelled; not here yet because it is an earlier time
+    // he is drawn, can be clicked and stands in the way only while he is here
+    const show = () => {
+      const here = s.here();
+      figure.visible = here;
+      card.userData.off = !here;
+      if (here) Object.assign(s.box, { minX: AJAL.x - 0.45, maxX: AJAL.x + 0.45, minZ: AJAL.z - 0.3, maxZ: AJAL.z + 0.3 });
+      else { s.box.minX = s.box.maxX = AJAL.x; s.box.minZ = s.box.maxZ = AJAL.z - 1e6; }
     };
     let turned = -1, reach = 0;   // where the face is turned and how far the sleeve is lifted just now: both follow slowly
     // every frame (dt: seconds since the last one). With reduced motion nothing glides: face and sleeve are where they belong at once

@@ -21,6 +21,12 @@
    All of them are one shape with one material, and their outlines,
    carvings and shadows are one set of strokes each, so the whole
    avenue costs a handful of draw calls however long it is.
+
+   The avenue is built twice (scene.js): as it stands now, and whole,
+   as it was when it was new: every stone upright, square and unbroken,
+   each with its sign (NEW). The second one is drawn only in that time;
+   its stones stand where the worn ones stand, and the tall stones at
+   the front are the same stones in both.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -36,13 +42,14 @@ const GLOW = { day: 0.16, night: 0.75, breath: 0.07, pace: 0.8 };   // how far i
 /* an upright stone also throws light on the ground: two rounds, one inside the other, a rim of dashes and a few short rays */
 const POOL = { reach: 3.4, inner: 0.58, day: 0.07, night: 0.28, rim: [0.12, 0.6], dashes: 22, rays: 7 };   // reach: how far beyond the stone's foot; inner: the inner round's share of it; day, night: how strong each round is; rim: the ink of dashes and rays by day and by night
 const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";   // the light on the ground and its ink
-const UPRIGHT = ["tall", "standing", "leaning"];     // the kinds that throw light on the ground and on you
+const UPRIGHT = ["tall", "standing", "leaning", "new"];     // the kinds that throw light on the ground and on you
 const LAMP = { y: 4, reach: 12 };           // for whoever walks by: how high a stone's light sits, and from how far it reaches you
 const SHADOW_TRIS = 6;                      // room for a block's shadow: the outline of eight points is at most six triangles
 const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light under the pointer (0..1)
 /* the picture of the planet on one of the front stones: the ringed planet, bright on its left and dark on its right (day and
    night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
 const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
+const NEW = { w: [2.6, 0.8], d: [2.4, 0.6], h: [5.6, 2.2], taper: 0.9 };   // a stone when the avenue was new: its width, depth and height (the least, and how much more it may be) and how much narrower its top is
 const VIEW = { beside: 3.1, before: 1.0 };   // where the wanderer stands to look at a tall front stone from close by: this far beside its middle (left or right, whichever side it comes from) and before its foot
 
 /* small carved signs, as lists of pen paths in a square from -1 to 1 */
@@ -77,7 +84,7 @@ const planetSign = () => {
 };
 
 export const makeStones = (kit) => {
-  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable, lanternCast } = kit;
+  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable, lanternCast, whole = false, like = null } = kit;   // whole: build the avenue as it was when it was new; like: the avenue of now, whose tall stones it shares
 
   /* ---------- where they stand ---------- */
   const slots = FRONT.slice();
@@ -199,6 +206,7 @@ export const makeStones = (kit) => {
     // a top that tilts with the lean: the side it leans to sits lower
     const tilted = (f, ang, dir) => { const drop = f.w * f.taper * Math.tan(ang) / (2 * f.h); f.lean = [dir * f.h * Math.tan(ang), (r(8) - 0.5) * 0.08 * f.h]; f.cut = [1 - drop * (1 - dir), 1 - drop * (1 + dir), 1 - drop * (1 + dir), 1 - drop * (1 - dir)]; return f; };
     if (kind === "tall") return { w: STONE_W, d: STONE_W, h: tall, taper: 0.93, yaw: 0, lean: [0, 0], cut: [1, 1, 1, 1] };
+    if (kind === "new") return { w: NEW.w[0] + r(1) * NEW.w[1], d: NEW.d[0] + r(2) * NEW.d[1], h: NEW.h[0] + r(3) * NEW.h[1], taper: NEW.taper, yaw: 0, lean: [0, 0], cut: [1, 1, 1, 1] };   // as it was set up: square to the avenue, upright, whole
     if (kind === "standing") {
       const f = { w: 2.3 + r(1) * 1.1, d: 2.2 + r(2) * 0.9, h: 4.8 + r(3) * 2.6, taper: 0.78 + r(4) * 0.16, yaw: (r(5) - 0.5) * 0.5 };
       return tilted(f, r(6) < 0.5 ? 0 : 0.03 + r(7) * 0.05, toward);   // half of them stand true, the rest a few degrees off
@@ -219,14 +227,16 @@ export const makeStones = (kit) => {
   const stones = [], obstacles = [];
   let empties = 0;
   for (const { i, k, side, tall } of places) {
-    const kind = tall ? "tall" : EMPTY_KINDS[empties++ % EMPTY_KINDS.length];
+    const worn = tall ? null : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], kind = tall ? "tall" : whole ? "new" : worn;
     const r = (n) => hash(i, n, 73);
     const z = rowZ[k] + (side < 0 ? -6 : 0) + (tall ? 0 : (r(1) - 0.5) * 8), out = tall ? 0 : r(2) * 3;
-    const stone = { side, kind, light: OLD.includes(kind) ? LIGHT.old : LIGHT.stone };
     // its name in layout.js: a tall stone at the front goes by its place there, the others by their number from the front
     const name = tall ? `front:${i + 1}` : `old:${empties}`, at = placed(name);
+    // in the new avenue a tall stone at the front is the very stone of now: what is known of the one (where to stand to look at it) holds for the other
+    const twin = whole && tall ? like.stones.find(s => s.name === name) : null;
+    const stone = twin || { side, kind, light: OLD.includes(kind) ? LIGHT.old : LIGHT.stone };
     const b = body(form(kind, i, tall), side, z, out, stone, at);
-    editable({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
+    if (!whole) editable({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
     Object.assign(stone, { id: b.id, name, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     // a tall stone can be looked at from close by: where the wanderer stands for that, and the foot of its face, which the lens comes close to
@@ -234,13 +244,13 @@ export const makeStones = (kit) => {
     stones.push(stone);
     obstacles.push(stone);
     // carving: the two notches every upright stone has, a sign of its own on each tall stone at the front and on some of the others, a crack here and there
-    const pen2 = carve(b), upright = kind === "tall" || kind === "standing" || kind === "leaning";
+    const pen2 = carve(b), upright = UPRIGHT.includes(kind);
     const planet = tall && i === PLANET.stone;   // this one shows the planet instead of the notches and a sign
     if (upright && !planet) pen2.line([[0.2, 0.82], [0.2, 0.7]]), pen2.line([[0.2, 0.5], [0.2, 0.45]]);
     if (planet) pen2.draw(planetSign(), PLANET.at[0], PLANET.at[1], PLANET.size);
     else if (kind === "tall") pen2.sign(i, 0.58, 0.64, 0.62);
-    else if (upright && r(3) < 0.55) pen2.sign(Math.floor(r(4) * 97), 0.56, 0.6, 0.42);
-    if (!tall && kind !== "fallen" && r(5) < 0.5) { const u = 0.55 + r(6) * 0.3; pen2.line([[u, 1], [u - 0.06, 0.86], [u + 0.03, 0.74], [u - 0.03, 0.63]]); }
+    else if (upright && (whole || r(3) < 0.55)) pen2.sign(Math.floor(r(4) * 97), 0.56, 0.6, 0.42);
+    if (!tall && !whole && kind !== "fallen" && r(5) < 0.5) { const u = 0.55 + r(6) * 0.3; pen2.line([[u, 1], [u - 0.06, 0.86], [u + 0.03, 0.74], [u - 0.03, 0.63]]); }
     if (kind === "fallen") pen2.line([[0.3 + r(6) * 0.4, 1], [0.34 + r(6) * 0.4, 0.45]]);
     if (kind === "broken") {
       // the piece that broke off lies beside it, outward and a little toward you
@@ -248,6 +258,9 @@ export const makeStones = (kit) => {
       obstacles.push({ box: piece.box });
     }
   }
+
+  // the new avenue is not moved by hand: it follows the stones of now. This lists it in the local map editor all the same
+  if (whole) editable({ id: "new-avenue", label: "The avenue when it was new (it follows the stones)", x: 0, z: rowZ[rowZ.length - 1], rot: 0, size: [1, 1, 1], can: "" });
 
   /* ---------- hand it all to the pen ---------- */
   const geo = new THREE.BufferGeometry();
