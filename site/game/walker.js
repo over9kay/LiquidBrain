@@ -19,7 +19,7 @@ import { makeWanderer } from "./characters.js";
 const LAMP_SHADE = 0.8;    // how dark the shadow a lamp throws can get, measured against the sun's
 const LAMP_TURN = 5;       // how quickly the light comes up and goes down as you walk in and out of it (higher = quicker)
 
-/* the wanderer's outline: an ink shell behind each rounded part (this is used for the old wanderer too, world/elder.js) */
+/* the wanderer's outline: an ink shell behind each rounded part (this is used for the one who comes out of the cottage too, world/copy.js) */
 const outline = (wanderer) => {
   const shells = [], cape = wanderer.cape;
   for (const m of wanderer.solids) {
@@ -85,4 +85,4 @@ const makeWalker = () => {
   return { wanderer, walker, walkerShells, walkerShadow, walkerLampShadow, lampFrame };
 };
 
-export { makeWalker, outline };
+export { makeWalker, outline, LAMP_SHADE };

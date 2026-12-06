@@ -33,9 +33,11 @@ const VIEWS = [
   { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 217, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
   { name: "5b-lantern-standing", size: DESKTOP, save: { walker: { x: -3, z: 13 }, night: true } },
-  { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: 221.7, z: -35.6 }, night: true, lantern: { held: true } } },
+  { name: "5c-key-by-lantern-light", size: DESKTOP, save: { walker: { x: -7.6, z: 86.2 }, night: true, lantern: { held: true } } },
   { name: "5g-old-stone-by-lantern-light", size: DESKTOP, save: { walker: { x: 4.83, z: 185.6 }, night: true, lantern: { held: true } } },
-  { name: "5d-elder-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 420 } } },
+  { name: "5d-copy-on-his-way", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, watch: true, elder: { d: 420, lantern: true, watch: true } } },
+  { name: "5d2-copy-at-night", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 420, lantern: true } } },
+  { name: "5d3-copy-flying", size: DESKTOP, save: { walker: { x: 3.5, z: -252 }, lantern: { held: true }, key: true, door: true, elder: { d: 400, lantern: true, flies: true } } },
   { name: "5e-door-in-the-rock", size: DESKTOP, save: { walker: { x: 27, z: -1738 }, night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true }, gate: true } },
   { name: "5f-hollow-trunk-and-watch", size: DESKTOP, save: { walker: { x: -119.83, z: 143.97 }, bunny: { state: "gone" }, watch: true } },   // by the rabbit's trunk, where layout.js has it now, the pocket watch on the bedroll
   // in the room behind the door in the rock (where layout.js has the door now): as you come in, before the dial with the watch still on the bedroll, and with the watch running in the wall

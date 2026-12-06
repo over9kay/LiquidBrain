@@ -13,6 +13,10 @@
    Drawn like everything else: flat colours and pen lines. The light is
    a flat paler shape with a rim of dashes and a few short rays, like
    the light of the stones.
+
+   The one who comes out of the cottage carries a lantern of his own,
+   the same in every line (world/copy.js): so the drawing and the way
+   it is carried are made by makeLamp(), once for each of the two.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -33,13 +37,13 @@ const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";      // the light on the grou
 const LAMP_REACH = 7;            // from how far the lantern lights whoever comes up to it while it stands
 const SHADE_Y = 0.025;           // how far above the ground the staff's shadow is drawn
 
-export const makeLantern = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, circleSegs, hash, token, SUN, SHADOW_FILL, pen, progress, reduceMotion, wind, put, figureShadow, lanternLight } = kit;
+/* one lantern on its staff: the drawing, the light on the ground under it, its shadows, and how it is carried and swings.
+   Returns its group `g` (it stands at the middle of the part it is built in until it is put somewhere), and frame(), which
+   is called every frame and says where its flame is just now */
+export const makeLamp = (kit) => {
+  const { scene, flat, inkLine, lines, boxEdges, circleSegs, hash, token, SUN, SHADOW_FILL, pen, reduceMotion, wind, figureShadow } = kit;
   const g = new THREE.Group();
-  g.position.set(HOME.x, 0, HOME.z);
   scene.add(g);
-  put(g, "lantern", { label: "Lantern on its staff", size: [0.9, STAFF.tall + 0.3, 0.9] });   // layout.js may have moved it; the map editor lists it
-  const home = g.position.clone(), homeTurn = g.rotation.y;
 
   // the staff: a stick of ink, like the walker's legs, a little thinner toward the top, with a short arm for the lantern to hang from
   const ink = flat("ink", { polygonOffset: false });
@@ -120,44 +124,23 @@ export const makeLantern = (kit) => {
   const base = new THREE.Vector3();   // where the staff's foot is just now
   figureShadow([staff], base, "lantern");
 
-  // what the pointer hits while it stands: more room than the thin drawing itself
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, STAFF.tall + 0.4, 8));
-  mesh.position.y = (STAFF.tall + 0.4) / 2;
-  mesh.visible = false;
-  mesh.userData.lantern = true;
-  g.add(mesh);
-
   const dark = new THREE.Color(GLASS[0]), lit = new THREE.Color(GLASS[1]), nightDark = new THREE.Color(token("lav", "dark"));
-  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => burns(), trueShadows: true };
   const spot = new THREE.Vector3(), tip = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0), plumb = new THREE.Quaternion(), turned = new THREE.Quaternion(), tilt = new THREE.Euler();
-  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0, blown = 0, couched = 0, indoors = false;
-  const burns = () => (indoors ? 1 : nightK);   // how much it burns just now: at night, and inside the rock whatever the hour
-  const hold = () => {
-    if (!carrier || g.parent === carrier) return;
-    carrier.add(g);
-    g.position.set(CARRY.x, CARRY.y, CARRY.z);
-    g.rotation.set(CARRY.lean, 0, 0);
-    mesh.userData.off = true;   // it can't be clicked any more
-  };
+  let swing = 0, blown = 0, couched = 0;
 
   return {
-    mesh, lamps: [lamp],
-    at: home,                      // where it stands while nobody has taken it
-    held: () => held,
-    // who can carry it: the turning part of the walker's figure. A game in which it was taken before picks it up again at once
-    carriedBy: (model) => { carrier = model; if (held) hold(); },
-    take: () => { held = true; hold(); },
-    key: (shown) => { keyring.visible = shown; },   // the found key hangs on the staff
-    hide: () => { g.visible = pool.visible = staffShadow.visible = cageShadow.visible = false; },   // the walker is gone (the game's end)
-    // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here
-    light: () => ({ x: spot.x, z: spot.z, reach: POOL.reach, power: burns() }),
-    // carried into the rock (world/room.js) it burns by day too: it is always dark in there. The sun does not reach it, so its shadow stays outside
-    inside: (yes) => { indoors = yes; },
-    night: (k) => { nightK = k; },
-    // every frame. walking: 0..1, how much the one who carries it is walking; stride: how far along its step it is;
-    // flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its max speed it flies
-    frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
+    g, keyring,
+    color: new THREE.Color(token(POOL_COLOR, "dark")),   // the colour of its light on whoever stands in it
+    // into the hand of whoever carries it: `carrier` is the turning part of that figure
+    hold: (carrier) => { carrier.add(g); g.position.set(CARRY.x, CARRY.y, CARRY.z); g.rotation.set(CARRY.lean, 0, 0); },
+    hide: () => { g.visible = pool.visible = staffShadow.visible = cageShadow.visible = false; },   // its carrier is gone
+    // every frame. carrier: the turning part of the figure that carries it (null while it stands); on: how much it burns
+    // (0..1); indoors: it is inside the rock; walking: 0..1, how much the one who carries it is walking; stride: how far along
+    // its step it is; flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its
+    // max speed it flies. Returns where its flame is
+    frame: (dt, t, carrier, on, indoors = false, walking = 0, stride = 0, flying = 0, swift = 0) => {
+      const held = !!carrier;
       // the lantern swings on its hook with each step and in the wind; it hangs still for those who asked for less motion
       const aim = reduceMotion ? 0 : (held ? Math.sin(stride) * SWING.walk * walking : 0) + Math.sin(t * 1.9) * SWING.wind * wind.force;
       swing += (aim - swing) * (1 - Math.exp(-dt * 6));
@@ -182,11 +165,7 @@ export const makeLantern = (kit) => {
       spot.set(0, (top + low) / 2, 0).applyMatrix4(hang.matrixWorld);
       tip.set(0, STAFF.tall, 0).applyMatrix4(g.matrixWorld);
       base.set(0, 0, 0).applyMatrix4(g.matrixWorld);
-      lamp.at.copy(spot);
-      // the shadows its light throws: none inside the rock (the floor in there is darker than any shadow) and none once it is gone
-      lanternLight(spot, g.visible && !indoors ? burns() : 0, POOL.reach);
       // it burns at night: the panes, the rays, the light on the ground
-      const on = burns();
       glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(lit, on);
       rayMat.opacity = 0.85 * on;
       rays.visible = pool.visible = g.visible && on > 0.01;
@@ -202,6 +181,55 @@ export const makeLantern = (kit) => {
       down(spot, a);
       pen.setSegs(cageShadow, [a.x - 0.09, a.y, a.z - 0.05, a.x + 0.09, a.y, a.z + 0.05]);
       shadeMat.opacity = cageShade.opacity = SHADOW_FILL.opacity * pen.shared.uPenShade.value * (1 - on);   // under its own light the moon's shadow of it is gone
+      return spot;
+    },
+  };
+};
+
+export const makeLantern = (kit) => {
+  const { progress, put, lanternLight } = kit;
+  const drawn = makeLamp(kit), g = drawn.g;
+  g.position.set(HOME.x, 0, HOME.z);
+  put(g, "lantern", { label: "Lantern on its staff", size: [0.9, STAFF.tall + 0.3, 0.9] });   // layout.js may have moved it; the map editor lists it
+  const home = g.position.clone(), homeTurn = g.rotation.y;
+
+  // what the pointer hits while it stands: more room than the thin drawing itself
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, STAFF.tall + 0.4, 8));
+  mesh.position.y = (STAFF.tall + 0.4) / 2;
+  mesh.visible = false;
+  mesh.userData.lantern = true;
+  g.add(mesh);
+
+  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: drawn.color, power: () => burns(), trueShadows: true };
+  const spot = new THREE.Vector3();
+  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, indoors = false;
+  const burns = () => (indoors ? 1 : nightK);   // how much it burns just now: at night, and inside the rock whatever the hour
+  const hold = () => {
+    if (!carrier || g.parent === carrier) return;
+    drawn.hold(carrier);
+    mesh.userData.off = true;   // it can't be clicked any more
+  };
+
+  return {
+    mesh, lamps: [lamp],
+    at: home,                      // where it stands while nobody has taken it
+    held: () => held,
+    // who can carry it: the turning part of the walker's figure. A game in which it was taken before picks it up again at once
+    carriedBy: (model) => { carrier = model; if (held) hold(); },
+    take: () => { held = true; hold(); },
+    key: (shown) => { drawn.keyring.visible = shown; },   // the found key hangs on the staff
+    hide: drawn.hide,   // the walker is gone (the game's end)
+    // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here
+    light: () => ({ x: spot.x, z: spot.z, reach: POOL.reach, power: burns() }),
+    // carried into the rock (world/room.js) it burns by day too: it is always dark in there. The sun does not reach it, so its shadow stays outside
+    inside: (yes) => { indoors = yes; },
+    night: (k) => { nightK = k; },
+    // every frame: what the one who carries it does just now is handed on to the drawing (frame() in makeLamp, above)
+    frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
+      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift));
+      lamp.at.copy(spot);
+      // the shadows its light throws: none inside the rock (the floor in there is darker than any shadow) and none once it is gone
+      lanternLight(spot, g.visible && !indoors ? burns() : 0, POOL.reach);
     },
     // only the map editor builds a part a second time: the lantern stands at home again
     dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); },
