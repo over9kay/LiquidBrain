@@ -838,7 +838,7 @@ const DUSK = 3.5;
 let nightAim = progress.night ? 1 : 0, nightNow = nightAim;   // where it is heading (0 day, 1 night) and how far along it is
 
 /* the planet's answer to a click, so that nobody has to wonder whether it was clicked: a stroke of light runs once round the
-   planet (sky.js, ANSWER) and the wanderer lifts an arm to it, as the figure on the front right stone does. Then the planet
+   planet (sky.js, ANSWER) and the wanderer lifts an arm to it, as the figure on the planet's stone does (the third tall one, one row back on the right). Then the planet
    rests: while the day turns, and for REST seconds after, it takes no click, goes faint, and the pointer does not show a hand on it.
    With reduced motion the arm is simply up for a moment */
 const REST = 2;             // seconds the planet rests after the day has turned
