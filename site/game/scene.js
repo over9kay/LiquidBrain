@@ -10,7 +10,9 @@
    the watch belongs in it, and once it runs there, day and night
    follow the real hour. One of the front stones has four slots for the
    runestones that stand before it; spell the wind's name there and the
-   wanderer glides instead of walking, for as long as the word stands.
+   wanderer flies instead of walking, for as long as the word stands:
+   it spreads its cloak like the sail of a hang glider and is carried
+   low over the sand, faster the longer it flies.
    Spell Ajal's name there and he is gone from under his tree; a wooden
    door lies in the ground where he stood.
 
@@ -25,7 +27,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js.
+   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js, wake.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -33,7 +35,7 @@ import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { makeUnravel } from "./unravel.js";
-import { R, WALK_SPEED, makeWalking } from "./walking.js";
+import { R, WALK_SPEED, swiftness, makeWalking } from "./walking.js";
 import { layout } from "./layout.js";
 import { progress, returning, save, restart } from "./progress.js";
 import { makeSky } from "./world/sky.js";
@@ -54,6 +56,7 @@ import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
 import { makeRuneClues } from "./world/runeclues.js";
 import { makeTrapdoor } from "./world/trapdoor.js";
+import { makeWake } from "./world/wake.js";
 
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
@@ -79,6 +82,7 @@ const fresh = !progress.walker;   // a new game: resize() puts the walker at the
 walker.position.set(0, 0, LENS.wide.start);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
 wanderer.update(0, 0, false, 0, 0, 0, wind);
+const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: the sand it kicks up when it flies
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
@@ -126,7 +130,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal, keepIn, glideBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, goal, keepIn, flyBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -240,20 +244,20 @@ addEventListener("pointercancel", liftFinger);
    The other tall stones at the front (the one with the planet's picture among them) can be looked at in the same way, but only
    when asked: click one and the wanderer goes to stand before it and the lens comes close. Any click elsewhere but on the
    planet in the sky, or walking off, ends it.
-   While the wind's name stands in the slots the wanderer glides instead of walking (GLIDE in characters.js and walking.js):
+   While the wind's name stands in the slots the wanderer flies instead of walking (FLIGHT in characters.js and walking.js):
    take a stone out, and it walks again.
    Ajal's name: once it stands in the slots, Ajal is gone from under the dry tree and a wooden door lies in the ground where
    he stood (world/trapdoor.js). That stays so when the stones are taken out again, until a new game begins */
 const STUDY = { near: 3.2, away: 5 };   // the lens comes close when the wanderer stands still within `near` of its place before the stone; sent away, it comes back once the wanderer has been further off than `away`
 const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click that follows is not a click
-const GLIDE_FADE = 1.6;     // the seconds it takes for gliding to come and to fade
+const FLIGHT_FADE = 1.6;    // the seconds it takes to leave the ground once the word stands, and to come down again
 let studying = false;       // the lens is close to the rune stone
 let dismissed = false;      // the player sent the lens back: it stays with the wanderer for now
 let visiting = null;        // the other tall front stone the player clicked to look at
 let looking = null;         // that stone, while the lens is close to it
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
-let glideK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer glides (0..1); a game saved with the word standing glides at once
+let flightK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing flies at once
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 const studyFrame = (dt, moving) => {
@@ -268,11 +272,10 @@ const studyFrame = (dt, moving) => {
   const seen = want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
-  // the wind's name in the slots: gliding comes, and fades when a stone is taken out
+  // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out
   const aim = runes.word() === "wind" ? 1 : 0;
-  glideK = reduceMotion ? aim : THREE.MathUtils.clamp(glideK + Math.sign(aim - glideK) * dt / GLIDE_FADE, 0, 1);
-  wanderer.glide(smooth(glideK));
-  glideBy(smooth(glideK), wanderer.push());
+  flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / FLIGHT_FADE, 0, 1);
+  flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
   if (runes.word() === "ajal" && !trapdoor.shown() && !ending) { ajal.leave(); trapdoor.appear(); store(); }
 };
@@ -640,7 +643,7 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 /* what the world does by itself, every frame, wherever the lens is: things near the lens sink away, the ground's small things
    are drawn around the spot looked at (look), the sky ends at the horizon, and each part moves in its own way.
    The game and the map editor both run this; a part's new per-frame work belongs in here. */
-const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
+const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0) => {
   land.far.position.set(camera.position.x, 0, camera.position.z);
   for (const s of sinking) {
     const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
@@ -667,7 +670,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0) => {
   room.frame(dt, t);
   south.frame(dt);
   air.frame(dt, t, look);
-  lantern.frame(dt, t, walking, stride);
+  wake.frame(dt, flying, swift, inside);   // no sand lies inside the rock
+  lantern.frame(dt, t, walking, stride, flying, swift);
   key.frame(t);
   clue.frame();
   runes.frame(dt);
@@ -733,6 +737,8 @@ const frame = (now) => {
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : step(dt);
   if (!moving) lastMove.moved = 0;
+  const flying = smooth(flightK), swift = swiftness(dt > 0 ? lastMove.moved / dt : 0);   // how much it flies, and how near its top speed it is
+  wanderer.fly(flying, swift);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
@@ -748,7 +754,7 @@ const frame = (now) => {
   sounds.wind(wind.force, inside);   // the wind is heard as hard as it blows; inside the rock only a rest of it
   if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside ? "stone" : "sand"); }   // sand out on the plain, the stone floor inside the rock
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
-  world(dt, t, now, !!tagStone, walking, stride);   // while a note hangs in the sky, the clouds' pen lines step back
+  world(dt, t, now, !!tagStone, walking, stride, flying, swift);   // while a note hangs in the sky, the clouds' pen lines step back
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);

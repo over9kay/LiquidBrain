@@ -20,12 +20,12 @@ const LAMP_TURN = 5;       // how quickly the light comes up and goes down as yo
 
 /* the wanderer's outline: an ink shell behind each rounded part (this is used for the old wanderer too, world/elder.js) */
 const outline = (wanderer) => {
-  const shells = [];
+  const shells = [], cape = wanderer.cape;
   for (const m of wanderer.solids) {
     const type = m.geometry.type;
     if (type === "BoxGeometry" || type === "ConeGeometry" || type === "CylinderGeometry" || m.userData.unlined) continue;
     if (type !== "LatheGeometry") { shells.push(pen.shell(m)); continue; }
-    // the cloak is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
+    // the cloak (and the tunic under it) is open at the bottom, so its shell would leave the hem unlined. Give the shell its own
     // geometry: the same (moving) points, hem normals bent downward, and a cap across the hem ring.
     const g = m.geometry, n = g.parameters.points.length, segs = g.parameters.segments;
     const sg = new THREE.BufferGeometry();
@@ -40,7 +40,15 @@ const outline = (wanderer) => {
     const idx = Array.from(g.index.array);
     for (let i = 1; i < segs - 1; i++) idx.push(0, n * (i + 1), n * i);
     sg.setIndex(idx);
-    shells.push(pen.shell(m, sg));
+    const shell = pen.shell(m, sg);
+    shells.push(shell);
+    if (m !== cape.mesh) continue;
+    // the cloak has a second outline for when it is open, in flight: then it is a sheet of cloth, and the figure lays that
+    // sheet out for the pen with a little thickness (cape.lined, characters.js). The figure shows whichever of the two fits
+    cape.closed.add(shell);
+    const sheet = pen.shell(m, cape.lined);
+    cape.open.add(sheet);
+    shells.push(sheet);
   }
   return shells;
 };

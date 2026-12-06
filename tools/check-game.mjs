@@ -2,7 +2,9 @@
 
    It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the Impressum and
    the local map editor. A page fails if it reports an error, asks for a file that is missing,
-   or (for the game and the editor) never gets as far as drawing.
+   or (for the game and the editor) never gets as far as drawing. In two views the wanderer also has to fly a stretch
+   (the wind's name stands in the slots, and the ground ahead of it is held down): what is only worked out while it flies
+   runs there, so an error in it shows here and not first on a visitor's screen.
 
    With --shots it also saves a picture of each view to tools/shots/, with the motion held
    still so two runs can be compared by eye. The hidden browser draws without a graphics card:
@@ -20,6 +22,7 @@ const KEY = "liquidbrain.progress.v1";   // the saved game (progress.js)
 const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 360, height: 740 };
 const WAIT = 30000;                       // how long a page may take to start, in ms
 const SETTLE = 1500;                      // time for the first frames before the picture is taken
+const FLY = { ahead: 130, far: 6 };       // a view that flies: the pointer is held down this many pixels above the walker (the ground north of it) until the walker has come this many units
 
 // each view: a saved game to start from, so the walker stands where the picture should be taken. A view is by day unless it
 // says night: true; null is a new visitor, with nothing saved at all: that game begins at night
@@ -49,6 +52,11 @@ const VIEWS = [
   // where Ajal stood, once his name has been spelled in the slots: the door in the ground shut, and open at night
   { name: "5q-door-in-the-ground", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: false } } },
   { name: "5r-door-in-the-ground-open", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, night: true, lantern: { held: true }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
+  // the wind's name stands in the slots and the wanderer flies north up the avenue, the lantern carried before it (fly: the ground
+  // ahead is held down). Once with the motion held still like every other view: that gives the picture. And once with the motion
+  // running and no picture, so that what only moves then is worked out too: the cape's cloth, the scarf's tail, the sand it kicks up
+  { name: "5s-flying", size: DESKTOP, fly: true, save: { walker: { x: 0, z: 40 }, lantern: { held: true }, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
+  { name: "5t-flying-in-motion", size: DESKTOP, fly: true, motion: true, shot: false, save: { walker: { x: 0, z: 40 }, lantern: { held: true }, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -67,8 +75,28 @@ const browser = await chromium.launch();
 const failures = [];
 if (SHOTS) fs.mkdirSync(OUT, { recursive: true });
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS }) => {
-  const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", deviceScaleFactor: 1 });
+// a view that flies: hold the ground ahead of the walker down until it has flown a stretch. The pointer stays down, so a picture
+// taken afterwards shows the wanderer under way. Answers what went wrong, or nothing
+const flight = async (page) => {
+  const look = () => page.evaluate(async () => {
+    const { editorStage: e } = await import("/game/scene.js");
+    const at = e.walker.position, seen = at.clone().project(e.camera), picture = e.renderer.domElement.getBoundingClientRect();
+    return { x: at.x, z: at.z, left: picture.left + (seen.x + 1) / 2 * picture.width, top: picture.top + (1 - seen.y) / 2 * picture.height, word: e.parts.runes.result.word() };
+  });
+  const from = await look();
+  if (from.word !== "wind") return "the wind's name does not stand in the slots, so the wanderer would only walk";
+  await page.mouse.move(from.left, from.top - FLY.ahead);
+  await page.mouse.down();
+  for (const until = Date.now() + WAIT; Date.now() < until;) {
+    await page.waitForTimeout(200);
+    const now = await look();
+    if (Math.hypot(now.x - from.x, now.z - from.z) >= FLY.far) return null;
+  }
+  return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
+};
+
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly = false, motion = false }) => {
+  const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
   }, [KEY, save && JSON.stringify({ night: false, ...save })]);
@@ -87,6 +115,8 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS }) =
     await page.goto(url, { waitUntil: "load", timeout: WAIT });
     if (ready) await Promise.race([page.waitForFunction(ready, null, { timeout: WAIT }), broken]);
     await page.waitForTimeout(SETTLE);
+    const grounded = fly && await flight(page);
+    if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
   } catch (e) {
     found.push(`did not start: ${e.message.split("\n")[0]}`);

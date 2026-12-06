@@ -277,9 +277,12 @@ const HATCH_FRAG = `
     diffuseColor.rgb = mix(vPenOwn, uPenLitColor, max(uPenLitK * (1.0 - step(0.5, abs(vPenId - uPenLit))), vPenGlow * uPenGlow));
     #endif
     vec3 penN = normalize(vPenWN) * (gl_FrontFacing ? 1.0 : -1.0);
-    float penShade = smoothstep(0.03, -0.03, dot(penN, uPenL));     // lit or not: two flat tones, never a gradient
+    float penLit = dot(penN, uPenL);
+    float penShade = smoothstep(0.03, -0.03, penLit);               // lit or not: two flat tones, never a gradient
     #ifdef PEN_ROUND
-    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.87, 0.94), vec3(0.72, 0.74, 0.86), uPenNight), penShade);
+    // on a round figure the line between the two tones is one pixel wide however gently the surface turns (the wanderer's
+    // spread cloak is all but flat: measured the other way, the line would be a broad blur there)
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.87, 0.94), vec3(0.72, 0.74, 0.86), uPenNight), clamp(0.5 - penLit / max(fwidth(penLit), 1e-5), 0.0, 1.0));
     #endif
     #ifdef PEN_MARKS
     // how dark this spot should be drawn: shade sides, darker toward the ground, with a ragged edge
