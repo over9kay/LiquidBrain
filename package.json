@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "editor": "node editor/server.mjs",
+    "update": "node tools/update.mjs",
     "check": "npm run check:files && npm run lint && npm run check:game",
     "check:files": "node tools/check-files.mjs",
     "lint": "eslint .",

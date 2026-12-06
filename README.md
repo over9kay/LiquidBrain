@@ -20,7 +20,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 
 ## Start it on your own computer
 
-Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, double-click `start-game.cmd` in this folder (Windows): a black window opens and stays open, and the game opens in your browser. Close the black window to stop. Or open a terminal in this folder and run:
+Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, double-click `start-game.cmd` in this folder (Windows): a black window opens and stays open, and the game opens in your browser. Close the black window to stop. Before it starts, it brings this folder up to the newest version from GitHub when that is safe (see "Keeping this folder up to date" below). Or open a terminal in this folder and run:
 
 ```
 npm start
@@ -29,6 +29,10 @@ npm start
 Then open http://localhost:8080/. Nothing needs installing for this. Served like this (or by the map editor, at http://localhost:4173/), the game has a debug window for testing: press the key left of the 1 (`^`). The live site does not have it.
 
 For the map editor, double-click `editor/start-editor.cmd` (or run `npm run editor`); see `editor/README.md`.
+
+### Keeping this folder up to date
+
+Both start files first look on GitHub for a newer version of the game and take it, so the folder on your PC does not fall behind. This never costs you work: a file you have changed yourself (the map editor's `layout.js`, say) is never overwritten or set aside. If the newest version changes a file you have changed too, nothing is updated, the black window names the file, and what is in the folder starts as it is. The same happens when the folder is on a branch other than `main` or GitHub cannot be reached. `npm run update` does the update alone, and `npm start` and `npm run editor` start without it.
 
 ## Checks
 
@@ -101,7 +105,7 @@ tools/                    The start command and the checks
 docs/                     How the game works, and the design rules
 experiments/              Trials kept beside the game: the plant sheet
 CLAUDE.md                 The rules for working on this project
-start-game.cmd            Double-click to start the game on this computer (Windows)
+start-game.cmd            Double-click to update this folder and start the game (Windows)
 package.json              The commands (npm start, npm run check) and the tools' packages
 eslint.config.js          What the linter looks for
 .github/workflows/        The checks GitHub runs
