@@ -49,7 +49,7 @@ Rules:
 - **Cormorant Garamond 500**: the title, headings, and every text that floats in the world (in its italic, which has font files of its own).
 - **Work Sans 400/500**: everything else.
 - Both are served from `fonts/`. No new fonts, no icon fonts, no emoji as icons.
-- The screen carries no controls or readouts, with one exception the owner asked for: the music's small sound button left of the title, with two thin lines below it, each with a bead, for the volume of the music and of the world's small noises (a small note and small wind lines under them say which is which); they show only while the pointer is over that corner (or, on a phone, for a moment after a tap). It is drawn like everything else: ink lines of `--line`, a flat fill, no box, no glow.
+- The screen carries no controls or readouts, with one exception the owner asked for: the music's small sound button left of the title, with two thin lines below it, each with a bead, for the volume of the music and of the world's small noises (a small note and small wind lines under them say which is which); they show only while the pointer is over that corner (or, on a phone, for a moment after a tap). It is drawn like everything else: ink lines of `--line`, a flat fill, no box, no glow. On a touch screen a held finger also shows a steering stick under it (`.stick`): an ink ring with four short compass marks and a faint flat wash, a peach bead with an ink rim and a short ink line to it from the middle. It is gone the moment the finger lifts.
 - Text in the world floats without a box. Headings use sentence case. No all-caps labels and no monospace.
 - Don't go below 13px. Keep running text under about 70 characters per line.
 
