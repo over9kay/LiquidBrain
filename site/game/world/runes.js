@@ -23,6 +23,7 @@ import * as THREE from "three";
 /* tweak freely */
 const HOST = "front:2";          // which stone holds the slots (its name in the map editor: the front left one)
 const SLOTS = { size: 0.8, pitch: 0.95, low: 2.0, deep: 0.05 };   // the slots: how wide each is, how far apart their middles are, how high the lowest one's middle is, how deep a stone sits in one
+const SLOT_PINS = [-0.7, 0.3, 0.7, -0.3];   // the hatching in a slot is pinned to one spot in it: this far beside its middle (in half slot widths), each slot its own, so that no two slots carry the same marks
 const TILE = { size: 0.66, thick: 0.16, pen: 1.9 };               // a runestone: its width and height, its thickness, and the pen its rune and edges are drawn with (pixels at full weight)
 const LOOSE = ["a", "j", "l", "w", "i", "n"];                    // the runestones that stand before the stone from the start
 // where each one stands on the sand: across from the stone's middle, and how far before its foot. The last places are for the lost ones
@@ -79,17 +80,22 @@ export const makeRunes = (kit) => {
 
   /* ---------- the slots: four dark squares in the face, each with an inked edge ---------- */
   {
-    const h = SLOTS.size / 2, pos = [], edge = [];
-    for (const c of slotAt) {
+    // each slot is a shape of its own: the pen pins a shape's hatching to the place where the shape sits, so the marks stay
+    // in their slot when the lens moves. (As one shape for all four, the marks were pinned far from the stone and slid about.)
+    const h = SLOTS.size / 2, edge = [];
+    const dark = hollow("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    slotAt.forEach((c, n) => {
       const p = (x, y, o) => c.clone().addScaledVector(right, x * h).addScaledVector(up, y * h).addScaledVector(out, o);
-      const q = [p(-1, -1, 0.012), p(1, -1, 0.012), p(1, 1, 0.012), p(-1, 1, 0.012)];
-      for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...q[i].toArray());
+      const pin = p(SLOT_PINS[n], 0, 0);   // where this slot's shape sits
+      const q = [p(-1, -1, 0.012), p(1, -1, 0.012), p(1, 1, 0.012), p(-1, 1, 0.012)].map(v => v.sub(pin));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => q[i].toArray()), 3));
+      geo.computeVertexNormals();
+      const slot = new THREE.Mesh(geo, dark);
+      slot.position.copy(pin);
+      onStone.add(slot);
       for (let i = 0; i < 4; i++) edge.push(...p(...[[-1, -1], [1, -1], [1, 1], [-1, 1]][i], 0.02).toArray(), ...p(...[[1, -1], [1, 1], [-1, 1], [-1, -1]][i], 0.02).toArray());
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.computeVertexNormals();
-    onStone.add(new THREE.Mesh(geo, hollow("lav", { polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+    });
     onStone.add(lines(edge, inkLine("ink", 1.6, { over: 0.04, wob: 0.5 })));
   }
 
