@@ -7,12 +7,13 @@
      name.mp3   for older iPhones and Macs, which cannot play Opus
 
    Each small file is labelled as coming from the site (FROM below; a music player shows it as the artist),
-   with the original's file name as its title. If the same track lies in Music/ in two formats
+   with the original's file name as its title, set apart into words (SleepingDemon.mp3 becomes "Sleeping Demon"). If the same track lies in Music/ in two formats
    (Moodon.wav and Moodon.mp3), the uncompressed one is used and the other left alone.
 
    Tracks that are already done are skipped, so the command can be run again and again. At the end it
    writes site/music/tracks.js, the list the game plays from, out of what lies in site/music/. The tracks
    play in the order of their names; a number in front of the name ("02-evening.mp3") sets the order.
+   The tracks named in FIRST below come before all others: the first of them is the music a visit begins with.
 
    To take a track out of the game, delete its two files in site/music/ and run the command again.
    The originals in Music/ are big and stay on this computer (the folder is not put into git).
@@ -38,12 +39,17 @@ const LOUDNESS = -20;
 const HEADROOM = -1.5;
 // what the small files say about themselves when opened in a music player: where the song is from
 const FROM = "liquidbrain.games";
+// the tracks that play before the others, in this order, by the names of their small files (without .ogg or .mp3).
+// The first one is what a visitor hears first; the rest of the tracks follow in the order of their names
+const FIRST = ["sleepingdemon"];
 // formats that have lost nothing, best first: if a track lies in Music/ twice, the copy in one of these is the one used
 const LOSSLESS = ["wav", "flac", "aiff", "aif"];
 
 const ffmpeg = (args) => spawnSync("ffmpeg", ["-hide_banner", "-nostdin", ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const mb = (file) => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;
 // a name that is safe in a web address: small letters, digits and hyphens
+// the name a music player shows: the file's name without a number in front, its joined words set apart
+const titleOf = (name) => name.replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim() || name;
 const slug = (name) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 if (ffmpeg(["-version"]).error) {
@@ -84,7 +90,7 @@ for (const name of originals) {
   const gain = gainFor(from);
   for (const t of todo) {
     // only the sound: no cover picture and none of the original's tags, just its name and where it is from
-    const tags = ["-metadata", `title=${path.parse(name).name}`, "-metadata", `artist=${FROM}`, "-metadata", `comment=From ${FROM}`];
+    const tags = ["-metadata", `title=${titleOf(path.parse(name).name)}`, "-metadata", `artist=${FROM}`, "-metadata", `comment=From ${FROM}`];
     const run = ffmpeg(["-y", "-i", from, "-map", "0:a:0", "-map_metadata", "-1", ...tags, "-af", `volume=${gain.toFixed(2)}dB`, "-ac", "2", ...t.codec, t.file]);
     if (run.status !== 0) { failed = true; console.error(`FAILED  ${name} -> ${path.basename(t.file)}\n${(run.stderr || "").trim().split("\n").slice(-4).join("\n")}`); fs.rmSync(t.file, { force: true }); continue; }
     console.log(`compressed  ${name} (${mb(from)}) -> ${path.basename(t.file)} (${mb(t.file)})`);
@@ -94,6 +100,9 @@ for (const name of originals) {
 // the list the game plays from: every track that has both of its files
 const have = fs.readdirSync(OUT);
 const tracks = have.filter(f => f.endsWith(".ogg")).map(f => f.slice(0, -4)).filter(b => have.includes(`${b}.mp3`)).sort();
+// those named in FIRST move to the front, in FIRST's order; the sort keeps the others as they were
+const place = (b) => { const at = FIRST.indexOf(b); return at < 0 ? FIRST.length : at; };
+tracks.sort((a, b) => place(a) - place(b));
 const list = `/* The music the game plays, in this order, and then around again.
    Written by  npm run music  (tools/compress-music.mjs): don't edit it by hand.
    Each track has two files: Opus (.ogg) for current browsers, MP3 for those that cannot play Opus. */
