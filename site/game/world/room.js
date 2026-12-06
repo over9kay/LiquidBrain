@@ -38,7 +38,7 @@ const CARVE = "light-dark(#c9cde0, #b9bfdc)";   // the pale line of everything c
 const SEAMS = { pen: 1.6, dark: 0.16, lit: 0.6 };   // the lines where floor and walls meet and the beds of the rock: their pen, how much shows in the dark, how much more by the lantern
 const BEDS = [2.9, 5.6, 8.4];                   // heights of the lines between the beds of rock on the walls
 const DIAL = { y: 1.75, ring: 1.45, rim: 1.66, mark: 0.2, pen: 2.2, ink: 0.92, hollow: 0.2 };   // the dial: the height of its middle, its two rings, the length of an hour mark, its pen, how strongly it shows when fully lit, the size of the hollow
-const STAND = { beside: 0.5, off: 0.85, aside: 2.6 };   // where the wanderer stands to reach the hollow: this far to the left of it, this far from the wall; aside: and this far to the left while the hands are turned, so that it hides nothing of the dial
+const STAND = { beside: 0.5, off: 0.85, aside: 2.6 };   // where the wanderer stands to reach the hollow: this far to its left or right (the side it comes from), this far from the wall; aside: and this far to that side while the hands are turned, so that it hides nothing of the dial
 const EDGE = 2.2;                               // the last stretch of the lantern's light over which the carving fades in
 const GLINT = { color: "light-dark(#f2c14e, #ffc24d)", size: 0.12, pace: 2.2, width: 1.5 };   // what glints in the empty hollow (as in the rabbit's trunk): its colour, its size, how fast it twinkles, its pen
 const WALL_LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", strength: 0.2 };   // the lantern's light on the back wall: its colour (the lantern's own) and how strong it is
@@ -253,8 +253,9 @@ export const makeRoom = (kit) => {
     box: { minX: cx - hw + KEEP.side, maxX: cx + hw - KEEP.side, minZ: north + KEEP.back, maxZ: south - KEEP.front },
     entry: new THREE.Vector3(cx, 0, south - 1.8),
     wings: new THREE.Vector3(cx, 0, south + 1.5),          // just outside the picture's floor: where it steps in from, and out to
-    before: new THREE.Vector3(cx - STAND.beside, 0, north + STAND.off),   // a little to the left of the hollow, so that the wanderer does not hide it from you
-    aside: new THREE.Vector3(cx - STAND.aside, 0, north + STAND.off),     // further left: where it stands while the hands are turned
+    // where it stands to reach the hollow, on its left and on its right: a little to the side, so that the wanderer does not hide it from you
+    before: [-1, 1].map(s => new THREE.Vector3(cx + s * STAND.beside, 0, north + STAND.off)),
+    aside: [-1, 1].map(s => new THREE.Vector3(cx + s * STAND.aside, 0, north + STAND.off)),   // further to that side: where it stands while the hands are turned
     view: { x: cx, z: north },                             // what the lens comes close to meanwhile: the foot of the dial
     hollow: new THREE.Vector3(cx, DIAL.y, north + 0.05),
     hasWatch: () => set,

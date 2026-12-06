@@ -349,6 +349,8 @@ const leaveStone = () => { dismissed = true; };
    at a time (TIMES in kit.js) the dial answers and the plain outside is that time's ("the times" above); stone grinds as it
    changes. A click elsewhere, or walking off, takes the lens back */
 let wantDial = false;       // the player clicked the dial to turn its hands
+let dialSide = 0;           // which side of the dial the wanderer stands on: 0 left, 1 right; the one it was nearer when the dial was clicked
+const sideOfDial = () => (walker.position.x < room.view.x ? 0 : 1);
 let tuning = false;         // the lens is close to the dial: its hands can be turned
 let turning = false;        // the pointer holds a hand of light just now
 const rayAt = (e) => { ray.setFromCamera(pointerAt(e), camera); return ray.ray; };
@@ -368,7 +370,7 @@ const studyFrame = (dt, moving) => {
   studying = want;
   looking = still && visiting && Math.min(...visiting.stands.map(from)) < STUDY.near ? visiting : null;
   // the dial: the lens is close while the wanderer stands still beside it, asked to
-  tuning = wantDial && inside && !busy() && !moving && room.hasWatch() && walker.position.distanceTo(room.aside) < 0.6;
+  tuning = wantDial && inside && !busy() && !moving && room.hasWatch() && walker.position.distanceTo(room.aside[dialSide]) < 0.6;
   if (!tuning && turning) letGo();
   const seen = tuning ? room.view : want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
@@ -489,11 +491,13 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = new THREE.Vector3(mountain.door.at.x, 0, -WORLD); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true); }); return; }
   if (hit.way) { walkTo(room.entry, () => { if (walker.position.distanceTo(room.entry) < 0.6) pass(false); }); return; }
-  // the dial: go and stand before its middle. With the watch on the bedroll and the hollow empty, the wanderer sets it in.
-  // Once the watch is in: go and stand beside the dial; there the lens comes close and the hands can be turned
+  // the dial: go and stand before its middle, on the side you come from. With the watch on the bedroll and the hollow empty,
+  // the wanderer sets it in. Once the watch is in: go and stand beside the dial; there the lens comes close and the hands can be turned
   if (hit.dial) {
-    if (room.hasWatch()) { wantDial = true; if (!tuning) walkTo(room.aside); }
-    else walkTo(room.before, () => { if (hasWatch && walker.position.distanceTo(room.before) < 0.5) setting = { t: 0 }; });
+    if (!tuning) dialSide = sideOfDial();
+    const before = room.before[dialSide];
+    if (room.hasWatch()) { wantDial = true; if (!tuning) walkTo(room.aside[dialSide]); }
+    else walkTo(before, () => { if (hasWatch && walker.position.distanceTo(before) < 0.5) setting = { t: 0 }; });
     return;
   }
   if (hit.flower) {
@@ -722,19 +726,22 @@ const goFrame = (dt) => {
    there is one picture: the arm held up to the watch in the wall */
 const SET = { reach: 0.8, take: 1.0, place: 0.8, back: 0.7 };   // how long each step takes, in seconds: the arm comes out, the watch comes from the back into the hand, it goes into the hollow, the arm sinks
 const SET_STILL = 1.6;      // with reduced motion: how long that one picture is shown
-const SET_HAND = { x: -0.05, y: -0.37, z: 0.1 };   // where the watch hangs from the lifted hand, measured from the hollow: from there it is lifted in
+const SET_HAND = { x: 0.05, y: -0.37, z: 0.1 };   // where the watch hangs from the lifted hand, measured from the hollow: from there it is lifted in (x: toward the side the wanderer stands on)
 let setting = null;         // { t } while it goes on
-const NORTH = Math.PI - 0.55;   // the heading of a wanderer that faces the back wall, turned a little to the right, toward the hollow
+const NORTH = Math.PI;      // the heading of a wanderer that faces the back wall
+const TOWARD = 0.55;        // how far it turns from there toward the hollow, which is to its right or left (radians)
 const setFrame = (dt) => {
   const s = setting;
   if (!s) return;
   s.t += dt;
-  // once it is in, the wanderer steps aside and the lens comes close to the dial: its hands are there to be turned
-  const done = () => { wanderer.kneel(0); setting = null; wantDial = true; walkTo(room.aside); store(); };
+  // the hollow is to its right when it stands on the left (side -1), and the other way round; the arm nearer the hollow reaches
+  const side = dialSide ? 1 : -1, heading = NORTH + side * TOWARD, arm = -side;
+  // once it is in, the wanderer steps further aside, the way it stands, and the lens comes close to the dial: its hands are there to be turned
+  const done = () => { wanderer.kneel(0); setting = null; wantDial = true; walkTo(room.aside[dialSide]); store(); };
   const runs = () => { if (!s.runs) { s.runs = true; wanderer.watch(false); room.start(); } };
   if (reduceMotion) {
-    wanderer.setHeading(NORTH);
-    wanderer.kneel(0, 1, 1, 1);
+    wanderer.setHeading(heading);
+    wanderer.kneel(0, 1, 1, arm);
     runs();
     if (s.t >= SET_STILL) done();
     return;
@@ -742,13 +749,13 @@ const setFrame = (dt) => {
   let t = s.t;
   const k = (long) => { const v = smooth(t / long); t -= long; return v; };
   const out = k(SET.reach), take = k(SET.take), place = k(SET.place), back = k(SET.back);
-  wanderer.faceTo(NORTH, 1 - Math.exp(-dt * 8));
-  wanderer.kneel(0, out * (1 - back), 1, 1);
+  wanderer.faceTo(heading, 1 - Math.exp(-dt * 8));
+  wanderer.kneel(0, out * (1 - back), 1, arm);
   if (place <= 0) wanderer.watch(true, 1 - take);
   else if (!s.runs) {
     // it leaves the hand: from here on it is the room's watch, lifted into the hollow
     wanderer.watch(false);
-    room.place(place, v3.copy(room.hollow).add(SET_HAND));
+    room.place(place, v3.copy(room.hollow).add(SET_HAND).setX(room.hollow.x + side * SET_HAND.x));
     if (place >= 1) runs();
   }
   if (back >= 1) done();
