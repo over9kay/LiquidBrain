@@ -3,8 +3,10 @@
    Click the ground to walk there. Stones light up under the pointer,
    the planet in the sky switches between day and night, and a wilted
    flower near the start blooms again when you visit it. A lantern on a
-   staff can be picked up; by its light, at night, a key is found that
-   unlocks the cottage, and what comes out of it walks to the mountain.
+   staff can be picked up; by its light, at night, a key is found south
+   of the start, where the lens does not look, beside a plate that shows
+   a house. It unlocks the cottage, and who comes out of it is the
+   wanderer itself, as it stood at the door; he goes to the mountain.
    In the hollow trunk the rabbit runs to, a pocket watch is found.
    Behind the door in the rock is a dark room with a dial on its wall;
    the watch belongs in it, and once it runs there, day and night
@@ -28,7 +30,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, elder.js, room.js, runes.js, runeclues.js, trapdoor.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, room.js, runes.js, runeclues.js, trapdoor.js, wake.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -51,7 +53,8 @@ import { makeAir } from "./world/air.js";
 import { makeLantern } from "./world/lantern.js";
 import { makeKey } from "./world/key.js";
 import { makeClue } from "./world/clue.js";
-import { makeElder } from "./world/elder.js";
+import { makeKeyPlate } from "./world/keyplate.js";
+import { makeCopy } from "./world/copy.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
@@ -89,11 +92,12 @@ const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: th
 const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
 if (progress.watch && !progress.dial) wanderer.watch(true);   // found in a game before: it hangs on the bedroll, unless it is in the dial by now
 
-/* ---------- the lantern on its staff, the key it shows, and the old wanderer the key lets out (lantern.js, key.js, elder.js) ---------- */
+/* ---------- the lantern on its staff, the key it shows with the plate beside it, and the wanderer's copy the key lets out (lantern.js, key.js, keyplate.js, copy.js) ---------- */
 const lantern = part("lantern", "Places", makeLantern);
 lantern.carriedBy(wanderer.model);   // a game in which it was taken before picks it up again
 const key = part("key", "Places", makeKey, () => ({ cottage, lantern }));
 lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it hangs on the staff
+const keyPlate = part("keyplate", "Places", makeKeyPlate, () => ({ lantern }));   // keyplate.js: the plate beside the key that shows what it is for
 const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
 /* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js) ---------- */
@@ -106,7 +110,9 @@ const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, t
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
-const elder = part("elder", "Old wanderer", makeElder, () => ({ cottage, door: mountain.door, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, ...runeClues.obstacles, ...flora.obstacles] }));   // elder.js: he goes round the plants too
+// copy.js: who comes out of the cottage is the wanderer as it stands at the door, with what it carries just then; he goes round the plants too
+const copy = part("copy", "The wanderer's copy", makeCopy, () => ({ cottage, door: mountain.door, runes, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles],
+  carrying: () => ({ lantern: lantern.held(), watch: hasWatch && !room.hasWatch(), runes: runes.carried(), flies: runes.word() === "wind" }) }));
 const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -131,7 +137,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -147,7 +153,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [avenue.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -180,7 +186,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -316,6 +322,9 @@ const followHold = (now) => {
 };
 
 const FLOWER_NEAR = 0.95;   // how close the walker comes to the flower
+const COPY_NEAR = 4.5;      // a click on the wanderer's copy from within this distance is answered (three dots); from further off it only walks you toward him
+const COPY_BESIDE = 1.6;    // …to a spot this far from where he was when you clicked
+const DOTS_LAST = 2600;     // ms the three dots stay above him
 const TAKE_NEAR = 0.85;     // how close it comes to a thing it picks up (the lantern, the key)
 // go and stand by a thing, on the side you come from; then do what you came for (at once, if you already stand there)
 const reach = (at, near, then) => {
@@ -373,6 +382,13 @@ renderer.domElement.addEventListener("click", e => {
     if (cottage.unlocked()) walkTo(cottage.front);
     else if (key.taken()) walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });
     else { walkTo(cottage.front); showCottageNote(); }
+    return;
+  }
+  // the wanderer's copy: he takes no notice of anyone. From close by, three dots float above him for a moment and go with him;
+  // from further off the walker heads for where he is
+  if (hit.copy) {
+    if (Math.hypot(walker.position.x - copy.at.x, walker.position.z - copy.at.z) < COPY_NEAR) showNote(copy, `<b>• • •</b>`, DOTS_LAST);
+    else reach(copy.at, COPY_BESIDE, () => {});
     return;
   }
   // the lost runestone: pick it up. It hangs on the bedroll until the wanderer comes to the stone with the slots
@@ -658,7 +674,7 @@ const store = () => {
   progress.lantern = lantern.held() ? { held: true } : null;
   progress.key = key.taken();
   progress.door = cottage.unlocked();
-  progress.elder = elder.saved();
+  progress.elder = copy.saved();
   progress.gate = mountain.door.isOpen();
   progress.watch = hasWatch;
   progress.dial = room.hasWatch();
@@ -710,7 +726,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   runes.frame(dt);
   trapdoor.frame(dt);
   runeClues.frame();
-  elder.frame(dt, t);
+  keyPlate.frame();
+  copy.frame(dt, t);
   trunkFrame(t);
 };
 
@@ -736,6 +753,7 @@ export const debugTools = {
       { name: "Rune stone", ...south(runes.stand, 0) },
       { name: "Flower", ...south(flower.at) },
       { name: "Lantern", ...south(lantern.at) },
+      { name: "Key and its plate", ...south(key.at) },
       { name: "Lost runestone (d)", ...south(runes.lostAt("d")) },
       { name: "Old stone", ...south({ x: (old.minX + old.maxX) / 2, z: old.maxZ }) },
       { name: "Ajal's tree", ...south(AJAL, BESIDE * 3) },

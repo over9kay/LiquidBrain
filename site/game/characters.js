@@ -57,9 +57,6 @@ const HOOD = {
 const HOOD_SHADE = "light-dark(#8a3a35, #5a2d3a)";   // the inside of the hood: its red in shadow
 const LEVEL = 1.3;   // the hem hangs level however far the figure leans, and a little more: 1 = exactly level. It keeps you from seeing under the cloak from behind
 const STILL_AIR = { x: 1, z: 0, force: 0 };
-/* the old wanderer (the one who comes out of the cottage): the same figure, years on */
-const OLD_STOOP = 0.09;     // how far he bends forward, in radians
-const OLD_BEARD = { long: 0.42, wide: 0.115, deep: 0.085 };   // his beard: half its length, half its width, half its depth
 
 /* the walk. The legs stay what they are, two sticks of ink that taper to a point, with no feet; each now bends at a knee */
 const STRIDE = {
@@ -212,7 +209,7 @@ const WATCH = {
   swing: 0.3,              // how far it swings with each step, in radians
   hour: -0.044, minute: -Math.PI / 6,   // its hands stand still at five past twelve (radians, clockwise is negative)
 };
-const WATCH_CASE = "light-dark(#d9a93f, #e0b455)";   // brass, like the key by the cottage
+const WATCH_CASE = "light-dark(#d9a93f, #e0b455)";   // brass, like the key in the sand
 const WATCH_FACE = "light-dark(#fdfcfa, #f1ecdf)";   // its pale face
 
 const turnToward = (from, to, k) => {
@@ -225,18 +222,17 @@ const turnToward = (from, to, k) => {
 /* ---------- the wanderer ----------
    A traveller in a long pale cloak with a red hood and scarf, a bedroll
    on the back. The model faces +z (toward the camera) when heading is 0.
-   old: the same wanderer grown old: faded clothes, a long white beard, a stoop.
    Returned besides the usual: kneel(k, reach, lift, side) poses the figure kneeling with an arm out,
    faceTo(heading, k) turns it, watch(shown, stowed) shows the pocket watch in its hand or on its back,
    fly(k, swift) makes it leave the ground and fly instead of walking (FLIGHT), and cape is what the pen needs
    to outline the cloak once it is open (walker.js). */
-export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
+export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const group = new THREE.Group();          // stays upright and unturned (the shadow hangs on it)
   const model = new THREE.Group();          // turns to face where you walk
   model.rotation.order = "YXZ";             // it turns first and leans after, so that leaning forward is forward whichever way it faces
   group.add(model);
-  const cloth = flat(old ? "light-dark(#e3dccb, #b4aca6)" : "light-dark(#f4ead6, #cfc6ba)");
-  const red = flat(old ? "light-dark(#a8665c, #74464f)" : "light-dark(#c8574a, #8f4650)");
+  const cloth = flat("light-dark(#f4ead6, #cfc6ba)");
+  const red = flat("light-dark(#c8574a, #8f4650)");
   const skin = flat("light-dark(#d8a273, #a98466)");
   const ink = flat("ink");   // the legs are drawn in the pen's own ink
   const edgeInk = flat("ink", { side: THREE.DoubleSide });   // …and so are the two edges of the scarf's tail: on both its sides, for in flight it turns over in the air
@@ -334,16 +330,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const tip = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), red), headPivot);
   tip.position.set(0, 0.25, -0.24);
   tip.rotation.x = -1.9;
-  // the old one's beard: long and white, from the chin down over the chest. It nods with the head
   const materials = [cloth, red, skin, ink, shade, light, edgeInk];
-  if (old) {
-    const white = flat("light-dark(#fbf9f3, #e2ddd6)");
-    const beard = add(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), white), headPivot);
-    beard.scale.set(OLD_BEARD.wide, OLD_BEARD.long, OLD_BEARD.deep);
-    beard.position.set(0, 0.07 - OLD_BEARD.long, 0.15);
-    beard.rotation.x = -0.12;
-    materials.push(white);
-  }
   const scarf = add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 8, 16), red));
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 1.52;
@@ -907,7 +894,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     // each other; a little side to side, leaning into the walk; breathing when still
     const bob = -LEG * (1 - Math.cos(swing));
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm * (1 - g);
-    const stoop = 0.1 * speed * (1 - g) + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;   // how far it leans as it walks, stands or kneels
+    const stoop = 0.1 * speed * (1 - g) + KNEEL.lean * kneel;   // how far it leans as it walks, stands or kneels
     // flying it floats: lifted off the ground, rising and sinking slowly; lower once it is under way
     model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
     model.rotation.set(stoop + pitch * g, heading, Math.sin(stride) * 0.035 * speed * (1 - g));

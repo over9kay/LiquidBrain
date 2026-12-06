@@ -277,4 +277,4 @@ const makeWalking = (walker, obstacles) => {
   return { walkTo, step, lastMove, end: () => path[path.length - 1], keepIn, letGo, flyBy: (k) => { fly = k; } };
 };
 
-export { R, WALK_SPEED, CAP_SPEED, FLIGHT, swiftness, rushOf, makeWalking };
+export { R, WALK_SPEED, CAP_SPEED, FLIGHT, swiftness, rushOf, speedAfter, makeWalking };
