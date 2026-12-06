@@ -1,9 +1,10 @@
 /* ------------------------------------------------------------------
    FLOWER — a little wilted flower near where the game begins.
 
-   It hangs its brown head until you click it: the walker goes to it,
-   and it stands up, turns green, opens its petals and from then on
-   moves a little in the wind. The game remembers that it bloomed.
+   It hangs its brown head until you click it by day: the walker goes
+   to it, and it stands up, turns green, opens its petals and from then
+   on moves a little in the wind. Visited at night it only stirs and
+   sinks back. The game remembers that it bloomed.
 
    Drawn like everything else: flat colours and pen lines. The stem is
    one stroke that is bent anew every frame; the petals and leaves are
@@ -20,6 +21,7 @@ const PETALS = 7;
 const STEM_W = 2.7;              // how heavy the stem is drawn (its shadow is drawn as heavy)
 const SHADE_Y = 0.025;           // how far above the ground the stem's shadow is drawn
 const SIZE = 1.25;              // the whole flower, larger or smaller
+const STIR = { time: 2.6, up: 0.26 };   // visited at night it only stirs: for this many seconds, rising this far toward the bloom (0 wilted .. 1 open) and sinking back
 const BLOOM_TIME = 5;          // seconds from the first stir to the open flower
 const WIND_CALM = 0.6, WIND_GUST = 1.6;   // how much the flower in bloom moves in calm air, and how much the hardest gust adds (1 = as it moved before there was wind)
 /* colours: [wilted by day, wilted by night, in bloom by day, in bloom by night] */
@@ -100,6 +102,7 @@ export const makeFlower = (kit) => {
 
   const saved = progress.flower;
   let k = saved && saved.bloomed ? 1 : 0, waking = k > 0;   // k: 0 wilted .. 1 in bloom
+  let stir = 0;   // seconds left of a stir (a visit at night)
   const tmp = new THREE.Color(), tmp2 = new THREE.Color();
   const pose = (t) => {
     const up = smooth(k / 0.6), green = smooth((k - 0.1) / 0.6), open = smooth((k - 0.45) / 0.55);
@@ -148,10 +151,16 @@ export const makeFlower = (kit) => {
   return {
     mesh, at,
     place: (x, z) => { at.x = x; at.z = z; group.position.set(x, 0, z); group.updateMatrixWorld(true); pose(0); },
-    bloom: () => { waking = true; },
+    // a visit: by day it comes into bloom for good; at night it only stirs (STIR), so the day has to be turned first
+    bloom: () => { if (waking) return; if (pen.shared.uPenNight.value > 0.5) stir = STIR.time; else { waking = true; stir = 0; } },
     bloomed: () => waking,
     frame: (dt, t) => {
       if (waking && k < 1) k = Math.min(1, k + dt / (reduceMotion ? 1.2 : BLOOM_TIME));
+      else if (!waking && (stir > 0 || k > 0)) {
+        stir = Math.max(0, stir - dt);
+        // lifted a little and let down again; with reduced motion it is simply a little lifted for that time
+        k = stir <= 0 ? 0 : STIR.up * (reduceMotion ? 1 : Math.sin(Math.PI * (1 - stir / STIR.time)));
+      }
       pose(t);
     },
   };

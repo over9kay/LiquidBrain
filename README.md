@@ -7,8 +7,8 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the ground to walk; hold the button down to keep walking. The wanderer stays in the middle of the picture.
 - Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
-- A new game begins at night. Click the planet to switch between day and night.
-- Click the wilted flower near the start: the walker goes to it and it blooms again.
+- A new game begins at night. Click the planet to switch between day and night: a stroke of light runs round it, the wanderer lifts an arm, and the planet rests a moment before it can be clicked again.
+- Click the wilted flower near the start by day: the walker goes to it and it blooms again. At night it only stirs.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key before the cottage, and what is carved into an old stone near the dry tree.
 - With the key the cottage's door opens, and an old wanderer steps out and walks, very slowly, to a door in the mountain.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
