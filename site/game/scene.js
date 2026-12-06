@@ -39,7 +39,7 @@
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, keyplate.js, copy.js, room.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
 ------------------------------------------------------------------- */
-import { THREE, WORLD, TIMES, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
+import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
@@ -69,6 +69,7 @@ import { makeRuneClues } from "./world/runeclues.js";
 import { makeTimeClue } from "./world/timeclue.js";
 import { makeTrapdoor } from "./world/trapdoor.js";
 import { makeUnderside } from "./world/underside.js";
+import { makeCloak } from "./world/cloak.js";
 import { makeWake } from "./world/wake.js";
 
 const tag = document.getElementById("tag");
@@ -117,7 +118,9 @@ const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js
 const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
 runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
 const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
-const under = part("underside", "Underneath", makeUnderside, () => ({ avenue, door: trapdoor.at, tree: { x: (dryTree.box.minX + dryTree.box.maxX) / 2, z: (dryTree.box.minZ + dryTree.box.maxZ) / 2 } }));   // underside.js: what is overhead on the plain underneath, and the stairs down to it
+const treeMid = () => ({ x: (dryTree.box.minX + dryTree.box.maxX) / 2, z: (dryTree.box.minZ + dryTree.box.maxZ) / 2 });   // where the dry tree's trunk stands
+const under = part("underside", "Underneath", makeUnderside, () => ({ avenue, door: trapdoor.at, tree: treeMid() }));
+const cloak = part("cloak", "Underneath", makeCloak, () => ({ tree: treeMid() }));   // cloak.js: Ajal's empty cloak under the roots on the plain underneath, and his face beside it   // underside.js: what is overhead on the plain underneath, and the stairs down to it
 if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 const timeClue = part("timeclue", "Places", makeTimeClue, () => ({ avenue, lantern }));   // timeclue.js: a small dial at the foot of a front stone, seen by lantern light: how to set the great dial for another time
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
@@ -158,19 +161,24 @@ let markerAge = 9;
         takes the place of "stones"). The dry tree is young: all its boughs are in leaf. Nobody stands under it yet, and there
         is no door in the ground. The key and its plate are not lost yet, nobody has cut the small dial into the stone's foot,
         and no copy of the wanderer is on its way. The cottage stands, shut: its key does not turn there.
+   ajal: his hour, the hour it really is where the visitor sits (the hand in his face shows it). Up here it is the plain of now;
+        what it changes is underneath: Ajal's cloak there is cloth ("the empty cloak" below).
    What the wanderer carries, the runestones and the word in the slots, the rabbit, the flower and the planet are the same in
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
+const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
-  now: ["newstones", "underside"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor", "underside"],
+  now: ["newstones", "underside", "cloak"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor", "underside", "cloak"],
   below: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor", "ajal", "sky"],
 };
+AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
 const there = (name) => !AWAY[where()].includes(name);
 // what stands in the walker's way. The list is filled anew when the time changes: another avenue stands then, and some things are not there
 const inTheWay = [];
 const applyTime = () => {
-  ajal.notYet(where() !== "now");
+  ajal.notYet(where() !== "now" && where() !== "ajal");
+  cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
   inTheWay.push(...rows().obstacles, tree, cottage, clue, ...runeClues.obstacles, ...flora.obstacles);
@@ -212,7 +220,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -247,7 +255,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -270,9 +278,10 @@ let hoverEv = null;
 renderer.domElement.addEventListener("pointermove", e => { if (e.pointerType === "mouse") hoverEv = e; });
 renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if (!tagUntil) hideTag(); renderer.domElement.style.cursor = ""; });
 
-let leaving = false;   // the game is ending (Ajal's embrace): no more walking
+let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
+let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || going || setting;
+const busy = () => leaving || fetching || passing || going || setting || touching;
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -338,7 +347,7 @@ let tuning = false;         // the lens is close to the dial: its hands can be t
 let turning = false;        // the pointer holds a hand of light just now
 const rayAt = (e) => { ray.setFromCamera(pointerAt(e), camera); return ray.ray; };
 const handsAt = ([short, long]) => {
-  const id = Object.keys(TIMES).find(k => TIMES[k][0] === short && TIMES[k][1] === long);
+  const id = Object.keys(TIMES).find(k => TIMES[k][0] === short && TIMES[k][1] === long) || (isHisHour(short, long) ? "ajal" : null);
   if (!id) return;   // no time lies there: nothing happens
   room.arrive(id);
   if (id !== time) { setTime(id); sounds.grind(); }
@@ -471,7 +480,7 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.cottage) {
     // with the key the door is unlocked and swings open; without it the house stays shut. Once it is open there is nothing more to say
     if (cottage.unlocked()) walkTo(cottage.front);
-    else if (key.taken() && where() === "now") walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });   // in another time its key does not turn
+    else if (key.taken() && (where() === "now" || where() === "ajal")) walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });   // in another time its key does not turn
     else { walkTo(cottage.front); showCottageNote(); }
     return;
   }
@@ -494,6 +503,8 @@ renderer.domElement.addEventListener("click", e => {
   }
   // the stairs on the plain underneath: go to their foot, and up
   if (hit.stairs) { walkTo(under.foot, () => { if (walker.position.distanceTo(under.foot) < 0.6) go(false); }); return; }
+  // Ajal's cloak underneath: kneel at its shadow, or, once it is cloth, put it on ("the empty cloak" below)
+  if (hit.cloak) { walkTo(cloak.stand, () => { if (walker.position.distanceTo(cloak.stand) < 0.6) (cloak.isReal() ? putOn : kneelAt)(); }); return; }
   // the stone with the slots: go and stand before it, and the lens comes close
   if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(standBy(hit.stone)); return; }
   // any other tall stone at the front: the same, to look at what is carved into it
@@ -703,7 +714,6 @@ const EMBRACE_HEART = 1.9;  // how high on him the wanderer's lines are drawn to
 const EMBRACE_FADE = 0.7;   // the wanderer's colours are gone after this many seconds; its lines stay a moment longer
 const BLOOM_AT = 2.6;       // this many seconds into the embrace the tree's next bough begins to come into leaf
 const BLOOM_LASTS = 3.8;    // and this long after that the game ends in white
-const EMBRACES = 3;         // the tree is in full leaf after this many embraces; more of them change nothing further
 const unravel = makeUnravel(wanderer);
 
 const embrace = () => {
@@ -740,13 +750,78 @@ const meetFrame = (dt) => {
     if (g > BLOOM_LASTS && ending.t > unravel.lasts && !ending.white) {
       ending.white = true;
       whiteout.classList.add("on");
-      setTimeout(newGame, 2000);
+      setTimeout(() => newGame("embrace"), 2000);
     }
   }
 };
 const whiteout = document.getElementById("whiteout");
-// a new game forgets everything but how often the embrace was taken: the tree keeps its leaves
-const newGame = () => { restart({ embraces: Math.min(EMBRACES, (progress.embraces || 0) + 1) }); location.reload(); };
+// a new game forgets everything but how often each ending was taken: the tree keeps its leaves, and Ajal his red scarf.
+// how: "embrace" or "cloak", the ending that was just taken
+const newGame = (how) => {
+  const embraces = progress.embraces || 0, cloaks = progress.cloaks || 0;
+  restart({ embraces: how === "embrace" ? Math.min(EMBRACES, embraces + 1) : embraces, cloaks: how === "cloak" ? cloaks + 1 : cloaks });
+  location.reload();
+};
+
+/* ---------- the empty cloak ----------
+   On the plain underneath Ajal's cloak lies under the dry tree's roots (world/cloak.js), most of the time only as a shadow: the
+   wanderer kneels at it and its hand goes through. Set the dial in the rock to his hour (TIMES.ajal in kit.js: the hour his
+   face shows, which is the hour it really is), and the cloak is cloth; a tree in full leaf makes it cloth too. Then a click on
+   it ends the game the other way: the wanderer kneels and takes hold of it, rises with it, and it falls over the red hood to
+   the ground. What was the wanderer (the lantern, the watch, the pale cloak) comes apart into pen strokes that are drawn into
+   it (unravel.js); only the tail of the red scarf still shows. The page goes white and a new game begins, in which the one
+   under the dry tree wears a red scarf (progress.cloaks). Moodon plays from the moment it is taken hold of (music.js).
+   With reduced motion the kneeling is one picture, the cloak is simply on, and the pieces fade where they are */
+const TOUCH = { down: 0.7, hold: 0.9, up: 0.7 };   // kneeling at the shadow: seconds to go down with the hand out, to leave the hand in it, to get up
+const TOUCH_STILL = 1.4;    // with reduced motion: how long the kneeling picture is shown
+const WEAR_AT = { kneel: 0.8, lift: 0.6, fall: 1.1, gone: 0.5 };   // putting it on: seconds to kneel and take hold, to rise with it, for it to fall to the ground, and before the wanderer begins to come apart under it
+const WHITE_AFTER = 1.2;    // seconds after the last piece is gone that the page goes white
+const TO_CLOAK = Math.PI;      // the way the wanderer faces when it turns to the cloak (its back to the lens)
+const kneelAt = () => { touching = { t: 0 }; };
+const touchFrame = (dt) => {
+  if (!touching) return;
+  const T = TOUCH, t = (touching.t += dt), long = reduceMotion ? TOUCH_STILL : T.down + T.hold + T.up;
+  wanderer.faceTo(TO_CLOAK, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));
+  if (t >= long) { wanderer.kneel(0); touching = null; return; }
+  const pose = reduceMotion ? 1 : smooth(t / T.down) * (1 - smooth((t - T.down - T.hold) / T.up));
+  wanderer.kneel(pose, pose, 0, 1);   // its hand goes down into the shadow, and through it
+};
+const putOn = () => {
+  hideTag();
+  leaving = true;               // no more walking: this is the end of this game
+  held = null;
+  ending = { t: 0, cloak: true, at: walker.position.clone(), pieces: null, white: false };
+  dispatchEvent(new CustomEvent("liquidbrain:ending"));   // the music turns to Moodon (music.js)
+};
+const cloakFrame = (dt) => {
+  const e = ending;
+  if (!e || !e.cloak) return;
+  const W = WEAR_AT, t = (e.t += dt), p = e.at;
+  walker.position.copy(p);
+  wanderer.faceTo(TO_CLOAK, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));
+  if (reduceMotion) cloak.wear(1, p.x, p.z);
+  else {
+    const down = smooth(t / W.kneel), rise = smooth((t - W.kneel) / W.lift), fall = smooth((t - W.kneel - W.lift) / W.fall);
+    wanderer.kneel(down * (1 - rise), down, rise, 1);   // down to it with a hand out, and up again holding it high
+    cloak.wear(t < W.kneel ? 0 : Math.max(0.001, fall), p.x, p.z);
+  }
+  if (e.pieces === null && (reduceMotion || t > W.kneel + W.lift + W.fall + W.gone)) {
+    e.pieces = t;
+    unravel.start(cloak.heart(p.x, p.z));
+    for (const sh of walkerShells) sh.visible = false;   // the pieces are the drawing now
+    if (lantern.held()) lantern.hide();
+  }
+  if (e.pieces === null) return;
+  const since = t - e.pieces;
+  unravel.frame(since);
+  for (const m of walkerMats) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = (walkerShades.includes(m) ? SHADOW_FILL.opacity : 1) * (1 - smooth(since / EMBRACE_FADE)); }
+  if (since > EMBRACE_FADE) walker.visible = false;
+  if (since > unravel.lasts + WHITE_AFTER && !e.white) {
+    e.white = true;
+    whiteout.classList.add("on");
+    setTimeout(() => newGame("cloak"), 2000);
+  }
+};
 
 /* ---------- sizing ---------- */
 const v3 = new THREE.Vector3();
@@ -854,6 +929,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   mountain.frame(t, now, inside);   // no whispers reach into the rock
   room.frame(dt, t);
   south.frame(dt);
+  cloak.frame(dt);
   air.frame(dt, t, look);
   wake.frame(dt, flying, swift, rush, inside);   // no sand lies inside the rock
   lantern.frame(dt, t, walking, stride, flying, swift);
@@ -941,6 +1017,8 @@ const frame = (now) => {
   setFrame(dt);
   hailFrame(dt, moving);
   meetFrame(dt);
+  touchFrame(dt);
+  cloakFrame(dt);
   studyFrame(dt, moving);
 
   follow(dt, walker, moving, lastMove, noticed, flying, swift, rush);   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
