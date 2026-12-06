@@ -35,7 +35,7 @@ import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose } from "./lens.js";
 import { makeWalker } from "./walker.js";
 import { makeUnravel } from "./unravel.js";
-import { R, WALK_SPEED, swiftness, makeWalking } from "./walking.js";
+import { R, WALK_SPEED, CAP_SPEED, swiftness, rushOf, makeWalking } from "./walking.js";
 import { layout } from "./layout.js";
 import { progress, returning, save, restart } from "./progress.js";
 import { makeSky } from "./world/sky.js";
@@ -82,7 +82,7 @@ const fresh = !progress.walker;   // a new game: resize() puts the walker at the
 walker.position.set(0, 0, LENS.wide.start);
 if (progress.walker && Number.isFinite(progress.walker.x) && Number.isFinite(progress.walker.z)) walker.position.set(progress.walker.x, 0, progress.walker.z);
 wanderer.update(0, 0, false, 0, 0, 0, wind);
-const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: the sand it kicks up when it flies
+const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: the sand it kicks up when it flies, and the air it cuts through at great speed
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
@@ -130,7 +130,7 @@ let markerAge = 9;
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, goal, keepIn, flyBy } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
+const { walkTo, step, lastMove, goal, keepIn, flyBy, letGo: endHold } = makeWalking(walker, [...avenue.obstacles, tree, cottage, dryTree, ajal, trapdoor, clue, ...runeClues.obstacles, ...flora.obstacles]);
 
 // a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
 const startInside = () => {
@@ -292,7 +292,7 @@ renderer.domElement.addEventListener("pointerdown", e => {
 renderer.domElement.addEventListener("pointermove", e => { if (held && e.pointerId === held.id) held.ev = e; if (e.pointerId === dragging) runes.dragTo(pointerAt(e)); });
 const letGo = e => {
   if (dragging !== null && (!e || e.pointerId === dragging)) { runes.drop(); dragging = null; draggedAt = performance.now(); store(); }
-  if (held && (!e || e.pointerId === held.id)) { if (held.used) held.suppressUntil = performance.now() + 50; lastHold = held; held = null; }
+  if (held && (!e || e.pointerId === held.id)) { if (held.used) { held.suppressUntil = performance.now() + 50; endHold(); } lastHold = held; held = null; }   // a flier glides out and comes to rest (walking.js)
 };
 let lastHold = null;
 addEventListener("pointerup", letGo);
@@ -643,7 +643,7 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 /* what the world does by itself, every frame, wherever the lens is: things near the lens sink away, the ground's small things
    are drawn around the spot looked at (look), the sky ends at the horizon, and each part moves in its own way.
    The game and the map editor both run this; a part's new per-frame work belongs in here. */
-const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0) => {
+const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0, rush = 0) => {
   land.far.position.set(camera.position.x, 0, camera.position.z);
   for (const s of sinking) {
     const gone = smooth(1 - (nearClip.constant - s.south) / s.over);
@@ -670,7 +670,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   room.frame(dt, t);
   south.frame(dt);
   air.frame(dt, t, look);
-  wake.frame(dt, flying, swift, inside);   // no sand lies inside the rock
+  wake.frame(dt, flying, swift, rush, inside);   // no sand lies inside the rock
   lantern.frame(dt, t, walking, stride, flying, swift);
   key.frame(t);
   clue.frame();
@@ -737,8 +737,9 @@ const frame = (now) => {
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : step(dt);
   if (!moving) lastMove.moved = 0;
-  const flying = smooth(flightK), swift = swiftness(dt > 0 ? lastMove.moved / dt : 0);   // how much it flies, and how near its top speed it is
-  wanderer.fly(flying, swift);
+  // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
+  const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
+  wanderer.fly(flying, swift, rush);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
@@ -749,12 +750,13 @@ const frame = (now) => {
   meetFrame(dt);
   studyFrame(dt, moving);
 
-  follow(dt, walker, moving, lastMove, noticed);   // the lens goes with the walker (lens.js)
+  follow(dt, walker, moving, lastMove, noticed, flying, swift, rush);   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(wind.force, inside);   // the wind is heard as hard as it blows; inside the rock only a rest of it
+  sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
   if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside ? "stone" : "sand"); }   // sand out on the plain, the stone floor inside the rock
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
-  world(dt, t, now, !!tagStone, walking, stride, flying, swift);   // while a note hangs in the sky, the clouds' pen lines step back
+  world(dt, t, now, !!tagStone, walking, stride, flying, swift, rush);   // while a note hangs in the sky, the clouds' pen lines step back
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);

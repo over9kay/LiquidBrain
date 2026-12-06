@@ -1,0 +1,251 @@
+/* npm run check:flight: does the wanderer fly as fast as walking.js says, and does the flight behave?
+
+   It opens the real game in a hidden browser and lets the real walking (site/game/walking.js) fly a figure of its own
+   across an empty plain, step by step, on a clock of its own: sixty steps for a second, as the game takes them. Nothing
+   is drawn for it, so it takes a moment and comes out the same on every machine.
+
+   How fast the flight is stands in FLIGHT at the top of walking.js: its max speed (top), how long it takes to get there
+   (reach), the hard cap (cap) and how long it takes from max speed to the cap (beyond). Those numbers are the owner's to
+   change; this check reads them and holds the flight to them, and to what the owner asked for in words:
+   - it is quick off the mark: faster than a walk within half a second;
+   - it reaches its max speed in the time given, and from there it still gains for as long as it keeps flying, every
+     second a little less than the one before, until the hard cap. It is never faster than the cap;
+   - it stops where it is sent, without flying past, and comes in slowly even when that place is close before it;
+   - a stop spends the speed it had, and so does a sharp turn; a wide curve keeps it, and no curve takes it past the cap;
+   - a stone in its way at full speed does not stop it: it sees the stone in time, flies round it and arrives;
+   - with the pointer held down it keeps heading for the pointer, which stays ahead of it: it does not brake for that place, so
+     it reaches the cap in any direction; only held close before it does it fly slowly. Let go, it glides out and comes to
+     rest with its usual braking instead of stopping dead. And held toward the edge of the world, it brakes for the edge;
+   - it flies the same on a fast screen and on a slow one;
+   - walking is one even pace, as it always was.
+
+   Needs Playwright (npm install, then npx playwright install chromium). */
+import { serve } from "./site.mjs";
+
+const WAIT = 30000;        // how long the page may take to start, in ms
+const STEP = 1 / 60;       // the length of one step of the game, in seconds
+const QUICK = 0.5;         // off the mark: after this many seconds it has to be faster than a walk
+const NEAR = 0.02;         // how far a speed or a time may be off what is asked for, as a share of it
+const SOFT = 1;            // coming in: its pace in the last moment before it stops is at most this many walking speeds
+const SCREENS = [30, 144]; // steps a second on a slow screen and on a fast one: the flight has to come out the same on both
+const LONGEST = 1 / 20;    // the longest step the game ever takes (scene.js cuts longer ones down to this): stopping has to work with it too
+const CIRCLE = { each: 2, seconds: 5 };   // circling: the place it is heading for is carried round by this many degrees every step, for this long
+const HELD = { far: 8, close: 1, every: 0.09, rest: 6, hard: 1.1, edge: 700 };   // the pointer held down: the place it heads for is kept this many units ahead of it (far, and close), and set anew this often (seconds, as scene.js does); let go, it has to have come to rest within so many seconds, braking no harder than this many times its usual braking (measured from step to step, which comes out a little over); edge: for the flight into the edge of the world it starts this many units before it
+const STONE = { ahead: 700, wide: 4, beyond: 60, within: 4, around: [40, 20] };   // a stone this many units ahead (far enough to meet it near the cap) and this wide and deep, the goal this far behind it; the seconds it may take from the stone to the goal; and from how far before the stone to how far behind it the flight is watched for slowing down
+const TURN = { sharp: 90, wide: 10, after: [1, 0.5], keeps: 0.97 };   // a sharp turn and a wide curve, in degrees; how many seconds after each the speed is looked at; and the share of its speed a wide curve has to leave it
+
+let chromium;
+try { ({ chromium } = await import("playwright")); }
+catch { console.error("Playwright is not installed. Run:  npm install  and then  npx playwright install chromium"); process.exit(2); }
+
+/* what is measured, in the page. Every flight is a figure of its own on a plain with nothing on it. Speeds come back
+   in units a second; `straight` is one long flight from standing, its pace noted every tenth of a second */
+const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD }) => {
+  const { THREE, WORLD } = await import("/game/kit.js");
+  const { makeWalking, WALK_SPEED, FLIGHT } = await import("/game/walking.js");
+  if (!FLIGHT) return { walk: WALK_SPEED, flight: null };
+  const LONG = 45;   // seconds: longer than any flight needs to reach the cap
+  const flier = (dt = STEP, fly = 1, stones = [], z = WORLD - 10) => {
+    const walker = { position: new THREE.Vector3(0, 0, z) }, w = makeWalking(walker, stones);
+    let moving = false, pace = 0, fastest = 0;
+    w.flyBy(fly);
+    const to = (east, north, same = false) => w.walkTo({ x: walker.position.x + east, z: walker.position.z - north }, null, same);
+    // seconds of flight; each(pace, seconds so far) after every step. Ends early when it has arrived
+    const run = (seconds, each = null) => {
+      for (let i = 1, n = Math.round(seconds / dt); i <= n; i++) {
+        moving = w.step(dt);
+        pace = moving ? Math.hypot(w.lastMove.dx, w.lastMove.dz) / dt : 0;
+        fastest = Math.max(fastest, pace);
+        if (each) each(pace, i * dt);
+        if (!moving) return i * dt;
+      }
+      return seconds;
+    };
+    return { walker, to, run, pace: () => pace, moving: () => moving, fastest: () => fastest, letGo: () => w.letGo && w.letGo() };
+  };
+  // one long straight flight from standing
+  const straight = (dt) => {
+    const f = flier(dt), paces = [], every = Math.round(0.1 / dt);
+    let n = 0;
+    f.to(0, 2 * WORLD);
+    f.run(LONG, (pace) => { if (++n % every === 0) paces.push(pace); });
+    return { paces, fastest: f.fastest() };
+  };
+  // at the cap, sent to a place `ahead` units before it: does it get there, how near, did it fly past, how fast did it come in
+  const stop = (ahead, dt = STEP) => {
+    const f = flier(dt);
+    f.to(0, 2 * WORLD);
+    f.run(LONG);
+    const from = f.walker.position.z, goal = from - ahead;
+    let last = f.pace(), past = 0;
+    f.to(0, ahead);
+    const took = f.run(30, (pace) => { if (pace > 0) last = pace; past = Math.max(past, goal - f.walker.position.z); });
+    const arrived = !f.moving(), off = Math.abs(f.walker.position.z - goal);
+    // and off again: the first second of the next flight
+    const again = [];
+    f.to(0, 2 * WORLD);
+    f.run(1, (pace) => again.push(pace));
+    return { arrived, off, past, cameIn: last, took, again: again.filter((_, i) => (i + 1) % Math.round(0.1 / dt) === 0) };
+  };
+  // at the cap, the place it is heading for is moved `degrees` to one side (as when the pointer is dragged): its pace `after` seconds later
+  const turn = (degrees, after) => {
+    const f = flier(), a = degrees * Math.PI / 180, far = WORLD / 2;
+    f.to(0, 2 * WORLD);
+    f.run(LONG);
+    const before = f.pace();
+    f.to(Math.sin(a) * far, Math.cos(a) * far, true);
+    f.run(after);
+    return { before, pace: f.pace() };
+  };
+  // at the cap, the place it is heading for is carried round and round it: the fastest it gets
+  const circle = () => {
+    const f = flier(), far = WORLD / 2, each = CIRCLE.each * Math.PI / 180;
+    f.to(0, 2 * WORLD);
+    f.run(LONG);
+    const from = f.fastest();
+    let a = 0, fastest = 0;
+    for (let i = 0, n = Math.round(CIRCLE.seconds / STEP); i < n; i++) {
+      a += each;
+      f.to(Math.sin(a) * far, Math.cos(a) * far, true);
+      f.run(STEP, (pace) => { fastest = Math.max(fastest, pace); });
+    }
+    return { from, fastest };
+  };
+  // the pointer held down `ahead` units before it, to one side of the screen, for as long as a flight to the cap takes: its pace then.
+  // And let go: how hard it brakes at the most while it is still fast, and whether it comes to rest
+  const hold = (ahead) => {
+    const f = flier();
+    for (let i = 0, n = Math.round(LONG / HELD.every); i < n; i++) { f.to(-ahead, 0, true); f.run(HELD.every); }
+    const pace = f.pace();
+    f.to(-ahead, 0, true);
+    f.letGo();
+    let last = pace, hardest = 0;
+    const took = f.run(HELD.rest, (now) => { if (now > WALK_SPEED) hardest = Math.max(hardest, (last - now) / STEP); last = now; });
+    return { pace, hardest, rests: !f.moving(), took };
+  };
+  // the pointer held down ahead of it all the way to the edge of the world: how fast it comes in there, and how hard it brakes
+  const edge = () => {
+    const f = flier(STEP, 1, [], HELD.edge - WORLD);
+    let last = 0, cameIn = 0, hardest = 0, stopped = false;
+    for (let i = 0, n = Math.round(2 * LONG / HELD.every); i < n && !stopped; i++) {
+      f.to(0, HELD.far, true);
+      f.run(HELD.every, (now) => { if (now > 0) cameIn = now; if (now > WALK_SPEED) hardest = Math.max(hardest, (last - now) / STEP); last = now; });
+      stopped = !f.moving() && f.walker.position.z < 1 - WORLD;
+    }
+    return { stopped, cameIn, hardest, fastest: f.fastest() };
+  };
+  // a stone right in its way, met near the cap: does it get to the place behind it, how long after it met the stone, and was it ever inside
+  const stone = () => {
+    const z = WORLD - 10 - STONE.ahead, half = STONE.wide / 2;
+    const box = { minX: -half, maxX: half, minZ: z - STONE.wide, maxZ: z };
+    const f = flier(STEP, 1, [{ box }]);
+    let met = null, inside = false, speed = 0, slowest = Infinity;
+    f.to(0, STONE.ahead + STONE.wide + STONE.beyond);
+    const took = f.run(LONG + STONE.within + 60, (pace, t) => {
+      const p = f.walker.position;
+      if (met === null && p.z < box.maxZ + 2) { met = t; speed = pace; }
+      if (p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ) inside = true;
+      if (p.z < box.maxZ + STONE.around[0] && p.z > box.minZ - STONE.around[1]) slowest = Math.min(slowest, pace);
+    });
+    return { arrived: !f.moving(), took: met === null ? null : took - met, inside, speed, slowest };
+  };
+  const walk = flier(STEP, 0), walked = [];
+  walk.to(0, 20);
+  walk.run(2, (pace) => walked.push(pace));
+  const stopped = { far: stop(60), close: stop(3), slow: stop(60, LONGEST), slowClose: stop(3, LONGEST) };
+  return {
+    walk: WALK_SPEED, flight: { top: FLIGHT.top, reach: FLIGHT.reach, cap: FLIGHT.cap, beyond: FLIGHT.beyond, brake: FLIGHT.brake },
+    straight: straight(STEP), screens: SCREENS.map(rate => straight(1 / rate)),
+    stopped, sharp: turn(TURN.sharp, TURN.after[0]), wide: turn(TURN.wide, TURN.after[1]), circle: circle(), stone: stone(), held: { far: hold(HELD.far), close: hold(HELD.close), edge: edge() },
+    walked: [Math.min(...walked), Math.max(...walked)],
+  };
+};
+
+const site = await serve();
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const failures = [], fail = (what) => failures.push(what);
+let m = null;
+try {
+  await page.goto(`${site.url}/`, { waitUntil: "load", timeout: WAIT });
+  m = await page.evaluate(measure, { STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD });
+} catch (e) {
+  fail(`the flight could not be measured: ${e.message.split("\n")[0]}`);
+}
+await browser.close();
+await site.close();
+
+const times = (pace) => `${(pace / m.walk).toFixed(2)} times walking speed`;
+// when a flight noted every tenth of a second first reached a pace, in seconds (null: never)
+const when = (paces, pace) => { const i = paces.findIndex(p => p >= pace); return i < 0 ? null : (i + 1) / 10; };
+const at = (paces, seconds) => paces[Math.round(seconds * 10) - 1];
+
+if (m && !m.flight) fail("walking.js does not say how fast the flight is: it has to export FLIGHT");
+else if (m) {
+  const { top, reach, cap, beyond, brake } = m.flight, W = m.walk, P = m.straight.paces;
+  for (const [name, value] of Object.entries(m.flight)) if (!(value > 0)) fail(`FLIGHT.${name} is missing in walking.js`);
+  if (!failures.length) {
+    if (!(cap > top)) fail(`the hard cap (${cap}) has to lie above the max speed (${top})`);
+    // quick off the mark
+    if (!(at(P, QUICK) > W)) fail(`slow off the mark: ${QUICK} seconds after setting off it flies at ${times(at(P, QUICK))}, slower than a walk`);
+    // its max speed, in the time given
+    const reached = when(P, top * W * (1 - NEAR));
+    if (reached === null || reached > reach * (1 + NEAR) + 0.1) fail(`it should reach its max speed (${top} times walking speed) after ${reach} seconds, but ${reached === null ? "never does" : `takes ${reached}`}`);
+    if (at(P, reach / 2) > top * W) fail(`it is faster than its max speed after half the time it should take to get there: ${times(at(P, reach / 2))}`);
+    // the hard cap: reached in the time given, and never passed
+    const capped = when(P, cap * W * (1 - NEAR / 10));
+    if (capped === null || capped > (reach + beyond) * (1 + NEAR) + 0.1) fail(`it should reach the hard cap (${cap} times walking speed) after ${reach + beyond} seconds of flight, but ${capped === null ? `never does: its fastest is ${times(m.straight.fastest)}` : `takes ${capped}`}`);
+    if (m.straight.fastest > cap * W * (1 + 1e-6)) fail(`it flies faster than the hard cap: ${times(m.straight.fastest)}`);
+    // from setting off to the cap every second gains a little less than the one before, and none of them nothing
+    if (capped !== null) {
+      const gains = [];
+      for (let s = 1; s <= Math.floor(capped); s++) gains.push(at(P, s) - (s > 1 ? at(P, s - 1) : 0));
+      const flat = gains.findIndex(g => g <= 0), more = gains.findIndex((g, i) => i > 0 && g > gains[i - 1] + 1e-9);
+      if (flat >= 0) fail(`it gains nothing in second ${flat + 1} of its flight, before it has reached the cap`);
+      if (more >= 0) fail(`second ${more + 1} of its flight gains more speed than the second before it (${(gains[more] / W).toFixed(3)} after ${(gains[more - 1] / W).toFixed(3)} walking speeds): the gains have to shrink`);
+    }
+    // the same flight on a slow screen and on a fast one
+    m.screens.forEach((s, i) => {
+      for (const seconds of [reach / 2, reach, reach + beyond / 3]) {
+        const here = at(s.paces, seconds), there = at(P, seconds);
+        if (Math.abs(here - there) > there * NEAR) fail(`at ${SCREENS[i]} steps a second it flies at ${times(here)} after ${seconds.toFixed(1)} seconds, at ${Math.round(1 / STEP)} steps a second at ${times(there)}`);
+      }
+      if (s.fastest > cap * W * (1 + 1e-6)) fail(`at ${SCREENS[i]} steps a second it flies faster than the hard cap: ${times(s.fastest)}`);
+    });
+    // stopping
+    for (const [name, s] of Object.entries(m.stopped)) {
+      const where = `${name === "far" || name === "slow" ? "a place far ahead" : "a place close before it"}${name.startsWith("slow") ? ", on a very slow screen" : ""}`;
+      if (!s.arrived) fail(`sent to ${where} at full speed, it never arrives`);
+      if (s.off > 0.1) fail(`sent to ${where} at full speed, it stops ${s.off.toFixed(2)} units from it`);
+      if (s.past > 0.01) fail(`sent to ${where} at full speed, it flies ${s.past.toFixed(2)} units past it`);
+      if (s.cameIn > SOFT * W) fail(`sent to ${where} at full speed, it comes in at ${times(s.cameIn)} and stops dead`);
+      // a stop spends its speed: the next flight begins as the first one did
+      if (!name.startsWith("slow")) s.again.forEach((pace, i) => { if (Math.abs(pace - P[i]) > Math.max(P[i] * NEAR, 0.05)) fail(`after a stop at ${where} the next flight does not begin as a first one does: ${times(pace)} after ${(i + 1) / 10} seconds, a first flight ${times(P[i])}`); });
+    }
+    // turning
+    if (!(m.sharp.pace < top * W)) fail(`${TURN.after[0]} second after a turn of ${TURN.sharp} degrees at full speed it still flies at ${times(m.sharp.pace)}: a sharp turn should cost it the speed it had`);
+    if (!(m.wide.pace >= m.wide.before * TURN.keeps)) fail(`a curve of ${TURN.wide} degrees at full speed leaves it only ${times(m.wide.pace)} of ${times(m.wide.before)}: a wide curve should keep its speed`);
+    if (m.circle.fastest > cap * W * (1 + 1e-6)) fail(`circling at full speed takes it past the hard cap: ${times(m.circle.fastest)}`);
+    // the pointer held down
+    if (m.held.far.pace < cap * W * (1 - NEAR)) fail(`with the pointer held down ${HELD.far} units before it, it only gets to ${times(m.held.far.pace)}: it should reach the hard cap, as the pointer stays ahead of it`);
+    if (m.held.close.pace >= top * W) fail(`with the pointer held down ${HELD.close} unit before it, it flies at ${times(m.held.close.pace)}: held this close it should fly slowly`);
+    if (!m.held.far.rests) fail(`let go at full speed, it has not come to rest after ${HELD.rest} seconds`);
+    if (m.held.far.hardest > brake * HELD.hard) fail(`let go at full speed, it brakes at ${m.held.far.hardest.toFixed(0)} units a second, per second: it should glide out with its usual braking (${brake})`);
+    if (!m.held.edge.stopped) fail("with the pointer held down toward the edge of the world, it never gets there");
+    else if (m.held.edge.cameIn > SOFT * W || m.held.edge.hardest > brake * HELD.hard) fail(`with the pointer held down toward the edge of the world, it flies into the edge at ${times(m.held.edge.cameIn)}, braking at ${m.held.edge.hardest.toFixed(0)} units a second, per second: it should brake for the edge as for any place (${brake})`);
+    // a stone in the way
+    if (!m.stone.arrived || m.stone.took === null) fail("with a stone in its way at full speed it never gets to the place behind it");
+    else if (m.stone.took > STONE.within) fail(`a stone in its way at full speed holds it for ${m.stone.took.toFixed(1)} seconds`);
+    if (m.stone.slowest < top * W) fail(`a stone in its way at full speed slows it to ${times(m.stone.slowest)}: it should see the stone in time and fly round it`);
+    if (m.stone.inside) fail("it flies through a stone that stands in its way");
+  }
+  // walking
+  if (Math.abs(m.walked[0] - m.walk) > 1e-6 || Math.abs(m.walked[1] - m.walk) > 1e-6) fail(`walking is no longer one even pace of ${m.walk}: between ${m.walked[0].toFixed(3)} and ${m.walked[1].toFixed(3)}`);
+}
+
+if (failures.length) {
+  console.error(`\nFlight check failed:\n${failures.map(f => `  - ${f}`).join("\n")}\n`);
+  process.exit(1);
+}
+const { top, reach, cap, beyond } = m.flight;
+console.log(`Flight check passed: max speed ${top} times walking after ${reach} seconds, hard cap ${cap} times after ${reach + beyond}.`);

@@ -82,7 +82,7 @@ const FLIGHT = {
   under: [0.3, 1.5],     // under way: slower than the first it stays in one place, from the second on the cloak is spread in full (units a second)
   faces: [0.2, 0.8],     // …and it faces its way: turned further from it than the first it keeps the cloak about it, from the second on the cloak is spread in full (1 = it faces its way exactly, 0 = it stands sideways to it)
   spread: [6, 3.2],      // how quickly it spreads the cloak as it sets off, and folds it again as it stops (per second)
-  lean: [0.5, 0.68],     // how far it tips forward: just under way, and at its top speed (radians)
+  lean: [0.5, 0.68],     // how far it tips forward: just under way, and at its max speed (radians)
   heave: 0.03,           // picking up speed tips it further forward and braking rears it up: by this many radians for each unit a second it gains or loses in a second…
   heaveMost: 0.22,       // …and never by more than this
   tips: 5,               // how quickly it tips forward and rights itself again (per second)
@@ -91,15 +91,16 @@ const FLIGHT = {
   banks: 5,              // how quickly it lies into a curve and comes out of it (per second)
   turn: 8,               // how quickly it turns to face the way it is carried (walking turns at 9)
   head: 0.85,            // how much of its tip forward the head takes back, so that it looks ahead (0..1)
-  notes: [7, 4],         // how quickly it takes note of how its speed grows and how it turns, and of how near its top speed it is (per second): each is followed softly, so that one uneven frame does not show
+  notes: [7, 4],         // how quickly it takes note of how its speed grows and how it turns, and of how near its max speed it is (per second): each is followed softly, so that one uneven frame does not show
   still: 0.62,           // with reduced motion: how far it tips forward whenever it is under way
+  rush: { lean: 0.22, low: 0.07, legs: 0.12, notes: 2.5 },   // past its max speed, on the way to the hard cap (walking.js), it shows its speed: at the cap it has tipped this much further forward (radians) and lies all but flat on the air, flies this much lower, and its legs trail this much further back (radians); and how quickly it takes note of how far past its max speed it is (per second)
 };
 /* its legs in flight: they hang when it stays in one place and trail behind when it is under way. They follow the body a
    little late and swing past where they belong before they settle. The two legs are never quite alike */
 const TRAIL = {
   hang: [0.08, 0.17],    // how far back each leg hangs while it stays in one place (radians)
   back: [0.22, 0.36],    // how far back each trails once it is under way…
-  more: 0.1,             // …and how much further at its top speed
+  more: 0.1,             // …and how much further at its max speed
   knee: [[0.12, 0.3], [0.24, 0.44]],   // how far each knee is bent: staying in one place, and under way
   drag: 0.018,           // picking up speed throws the legs back and braking swings them forward: radians per unit a second gained or lost in a second…
   dragMost: 0.3,         // …and never by more than this
@@ -129,11 +130,12 @@ const CAPE = {
   // lift: how far the middle of the back stands off the body
   hover: { open: 0.79, fan: 1.05, lift: 0.3 },
   // under way it is a sail, opened further than flat: its two halves rise from the middle of the back toward their tips, like
-  // the wings of a gliding bird. fan: just under way, and at top speed (the faster, the further the wings are swept back)
+  // the wings of a gliding bird. fan: just under way, and at max speed (the faster, the further the wings are swept back)
   glide: { open: 2.1, fan: [1.25, 1.18], lift: 0.3 },
-  sweep: [0.1, 0.26],    // beyond the hands nothing holds the cloth: the points of the wings are carried back by this much, just under way and at top speed
+  sweep: [0.1, 0.26],    // beyond the hands nothing holds the cloth: the points of the wings are carried back by this much, just under way and at max speed
   droop: 0.1,            // …and while it stays in one place they hang by this much, in units
-  billow: [0.03, 0.1],   // how far the sail bellies out between the arms and the middle: just under way, and at top speed (units)
+  billow: [0.03, 0.1],   // how far the sail bellies out between the arms and the middle: just under way, and at max speed (units)
+  rush: { fan: -0.1, sweep: 0.2, billow: -0.03 },   // past its max speed the wings are drawn in and swept back like a diving bird's: at the hard cap the sail is spread this much less, its points are carried back this much further, and it bellies this much less
   rim: [0.9, 3.4],       // the lit rim: how wide it is along the hem, and at the points of the wings (1 = the sixteenth part of the cape's length)
   thick: 0.014,          // half the thickness the cloth is given so that the pen can outline it (see walker.js)
   parted: 0.08,          // a front edge is outlined as an edge of its own once the cloak has come this far open there, in units (and ever more faintly the less it has)
@@ -159,11 +161,12 @@ const CLOTH = {
   wind: 3.2,             // how fast the hardest gust of the world's wind blows, in units a second
   gust: 8.5,             // how hard the eddies in the air tug at the cloth, at the most
   calm: 0.25,            // …and the share of that which is left in still air, staying in one place
-  stirs: [0.7, 0.35],    // …the share of it in the hardest gust of the world's wind, staying in one place; and the share just under way (at top speed it is all of it)
-  beat: [0.4, 1.1],      // how often an eddy passes over the cloth: staying in one place, and at top speed (per second). Nothing in it shakes quickly
+  stirs: [0.7, 0.35],    // …the share of it in the hardest gust of the world's wind, staying in one place; and the share just under way (at max speed it is all of it)
+  beat: [0.4, 1.1],      // how often an eddy passes over the cloth: staying in one place, and at max speed (per second). Nothing in it shakes quickly
   waves: [[5, 2.2, 1, 0.62], [7.5, -3.1, 1.37, 0.38]],   // the eddies are two waves that run down the cape from the neck to the hem. Each: how many radians it turns down the cape's length, and across from the middle to a front edge; how fast it runs, as a multiple of `beat`; its share
   even: 0.2,             // at every step each point's stray from its place is evened out with its neighbours' by this much, so the cloth stays smooth (0..1)
   floor: 0.04,           // the cloth never comes nearer to the ground than this
+  air: 11,               // the air's force grows with the square of its speed, and at the flight's great speeds it would press the cloth flat and hold it there. So the cloth never feels air faster than this, in units a second, however fast the figure flies; up to about half of this it feels the air as it is (the scarf goes by this too)
   jump: 2,               // moved further than this in one frame (a new game, the door in the rock), the cloth is simply put where it belongs
 };
 /* the scarf's tail in flight. In the air nothing lays it on the cloak any more: like the cape it is a row of small weights, worked
@@ -176,7 +179,7 @@ const STREAM = {
   drag: 1.2,             // how hard air that meets it side on carries it along (air twice as fast: four times as hard)
   slip: 0.7,             // how hard the air drags at it besides, whichever way it runs: this stills it in calm air
   sway: [0.25, 0.5],     // the eddies in the air swing every piece out of its line: by about this many radians at the knot, and at the tail's end (so the waves grow as they run down it, as they do on a flag)
-  beat: [0.5, 1.5],      // how often an eddy runs down it: staying in one place, and at top speed (per second). Nothing in it shakes quickly
+  beat: [0.5, 1.5],      // how often an eddy runs down it: staying in one place, and at max speed (per second). Nothing in it shakes quickly
   wave: 0.6,             // how far apart the eddies are along it: this many radians from one piece to the next
   rise: 0.6,             // the eddies swing it from side to side; this share of them also lifts and drops it…
   other: [0.77, 0.8, 1.3],   // …in a wave of its own, so that the two never fall into step: how fast it runs and how far apart its eddies are, measured against the first wave, and where it starts (radians)
@@ -440,9 +443,9 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     return p.x + (q.x - p.x) * THREE.MathUtils.clamp((y - p.y) / (q.y - p.y), 0, 1);
   };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
-  let flight = 0, swift = 0;         // what fly() was told: how much it flies instead of walking (0..1), and how near its top speed it is (0..1)
+  let flight = 0, swift = 0, rush = 0;   // what fly() was told: how much it flies instead of walking (0..1), how near its max speed it is (0..1), and how far past it, toward the hard cap (0..1)
   let spread = 0, pitch = 0, bank = 0; // in flight: how far the cloak is spread (0 = the mantle .. 1 = the sail), how far it tips forward, how far it lies into a curve
-  let pace = 0, gain = 0, veer = 0, fast = 0;   // its speed, how quickly that grows, how quickly it turns, and `swift` followed softly
+  let pace = 0, gain = 0, veer = 0, fast = 0, rushed = 0;   // its speed, how quickly that grows, how quickly it turns, and `swift` and `rush` followed softly
   let open = false;                  // is the cloak a cape just now
   // the cape's cloth (CLOTH). Every point of the cloak has a place in these lists
   const sheet = {
@@ -499,10 +502,10 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
   const setShape = (sail) => {
     const s = shape, H = CAPE.hover, G = CAPE.glide, wide = mix(H.open, G.open, sail);
     const off = wide - mix(H.lift, G.lift, sail);   // how far forward the line leans that the funnel hangs about
-    s.fan = mix(H.fan, mix(G.fan[0], G.fan[1], fast), sail);
-    s.sweep = sail * mix(CAPE.sweep[0], CAPE.sweep[1], fast);
+    s.fan = mix(H.fan, mix(G.fan[0], G.fan[1], fast) + CAPE.rush.fan * rushed, sail);
+    s.sweep = sail * (mix(CAPE.sweep[0], CAPE.sweep[1], fast) + CAPE.rush.sweep * rushed);
     s.droop = (1 - sail) * CAPE.droop;
-    s.billow = sail * mix(CAPE.billow[0], CAPE.billow[1], fast);
+    s.billow = sail * (mix(CAPE.billow[0], CAPE.billow[1], fast) + CAPE.rush.billow * rushed);
     s.sin = Math.sin(wide); s.cos = Math.cos(wide);
     s.ay = -Math.cos(off); s.az = Math.sin(off); s.by = -Math.sin(off); s.bz = -Math.cos(off);
   };
@@ -595,7 +598,9 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
         S.was[k] = at[k] += (S.to[k] - S.from[k]) * own; S.was[k + 1] = at[k + 1] += (S.to[k + 1] - S.from[k + 1]) * own; S.was[k + 2] = at[k + 2] += (S.to[k + 2] - S.from[k + 2]) * own;
         // the air as the cloth feels it: the wind, less the cloth's own speed through the world
         const nx = S.face[k], ny = S.face[k + 1], nz = S.face[k + 2];
-        const rx = windX - by[k] - cx * (1 - CLOTH.late), ry = -by[k + 1] - cy * (1 - CLOTH.late), rz = windZ - by[k + 2] - cz * (1 - CLOTH.late), face = rx * nx + ry * ny + rz * nz;
+        // (of the figure's own speed it feels only so much: CLOTH.air)
+        const flown = Math.hypot(cx, cy, cz), felt = (flown > 1e-6 ? CLOTH.air * Math.tanh(flown / CLOTH.air) / flown : 1) * (1 - CLOTH.late);
+        const rx = windX - by[k] - cx * felt, ry = -by[k + 1] - cy * felt, rz = windZ - by[k + 2] - cz * felt, face = rx * nx + ry * ny + rz * nz;
         // along its face: the air's pressure, and the eddies. Along the air's way: its drag. Down: its weight. And back to its place
         const push = (CLOTH.press * Math.abs(face) - CLOTH.skim) * face + tug * (Math.sin(beat * w0[2] + S.wave[v * 2]) * w0[3] + Math.sin(beat * w1[2] + S.wave[v * 2 + 1]) * w1[3]);
         let vx = by[k] + (nx * push + rx * CLOTH.skim + (tx - at[k]) * CLOTH.hold) * h;
@@ -816,8 +821,10 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
           sx /= wide; sz /= wide;
           const ux = -sz * ty, uy = sz * tx - sx * tz, uz = sx * ty;
           // the air as this piece feels it: the wind, less its own speed. Air that meets it side on carries it along; air along it only slips by
-          const rx = windX - by[j], ry = -by[j + 1], rz = windZ - by[j + 2], along = rx * tx + ry * ty + rz * tz;
-          const nx = rx - along * tx, ny = ry - along * ty, nz = rz - along * tz, blows = Math.hypot(rx, ry, rz), carry = blows * STREAM.drag;
+          // (and never faster than CLOTH.air, or the flight's great speeds would hold it stiff as a rod)
+          const ax = windX - by[j], ay = -by[j + 1], az = windZ - by[j + 2], raw = Math.hypot(ax, ay, az), blows = CLOTH.air * Math.tanh(raw / CLOTH.air), felt = raw > 1e-6 ? blows / raw : 1;
+          const rx = ax * felt, ry = ay * felt, rz = az * felt, along = rx * tx + ry * ty + rz * tz;
+          const nx = rx - along * tx, ny = ry - along * ty, nz = rz - along * tz, carry = blows * STREAM.drag;
           // the eddies: one wave swings it from side to side, a slower one lifts and drops it; both run down it from the knot.
           // They are as strong as what holds the piece in its line, its weight and the air's push, so they turn it by the same angle at any speed
           const tug = mix(STREAM.sway[0], STREAM.sway[1], i / N) * stir * (STREAM.weight + carry * blows);
@@ -869,6 +876,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
       veer += ((turnToward(was, heading, 1) - was) / dt - veer) * soft;
       pace = now;
       fast += (swift - fast) * (1 - Math.exp(-dt * FLIGHT.notes[1]));
+      rushed += (rush - rushed) * (1 - Math.exp(-dt * FLIGHT.rush.notes));
     }
     // under way it spreads the cloak to a sail and tips forward: further the faster it goes, further still while it picks up
     // speed, and it rears up as it brakes. In a curve it lies over to the inside
@@ -878,12 +886,12 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     spread += (under - spread) * (1 - Math.exp(-dt * FLIGHT.spread[under > spread ? 0 : 1]));
     const sail = ease(spread);
     const heave = THREE.MathUtils.clamp(gain * FLIGHT.heave, -FLIGHT.heaveMost, FLIGHT.heaveMost);
-    pitch += ((reduceMotion ? FLIGHT.still : mix(FLIGHT.lean[0], FLIGHT.lean[1], fast) + heave) * sail - pitch) * (1 - Math.exp(-dt * FLIGHT.tips));
+    pitch += ((reduceMotion ? FLIGHT.still : mix(FLIGHT.lean[0], FLIGHT.lean[1], fast) + FLIGHT.rush.lean * rushed + heave) * sail - pitch) * (1 - Math.exp(-dt * FLIGHT.tips));
     bank += (THREE.MathUtils.clamp(-veer * pace * FLIGHT.bank, -FLIGHT.bankMost, FLIGHT.bankMost) * sail * calm - bank) * (1 - Math.exp(-dt * FLIGHT.banks));
     // its legs in flight (TRAIL): each is pulled to where it belongs like a weight on a spring, so it follows the body late and swings out
     const fling = THREE.MathUtils.clamp(gain * TRAIL.drag, -TRAIL.dragMost, TRAIL.dragMost) * sail;
     trail.forEach((leg, i) => {
-      const to = pitch + mix(TRAIL.hang[i], TRAIL.back[i] + TRAIL.more * fast, sail) + fling;
+      const to = pitch + mix(TRAIL.hang[i], TRAIL.back[i] + TRAIL.more * fast + FLIGHT.rush.legs * rushed, sail) + fling;
       if (reduceMotion || !settled) { leg.at = to; leg.by = 0; return; }
       leg.by += ((to - leg.at) * TRAIL.spring - leg.by * TRAIL.damp[i]) * dt;
       leg.at += leg.by * dt;
@@ -901,7 +909,7 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm * (1 - g);
     const stoop = 0.1 * speed * (1 - g) + (old ? OLD_STOOP : 0) + KNEEL.lean * kneel;   // how far it leans as it walks, stands or kneels
     // flying it floats: lifted off the ground, rising and sinking slowly; lower once it is under way
-    model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - FLIGHT.low * sail) * g, 0);
+    model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
     model.rotation.set(stoop + pitch * g, heading, Math.sin(stride) * 0.035 * speed * (1 - g));
     if (g > 0) {
       // in flight it lies into a curve about the way it flies (not about its own leaning body), and it tips about its chest,
@@ -1052,8 +1060,8 @@ export const makeWanderer = ({ flat, reduceMotion = false, old = false }) => {
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;
     // side: which arm, 1 or -1 (the one on the side you see)
     kneel: (k, out = 0, up = 0, side = armSide) => { kneel = k; reach = out; lift = up; armSide = side; },
-    // flying: k 0 (it walks) .. 1 (it has left the ground, FLIGHT); fast: how near its top speed it is just now (0..1)
-    fly: (k, fast = 0) => { flight = k; swift = fast; },
+    // flying: k 0 (it walks) .. 1 (it has left the ground, FLIGHT); fast: how near its max speed it is just now (0..1); past: how far past it, toward the hard cap (0..1)
+    fly: (k, fast = 0, past = 0) => { flight = k; swift = fast; rush = past; },
     // the cloak, for the pen (walker.js): the cloak itself, the shape to outline once it is open, and the two holders, one for each outline
     cape: { mesh: cloak, lined, closed: closedLine, open: openLine },
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
