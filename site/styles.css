@@ -133,6 +133,10 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 /* inside the mountain (the room behind the door in the rock) there is no sky: the page behind the scene is the rock's dark.
    .shade is that same dark drawn over everything for a moment while the walker goes through the door; the game sets how much */
 .home.inside .stage{background:var(--rock-dark)}
+/* the plain underneath: the whole picture turned over, dark paper and pale ink, every colour keeping its hue.
+   The one place where colours do not come from a day and night pair: see docs/design-rules.md */
+.home.below .stage canvas{filter:invert(1) hue-rotate(180deg)}
+.home.below .stage{background:var(--rock-dark)}
 .shade{position:fixed;inset:0;z-index:6;background:var(--rock-dark);opacity:0;pointer-events:none}
 .nogl{display:none;position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--ink)}
 body.no-gl .nogl{display:flex}

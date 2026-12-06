@@ -64,8 +64,10 @@ const FLAGS = [
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },
   // spelled out again in the slots, Ajal's name would bring the door straight back: so the slots are emptied with it
-  { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },
-  { label: "Door in the ground open", get: p => !!(p.cellar && p.cellar.open), set: (p, on) => { p.cellar = { open: on }; } },
+  { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on) p.below = false; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },
+  { label: "Door in the ground open", get: p => !!(p.cellar && p.cellar.open), set: (p, on) => { p.cellar = { open: on }; if (!on) p.below = false; } },
+  // ticked, it also sets the wanderer down at the foot of the stairs there; unticked, at the door above
+  { label: "On the plain underneath", get: p => !!p.below, set: (p, on) => { p.below = on; p.inside = false; if (on) p.cellar = { open: true }; const at = tools.stairs(on); p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; } },
 ];
 
 /* how the window looks: added to the page when it first opens. Its colours are the page's own tokens (styles.css), so it follows day and night like the title does */
@@ -152,7 +154,7 @@ const makeDebug = () => {
   const spell = (word) => rewrite(g => { const r = runesOf(g); r.slots = word ? [...WORDS[word]] : [null, null, null, null]; for (const k of r.slots) if (LOST.some(l => l.key === k)) r.lost[k] = "here"; });
 
   // going to places
-  const go = (place) => rewrite(g => { g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2) }; g.inside = !!place.inside; if (place.inside) g.gate = true; });
+  const go = (place) => rewrite(g => { g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2) }; g.inside = !!place.inside; if (place.inside) g.below = false; if (place.inside) g.gate = true; });
 
   // day and night: the one thing that changes without loading the page again
   const night = el("input", { type: "checkbox", checked: tools.isNight() });

@@ -21,7 +21,7 @@
    This file is loaded by index.html, not by scene.js: the map editor
    runs the scene and has no music, and no other sound either.
 ------------------------------------------------------------------- */
-import { TRACKS } from "../music/tracks.js";
+import { TRACKS, KEPT } from "../music/tracks.js";
 import { plugSounds, soundLevel } from "./sounds.js";
 
 // where the choice (on or off, how loud) is kept in the browser
@@ -38,6 +38,10 @@ const FADE_IN = 3;
 const TURN = 0.25;
 // the slider counts in these steps
 const STEPS = 100;
+// the track of the plain underneath (scene.js, "the plain underneath"): it plays alone down there, around and around
+const BELOW = KEPT.filter(track => track.ogg.includes("satanicus"));
+// seconds the music takes to go quiet when the wanderer changes plains, before the other music comes
+const CROSS = 1.5;
 // seconds the sliders stay in view on a touch screen after the control was last touched
 const SHOW_FOR = 4;
 
@@ -108,16 +112,19 @@ const fadeTo = (value, seconds) => {
 };
 
 const playNext = async () => {
-  if (fetching || playing || !TRACKS.length) return;
+  // which music: the plain's own list, or underneath that plain's one track (scene.js marks the page while the wanderer is there)
+  const down = BELOW.length > 0 && document.documentElement.classList.contains("below"), list = down ? BELOW : TRACKS;
+  if (fetching || playing || !list.length) return;
   fetching = true;
-  const buffer = await fetchTrack(TRACKS[next % TRACKS.length]);
+  const buffer = await fetchTrack(list[down ? 0 : next % list.length]);
   fetching = false;
   // no file of this track could be played: stay silent, the game goes on without music
   if (!buffer) return;
-  next += 1;
+  if (!down) next += 1;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
-  source.loop = TRACKS.length === 1;
+  source.loop = list.length === 1;
+  source.below = down;
   source.connect(gain);
   source.onended = () => { playing = null; playNext(); };
   source.start();
@@ -150,6 +157,14 @@ const tune = () => {
     pause = setTimeout(() => ctx.suspend().catch(() => {}), TURN * 1000 + 50);
   }
 };
+
+// the wanderer has changed plains: the music that plays goes quiet and stops, and the other plain's music comes
+addEventListener("liquidbrain:place", () => {
+  const old = playing;
+  if (!ctx || !old || old.below === document.documentElement.classList.contains("below")) return;
+  fadeTo(0, CROSS);
+  setTimeout(() => { try { old.stop(); } catch { /* it had ended by itself */ } }, CROSS * 1000);
+});
 
 const show = () => {
   box.classList.toggle("off", !choice.on);

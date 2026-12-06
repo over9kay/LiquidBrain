@@ -52,6 +52,10 @@ const VIEWS = [
   { name: "5w-new-avenue-young-tree", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, gate: true, watch: true, dial: true, time: "new" } },
   // in now, beside the third tall stone at night with the lantern: the small dial cut into its foot
   { name: "5x-small-dial-by-lantern-light", size: DESKTOP, save: { walker: { x: 16.5, z: -33.4 }, night: true, lantern: { held: true } } },
+  // the plain underneath, down the steps of the door in the ground: at the foot of the stairs, and at the start of the avenue
+  { name: "5y-underneath-stairs", size: DESKTOP, save: { walker: { x: 4, z: 238 }, below: true, lantern: { held: true }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
+  { name: "5z-underneath-avenue", size: DESKTOP, save: { walker: { x: 0, z: 30 }, below: true, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
+  { name: "5z2-underneath-phone", size: PHONE, save: { walker: { x: 4, z: 238 }, below: true, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
   // before the front stone with the slots, where the lens comes close: two runestones set in, then the wind's name whole (the stones lit, the wanderer floating), and on a phone
   { name: "5l-rune-stone", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "sand", a2: "sand" }, slots: ["w", "i", null, null] } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
