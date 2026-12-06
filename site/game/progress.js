@@ -28,6 +28,8 @@
    cellar    { open }  set once Ajal's name has been spelled in the slots: he is gone, and a wooden door lies in the
              ground where he stood; open: true once it has been opened. null again once his name has been spelled
              there from the bottom up: he is back, and the door is gone
+   windows   how far the chain of stone windows down the road has come (world/windows.js): 0 nothing yet, 1 the first
+             window has answered (its copy pointed at the second stone), 2 the second has, 3 the door in the third is open
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
@@ -39,7 +41,7 @@
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 const load = () => {
   try {

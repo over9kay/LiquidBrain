@@ -332,7 +332,7 @@ const isHisHour = (short, long) => {
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 

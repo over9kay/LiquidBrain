@@ -65,6 +65,7 @@ import { makeKey } from "./world/key.js";
 import { makeClue } from "./world/clue.js";
 import { makeKeyPlate } from "./world/keyplate.js";
 import { makeCopy } from "./world/copy.js";
+import { makeWindows } from "./world/windows.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
@@ -134,6 +135,7 @@ const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, 
 // copy.js: who comes out of the cottage is the wanderer as it stands at the door, with what it carries just then; he goes round the plants too
 const copy = part("copy", "The wanderer's copy", makeCopy, () => ({ cottage, door: mountain.door, runes, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles],
   carrying: () => ({ lantern: lantern.held(), watch: hasWatch && !room.hasWatch(), runes: runes.carried(), flies: runes.word() === "wind" }) }));
+const windows = part("windows", "Places", makeWindows, () => ({ avenue, walker }));   // windows.js: three stones down the road with a window or a door in them, and the copy who looks out ("the stone windows" below)
 const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -171,8 +173,8 @@ let markerAge = 9;
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
   now: ["newstones", "underside", "cloak"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor", "underside", "cloak"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "trapdoor", "ajal", "sky"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -189,6 +191,7 @@ const applyTime = () => {
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
   if (there("keyplate")) inTheWay.push(keyPlate);
+  if (there("windows")) inTheWay.push(windows);   // the open door in the third stone stands out into the avenue
 };
 applyTime();
 // which parts are drawn: out on the plain all that are there in this time, but not the room; in the room only the room and the
@@ -547,6 +550,14 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.stone === runes.host) { dismissed = false; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (!studying) walkTo(standBy(hit.stone)); return; }
   // any other tall stone at the front: the same, to look at what is carved into it
   if (hit.stone && hit.stone.stand) { visiting = hit.stone; tapped = { stone: hit.stone, until: performance.now() + 1600 }; if (looking !== hit.stone) walkTo(standBy(hit.stone)); return; }
+  // a stone with a window or a door in it, whose turn it is (world/windows.js): go and stand before the face it turns to the
+  // avenue, and there it answers
+  if (hit.stone && there("windows") && windows.answers(hit.stone)) {
+    const s = hit.stone, at = windows.standFor(s);
+    tapped = { stone: s, until: performance.now() + 1600 };
+    walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) { windows.answer(s); store(); } });
+    return;
+  }
   if (hit.stone) {
     const s = hit.stone, b = s.box;
     // an old stone: stand by its corner, on the side you come from
@@ -900,6 +911,21 @@ const hailFrame = (dt, moving) => {
   wanderer.kneel(0, out, 1, hail.right ? 1 : -1);
 };
 
+/* the stone windows (world/windows.js): three stones down the road answer a click in turn. A window high in the first opens, the
+   wanderer's copy looks out and points at the second, which then answers the same way and points at the third; clicking the
+   third opens a door at its foot. Meanwhile the wanderer looks up at it, and the stone he points at flares up */
+const WATCH_NEAR = 12;      // the wanderer turns to the answering stone only while it stands within this distance of it
+const watchFrame = (dt, moving, now) => {
+  if (!there("windows")) return;
+  const s = windows.showing();
+  if (s && !moving) {
+    const at = windows.lookAt(s), p = walker.position;
+    if (Math.hypot(at.x - p.x, at.z - p.z) < WATCH_NEAR) wanderer.faceTo(Math.atan2(at.x - p.x, at.z - p.z), reduceMotion ? 1 : 1 - Math.exp(-dt * 6));
+  }
+  const to = windows.pointsAt();
+  if (to) tapped = { stone: to, until: now + 250 };
+};
+
 let sunTime = 0;   // seconds of play the sun goes by; the map editor leaves it at 0, so there the sun stands at home
 
 startInside();
@@ -929,6 +955,7 @@ const store = () => {
   if (!going) progress.below = below;   // caught on the stairs, the game keeps the plain it was last saved on
   progress.runes = runes.saved();
   progress.cellar = trapdoor.saved();
+  progress.windows = windows.saved();
   save();
 };
 addEventListener("pagehide", store);
@@ -980,6 +1007,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   timeClue.frame();
   keyPlate.frame();
   copy.frame(dt, t);
+  windows.frame(dt, t);
   trunkFrame(t);
 };
 
@@ -1015,6 +1043,7 @@ export const debugTools = {
       { name: "Cottage", ...south(cottage.way[2], 0) },
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Inside the room", ...south(room.entry, 0), inside: true },
+      ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
 };
@@ -1060,6 +1089,7 @@ const frame = (now) => {
   touchFrame(dt);
   cloakFrame(dt);
   studyFrame(dt, moving);
+  watchFrame(dt, moving, now);
 
   follow(dt, walker, moving, lastMove, noticed, flying, swift, rush);   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
