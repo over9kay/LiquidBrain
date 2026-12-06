@@ -20,13 +20,13 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 
 ## Start it on your own computer
 
-Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, open a terminal in this folder and run:
+Browsers don't load the game from a double-clicked file; it needs a small local server. With Node.js installed, double-click `start-game.cmd` in this folder (Windows): a black window opens and stays open, and the game opens in your browser. Close the black window to stop. Or open a terminal in this folder and run:
 
 ```
 npm start
 ```
 
-Then open http://localhost:8080/. Nothing needs installing for this.
+Then open http://localhost:8080/. Nothing needs installing for this. Served like this (or by the map editor, at http://localhost:4173/), the game has a debug window for testing: press the key left of the 1 (`^`). The live site does not have it.
 
 For the map editor, double-click `editor/start-editor.cmd` (or run `npm run editor`); see `editor/README.md`.
 
@@ -95,10 +95,13 @@ site/                     The website: only this folder is published
       runeclues.js        Three plates of stone whose runes (the wind's name) show only by lantern light at night
       flora.js            The plants: trees, cactus, ferns, grass and flowers, in clusters
 editor/                   The local map editor, see editor/README.md
+debug/                    The debug window for testing: not published, added to the game only by the
+                          local servers. Open it with the key left of the 1 (see docs/how-it-works.md)
 tools/                    The start command and the checks
 docs/                     How the game works, and the design rules
 experiments/              Trials kept beside the game: the plant sheet
 CLAUDE.md                 The rules for working on this project
+start-game.cmd            Double-click to start the game on this computer (Windows)
 package.json              The commands (npm start, npm run check) and the tools' packages
 eslint.config.js          What the linter looks for
 .github/workflows/        The checks GitHub runs

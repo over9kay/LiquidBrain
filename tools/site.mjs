@@ -39,9 +39,15 @@ export const published = () => {
   return out.sort();
 };
 
+// the debug window (debug/, see the top of debug/debug.js): one line a local server adds to the game's page. The live site never gets it
+export const DEBUG_TAG = '<script type="module" src="/debug/debug.js"></script>';
+export const withDebug = (html) => String(html).replace("</body>", `${DEBUG_TAG}\n</body>`);
+
 /* serve the site on this computer only, the way the live site answers. beside: folders of the repository that are
-   not published but are served next to the site here, under their own name ("editor" answers at /editor/) */
-export const serve = ({ port = 0, beside = [] } = {}) => new Promise((resolve, reject) => {
+   not published but are served next to the site here, under their own name ("editor" answers at /editor/).
+   debug: add the debug window to the game's page (the folder debug/ is then served too) */
+export const serve = ({ port = 0, beside = [], debug = false } = {}) => new Promise((resolve, reject) => {
+  if (debug) beside = [...beside, "debug"];
   const skip = new Set(ignored());
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -58,6 +64,7 @@ export const serve = ({ port = 0, beside = [] } = {}) => new Promise((resolve, r
       }
       fs.readFile(file, (e, data) => {
         if (e) return send(404, "not found");
+        if (debug && file === path.join(SITE, "index.html")) data = withDebug(data);
         res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
         res.end(data);
       });

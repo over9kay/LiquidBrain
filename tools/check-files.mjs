@@ -13,7 +13,7 @@ import { REPO, SITE, LIVE, published } from "./site.mjs";
 // published on purpose although no page refers to them
 const STANDALONE = [/^index\.html$/, /^impressum\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
 // never for visitors: if one of these turns up inside site/, it was put in the wrong place
-const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^experiments\//, /^node_modules\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /(^|\/)\.[^/]+$/];
+const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^debug\//, /^experiments\//, /^node_modules\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /(^|\/)\.[^/]+$/];
 const problems = [];
 const bad = (file, what) => problems.push(`${file}: ${what}`);
 

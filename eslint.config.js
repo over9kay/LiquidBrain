@@ -11,8 +11,8 @@ const rules = {
 
 export default [
   { ignores: ["site/vendor/**", "editor/vendor/**", "node_modules/**", "tools/shots/**"] },
-  // what runs in the visitor's browser, and the editor's page
-  { files: ["site/**/*.js", "editor/*.js", "experiments/**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
+  // what runs in the visitor's browser, the editor's page and the debug window
+  { files: ["site/**/*.js", "editor/*.js", "debug/*.js", "experiments/**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules },
   // what runs in Node: the tools and the editor's server
   { files: ["tools/**/*.mjs", "editor/*.mjs", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node }, rules },
   // these tools hand small functions to the browser

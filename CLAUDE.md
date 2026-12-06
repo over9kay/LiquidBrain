@@ -15,7 +15,7 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 
 - **No build step and no packages in the game.** Plain HTML, CSS and JavaScript modules, served as they are written. Packages are allowed for tools only (`package.json` holds the tools' packages and commands), never for anything the visitor's browser loads.
 - **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `site/vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
-- **Only the folder `site/` is published**, and everything in it goes online. What visitors' browsers load lives there; tools, notes, the editor and experiments live beside it and never inside it.
+- **Only the folder `site/` is published**, and everything in it goes online. What visitors' browsers load lives there; tools, notes, the editor, the debug window and experiments live beside it and never inside it.
 - Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it.
 
 ## How the code is organised
@@ -24,6 +24,7 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 - **One file per part of the world**, in `site/game/world/`, each exporting one `makeX(kit)` function (`sky.js`, `stones.js`, `flower.js`, …). A new thing in the world gets a file of its own there.
 - **Every part is built in `scene.js` through `part(name, title, make)` (from `kit.js`), and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()` in `scene.js`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
 - The editor (`editor/`) runs the real `scene.js` and reads names from it and from the kit. Don't rename something the editor uses without changing the editor in the same pull request.
+- The debug window (`debug/`, opened with the key left of the 1 when the game is served locally) is the owner's tool for testing and is never published. It reads `debugTools` from `scene.js`. A new field in the saved game gets a tick box there (`FLAGS`); see "The debug window" in `docs/how-it-works.md`.
 - `site/game/layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone.
 
 ## How the code is written
