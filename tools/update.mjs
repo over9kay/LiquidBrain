@@ -18,8 +18,9 @@ const SHOWN = 8;
 
 // git must never stop and ask for a password in a window nobody is watching
 const QUIET = { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
+// the time limit is for asking GitHub only: stopping Git while it writes files would leave the folder half updated
 const git = (...args) => {
-  const r = spawnSync("git", args, { cwd: REPO, env: QUIET, encoding: "utf8", timeout: WAIT, windowsHide: true });
+  const r = spawnSync("git", args, { cwd: REPO, env: QUIET, encoding: "utf8", timeout: args[0] === "fetch" ? WAIT : undefined, windowsHide: true });
   return { ok: r.status === 0, out: (r.stdout || "").trim(), missing: r.error?.code === "ENOENT" };
 };
 const say = (text) => console.log(`\n${text}`);
