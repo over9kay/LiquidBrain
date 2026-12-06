@@ -16,7 +16,8 @@
    it spreads its cloak like the sail of a hang glider and is carried
    low over the sand, faster the longer it flies.
    Spell Ajal's name there and he is gone from under his tree; a wooden
-   door lies in the ground where he stood.
+   door lies in the ground where he stood. Spell it from the bottom up
+   and he is back, and the door is gone.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -103,7 +104,7 @@ const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js
 const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
 runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
 const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
-if (trapdoor.shown()) ajal.leave();   // a game in which his name was spelled before: he is gone
+if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
@@ -253,7 +254,8 @@ addEventListener("pointercancel", liftFinger);
    While the wind's name stands in the slots the wanderer flies instead of walking (FLIGHT in characters.js and walking.js):
    take a stone out, and it walks again.
    Ajal's name: once it stands in the slots, Ajal is gone from under the dry tree and a wooden door lies in the ground where
-   he stood (world/trapdoor.js). That stays so when the stones are taken out again, until a new game begins */
+   he stood (world/trapdoor.js). That stays so when the stones are taken out again, until a new game begins, or until his
+   name is spelled there from the bottom up (l, a, j, a): then the door is gone and he stands under his tree again */
 const STUDY = { near: 3.2, away: 5 };   // the lens comes close when the wanderer stands still within `near` of its place before the stone; sent away, it comes back once the wanderer has been further off than `away`
 const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click that follows is not a click
 const FLIGHT_FADE = 1.6;    // the seconds it takes to leave the ground once the word stands, and to come down again
@@ -284,6 +286,8 @@ const studyFrame = (dt, moving) => {
   flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
   if (runes.word() === "ajal" && !trapdoor.shown() && !ending) { ajal.leave(); trapdoor.appear(); store(); }
+  // his name from the bottom up: the door is gone, and he is back under his tree as if he had never left
+  if (runes.word() === "laja" && trapdoor.shown()) { trapdoor.vanish(); ajal.comeBack(); store(); }
 };
 
 /* hold the mouse (or a finger) down and the walker keeps heading for the pointer */

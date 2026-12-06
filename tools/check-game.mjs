@@ -53,6 +53,8 @@ const VIEWS = [
   { name: "5p-rune-plate-by-lantern-light", size: DESKTOP, save: { walker: { x: 60, z: 67 }, night: true, lantern: { held: true }, runes: { lost: { d: "carried", a2: "sand" }, slots: [null, null, null, null] } } },
   // where Ajal stood, once his name has been spelled in the slots: the door in the ground shut, and open at night
   { name: "5q-door-in-the-ground", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: false } } },
+  // his name from the bottom up in the slots, in a game where the door lay open: the door is gone and he stands under his tree again
+  { name: "5r2-ajal-called-back", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, runes: { lost: { d: "here", a2: "here" }, slots: ["l", "a", "j", "a2"] }, cellar: { open: true } } },
   { name: "5r-door-in-the-ground-open", size: DESKTOP, save: { walker: { x: 7.02, z: 212.92 }, night: true, lantern: { held: true }, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
   // the wind's name stands in the slots and the wanderer flies north up the avenue, the lantern carried before it (fly: the ground
   // ahead is held down). Once with the motion held still like every other view: that gives the picture. And once with the motion

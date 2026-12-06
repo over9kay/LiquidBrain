@@ -24,7 +24,8 @@
              "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
              (its letter, "a2" for the second a, null: empty)
    cellar    { open }  set once Ajal's name has been spelled in the slots: he is gone, and a wooden door lies in the
-             ground where he stood; open: true once it has been opened
+             ground where he stood; open: true once it has been opened. null again once his name has been spelled
+             there from the bottom up: he is back, and the door is gone
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
              It is the one thing a new game keeps from the games before it
    distance  units walked in total (WALK_SPEED is 3.3 units per second)

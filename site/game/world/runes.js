@@ -37,7 +37,7 @@ const LOST = [
   { key: "a2", letter: "a", id: "rune-stone-a", label: "Lost runestone (the second a)", byClue: [2.1, 0.9], carry: [0.0, 0.96, -0.56] },   // at the foot of the stone with his name
 ];
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
-const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"] };   // the words the slots know, top to bottom
+const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"], laja: ["l", "a", "j", "a"] };   // the words the slots know, top to bottom. The last is Ajal's name read from the bottom up: it undoes what his name did
 const DRAG = { out: 0.45, snap: 0.62, low: 0.45, ease: 14, quick: 30, reach: 1.25, least: 20 };   // dragging: how far before the stone's face a lifted runestone is held, how near a slot it must be let go to go in, how low it can be carried, how quickly a stone glides to its place and follows the pointer, how much room around a stone still grabs it (times its size, and at least so many pixels)
 const LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", face: 0.6, rays: 0.85, time: 1.2 };       // a word that stands: the light on its stones (the stones' own light has this colour), how strong it is on the stones' faces and in the rays beside them, and the seconds it takes to come and go
 
@@ -230,7 +230,7 @@ export const makeRunes = (kit) => {
     lostAt: (key) => stones.find(s => s.key === key).at,   // where a lost runestone stands
     stand: host.stand,                                // where the wanderer stands to look (VIEW in stones.js)
     view: host.view,                                  // what the lens comes close to
-    word,                                             // the word that stands in the slots just now ("wind", "ajal"), or null
+    word,                                             // the word that stands in the slots just now ("wind", "ajal", "laja"), or null
     carriedBy: (model) => { carrier = model; for (const s of lostOnes) s.place(); },
     take: (key) => { const s = stones.find(s => s.key === key); if (s.where === "sand") { s.where = "carried"; s.place(); } },
     // the lost runestones the wanderer carries on its bedroll just now, by their names
