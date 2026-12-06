@@ -49,7 +49,7 @@ const LIGHT = { stone: 0.62, old: 0.1 };    // how far a stone turns to light un
 /* the picture of the planet on one of the front stones: the ringed planet, bright on its left and dark on its right (day and
    night), and under it a small cloaked figure that lifts an arm to it, with a few dashes between hand and planet */
 const PLANET = { stone: 0, at: [0.5, 0.68], size: 0.85, globe: 0.5, ring: [1, 0.26], tilt: -0.3, figure: -2.55 };   // stone: which front stone (0 = front right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; globe: its radius; ring: half its width and height; tilt: how the ring leans (radians); figure: how far under the planet the figure stands
-const NEW = { w: [2.6, 0.8], d: [2.4, 0.6], h: [5.6, 2.2], taper: 0.9 };   // a stone when the avenue was new: its width, depth and height (the least, and how much more it may be) and how much narrower its top is
+const NEW = { w: [2.6, 0.8], d: [2.4, 0.6], h: [7.2, 2.4], taper: 0.9, gate: [5, 40], aside: 8 };   // a stone when the avenue was new: its width, depth and height (the least, and how much more it may be) and how much narrower its top is. The avenue then ran on to the mountain: gate: how far before the rock its last two pairs stood; aside: how much further apart those stood than the rest, to leave the way to the door free
 /* the picture of the lantern on the third front stone: the same small cloaked figure, and beside it, held in its hand, a staff
    taller than itself with a lantern hanging from the arm at its top, rays all around the lantern */
 const CARRIER = { stone: 2, at: [0.36, 0.56], size: 1, staff: 0.5, tall: 1.15, arm: 0.42, cage: [0.36, 0.44], rays: 7 };   // stone: which front stone (2 = the next one back on the right); at: where on its face (across, up; 0..1); size: world units per unit of the drawing; staff: how far right of the picture's middle the staff stands; tall: how high it reaches above the middle; arm: how far the arm at its top reaches out; cage: the lantern's width and height; rays: how many rays stand around it
@@ -121,10 +121,13 @@ export const makeStones = (kit) => {
     const far = k - nearRows;   // < 0 for the near rows
     for (const side of [1, -1]) {
       const i = k * 2 + (side > 0 ? 0 : 1), tall = slots[i] || null;
-      if (!tall && far >= PAIR_ROWS && (far % 2 === 0) !== (side > 0)) continue;   // far away: one stone per row, on alternating sides
-      places.push({ i, k, side, tall });
+      const lone = !tall && far >= PAIR_ROWS && (far % 2 === 0) !== (side > 0);   // far away: one stone per row, on alternating sides…
+      if (lone && !whole) continue;   // …but when the avenue was new every row was a pair
+      places.push({ i, k, side, tall, extra: lone });
     }
   });
+  // and the new avenue's last pairs, before the mountain
+  if (whole) NEW.gate.forEach((before, n) => { for (const side of [1, -1]) places.push({ i: 1000 + n * 2 + (side > 0 ? 0 : 1), z: -WORLD + before, side, tall: null, extra: true, gate: true }); });
 
   /* ---------- colours: every face brings its own, by day and by night ---------- */
   const tone = (name) => {
@@ -243,12 +246,13 @@ export const makeStones = (kit) => {
   /* ---------- build them all ---------- */
   const stones = [], obstacles = [];
   let empties = 0;
-  for (const { i, k, side, tall } of places) {
-    const worn = tall ? null : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], kind = tall ? "tall" : whole ? "new" : worn;
+  for (const { i, k, side, tall, extra, gate, z: setZ } of places) {
+    // extra: a stone only the new avenue has: it takes no turn in the list of the worn ones, so those keep their numbers
+    const worn = tall || extra ? null : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], kind = tall ? "tall" : whole ? "new" : worn;
     const r = (n) => hash(i, n, 73);
-    const z = rowZ[k] + (side < 0 ? -6 : 0) + (tall ? 0 : (r(1) - 0.5) * 8), out = tall ? 0 : r(2) * 3;
+    const z = gate ? setZ : rowZ[k] + (side < 0 ? -6 : 0) + (tall ? 0 : (r(1) - 0.5) * 8), out = tall ? 0 : gate ? NEW.aside : r(2) * 3;
     // its name in layout.js: a tall stone at the front goes by its place there, the others by their number from the front
-    const name = tall ? `front:${i + 1}` : `old:${empties}`, at = placed(name);
+    const name = tall ? `front:${i + 1}` : extra ? `new:${i}` : `old:${empties}`, at = placed(name);
     // in the new avenue a tall stone at the front is the very stone of now: what is known of the one (where to stand to look at it) holds for the other
     const twin = whole && tall ? like.stones.find(s => s.name === name) : null;
     const stone = twin || { side, kind, light: OLD.includes(kind) ? LIGHT.old : LIGHT.stone };

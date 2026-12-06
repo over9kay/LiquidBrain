@@ -44,7 +44,7 @@ const GLINT = { color: "light-dark(#f2c14e, #ffc24d)", size: 0.12, pace: 2.2, wi
 const WALL_LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", strength: 0.2 };   // the lantern's light on the back wall: its colour (the lantern's own) and how strong it is
 const WAY = { color: "light-dark(#dfe7ee, #5a6aa0)", wide: 2.5, spread: 1.1, long: 3.2, strength: 0.42 };   // the light that falls in through the door: its colour by day and by night, its width at the door, how much wider it gets, how far it reaches into the room, how strong it is
 const WATCH = { size: 0.15, case: "light-dark(#d9a93f, #e0b455)", face: "light-dark(#fdfcfa, #f1ecdf)", turn: 3 };   // the watch in the wall: half its width, its brass and its pale face (as in characters.js), and how fast its hands turn to another time (the higher, the faster)
-const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14 };   // the two hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster)
+const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14, knob: 0.085, beat: [0.5, 2.6] };   // the two hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster); knob: the size of the round at each hand's tip, the place to take hold of it; beat: until a hand has first been turned the knobs swell and shrink, to say that they can be: by how much, and how fast. With reduced motion they are simply a little larger
 const START = 1.4;                              // once the watch is in the wall: the seconds the hands of light take to grow
 const ANSWER = { time: 1.8, still: 1.2, at: 0.14, pen: 3, ink: 0.95 };   // the dial's answer when its hands stand at a time: a ring of light round its rim that swells and fades. time: how long that takes, in seconds; still: with reduced motion it simply shows for this long; at: how far outside the rim it runs; its pen; how strong it gets
 const MARKS = 12;                               // the marks on the dial: each hand rests on one of them
@@ -131,6 +131,10 @@ export const makeRoom = (kit) => {
   const lights = [HAND.short, HAND.long].map((to) => {
     const beam = new THREE.Group();
     beam.add(quad([[-HAND.wide, HAND.from, 0], [HAND.wide, HAND.from, 0], [HAND.wide * 0.35, to, 0], [-HAND.wide * 0.35, to, 0]], beamMat));
+    const knob = new THREE.Mesh(new THREE.CircleGeometry(HAND.knob, 16), beamMat);
+    knob.position.y = to;
+    beam.add(knob);
+    beam.userData.knob = knob;
     beam.position.z = 0.01;
     beam.visible = false;
     face.add(beam);
@@ -184,6 +188,8 @@ export const makeRoom = (kit) => {
   let held = -1;      // the hand of light the pointer holds (0 short, 1 long, -1 none)
   let ready = set;    // the hands of light have grown and can be turned
   let answer = null;  // seconds since the dial began to answer (null: it does not)
+  let touched = false;   // a hand has been turned in this visit: the knobs need not call for it any more
+  let beat = 0;       // seconds the knobs have been swelling and shrinking
   // the shorter way round from one angle to another, k of the way
   const toward = (a, b, k) => { let turn = (b - a) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; if (turn < -Math.PI) turn += Math.PI * 2; return a + turn * k; };
   // where a ray from the lens meets the wall, measured from the dial's middle (null: it misses the wall)
@@ -218,7 +224,9 @@ export const makeRoom = (kit) => {
       beam.visible = grown > 0.01;
       beam.rotation.z = -turned[i];
       beam.scale.set(1, Math.max(0.01, grown), 1);
+      beam.userData.knob.scale.setScalar(touched ? 1 : 1 + HAND.beat[0] * (reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(beat * HAND.beat[1] - i)));
     });
+    beat += dt;
     // the answer: the ring swells and fades (with reduced motion it simply shows for a moment)
     if (answer !== null) {
       answer += dt;
@@ -258,7 +266,7 @@ export const makeRoom = (kit) => {
        over(ray): is a hand under the pointer; grab(ray): take hold of it (true if there was one); dragTo(ray): turn the held
        hand toward the pointer; drop(): let go: it comes to rest on the nearest mark. Returns the marks both hands then stand on */
     over: (ray) => handAt(ray) >= 0,
-    grab: (ray) => { held = handAt(ray); return held >= 0; },
+    grab: (ray) => { held = handAt(ray); if (held >= 0) touched = true; return held >= 0; },
     dragTo: (ray) => { const p = held >= 0 ? onWall(ray) : null; if (p && Math.hypot(p.x, p.y) > 0.05) turned[held] = Math.atan2(p.x, p.y); },
     drop: () => {
       if (held >= 0) rests[held] = ((Math.round(turned[held] / STEP) % MARKS) + MARKS) % MARKS;

@@ -604,7 +604,8 @@ const setFrame = (dt) => {
   const s = setting;
   if (!s) return;
   s.t += dt;
-  const done = () => { wanderer.kneel(0); setting = null; store(); };
+  // once it is in, the wanderer steps aside and the lens comes close to the dial: its hands are there to be turned
+  const done = () => { wanderer.kneel(0); setting = null; wantDial = true; walkTo(room.aside); store(); };
   const runs = () => { if (!s.runs) { s.runs = true; wanderer.watch(false); room.start(); } };
   if (reduceMotion) {
     wanderer.setHeading(NORTH);
@@ -850,6 +851,8 @@ const frame = (now) => {
   // the local map editor (editor/) takes the game's place: no walking, no clock, its own camera.
   // What the world does by itself (world(), above) runs for both, so the editor shows the scene as the site draws it
   if (editorStage.frame) { editorStage.frame(dt, t, now); world(dt, t, now, false); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  // asked for first: should anything in this frame go wrong, the game still runs on with the next one and no picture stands frozen
+  requestAnimationFrame(frame);
   progress.playtime += dt;
   sunTime = progress.playtime;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
@@ -858,6 +861,7 @@ const frame = (now) => {
   if (inside) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the rock's dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : step(dt);
+  if (!passing && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
@@ -921,7 +925,6 @@ const frame = (now) => {
   }
 
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");
