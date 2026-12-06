@@ -21,7 +21,7 @@ const FLIGHT = {
   build: 6.5,      // the seconds of unbroken flight it takes to get from `slow` to its top speed
   gentle: 1.3,     // how the speed builds: 1 = evenly all the way, more = slowly at first and quicker later
   setOff: 6,       // how hard it picks up to `slow` from standing, in units a second, per second
-  brake: 11,       // how hard it brakes before its goal, and when it is carried the wrong way (same measure): from top speed that takes about four and a half units
+  brake: 11,       // how hard it brakes before its goal, and when it is carried the wrong way (same measure): from top speed that takes about four and a half units. Sent to a place nearer than it can stop in, it brakes as hard as it takes
   crawl: 0.9,      // it never comes in to its goal slower than this
   swing: 3.2,      // turning: how quickly it stops drifting the way it was going before (per second). Lower = wider curves
   pass: 1,         // a corner on its way round something counts as passed once it is this near
@@ -127,9 +127,10 @@ const makeWalking = (walker, obstacles) => {
       let pace;
       if (along < FLIGHT.slow) pace = Math.min(FLIGHT.slow, along + (along < 0 ? FLIGHT.brake : FLIGHT.setOff) * dt);
       else pace = FLIGHT.slow + (TOP_SPEED - FLIGHT.slow) * Math.min(1, swiftness(along) ** (1 / FLIGHT.gentle) + dt / FLIGHT.build) ** FLIGHT.gentle;
-      // it must be able to stop where it is going
+      // it must be able to stop where it is going. `most` is the pace from which its usual braking still brings it in at a crawl;
+      // faster than that it brakes, and where the way that is left is too short for its usual braking, as hard as it takes
       const most = Math.max(FLIGHT.crawl, Math.sqrt(2 * FLIGHT.brake * left));
-      if (pace > most) pace = Math.max(most, along - FLIGHT.brake * dt);
+      if (pace > most) pace = Math.max(most, along - Math.max(FLIGHT.brake, (along * along - FLIGHT.crawl * FLIGHT.crawl) / (2 * left)) * dt);
       vel.set(ux * pace + sx, uz * pace + sz);
       mx += (vel.x - mx) * fly; mz += (vel.y - mz) * fly;
     } else vel.set(mx, mz);   // should it take to the air now, it does so from its walking pace

@@ -96,7 +96,8 @@ export const makeWake = (kit) => {
       uSwell: { value: PUFFS.swell }, uGrows: { value: PUFFS.grows }, uNear: { value: new THREE.Vector2(...NEAR) } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      attribute vec4 aAt, aCut;                // aAt: where its middle is on the ground (x, z), how far through its life it is (0..1), a number of its own; aCut: its length, its height, its lobes
+      attribute vec4 aAt;                      // where its middle is on the ground (x, z), how far through its life it is (0..1), a number of its own
+      attribute vec3 aCut;                     // its length, its height, how many lobes it has
       uniform float uSwell, uGrows;
       uniform vec2 uNear;
       varying float vV, vA, vTop;
@@ -127,7 +128,7 @@ export const makeWake = (kit) => {
   puffMat.color = puffMat.uniforms.uColor.value;
   tint(puffMat, PUFF_COLOR);
   tint({ color: puffMat.uniforms.uInk.value }, "ink");
-  const puffGeo = many(strip, PUFFS.count, [["aAt", 4], ["aCut", 4]]);
+  const puffGeo = many(strip, PUFFS.count, [["aAt", 4], ["aCut", 3]]);
   const puffMesh = shape(puffGeo, puffMat, -0.12);
 
   /* ---------- grains ---------- */
@@ -137,14 +138,15 @@ export const makeWake = (kit) => {
       uDash: { value: GRAINS.dash }, uNear: { value: new THREE.Vector2(...NEAR) } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      attribute vec4 aAt, aWay;                // aAt: where it is, and how far through its life it is (0..1); aWay: how fast it goes, and which way
+      attribute vec4 aAt;                      // where it is, and how far through its arc it is (0..1)
+      attribute vec3 aWay;                     // how fast it goes, and which way
       uniform vec2 uRes, uNear;
       uniform float uDpr, uRef, uWidth, uDash;
       varying float vD, vW, vPw, vT, vA;
       void main() {
         // a dash from where the grain is back along the way it came
         float t = 0.5 * position.x + 0.5;
-        vec4 a = projectionMatrix * viewMatrix * vec4(aAt.xyz, 1.0), b = projectionMatrix * viewMatrix * vec4(aAt.xyz - aWay.xyz * uDash, 1.0);
+        vec4 a = projectionMatrix * viewMatrix * vec4(aAt.xyz, 1.0), b = projectionMatrix * viewMatrix * vec4(aAt.xyz - aWay * uDash, 1.0);
         vec4 c = mix(a, b, t);
         vec2 dir = normalize((b.xy * a.w - a.xy * b.w) * uRes + vec2(1e-7, 0.0));
         float w = 0.5 * uWidth * clamp(uRef / max(c.w, 0.01), 0.42, 1.5) * uDpr;
@@ -167,11 +169,11 @@ export const makeWake = (kit) => {
   });
   grainMat.color = grainMat.uniforms.uInk.value;
   tint(grainMat, "ink");
-  const grainGeo = many(square, GRAINS.count, [["aAt", 4], ["aWay", 4]]);
+  const grainGeo = many(square, GRAINS.count, [["aAt", 4], ["aWay", 3]]);
   const grainMesh = shape(grainGeo, grainMat, -0.11);
 
   /* ---------- what is in the air just now ---------- */
-  const puffs = [], grains = [];   // each: where it is, how fast it goes, how old it is and how long it lasts
+  const puffs = [], grains = [];   // each: where it is, how fast it goes and how old it is (a puff also: how long it lasts and how it is cut)
   const was = new THREE.Vector3().copy(walker.position);
   let turn = 0, owedPuffs = 0, owedGrains = 0;
   // a number between 0 and 1 that is the same every time for the same turn: the wake of one flight is like that of the next
@@ -204,7 +206,7 @@ export const makeWake = (kit) => {
       for (; owedGrains >= 1; owedGrains--, turn++) {
         if (grains.length >= GRAINS.count) continue;
         const side = dice(2) < 0.5 ? 1 : -1, [x, z] = rise(side, reach * dice(3)), out = mix(GRAINS.out[0], GRAINS.out[1], swift) * dice(4), along = speed * GRAINS.along * (0.4 + 0.9 * dice(5));
-        grains.push({ x, y: 0.03, z, vx: wayX * along - wayZ * side * out, vy: mix(GRAINS.up[0], GRAINS.up[1], swift) * (0.45 + 0.75 * dice(6)), vz: wayZ * along + wayX * side * out, age: 0, life: 1 });
+        grains.push({ x, y: 0.03, z, vx: wayX * along - wayZ * side * out, vy: mix(GRAINS.up[0], GRAINS.up[1], swift) * (0.45 + 0.75 * dice(6)), vz: wayZ * along + wayX * side * out, age: 0 });
       }
     } else owedPuffs = owedGrains = 0;
     // those in the air move on: a puff rolls out and comes to rest, a grain flies its arc and falls back; the wind carries both a little
@@ -216,8 +218,8 @@ export const makeWake = (kit) => {
       if (p.age >= p.life) continue;
       p.vx *= rest; p.vz *= rest;
       p.x += (p.vx + driftX) * dt; p.z += (p.vz + driftZ) * dt;
-      at.set([p.x, p.z, p.age / p.life, p.own], n * 4);
-      cut.set([p.long, p.high, p.lobes, 0], n * 4);
+      at[n * 4] = p.x; at[n * 4 + 1] = p.z; at[n * 4 + 2] = p.age / p.life; at[n * 4 + 3] = p.own;
+      cut[n * 3] = p.long; cut[n * 3 + 1] = p.high; cut[n * 3 + 2] = p.lobes;
       puffs[n++] = p;
     }
     puffs.length = n;
@@ -232,8 +234,8 @@ export const makeWake = (kit) => {
       g.x += (g.vx + driftX) * dt; g.y += g.vy * dt; g.z += (g.vz + driftZ) * dt;
       if (g.y <= 0) continue;   // back on the ground
       // how far through its arc it is: it is up for twice the time it takes its weight to stop its rise
-      gAt.set([g.x, g.y, g.z, Math.min(1, g.age * GRAINS.weight / (2 * (g.vy + GRAINS.weight * g.age)))], n * 4);
-      way.set([g.vx, g.vy, g.vz, 0], n * 4);
+      gAt[n * 4] = g.x; gAt[n * 4 + 1] = g.y; gAt[n * 4 + 2] = g.z; gAt[n * 4 + 3] = Math.min(1, g.age * GRAINS.weight / (2 * (g.vy + GRAINS.weight * g.age)));
+      way[n * 3] = g.vx; way[n * 3 + 1] = g.vy; way[n * 3 + 2] = g.vz;
       grains[n++] = g;
     }
     grains.length = n;

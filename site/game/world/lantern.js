@@ -18,7 +18,12 @@ const HOME = { x: 24, z: -30 };   // where it stands until it is taken: east of 
 const STAFF = { tall: 3.1, thick: 0.035, arm: 0.42 };   // the staff: its height, half its thickness at the foot, how far the arm at its top reaches out
 const CAGE = { wide: 0.26, tall: 0.36, drop: 0.2 };     // the lantern itself: its width, its height, how far under the arm it hangs
 const CARRY = { x: 0.52, y: 0.1, z: 0.16, lean: 0.07 }; // carried: where the staff is held beside the walker (to its right, off the ground, a little ahead) and how far it leans forward
-const SWING = { walk: 0.16, wind: 0.1, flown: 0.5 };    // how far the lantern swings on its hook: with each step, and in the hardest gust; and how far the air carries it back when it is flown at the wanderer's top speed (radians)
+// carried in flight it is lowered like a lance and tucked under its carrier's arm. under: where that is on the carrier (how high,
+// how far ahead); behind: how much of the staff reaches back from there, hidden under the cape; lower: how much further than
+// its carrier it leans forward, for each radian that one leans; tucked: lowered this far (radians), it has come all the way
+// under the arm; lowers: how quickly it is lowered and raised again (per second)
+const COUCH = { under: [1.3, 0.08], behind: 0.2, lower: 0.82, tucked: 0.25, lowers: 4 };
+const SWING = { walk: 0.16, wind: 0.1, flown: 0.5, caught: 4 };   // how far the lantern swings on its hook: with each step, and in the hardest gust; how far the air carries it back when it is flown at the wanderer's top speed (radians); and how quickly that air catches it and lets it go again (per second)
 const GLASS = ["#e9e3d2", "#ffd27a"];                   // its panes: dark by day, burning at night
 const POOL = { reach: 5.2, inner: 0.56, strength: 0.3, rim: 0.6, dashes: 18, rays: 6 };   // the light on the ground: how far it reaches, the inner round's share of that, how strong each round is, the ink of its rim, how many dashes and rays
 const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";      // the light on the ground and its ink (the stones' light has the same)
@@ -118,7 +123,7 @@ export const makeLantern = (kit) => {
   const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: new THREE.Color(token(POOL_COLOR, "dark")), power: () => burns() };
   const spot = new THREE.Vector3(), tip = new THREE.Vector3(), base = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0), plumb = new THREE.Quaternion(), turned = new THREE.Quaternion(), tilt = new THREE.Euler();
-  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0, blown = 0, indoors = false;
+  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, swing = 0, blown = 0, couched = 0, indoors = false;
   const burns = () => (indoors ? 1 : nightK);   // how much it burns just now: at night, and inside the rock whatever the hour
   const hold = () => {
     if (!carrier || g.parent === carrier) return;
@@ -148,10 +153,20 @@ export const makeLantern = (kit) => {
       // the lantern swings on its hook with each step and in the wind; it hangs still for those who asked for less motion
       const aim = reduceMotion ? 0 : (held ? Math.sin(stride) * SWING.walk * walking : 0) + Math.sin(t * 1.9) * SWING.wind * wind.force;
       swing += (aim - swing) * (1 - Math.exp(-dt * 6));
-      // carried in flight, the staff lies forward in the air with the one who carries it. A lantern on a hook still hangs
-      // straight down then, and so does the key; the air they are flown through carries both back a little
+      // carried in flight, the staff lies forward in the air with the one who carries it, and further: the more that one tips
+      // forward to fly, the lower it holds the staff, until at its top speed it carries it before itself like a lance, its
+      // foot under its arm and the lantern lighting its way. (Left upright beside a figure that lies in the air, the staff
+      // would stand in the picture like a post in the ground.)
       const aloft = held ? flying : 0;
-      blown += ((reduceMotion ? 0 : SWING.flown * swift * aloft) - blown) * (1 - Math.exp(-dt * 4));
+      if (held && carrier) {
+        const leans = Math.acos(THREE.MathUtils.clamp(a.copy(UP).applyQuaternion(carrier.getWorldQuaternion(turned)).y, -1, 1));
+        couched += (COUCH.lower * leans * aloft - couched) * (1 - Math.exp(-dt * COUCH.lowers));
+        const lean = CARRY.lean + couched, k = THREE.MathUtils.smoothstep(couched, 0, COUCH.tucked);
+        g.rotation.x = lean;
+        g.position.set(CARRY.x, THREE.MathUtils.lerp(CARRY.y, COUCH.under[0] - COUCH.behind * Math.cos(lean), k), THREE.MathUtils.lerp(CARRY.z, COUCH.under[1] - COUCH.behind * Math.sin(lean), k));
+      }
+      // a lantern on a hook still hangs straight down then, and so does the key; the air they are flown through carries both back a little
+      blown += ((reduceMotion ? 0 : SWING.flown * swift * aloft) - blown) * (1 - Math.exp(-dt * SWING.caught));
       plumb.setFromUnitVectors(UP, a.copy(UP).applyQuaternion(g.getWorldQuaternion(turned).invert()));   // which way is up, as the leaning staff sees it
       hang.quaternion.identity().slerp(plumb, aloft).multiply(turned.setFromEuler(tilt.set(blown, 0, swing)));
       keyring.quaternion.identity().slerp(plumb, aloft).multiply(turned.setFromEuler(tilt.set(blown, 0, 0)));
