@@ -6,6 +6,10 @@
      name.ogg   Opus, the small one that current browsers play
      name.mp3   for older iPhones and Macs, which cannot play Opus
 
+   Each small file is labelled as coming from the site (FROM below; a music player shows it as the artist),
+   with the original's file name as its title. If the same track lies in Music/ in two formats
+   (Moodon.wav and Moodon.mp3), the uncompressed one is used and the other left alone.
+
    Tracks that are already done are skipped, so the command can be run again and again. At the end it
    writes site/music/tracks.js, the list the game plays from, out of what lies in site/music/. The tracks
    play in the order of their names; a number in front of the name ("02-evening.mp3") sets the order.
@@ -32,6 +36,10 @@ const MP3_QUALITY = 6;
 const LOUDNESS = -20;
 // ... but never so far that its loudest moment would come closer to the limit than this (decibels), or it would crackle
 const HEADROOM = -1.5;
+// what the small files say about themselves when opened in a music player: where the song is from
+const FROM = "liquidbrain.games";
+// formats that have lost nothing, best first: if a track lies in Music/ twice, the copy in one of these is the one used
+const LOSSLESS = ["wav", "flac", "aiff", "aif"];
 
 const ffmpeg = (args) => spawnSync("ffmpeg", ["-hide_banner", "-nostdin", ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const mb = (file) => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;
@@ -52,7 +60,16 @@ const gainFor = (file) => {
 };
 
 fs.mkdirSync(OUT, { recursive: true });
-const originals = fs.existsSync(ORIGINALS) ? fs.readdirSync(ORIGINALS).filter(f => SOURCES.test(f)).sort() : [];
+const found = fs.existsSync(ORIGINALS) ? fs.readdirSync(ORIGINALS).filter(f => SOURCES.test(f)).sort() : [];
+// the same track in two formats would make the same two small files twice: keep the copy that has lost nothing
+const rank = (name) => { const at = LOSSLESS.indexOf(path.extname(name).slice(1).toLowerCase()); return at < 0 ? LOSSLESS.length : at; };
+const best = new Map();
+for (const name of found) {
+  const base = slug(path.parse(name).name), other = best.get(base);
+  if (other === undefined || rank(name) < rank(other)) best.set(base, name);
+}
+const originals = found.filter(name => best.get(slug(path.parse(name).name)) === name);
+for (const name of found) if (!originals.includes(name)) console.log(`left alone  ${name} (using ${best.get(slug(path.parse(name).name))} instead)`);
 if (!originals.length) console.log("No originals in Music/. The list is written from what is in site/music/.");
 
 let failed = false;
@@ -66,8 +83,9 @@ for (const name of originals) {
   if (!todo.length) { console.log(`done already  ${name}`); continue; }
   const gain = gainFor(from);
   for (const t of todo) {
-    // only the sound: no cover picture, no tags
-    const run = ffmpeg(["-y", "-i", from, "-map", "0:a:0", "-map_metadata", "-1", "-af", `volume=${gain.toFixed(2)}dB`, "-ac", "2", ...t.codec, t.file]);
+    // only the sound: no cover picture and none of the original's tags, just its name and where it is from
+    const tags = ["-metadata", `title=${path.parse(name).name}`, "-metadata", `artist=${FROM}`, "-metadata", `comment=From ${FROM}`];
+    const run = ffmpeg(["-y", "-i", from, "-map", "0:a:0", "-map_metadata", "-1", ...tags, "-af", `volume=${gain.toFixed(2)}dB`, "-ac", "2", ...t.codec, t.file]);
     if (run.status !== 0) { failed = true; console.error(`FAILED  ${name} -> ${path.basename(t.file)}\n${(run.stderr || "").trim().split("\n").slice(-4).join("\n")}`); fs.rmSync(t.file, { force: true }); continue; }
     console.log(`compressed  ${name} (${mb(from)}) -> ${path.basename(t.file)} (${mb(t.file)})`);
   }

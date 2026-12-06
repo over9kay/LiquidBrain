@@ -123,11 +123,11 @@ The game plays quiet music once the visitor has clicked for the first time (brow
 To add a track:
 
 1. Put the original file (mp3, wav, flac, ...) into the folder `Music/` beside `site/`. That folder stays on your computer; it is not put into git.
-2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, and rewrites `site/music/tracks.js`.
+2. Run `npm run music`. It needs ffmpeg once (`winget install Gyan.FFmpeg`). It makes two small files per track in `site/music/` (Opus for current browsers, MP3 for older iPhones and Macs), brings all tracks to the same loudness, labels each file as coming from liquidbrain.games (a music player shows that as the artist, and the original's file name as the title), and rewrites `site/music/tracks.js`. If a track lies in `Music/` in two formats (`.wav` and `.mp3`), the uncompressed one is used.
 3. Commit what changed in `site/music/`.
 
 The tracks play in the order of their names and then around again; a number in front of the name (`02-evening.mp3`) sets the order. To take a track out, delete its two files in `site/music/` and run `npm run music` again.
 
 ## Fonts and licences
 
-Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is a placeholder until the owner's own music is ready: a royalty-free track, by its file name "Relaxing by the Campfire" by HarumachiMusic (`harumachimusic-relaxing-by-the-campfire-382937.mp3`). Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
+Cormorant Garamond and Work Sans are served from `site/fonts/` under the SIL Open Font License; three.js is under the MIT licence (`site/vendor/three/LICENSE`). The music is the owner's own: one track, "Moodon" (`moodon.ogg` and `moodon.mp3`), all rights with the owner. Note where each new track comes from and its licence in this paragraph when it is added. Nothing is loaded from Google or any other outside service; keep it that way, the Impressum says so.
