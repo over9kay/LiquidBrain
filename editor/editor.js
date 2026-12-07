@@ -2,13 +2,17 @@
    MAP EDITOR — runs only on your own computer (see README.md here).
 
    It loads the real homepage scene (site/game/scene.js), takes over its
-   frame, and lets you move, turn and resize the things on the plain.
-   Every change is an entry in site/game/layout.js: the scene's own code
-   reads that file, so what you see here is built by the same code
-   as the live site. Save writes the file through server.mjs.
+   frame, and lets you move, turn, resize and copy the things on the
+   plain. Every change is an entry in site/game/layout.js: the scene's
+   own code reads that file, so what you see here is built by the same
+   code as the live site. A thing can also be given a note (what it
+   is, what should be done with it); notes go to docs/map-notes.json,
+   for the owner and for Claude, and never into the game. Save writes
+   both files through server.mjs. The places of the game (the times,
+   the plain underneath, the room in the rock) are picked under Scene.
 ------------------------------------------------------------------- */
 import { TransformControls } from "./vendor/TransformControls.js";
-import { FIELDS, clean, fileText } from "./layout-file.js";
+import { FIELDS, COPY_MARK, NOTE_FIELDS, isCopy, clean, cleanNotes, fileText, notesText } from "./layout-file.js";
 
 const $ = (id) => document.getElementById(id);
 const fail = (msg) => { const f = $("ed-fail"); f.textContent = msg; f.style.display = "grid"; throw new Error(msg); };
@@ -25,14 +29,26 @@ try { ({ editorStage: S } = await import("../game/scene.js")); } catch (e) { con
 if (!S) fail("This version of scene.js has no hook for the editor (editorStage).");
 const { THREE, scene, camera, renderer, kit, layout } = S;
 
-/* ---------- the layout: what is saved, and what you are working on ---------- */
+/* ---------- the layout and the notes: what is saved, and what you are working on ---------- */
 const DRAFT = "liquidbrain-map-editor-draft";
-let savedText = JSON.stringify(clean(layout));           // what layout.js holds on disk
-const workText = () => JSON.stringify(clean(layout));
-const setWork = (text) => { for (const k of Object.keys(layout)) delete layout[k]; Object.assign(layout, JSON.parse(text)); };
+const PLACE = "liquidbrain-map-editor-scene";   // the scene that was shown last, so a reload comes back to it
+const COPY_STEP = 1.5;   // a new copy stands beside the thing it copies: this far east of it, beyond its width
+const notes = {};        // id → { description, instructions }
+try { const r = await fetch("notes", { cache: "no-store" }); if (r.ok) Object.assign(notes, cleanNotes(await r.json())); } catch { /* not started through server.mjs: no notes on disk to read */ }
+for (const n of Object.values(notes)) delete n.label;   // the file carries the names for whoever reads it; here they come from the scene
+const both = (l, n) => JSON.stringify({ layout: clean(l), notes: cleanNotes(n) });
+let savedText = both(layout, notes);                       // what layout.js and the notes file hold on disk
+const workText = () => both(layout, notes);
+const setWork = (text) => {
+  const w = JSON.parse(text), l = w.layout && typeof w.layout === "object" ? w.layout : w;   // a draft from before there were notes holds the layout alone
+  for (const k of Object.keys(layout)) delete layout[k];
+  Object.assign(layout, l);
+  for (const k of Object.keys(notes)) delete notes[k];
+  Object.assign(notes, w.notes || {});
+};
 const entry = (id) => ({ ...FIELDS, ...layout[id] });
-const setEntry = (id, e) => { layout[id] = e; };
-try { const d = localStorage.getItem(DRAFT); if (d) setWork(JSON.stringify(clean(JSON.parse(d)))); } catch { /* a broken draft is no draft */ }
+const setEntry = (id, e) => { layout[id] = layout[id]?.of ? { ...e, of: layout[id].of } : e; };   // a copy keeps saying what it copies
+try { const d = localStorage.getItem(DRAFT); if (d) { const w = JSON.parse(d); setWork(both(w.layout && typeof w.layout === "object" ? w.layout : w, w.notes || notes)); } } catch { /* a broken draft is no draft */ }
 const history = [workText()];
 let at = 0;
 
@@ -86,12 +102,14 @@ function syncProxies() {
       proxies.set(e.id, p = { mesh, line });
     }
     p.e = e; p.part = name;
+    p.mesh.visible = P[name].group.visible;   // a thing that is not there in the scene shown can't be clicked
     if (drag && drag.id === e.id) continue;   // the one being dragged follows the mouse, not the other way round
     p.mesh.position.set(e.x, 0, e.z);
     p.mesh.rotation.set(0, e.rot, 0);
     p.mesh.scale.set(...e.size);
   }
   for (const [id, p] of proxies) if (!seen.has(id)) { handles.remove(p.mesh); p.line.material.dispose(); proxies.delete(id); if (selected === id) select(null); }
+  if (selected && !proxies.get(selected)?.mesh.visible) select(null);
 }
 
 /* ---------- the gizmo ---------- */
@@ -154,9 +172,31 @@ const showSelected = () => {
   const on = { x: p, z: p && !p.e.slide, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat };
   const val = p ? { x: p.e.x, z: p.e.z, rot: p.e.rot * 180 / Math.PI, w: p.e.size[0], h: p.e.size[1], d: p.e.size[2] } : {};
   for (const k in fields) { fields[k].disabled = !on[k]; if (document.activeElement !== fields[k]) fields[k].value = p ? +val[k].toFixed(2) : ""; }
+  const copy = !!p && isCopy(selected);
+  $("ed-reset").textContent = copy ? "Remove copy" : "Back to original";
+  $("ed-reset").title = copy ? "Take this copy away (Delete)" : "Put the selected thing back where the code places it (Delete)";
   $("ed-reset").disabled = !p || !(selected in changed);
+  $("ed-copy").disabled = !p || !p.e.copies;
+  $("ed-copy").title = p && !p.e.copies ? "This thing can't be copied yet" : "Put a copy of it beside it (Ctrl+D)";
   $("ed-focus").disabled = !p;
+  for (const k of NOTE_FIELDS) {
+    const box = $(`n-${k}`);
+    box.disabled = !p;
+    if (document.activeElement !== box) box.value = (p && notes[selected]?.[k]) || "";
+  }
+  for (const b of $("ed-list").querySelectorAll("button")) b.classList.toggle("noted", b.dataset.id in notes);
 };
+// a note is kept as it is typed, and becomes a step that Undo can take back once the box is left
+for (const k of NOTE_FIELDS) {
+  const box = $(`n-${k}`);
+  box.addEventListener("input", () => {
+    if (!selected) return;
+    const n = { ...notes[selected], [k]: box.value };
+    if (NOTE_FIELDS.some(f => n[f]?.trim())) notes[selected] = n; else delete notes[selected];
+    refresh();
+  });
+  box.addEventListener("change", () => commit());
+}
 for (const k in fields) fields[k].addEventListener("change", () => {
   const p = selected && proxies.get(selected), v = parseFloat(fields[k].value);
   if (!p || !Number.isFinite(v)) return showSelected();
@@ -180,10 +220,13 @@ const buildList = () => {
   for (const name in P) for (const e of P[name].editables) {
     const b = document.createElement("button");
     b.type = "button"; b.dataset.id = e.id;
-    b.append(e.label, Object.assign(document.createElement("i"), { textContent: "●", title: "moved, turned or resized" }));
+    b.append(e.label, Object.assign(document.createElement("span"), { className: "marks" }));
+    b.lastChild.append(Object.assign(document.createElement("i"), { className: "note", textContent: "✎", title: "has a note" }), Object.assign(document.createElement("i"), { className: "dot", textContent: "●", title: "moved, turned, resized or copied" }));
     b.addEventListener("click", () => select(e.id, true));
+    b.hidden = !P[name].group.visible;   // only what is there in the scene shown
     head(e.group).append(b);
   }
+  for (const sec of list.querySelectorAll("section")) sec.hidden = ![...sec.querySelectorAll("button")].some(b => !b.hidden);
   // parts of the scene that list nothing: there to see, but not to move (yet)
   const fixed = Object.keys(P).filter(n => !P[n].editables.length).map(n => P[n].title);
   if (fixed.length) head("Not editable yet").append(Object.assign(document.createElement("div"), { className: "fixed", textContent: [...new Set(fixed)].join(", ") }));
@@ -207,34 +250,64 @@ function commit() {
   refresh();
 }
 const rebuildAll = () => { for (const n of editableParts()) rebuild(n); };
-const jump = (text) => { setWork(text); rebuildAll(); select(selected); refresh(); };
+const jump = (text) => { setWork(text); rebuildAll(); buildList(); select(selected); refresh(); };
 const undo = () => { if (at > 0) jump(history[--at]); };
 const redo = () => { if (at < history.length - 1) jump(history[++at]); };
 const save = async () => {
-  const text = workText(), time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const text = workText(), time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), work = JSON.parse(text);
+  // each note carries the name the thing has here, so that the file can be read without the editor
+  for (const id in work.notes) if (proxies.has(id)) work.notes[id] = { label: proxies.get(id).e.label, ...work.notes[id] };
   $("ed-save").disabled = true;
   try {
-    const r = await fetch("save", { method: "POST", headers: { "content-type": "application/json" }, body: text });
+    const r = await fetch("save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(work) });
     if (r.status === 400) return status(await r.text(), "bad"), refresh();
     if (!r.ok) throw new Error(String(r.status));
     savedText = text;
-    status(`Saved to layout.js at ${time}. To put it on the live site, tell Claude: “adopt my map changes”.`, "good");
+    status(`Saved to layout.js and the notes at ${time}. To put it on the live site, tell Claude: “adopt my map changes”.`, "good");
   } catch {
-    // not started through server.mjs (some other local server): hand the file over as a download instead
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([fileText(JSON.parse(text))], { type: "text/javascript" })), download: "layout.js" });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    // not started through server.mjs (some other local server): hand the files over as downloads instead
+    for (const [name, body, type] of [["layout.js", fileText(work.layout), "text/javascript"], ["map-notes.json", notesText(work.notes), "application/json"]]) {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type })), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
     savedText = text;
-    status("This page wasn't started with start-editor.cmd, so it can't write the file itself. layout.js was downloaded instead: move it into the folder site/game, replacing the old one.", "bad");
+    status("This page wasn't started with start-editor.cmd, so it can't write the files itself. They were downloaded instead: move layout.js into the folder site/game and map-notes.json into the folder docs, replacing the old ones.", "bad");
   }
   refresh();
 };
 $("ed-save").addEventListener("click", save);
 $("ed-undo").addEventListener("click", undo);
 $("ed-redo").addEventListener("click", redo);
-$("ed-discard").addEventListener("click", () => { setWork(savedText); rebuildAll(); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
+$("ed-discard").addEventListener("click", () => { setWork(savedText); rebuildAll(); buildList(); select(selected); commit(); status("Back to what is saved. (Undo brings your changes back.)"); });
 $("ed-reset").addEventListener("click", () => resetSelected());
-const resetSelected = () => { if (!selected || !(selected in layout)) return; delete layout[selected]; const part = proxies.get(selected).part; rebuild(part); follow(part); select(selected); commit(); };
+const resetSelected = () => {
+  if (!selected || !(selected in layout)) return;
+  const part = proxies.get(selected).part;
+  if (isCopy(selected)) delete notes[selected];   // a copy taken away takes its note with it
+  delete layout[selected];
+  rebuild(part); follow(part);
+  buildList();
+  select(selected);
+  commit();
+};
+// a copy: a new entry in layout.js that names the thing it copies. It starts as the selected thing stands (moved, turned and sized
+// alike), a little to the east of it, and is selected so that it can be dragged at once. A copy of a copy is one more copy of the original
+const copySelected = () => {
+  const p = selected && proxies.get(selected);
+  if (!p || !p.e.copies) return;
+  const of = layout[selected]?.of || selected;
+  let n = 1;
+  while (`${of}${COPY_MARK}${n}` in layout) n++;
+  const id = `${of}${COPY_MARK}${n}`, from = entry(selected);
+  layout[id] = { ...from, of, dx: from.dx + p.e.size[0] + COPY_STEP };
+  rebuild(p.part); follow(p.part);
+  buildList();
+  select(id);
+  commit();
+  status("A copy stands beside it. Drag it where you want it.");
+};
+$("ed-copy").addEventListener("click", copySelected);
 for (const b of $("ed-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 
 /* ---------- the view: a camera that circles a spot on the ground ---------- */
@@ -251,7 +324,7 @@ const hit = (ev) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const h = ray.intersectObjects(handles.children, false)[0];
+  const h = ray.intersectObjects(handles.children.filter(m => m.visible), false)[0];
   return h ? h.object.userData.id : null;
 };
 let press = null;   // { x, y, button, moved }
@@ -300,6 +373,7 @@ addEventListener("keydown", (ev) => {
     else if (typing) return;
     else if (k === "z" && !ev.shiftKey) { ev.preventDefault(); undo(); }
     else if (k === "y" || (k === "z" && ev.shiftKey)) { ev.preventDefault(); redo(); }
+    else if (k === "d") { ev.preventDefault(); copySelected(); }
     return;
   }
   if (ev.key === "Shift") { tc.setTranslationSnap(1); tc.setRotationSnap(Math.PI / 12); tc.setScaleSnap(0.1); }
@@ -320,10 +394,27 @@ addEventListener("blur", () => held.clear());
 
 $("ed-night").addEventListener("click", () => { night = night ? 0 : 1; S.night(night); $("ed-night").classList.toggle("on", !!night); });
 
+/* ---------- the scene: which of the game's places is shown (the scene's own list, editorStage.places) ---------- */
+const sceneBox = $("ed-scene");
+for (const p of S.places) sceneBox.append(Object.assign(document.createElement("option"), { value: p.id, textContent: p.name }));
+const showPlace = (id, look = true) => {
+  const at = S.show(id);
+  S.night(night);   // the room and the plain underneath have a page of their own: paint the hour again over it
+  sceneBox.value = id;
+  try { localStorage.setItem(PLACE, id); } catch { /* private window: it starts on the plain */ }
+  syncProxies();
+  buildList();
+  showSelected();
+  if (look && at) { Object.assign(view, { x: at.x, z: at.z, dist: 22, pol: 0.9 }); topBack = null; $("ed-top").classList.remove("on"); }
+};
+sceneBox.addEventListener("change", () => { showPlace(sceneBox.value); sceneBox.blur(); });
+
 /* ---------- start ---------- */
 S.frame = () => {};   // from here on the scene builds as the editor wants it (a new visitor's map)
 rebuildAll();
-buildList();
+let firstPlace = "now";
+try { firstPlace = localStorage.getItem(PLACE) || "now"; } catch { /* private window */ }
+showPlace(S.places.some(p => p.id === firstPlace) ? firstPlace : "now");
 setMode("translate");
 refresh();
 if (workText() !== savedText) status("Picked up your unsaved changes from last time.");
@@ -344,5 +435,8 @@ S.frame = (dt) => {
   S.look.x = view.x; S.look.z = view.z;
   // the sky's drawing (planet, clouds, stars) is laid out for a lens that looks along the plain: looking down, it would lie across the map
   for (const o of camera.children) o.visible = view.pol > LEVEL;
+  // the ceiling of the plain underneath: seen from above it would cover the whole map
+  const ceiling = S.overhead && S.overhead();
+  if (ceiling) for (const o of ceiling.objects) o.visible = camera.position.y < ceiling.y;
   if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); showSelected(); }
 };

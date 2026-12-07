@@ -1,6 +1,6 @@
 # Map editor (only on your own computer)
 
-A small editor for the homepage scene: pick a stone, the cottage, a tree, the rabbit, the flower, the lantern, the key, the old stone with the name, a cluster of plants or the starting point, then move it, turn it or change its size. It is not part of the published site.
+A small editor for the homepage scene: pick a stone, the cottage, a tree, the rabbit, the flower, the lantern, the key, the old stone with the name, a cluster of plants or the starting point, then move it, turn it, change its size, copy it or write a note on it. Switch between the game's places (the times, the plain underneath, the room in the rock) under **Scene**. It is not part of the published site.
 
 ## Start it
 
@@ -19,11 +19,20 @@ It needs Node.js. If the black window says Node.js is missing, install the LTS v
 - Or type exact numbers into the fields: X and Z are the place on the map, Turn is in degrees, Width / Height / Depth are the size.
 - **Drag the ground** to move the view, **right-drag** to look around, **mouse wheel** to zoom, arrow keys or WASD to slide. **Top view** looks straight down. F looks at the selected thing.
 - **Undo / Redo**: Ctrl+Z / Ctrl+Y. **Back to original** (or Delete) puts the selected thing back where the code places it.
-- A dot in the list marks everything you have changed.
+- A dot in the list marks everything you have changed, a ✎ everything that has a note.
+- **Scene** (at the top) shows another of the game's places: the plain now, the plain when the avenue was new, the plain underneath (also at Ajal's hour, when his cloak there is cloth), or the room behind the door in the rock. The list then holds only what is there.
+
+## Copy
+
+**Copy** (Ctrl+D) puts a copy of the selected thing beside it, turned and sized like it, and selects the copy so you can drag it straight away. Today stones and clusters of plants can be copied; for other things the button stays grey. A copy is a whole stone or cluster of its own: it throws its shadow, glows, and the wanderer walks round it. **Remove copy** (or Delete) takes a copy away again.
+
+## Notes
+
+Under the selected thing are two boxes: **Description** (what it is) and **Instructions** (what should be done with it). Anything you write there is saved with Save into `docs/map-notes.json`, which Claude reads before working on that thing. Notes are never shown in the game. Undo takes a note back once you have left its box.
 
 ## Save
 
-**Save changes** (Ctrl+S) writes your changes into `layout.js` (in the folder `site/game`). Unsaved work survives a reload of the editor page.
+**Save changes** (Ctrl+S) writes your changes into `layout.js` (in the folder `site/game`) and your notes into `map-notes.json` (in the folder `docs`). Unsaved work survives a reload of the editor page.
 
 To walk through the result as a visitor would, open http://localhost:4173/ (the link "the site itself" in the editor) and reload it after saving.
 

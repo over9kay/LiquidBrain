@@ -6,7 +6,9 @@
    It does two things, and only for this computer (it listens on
    127.0.0.1): it hands out the site (the folder site/) and, beside
    it, this folder as /editor/, and when the editor's Save button is
-   pressed it writes site/game/layout.js. The game's own page gets
+   pressed it writes site/game/layout.js and, beside the notes for
+   Claude, docs/map-notes.json (the notes on things; never published:
+   they are not in site/). The game's own page gets
    the debug window (the folder debug/, see debug/debug.js) added.
    No packages to install; plain Node.
 ------------------------------------------------------------------- */
@@ -15,12 +17,14 @@ import { readFile, writeFile, stat, rename } from "node:fs/promises";
 import { exec } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fileText } from "./layout-file.js";
+import { fileText, notesText } from "./layout-file.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // the published site is the folder site/; this folder is served beside it as /editor/, so the editor page can load the real scene
 const SITE = path.resolve(HERE, "..", "site");
 const LAYOUT = path.join(SITE, "game", "layout.js");
+// the notes on things (what a thing is, what should be done with it): read by the owner and by Claude, never by the game
+const NOTES = path.resolve(HERE, "..", "docs", "map-notes.json");
 // the debug window: its folder is served as /debug/, and this line is added to the game's page (as tools/site.mjs does for npm start)
 const DEBUG = path.resolve(HERE, "..", "debug");
 const DEBUG_TAG = '<script type="module" src="/debug/debug.js"></script>';
@@ -38,14 +42,19 @@ const save = async (req, res) => {
   if ((origin && !HOSTS.has(origin.replace(/^http:\/\//, ""))) || !/^application\/json\b/.test(req.headers["content-type"] || "")) return send(res, 403, "not allowed");
   let body = "";
   for await (const chunk of req) { body += chunk; if (body.length > 1e6) return send(res, 413, "too large"); }
-  let text;
-  try { text = fileText(JSON.parse(body)); } catch (e) { return send(res, 400, `That layout can't be saved: ${e.message}`); }
-  const file = LAYOUT;
-  await writeFile(file + ".tmp", text);
-  await rename(file + ".tmp", file);   // all or nothing: never half a file
-  console.log(`${new Date().toLocaleTimeString()}  saved site/game/layout.js`);
-  send(res, 200, JSON.stringify({ ok: true, file }), "application/json");
+  let layout, notes;
+  try {
+    const got = JSON.parse(body);
+    layout = fileText(got.layout);
+    notes = notesText(got.notes || {});
+  } catch (e) { return send(res, 400, `That can't be saved: ${e.message}`); }
+  // all or nothing: never half a file
+  for (const [file, text] of [[LAYOUT, layout], [NOTES, notes]]) { await writeFile(file + ".tmp", text); await rename(file + ".tmp", file); }
+  console.log(`${new Date().toLocaleTimeString()}  saved site/game/layout.js and docs/map-notes.json`);
+  send(res, 200, JSON.stringify({ ok: true }), "application/json");
 };
+// the notes as they are on disk (none yet: an empty list)
+const notes = async (res) => send(res, 200, await readFile(NOTES, "utf8").catch(() => "{}"), "application/json");
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -53,6 +62,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (req.method === "POST" && url.pathname === "/editor/save") return await save(req, res);
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "not allowed");
+    if (url.pathname === "/editor/notes") return await notes(res);
     let rel = decodeURIComponent(url.pathname);
     if (rel.split("/").some(part => part.startsWith("."))) return send(res, 404, "not found");   // .git and friends stay private
     const inEditor = rel === "/editor" || rel.startsWith("/editor/");

@@ -48,7 +48,8 @@ export const makeUnderside = (kit) => {
       feet.push(a[0], y, a[1], c[0], y, c[1]);
     }
   }
-  scene.add(lines(feet, inkLine("ink", CEILING.pen, FINE)));
+  const footLines = lines(feet, inkLine("ink", CEILING.pen, FINE));
+  scene.add(footLines);
 
   // the roots of the dry tree: each starts near the trunk's place, wanders a little and thins out as it hangs down
   const rootSegs = [];
@@ -107,6 +108,8 @@ export const makeUnderside = (kit) => {
   const far = door.z + S.steps * S.run;
   return {
     mesh,
+    // the ceiling, for the map editor: it hides it while its lens looks down from above (y: how high it hangs)
+    overhead: { y: H, objects: [lid, footLines] },
     // the walker goes round the flight; foot: where it stands to go up, and where it arrives when it comes down
     box: { minX: door.x - w, maxX: door.x + w, minZ: door.z - 0.5, maxZ: far },
     foot: new THREE.Vector3(door.x, 0, far + S.stand),
