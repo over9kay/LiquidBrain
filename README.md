@@ -79,7 +79,8 @@ site/                     The website: only this folder is published
     unravel.js            How the wanderer comes apart in Ajal's embrace, and under his cloak at the other ending
     pen.js                How everything is inked: strokes, ink shells, hatching
     characters.js         The wanderer and the rabbit: their shapes, the walk, and the wanderer's flight
-    progress.js           The saved game (kept in the visitor's browser)
+    progress.js           The saved game (kept in the visitor's browser), and the ?reset address that forgets it
+    reset.js              The hidden three-finger hold on a touch screen that asks whether to start over
     music.js              The music and its control beside the title (sound button, two volume lines)
     sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor

@@ -40,8 +40,31 @@
    mechanics: import { progress } from "./progress.js" and read them.
 ------------------------------------------------------------------- */
 const KEY = "liquidbrain.progress.v1";
+const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
 const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+
+/* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
+   Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
+export const reset = () => {
+  try { localStorage.removeItem(KEY); } catch { /* nothing to remove */ }
+};
+
+/* the hidden way to start over on any device: open the site with ?reset at the end of its address. The game forgets what
+   it saved before it loads anything, and the word is taken out of the address again, so a reload (or a bookmark made
+   afterwards) does not start over a second time. No question is asked: typing the address is asking */
+const resetAsked = () => {
+  try {
+    const url = new URL(location.href);
+    if (!url.searchParams.has(RESET_WORD)) return false;
+    url.searchParams.delete(RESET_WORD);
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    return true;
+  } catch {
+    return false;   // no address to read (not a page): nothing was asked
+  }
+};
+if (resetAsked()) reset();
 
 const load = () => {
   try {
@@ -63,10 +86,6 @@ export const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch { /* private mode or storage off: play on without saving */ }
 };
 
-/* start over (handy while testing): reset() in the console via import, or clear site data */
-export const reset = () => {
-  try { localStorage.removeItem(KEY); } catch { /* nothing to remove */ }
-};
 
 /* an ending ends a game: everything is forgotten except what `keep` holds (how often the embrace was taken, and the cloak put on) */
 export const restart = (keep) => {
