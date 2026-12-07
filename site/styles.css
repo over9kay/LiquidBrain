@@ -135,6 +135,21 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .stick .tick,.stick .stem{stroke:var(--ink);stroke-width:var(--line);stroke-linecap:round}
 .stick .knob{fill:var(--peach);stroke:var(--ink);stroke-width:var(--line)}
 @media (prefers-reduced-motion:reduce){.stick{transition:none}}
+/* the question three fingers held on a touch screen ask (game/reset.js): a few inked words over a flat pale wash, no box.
+   The two answers are words with an ink line under them, each a target a thumb can find */
+.again{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;
+  background:color-mix(in srgb,var(--paper) 72%,transparent);color:var(--ink);text-align:center;animation:again-in .3s ease-out}
+.again[open]{display:flex;align-items:center;justify-content:center}
+.again::backdrop{background:none}
+.again:focus{outline:none}
+.again .words{max-width:30em}
+.again .q{margin:0;font:italic 500 25px/1.15 "Cormorant Garamond",Georgia,serif;letter-spacing:.04em;text-wrap:balance}
+.again .why{margin:.5em 0 0;font:italic 500 17px/1.3 "Cormorant Garamond",Georgia,serif;letter-spacing:.04em;opacity:.8}
+.again .answers{display:flex;justify-content:center;gap:28px;margin-top:18px}
+.again button{min-height:44px;padding:8px 6px;border:0;background:none;color:var(--ink);cursor:pointer;
+  font:italic 500 20px/1 "Cormorant Garamond",Georgia,serif;letter-spacing:.05em;text-decoration:underline;text-decoration-thickness:var(--line);text-underline-offset:6px}
+@keyframes again-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.again{animation:none}}
 /* the end of a game: everything goes white */
 .whiteout{position:fixed;inset:0;z-index:6;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.8s ease-in}
 .whiteout.on{opacity:1;pointer-events:auto}

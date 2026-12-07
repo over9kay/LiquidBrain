@@ -36,6 +36,7 @@
      walker.js   the figure you walk with
      walking.js  how it finds its way
      steer.js    the keys and the touch stick that steer it by hand
+     reset.js    the three fingers held on a touch screen that ask whether to start over
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
@@ -50,7 +51,8 @@ import { makeSteer } from "./steer.js";
 import { makeUnravel } from "./unravel.js";
 import { R, WALK_SPEED, CAP_SPEED, swiftness, rushOf, makeWalking } from "./walking.js";
 import { layout } from "./layout.js";
-import { progress, returning, save, restart } from "./progress.js";
+import { progress, returning, save, restart, reset } from "./progress.js";
+import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
@@ -303,11 +305,13 @@ const fingers = new Map();   // the fingers on the screen right now, and where e
 let pinch = 0;               // how far apart two fingers were a moment ago (0: not pinching)
 let pinchedAt = -1e9;        // when the last pinch ended: the tap that a lifted finger leaves behind is not a click
 const PINCH_QUIET = 350;     // ms after a pinch in which a tap is ignored
+let crowd = false;           // three or more fingers have lain on the screen since it was last bare: what they leave behind is not a tap either
 const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 renderer.domElement.addEventListener("pointerdown", e => {
   if (e.pointerType !== "touch" || editorStage.frame) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size === 2) { pinch = spread(); held = null; steer.lift(); }   // two fingers zoom; the walker does not head for either of them, and the stick goes
+  if (fingers.size > 2) { pinch = 0; crowd = true; }   // three or more do not zoom: they may be asking to start over ("starting over" below)
 });
 renderer.domElement.addEventListener("pointermove", e => {
   if (!fingers.has(e.pointerId)) return;
@@ -316,7 +320,12 @@ renderer.domElement.addEventListener("pointermove", e => {
   const now = spread();
   if (now > 0) { zoomBy(pinch / now); pinch = now; }   // fingers apart: closer
 });
-const liftFinger = e => { if (!fingers.delete(e.pointerId)) return; if (pinch) pinchedAt = performance.now(); pinch = 0; };
+const liftFinger = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  if (pinch || crowd) pinchedAt = performance.now();
+  pinch = 0;
+  if (!fingers.size) crowd = false;
+};
 addEventListener("pointerup", liftFinger);
 addEventListener("pointercancel", liftFinger);
 
@@ -939,7 +948,7 @@ startInside();
 
 /* ---------- saving ---------- */
 let saveIn = 2;
-let frozen = false;   // the debug window (further down) has rewritten the saved game and the page is about to load again: nothing may save over it
+let frozen = false;   // the debug window (further down) has rewritten the saved game, or the game is starting over, and the page is about to load again: nothing may save over it
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
@@ -967,6 +976,12 @@ const store = () => {
 };
 addEventListener("pagehide", store);
 document.addEventListener("visibilitychange", () => { if (document.hidden) store(); });
+
+/* ---------- starting over ----------
+   On a touch screen three fingers held on the picture for a few seconds ask whether to start over (reset.js); a yes forgets the
+   whole saved game, as on a very first visit, and loads the page again. Nothing may save over it on the way out. The map editor
+   has no use for it. On any device ?reset at the end of the address does the same without asking (progress.js) */
+if (!editorStage.frame) makeReset(renderer.domElement, () => { frozen = true; reset(); location.reload(); });
 
 /* ---------- the pen's own inks follow day and night like every other colour ---------- */
 tint({ color: pen.ink }, "ink");
