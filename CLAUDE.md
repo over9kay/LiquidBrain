@@ -25,7 +25,8 @@ The website liquidbrain.games is one thing: a small start-screen game, an inked 
 - **Every part is built in `scene.js` through `part(name, title, make)` (from `kit.js`), and every thing that stands somewhere is placed with `put()`** (or `placed()` + `editable()` for merged shapes). What a part does each frame is called from `world()` in `scene.js`. This is what lets the local map editor list new things by itself; the details are in `docs/how-it-works.md` under "Keeping the editor in step". After changing the scene, start the editor once and check that the new thing is listed.
 - The editor (`editor/`) runs the real `scene.js` and reads names from it and from the kit. Don't rename something the editor uses without changing the editor in the same pull request.
 - The debug window (`debug/`, opened with the key left of the 1 when the game is served locally) is the owner's tool for testing and is never published. It reads `debugTools` from `scene.js`. A new field in the saved game gets a tick box there (`FLAGS`); see "The debug window" in `docs/how-it-works.md`.
-- `site/game/layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone.
+- `site/game/layout.js` is written by the map editor. Don't edit it by hand; "adopt my map changes" means taking that file from the owner's clone, together with `docs/map-notes.json`.
+- **The owner's notes on things** are in `docs/map-notes.json`, written by the map editor: for a thing (by its name in `layout.js`, with its label) a `description` of what it is and `instructions` for what should be done with it. Before working on a thing, read its note; an instruction there is the owner's wish for that thing, to be done when the owner asks for work on it, not by itself.
 
 ## How the code is written
 

@@ -197,12 +197,13 @@ const applyTime = () => {
 };
 applyTime();
 // which parts are drawn: out on the plain all that are there in this time, but not the room; in the room only the room and the
-// lantern that is carried into it. A part that is not there throws no shadow in the lantern's light either. The map editor shows the plain of now, and the room
+// lantern that is carried into it. A part that is not there throws no shadow in the lantern's light either. The map editor shows
+// the room out on the plain as well, behind the door, so that it can be seen where it lies
 const showParts = () => {
   for (const p of Object.values(parts)) {
     const away = !there(p.name);
     for (const c of p.lit) c.away = away;
-    p.group.visible = editorStage.frame ? !away : inside ? p === parts.room || p === parts.lantern : p !== parts.room && !away;
+    p.group.visible = inside ? p === parts.room || p === parts.lantern : (editorStage.frame || p !== parts.room) && !away;
   }
 };
 // the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
@@ -1167,8 +1168,28 @@ document.body.classList.add("gl-ready");
 
 /* ---------- for the local map editor (editor/). The site itself never uses this ----------
    The editor sets editorStage.frame and then drives the lens (camera, look, nearClip) itself; rebuild(name) builds a part again
-   after layout.js changed in memory; night(k) shows the scene by day (0) or by night (1). */
+   after layout.js changed in memory; night(k) shows the scene by day (0) or by night (1); show(id) shows one of the places
+   in EDITOR_PLACES. A new time or a new place gets a line there, and the editor offers it by itself. */
+const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether it is the plain underneath, whether it is the room behind the door in the rock
+  { id: "now", name: "The plain, now", time: "now" },
+  { id: "new", name: "The plain when the avenue was new", time: "new" },
+  { id: "below", name: "The plain underneath", time: "now", below: true },
+  { id: "below-ajal", name: "Underneath, at Ajal's hour (his cloak is cloth)", time: "ajal", below: true },
+  { id: "room", name: "The room behind the door in the rock", time: "now", inside: true },
+];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
+  places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),
+  show: (id) => {
+    const p = EDITOR_PLACES.find(e => e.id === id) || EDITOR_PLACES[0];
+    time = p.time;
+    setInside(false);
+    setBelow(!!p.below);   // this also lays out the time and draws only the parts that are there
+    if (p.inside) setInside(true);
+    // where the lens should look in it: the room lies behind the mountain's face, everything else is out on the plain
+    return p.inside ? { x: (room.box.minX + room.box.maxX) / 2, z: (room.box.minZ + room.box.maxZ) / 2, near: true } : null;
+  },
+  // what hangs over the plain underneath (its ceiling): hidden while the editor's lens is above it, or it would cover the map
+  overhead: () => under.overhead,
   rebuild: (name) => {
     const p = parts[name];
     if (p.result.dispose) p.result.dispose();
@@ -1179,6 +1200,7 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
     for (const e of p.lit) { const i = lanternCasters.indexOf(e); if (i >= 0) lanternCasters.splice(i, 1); }
     build(name);
     settle({ walker: true, flower: true });
+    showParts();   // a part built again is drawn only if it is there in the place shown
   },
   night: (k) => { daylight.shown = -1; setNight(k); } });
 export { editorStage };

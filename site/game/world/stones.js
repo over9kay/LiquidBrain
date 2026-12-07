@@ -104,7 +104,7 @@ const carrierSign = () => {
 };
 
 export const makeStones = (kit) => {
-  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, editable, lanternCast, whole = false, like = null } = kit;   // whole: build the avenue as it was when it was new; like: the avenue of now, whose tall stones it shares
+  const { scene, pen, token, flat, inkLine, hash, hull, reduceMotion, SUN, SHADOW_PEN, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, placed, copiesOf, editable, lanternCast, whole = false, like = null } = kit;   // whole: build the avenue as it was when it was new; like: the avenue of now, whose tall stones it shares
 
   /* ---------- where they stand ---------- */
   const slots = FRONT.slice();
@@ -249,18 +249,16 @@ export const makeStones = (kit) => {
   /* ---------- build them all ---------- */
   const stones = [], obstacles = [];
   let empties = 0;
-  for (const { i, k, side, tall, extra, gate, z: setZ } of places) {
-    // extra: a stone only the new avenue has: it takes no turn in the list of the worn ones, so those keep their numbers
-    const worn = tall || extra ? null : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], kind = tall ? "tall" : whole ? "new" : worn;
+  // one stone where the code puts it, or a copy of it that the map editor made. A copy is the same
+  // stone, carvings and all, standing where layout.js puts it, measured from the place of the stone it copies
+  const raise = ({ i, k, side, tall, gate, z: setZ }, kind, name, label) => {
     const r = (n) => hash(i, n, 73);
-    const z = gate ? setZ : rowZ[k] + (side < 0 ? -6 : 0) + (tall ? 0 : (r(1) - 0.5) * 8), out = tall ? 0 : gate ? NEW.aside : r(2) * 3;
-    // its name in layout.js: a tall stone at the front goes by its place there, the others by their number from the front
-    const name = tall ? `front:${i + 1}` : extra ? `new:${i}` : `old:${empties}`, at = placed(name);
+    const z = gate ? setZ : rowZ[k] + (side < 0 ? -6 : 0) + (tall ? 0 : (r(1) - 0.5) * 8), out = tall ? 0 : gate ? NEW.aside : r(2) * 3, at = placed(name);
     // in the new avenue a tall stone at the front is the very stone of now: what is known of the one (where to stand to look at it) holds for the other
     const twin = whole && tall ? like.stones.find(s => s.name === name) : null;
     const stone = twin || { side, kind, light: OLD.includes(kind) ? LIGHT.old : LIGHT.stone };
     const b = body(form(kind, i, tall), side, z, out, stone, at);
-    if (!whole) editable({ id: name, label: tall ? `Front stone ${i + 1}` : `Stone ${empties} (${kind})`, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size" });
+    if (!whole) editable({ id: name, label, x: b.at[0], z: b.at[1], rot: b.form.yaw, size: [b.form.w, b.form.h, b.form.d], can: "move turn size", copies: true });
     const tx = b.top.reduce((a, p) => a + p[0], 0) / 4, tz = b.top.reduce((a, p) => a + p[2], 0) / 4;
     Object.assign(stone, { id: b.id, name, h: b.h, front: b.front, box: b.box, top: new THREE.Vector3(tx, b.h, tz), center: new THREE.Vector3(tx, b.h / 2, tz), body: b });
     // a tall stone can be looked at from close by: where the wanderer stands for that, and the foot of its face, which the lens comes close to
@@ -283,6 +281,14 @@ export const makeStones = (kit) => {
       const piece = body(form("piece", i, null), side, z + 1.6 + r(7) * 1.6, out + (b.box.maxX - b.box.minX) + 0.9 + r(8) * 1.2, stone, { ...at, rot: 0, sx: 1, sy: 1, sz: 1 });
       obstacles.push({ box: piece.box });
     }
+  };
+  for (const place of places) {
+    // extra: a stone only the new avenue has: it takes no turn in the list of the worn ones, so those keep their numbers
+    const worn = place.tall || place.extra ? null : EMPTY_KINDS[empties++ % EMPTY_KINDS.length], kind = place.tall ? "tall" : whole ? "new" : worn;
+    // its name in layout.js: a tall stone at the front goes by its place there, the others by their number from the front
+    const name = place.tall ? `front:${place.i + 1}` : place.extra ? `new:${place.i}` : `old:${empties}`, label = place.tall ? `Front stone ${place.i + 1}` : `Stone ${empties} (${kind})`;
+    raise(place, kind, name, label);
+    for (const c of copiesOf(name)) raise(place, kind, c.id, `${label}, copy ${c.n}`);
   }
 
   // the new avenue is not moved by hand: it follows the stones of now. This lists it in the local map editor all the same

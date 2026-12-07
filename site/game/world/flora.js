@@ -377,9 +377,11 @@ export const kinds = Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name,
 
 /* the part of the world: the clusters, set out on the plain */
 export const makeFlora = (kit) => {
-  const { scene, hash, placed, editable } = kit;
+  const { scene, hash, placed, copiesOf, editable } = kit;
   const list = [];
-  for (const c of CLUSTERS) {
+  // every cluster, and every copy of one that the map editor made: a copy grows the very same plants, where layout.js puts it
+  const all = CLUSTERS.flatMap(c => [c, ...copiesOf(c.id).map(k => ({ ...c, id: k.id, label: `${c.label}, copy ${k.n}` }))]);
+  for (const c of all) {
     const at = placed(c.id), cx = c.x + at.dx, cz = c.z + at.dz, mine = [];
     // trees and cactus first, so they get the room they need; a plant that finds no free spot after a few tries is left out
     const order = Object.entries(c.plants).flatMap(([kind, count]) => Array.from({ length: count }, () => kind)).sort((a, b) => (KINDS[b].tall ? 1 : 0) - (KINDS[a].tall ? 1 : 0));
@@ -394,7 +396,7 @@ export const makeFlora = (kit) => {
       }
     });
     list.push(...mine);
-    editable({ id: c.id, label: c.label, x: cx, z: cz, rot: 0, size: [c.spread * 2, 3, c.spread * 2 * FLAT], can: "move" });
+    editable({ id: c.id, label: c.label, x: cx, z: cz, rot: 0, size: [c.spread * 2, 3, c.spread * 2 * FLAT], can: "move", copies: true });
   }
   const { group, sun, obstacles } = growFlora(kit, list);
   scene.add(group);

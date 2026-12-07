@@ -330,10 +330,14 @@ const isHisHour = (short, long) => {
 
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
 const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
+// the copies of a thing that were made in the map editor: each is named "<id>~<number>" and its entry in layout.js says what it
+// copies (of). A part that can build a thing more than once asks for them, builds each where placed(copy.id) puts it, measured
+// from the place the code gives the thing, and lists it with editable({ ..., copies: true }) like the thing itself
+const copiesOf = (id) => Object.keys(layout).filter(k => layout[k] && layout[k].of === id).map(k => ({ id: k, n: +k.slice(id.length + 1) || 0 })).sort((a, b) => a.n - b.n);
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
 const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
-  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed,
+  SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed, copiesOf,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
 /* ---------- the parts of the world, each in a file of its own ----------
@@ -346,6 +350,7 @@ const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figu
      editable({ id, label, x, z, rot, size, can })   lists a thing in the editor that reads placed(id) by itself
                                          (the stones do: they are one merged shape, not objects).
                                          slide: true means it only moves east and west (the door in the rock).
+                                         copies: true means the part builds copies of it (copiesOf(id)), so the editor offers to copy it.
      editing                             true in the map editor only, for a thing that would otherwise not show there.
 
    A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
