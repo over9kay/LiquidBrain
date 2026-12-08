@@ -14,8 +14,8 @@
 
    At its far end the walls draw apart into a high hall with four
    pillars. In the hall's far wall is a tall, narrow opening, and
-   through it lies light: the far side of the mountain, seen from
-   here, not yet to be gone into.
+   through it lies light: the far side of the mountain. Walk into it,
+   or click it, and the wanderer goes out there (world/farside.js).
 
    A pale patch at the passage's mouth is the torch's light falling in
    from the gate: that is the way out.
@@ -108,6 +108,7 @@ export const makePassage = (kit) => {
   const O = OPENING, ox = O.wide / 2;
   const beyond = new THREE.Mesh(new THREE.PlaneGeometry(O.wide, O.tall), flat(FAR_SIDE, { polygonOffset: false }));
   beyond.position.set(cx, O.tall / 2, north + 0.02);
+  beyond.userData.far = true;   // click it to go out to the far side
   g.add(beyond);
   edges.push(cx - ox, 0, north + 0.03, cx - ox, O.tall, north + 0.03, cx - ox, O.tall, north + 0.03, cx, O.tall + 0.8, north + 0.03, cx, O.tall + 0.8, north + 0.03, cx + ox, O.tall, north + 0.03, cx + ox, O.tall, north + 0.03, cx + ox, 0, north + 0.03);
   // far off through it: two hills and the line of the ground
@@ -141,13 +142,15 @@ export const makePassage = (kit) => {
 
   return {
     group: g,
-    meshes: [way],   // what can be clicked inside
+    meshes: [way, beyond],   // what can be clicked inside: the way out, and the opening onto the far side
     obstacles,
     // the ground the walker may stand on, where it comes in, and where it steps in from and out to
     box: { minX: cx - hw + KEEP.side, maxX: cx + hw - KEEP.side, minZ: north + KEEP.back, maxZ: south - KEEP.front },
     entry: new THREE.Vector3(cx, 0, south - 1.8),
     wings: new THREE.Vector3(cx, 0, south + 1.5),
     hall: new THREE.Vector3(cx, 0, open - HALL_LIGHT),   // a place in the hall, where its light has won over the dark
+    // the opening onto the far side: the middle of its foot, where the walker stands before it, and half its width
+    opening: { at: new THREE.Vector3(cx, 0, north), step: new THREE.Vector3(cx, 0, north + KEEP.back), half: O.wide / 2 },
     // how far into the passage a place is, in units from its mouth
     deep: (p) => Math.max(0, south - p.z),
     // how much of the hall's light reaches a place (0 in the passage, 1 well inside the hall)

@@ -84,6 +84,9 @@ const VIEWS = [
   { name: "5l16-stone-room-first-window-glows", size: DESKTOP, save: { walker: { x: -21.07, z: -1972 }, windows: 3, inside: "stone" } },
   { name: "5l17-stone-room-two-open", size: DESKTOP, save: { walker: { x: -21.07, z: -1974 }, windows: 3, inside: "stone", panes: 2 } },
   { name: "5l18-stone-room-all-open-phone", size: PHONE, save: { walker: { x: -21.07, z: -1972 }, windows: 3, inside: "stone", panes: 4 } },
+  // the far side of the mountain, out through the hall's far opening (world/farside.js)
+  { name: "5l19-far-side-quarry", size: DESKTOP, save: { walker: { x: 0, z: -2090 }, inside: "far" } },
+  { name: "5l20-far-side-quarry-night-phone", size: PHONE, save: { walker: { x: 0, z: -2100 }, inside: "far", night: true } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees
