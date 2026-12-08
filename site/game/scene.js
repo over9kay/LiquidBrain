@@ -71,6 +71,7 @@ import { makeWindows } from "./world/windows.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeRunes } from "./world/runes.js";
+import { makeObelisk } from "./world/obelisk.js";
 import { makeRuneClues } from "./world/runeclues.js";
 import { makeTimeClue } from "./world/timeclue.js";
 import { makeTrapdoor } from "./world/trapdoor.js";
@@ -120,25 +121,29 @@ lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it
 const keyPlate = part("keyplate", "Places", makeKeyPlate, () => ({ lantern }));   // keyplate.js: the plate beside the key that shows what it is for
 const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
-/* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js) ---------- */
-const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
-runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
+/* ---------- the small obelisk that holds the w (obelisk.js); the runestones themselves are built further down ---------- */
+const obelisk = part("obelisk", "Places", makeObelisk);
 const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
 const treeMid = () => ({ x: (dryTree.box.minX + dryTree.box.maxX) / 2, z: (dryTree.box.minZ + dryTree.box.maxZ) / 2 });   // where the dry tree's trunk stands
 const under = part("underside", "Underneath", makeUnderside, () => ({ avenue, door: trapdoor.at, tree: treeMid() }));
 const cloak = part("cloak", "Underneath", makeCloak, () => ({ tree: treeMid() }));   // cloak.js: Ajal's empty cloak under the roots on the plain underneath, and his face beside it   // underside.js: what is overhead on the plain underneath, and the stairs down to it
-if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 const timeClue = part("timeclue", "Places", makeTimeClue, () => ({ avenue, lantern }));   // timeclue.js: a small dial at the foot of a front stone, seen by lantern light: how to set the great dial for another time
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
+
+/* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js).
+   The lost ones lie in the obelisk, by the flower, in the room and on the cottage's threshold, so these come after those ---------- */
+const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue, obelisk, flower, room, cottage }));
+runes.carriedBy(wanderer.model);   // a game in which a lost runestone was picked up carries it again
+if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 // copy.js: who comes out of the cottage is the wanderer as it stands at the door, with what it carries just then; he goes round the plants too
 const copy = part("copy", "The wanderer's copy", makeCopy, () => ({ cottage, door: mountain.door, runes, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles],
   carrying: () => ({ lantern: lantern.held(), watch: hasWatch && !room.hasWatch(), runes: runes.carried(), flies: runes.word() === "wind" }) }));
 const windows = part("windows", "Places", makeWindows, () => ({ avenue, walker }));   // windows.js: three stones down the road with a window or a door in them, and the copy who looks out ("the stone windows" below)
-const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -150,6 +155,7 @@ const settle = (anew) => {
   if (anew.flower) { const at = saved && Number.isFinite(saved.x) && Number.isFinite(saved.z) ? saved : flowerHome(); flower.place(at.x, at.z); }
   parts.start.editables = [{ id: "start", label: "Where a new game starts", group: "Places", x: s.x, z: s.z, rot: 0, size: [1.2, 2.2, 1.2], can: "move" }];
   parts.flower.editables = [{ id: "flower", label: "Flower", group: "Places", x: flower.at.x, z: flower.at.z, rot: 0, size: [1.2, 1.4, 1.2], can: "move" }];
+  runes.follow();   // the runestone a lies at the flower's foot: it goes where the flower went
 };
 
 /* where you clicked: a small inked ring that fades */
@@ -176,7 +182,7 @@ const EMBRACES = 3;         // the tree is in full leaf after this many embraces
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
   now: ["newstones", "underside", "cloak"],
   new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -189,6 +195,7 @@ const applyTime = () => {
   dryTree.young(time === "new");
   inTheWay.length = 0;
   inTheWay.push(...rows().obstacles, tree, cottage, clue, ...runeClues.obstacles, ...flora.obstacles);
+  if (there("obelisk")) inTheWay.push(obelisk);
   if (there("ajal")) inTheWay.push(dryTree, ajal);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
@@ -240,8 +247,8 @@ const pick = (e) => {
   ray.setFromCamera(ndc, camera);
   // in the room behind the door there is only the room: its dial, the way out, its floor
   if (inside) {
-    const h = ray.intersectObjects(room.meshes, false)[0];
-    if (h) return h.object.userData.dial ? { dial: true } : { way: true };
+    const h = ray.intersectObjects([...room.meshes, ...runes.meshes], false).find(h => !h.object.userData.off && (room.meshes.includes(h.object) || partOf(h.object) === "room"));
+    if (h) return h.object.userData.rune ? { rune: h.object.userData.rune } : h.object.userData.dial ? { dial: true } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -351,7 +358,7 @@ let visiting = null;        // the other tall front stone the player clicked to 
 let looking = null;         // that stone, while the lens is close to it
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
-let flightK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing flies at once
+let flightK = (progress.runes && runes.word() === "wind") || obelisk.near(walker.position) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 /* the dial in the rock (world/room.js), once the watch is in it: click it and the wanderer goes to stand beside it, and the lens
@@ -385,8 +392,9 @@ const studyFrame = (dt, moving) => {
   const seen = tuning ? room.view : want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
-  // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out
-  const aim = runes.word() === "wind" ? 1 : 0;
+  // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out. Within the ring
+  // round the small obelisk that still holds the w it flies too, and comes down over the ring's edge or once the w is out
+  const aim = runes.word() === "wind" || (!inside && there("obelisk") && obelisk.near(walker.position)) ? 1 : 0;
   flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / FLIGHT_FADE, 0, 1);
   flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
@@ -1025,6 +1033,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   key.frame(t);
   clue.frame();
   runes.frame(dt);
+  obelisk.frame(dt, t, runes.inObelisk());
   trapdoor.frame(dt);
   runeClues.frame();
   timeClue.frame();
@@ -1059,7 +1068,7 @@ export const debugTools = {
       { name: "Flower", ...south(flower.at) },
       { name: "Lantern", ...south(lantern.at) },
       { name: "Key and its plate", ...south(key.at) },
-      { name: "Lost runestone (d)", ...south(runes.lostAt("d")) },
+      { name: "Small WIND obelisk", ...south(runes.lostAt("w")) },
       { name: "Old stone", ...south({ x: (old.minX + old.maxX) / 2, z: old.maxZ }) },
       { name: "Ajal's tree", ...south(AJAL, BESIDE * 3) },
       { name: "Hollow trunk", ...south(tree.hole) },

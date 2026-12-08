@@ -102,7 +102,8 @@ site/                     The website: only this folder is published
       copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
       windows.js          Three stones down the road: a window the copy points out of, and a door
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
-      runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
+      runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
+      obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies
       underside.js        The plain underneath: the ceiling that is the underside of the plain above, the dry tree's roots hanging from it, and the stairs down and up
       cloak.js            Ajal's empty cloak on the plain underneath, his face beside it, and the cloak as the wanderer puts it on (the second ending)
       trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots (and gone again when it is spelled from the bottom up)

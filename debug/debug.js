@@ -11,7 +11,7 @@
 
    What it does:
      Story      one tick box for each thing the saved game remembers
-     Runes      where the two lost runestones are, and a word in the slots
+     Runes      where the five lost runestones are, and a word in the slots
      Go to      set the wanderer down at a place
      Time       the time the dial in the rock is set to
      Day/night  switch at once, without the dusk
@@ -38,7 +38,10 @@ const WORDS = {            // the words the slots know (runes.js), as the names 
   laja: ["l", "a", "j", "a2"],
 };
 const LOST = [             // the lost runestones (runes.js): their names in the saved game and in this window
-  { key: "d", label: "Lost d" },
+  { key: "w", label: "Lost w (in the small obelisk)" },
+  { key: "a", label: "Lost a (by the flower)" },
+  { key: "j", label: "Lost j (in the room)" },
+  { key: "l", label: "Lost l (by the cottage steps)" },
   { key: "a2", label: "Lost second a" },
 ];
 const TIME_NAMES = { now: "now", new: "when the avenue was new", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
