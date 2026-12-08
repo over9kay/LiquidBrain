@@ -107,6 +107,7 @@ site/                     The website: only this folder is published
       house.js            The room inside the cottage: stove, table and lamp, stairs, a rug with the lost l
       attic.js            The attic up the cottage's stairs, and the mirror with the black figure in it
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
+      farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
       flameclue.js        The plate by the torch whose picture shows the lantern lit at the blue flame
       runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
       obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies
