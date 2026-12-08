@@ -78,7 +78,9 @@ const FLAGS = [
   // the stone windows down the road answer in turn: ticking one ticks those before it, unticking it unticks those after
   { label: "First stone window has answered", get: p => (p.windows || 0) >= 1, set: (p, on) => { p.windows = on ? Math.max(1, p.windows || 0) : 0; } },
   { label: "Second stone window has answered", get: p => (p.windows || 0) >= 2, set: (p, on) => { p.windows = on ? Math.max(2, p.windows || 0) : Math.min(1, p.windows || 0); } },
-  { label: "Door in the third stone open", get: p => (p.windows || 0) >= 3, set: (p, on) => { p.windows = on ? 3 : Math.min(2, p.windows || 0); } },
+  { label: "Door in the third stone open", get: p => (p.windows || 0) >= 3, set: (p, on) => { p.windows = on ? 3 : Math.min(2, p.windows || 0); if (!on && p.inside === "stone") { p.inside = false; p.panes = 0; } } },
+  // the four windows in the room behind that door are opened in turn; ticked, all four are open and the way out is there
+  { label: "All four windows in the stone room open", get: p => (p.panes || 0) >= 4, set: (p, on) => { p.panes = on ? 4 : 0; if (on) p.windows = 3; } },
   { label: "Cloak put on in a game before", get: p => (p.cloaks || 0) > 0, set: (p, on) => { p.cloaks = on ? Math.max(1, p.cloaks || 0) : 0; } },
   { label: "On the plain underneath", get: p => !!p.below, set: (p, on) => { p.below = on; p.inside = false; if (on) p.cellar = { open: true }; const at = tools.stairs(on); p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; } },
 ];
@@ -173,6 +175,7 @@ const makeDebug = () => {
     g.inside = place.inside || false;
     if (place.inside) g.below = false;
     if (place.inside === "rock") g.gate = true;
+    if (place.inside === "stone") g.windows = 3;
     if (place.inside === "house" || place.inside === "attic") { g.key = g.door = true; g.elder = g.elder || { d: 0, done: false }; }
   });
 

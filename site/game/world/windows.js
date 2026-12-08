@@ -1,43 +1,37 @@
 /* ------------------------------------------------------------------
    WINDOWS — stone windows in three stones along the avenue, and the
-   wanderer's copy who looks out of them.
+   light that flies from one to the next.
 
    Three stones further down the road (CHAIN) hide something in the
    face they turn to the avenue. Click the first one and the wanderer
    goes to stand before it; high up in that face a slab of the stone
-   swings out like the door in the rock, only window-sized. Someone
-   rises into the dark behind it: the wanderer itself, as it looks
-   (the same figure as the copy that comes out of the cottage, without
-   anything it carries). He looks down at the wanderer, turns, points
-   at the next stone of the chain (that stone flares up meanwhile),
-   sinks back, and the window closes again.
+   swings out like the door in the rock, only window-sized. A light
+   rises out of the dark behind it, flies over to the next stone of
+   the chain in an arc, and goes into it: that stone flares up for a
+   moment. Then the window closes again.
 
-   From then on the stone he pointed at answers in the same way and
-   points at the third. Click the third and a door opens at its foot,
-   and stays open. Nobody can go in yet: it is only there to be
-   found, for now. A stone that has answered once answers again, so
-   whoever forgot where he pointed can ask once more.
+   From then on the stone the light went to answers in the same way,
+   and its light goes to the third. Click the third and a door opens
+   at its foot, and stays open. Behind it is a room (world/stoneroom.js,
+   scene.js "the rooms"). A stone that has answered once answers again,
+   so whoever forgot where its light went can ask once more.
 
    How far the chain has come is saved with the game (`windows`,
    0 to 3; scene.js). It belongs to the avenue of now: when the
    avenue was new, and on the plain underneath, there are no windows.
    With reduced motion there are no movements: the window simply
-   stands open with him pointing out of it, and then it is shut.
+   stands open, the light rests on the stone it goes to, and then
+   the window is shut.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { makeWanderer } from "../characters.js";
-import { outline } from "../walker.js";
 
 /* tweak freely */
 const CHAIN = ["old:12", "old:15", "old:17"];   // the three stones, in the order they answer (their names in layout.js): the first two have a window, the last one a door
 const WINDOW = { wide: 1.25, tall: 1.2, below: 0.7, thick: 0.3, swing: 1.8 };   // a window: its width and height, how far under the top of its stone's face its upper edge is, how thick its slab is, and how far the slab swings out (radians)
 const DOOR = { wide: 1.3, tall: 2.6, thick: 0.4, swing: 1.6, time: 3.2 };       // the door in the third stone: its width and height, how thick it is, how far it swings out (radians), and the seconds that takes
-const STEPS = { open: 1.3, rise: 0.7, look: 0.9, turn: 0.6, point: 2.2, back: 0.6, sink: 0.7, close: 1.3 };   // the seconds each part of the answer takes: the window swings open, he rises into it, looks at the wanderer, turns and points, holds it, lets the arm sink, sinks away, and the window shuts
-const STILL = 3.2;        // with reduced motion: how long the window simply stands open with him pointing out of it
-const SHOULDER = 0.25;    // how far his shoulders come up over the window's sill
-const PROUD = 0.45;       // how far his middle stands out of the stone's face: he leans into the open window
-const REACH = 1.5;        // how far he can turn from looking straight out of the window (radians): further round, the stone itself is in the way
-const LIFT = 0.5;         // how high the pointing arm is held: 0 = hanging down into a hole, 1 = held up high (as characters.js counts it); a little over level, toward a stone far off
+const STEPS = { open: 1.3, rise: 0.8, wait: 0.5, fly: 2.6, into: 0.7, close: 1.3 };   // the seconds each part of the answer takes: the window swings open, the light rises out of it, hangs there a moment, flies to the next stone, goes into it, and the window shuts
+const STILL = 3.2;        // with reduced motion: how long the window simply stands open with the light resting on the stone it goes to
+const LIGHT = { color: "light-dark(#f2c14e, #ffe6a8)", seen: 14, size: 0.2, rays: 8, ray: [0.3, 0.5], out: 0.9, arc: 4, pulse: [0.15, 9] };   // the light: its colour by day and by night, from how far off it is drawn bigger so that it stays as big on the screen (units), its size, its rays and how far they reach, how far out of the window it rises, how high it arcs over on its way, and how it throbs
 const WATCH = { out: 6, aside: 1.5 };   // where the wanderer stands to watch: this far before the stone's face, and this far from its middle toward the avenue
 const FACE = { right: "peach", left: "lav-lt" };   // the colour of a stone's front face, on the right of the avenue and on the left (as stones.js paints them): a slab cut from it has the same
 const DARK = "light-dark(#3a3340, #141c3a)";   // the dark behind a window or a door, as under the door in the ground
@@ -47,7 +41,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 const along = (s, from, long) => smooth((s - from) / long);
 
 export const makeWindows = (kit) => {
-  const { scene, pen, token, shaded, hollow, inkLine, lines, sinks, nearClip, figure, progress, reduceMotion, editing, editable, sounds, wind, avenue, walker, OUTLINE } = kit;
+  const { scene, camera, pen, token, flat, shaded, hollow, inkLine, lines, sinks, progress, reduceMotion, editing, editable, sounds, avenue, OUTLINE } = kit;
 
   /* ---------- the face a stone turns to you ----------
      A stone is a block (stones.js): corners 0 front left, 1 front right, 2 back right, 3 back left on the ground, the same on
@@ -140,73 +134,49 @@ export const makeWindows = (kit) => {
   };
   setDoor();
 
-  /* ---------- the one who looks out: the wanderer's own figure, standing inside the stone ----------
-     Everything of him below the window's sill is cut away (a plane, like the lens's near clip), so only what is in the window
-     shows. His outline is the wanderer's ink shell, given a material of its own that knows that cut too */
-  const sillPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const cuts = [nearClip, sillPlane];
-  const who = makeWanderer({ flat: (name, extra) => figure(name, extra), reduceMotion });
-  outline(who);
-  let shellMat = null;
-  who.group.traverse(o => {
-    if (!o.material) return;
-    if (o.material.isShaderMaterial) {
-      // the ink shell is shared by every figure: this one gets a copy with the same colour (its uniforms are the same ones) that can be cut
-      shellMat = shellMat || new THREE.ShaderMaterial({
-        uniforms: o.material.uniforms, side: o.material.side, clipping: true, clippingPlanes: cuts,
-        vertexShader: o.material.vertexShader.replace("void main() {", "#include <clipping_planes_pars_vertex>\n      void main() {\n        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);\n        #include <clipping_planes_vertex>"),
-        fragmentShader: o.material.fragmentShader.replace("void main() {", "#include <clipping_planes_pars_fragment>\n      void main() {\n        #include <clipping_planes_fragment>"),
-      });
-      o.material = shellMat;
-    } else for (const m of [].concat(o.material)) m.clippingPlanes = cuts;
-  });
-  who.group.visible = false;
-  scene.add(who.group);
+  /* ---------- the light: a small round with rays, that goes from window to stone ---------- */
+  const light = new THREE.Group(), S = LIGHT.size, raySegs = [];
+  for (let j = 0; j < LIGHT.rays; j++) { const a = j / LIGHT.rays * Math.PI * 2, r1 = LIGHT.ray[j % 2]; raySegs.push(Math.cos(a) * S * 1.6, Math.sin(a) * S * 1.6, 0, Math.cos(a) * r1, Math.sin(a) * r1, 0); }
+  const lightMat = flat(LIGHT.color, { polygonOffset: false, transparent: true, depthWrite: false });
+  const rayInk = inkLine(LIGHT.color, 1.6, { over: 0, wob: 0.3 });
+  light.add(new THREE.Mesh(new THREE.CircleGeometry(S, 16), lightMat), lines(raySegs, rayInk));
+  light.visible = false;
+  scene.add(light);
 
-  /* ---------- an answer: the window opens, he rises, looks, points, sinks, it shuts ---------- */
+  /* ---------- an answer: the window opens, the light rises out, flies to the next stone and goes into it, the window shuts ---------- */
   const ends = {};
   {
     let s = 0;
     for (const [name, long] of Object.entries(STEPS)) { ends[name] = [s, long]; s += long; }
     ends.all = s;
   }
-  let answer = null;   // { spot, to: the stone he points at, t: seconds since it began }
-  const heading = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+  let answer = null;   // { spot, to: the stone its light goes to, t: seconds since it began }
   const begin = (spot) => {
     const k = spots.indexOf(spot);
-    answer = { spot, to: spots[k + 1], t: 0, ground: false };
-    sillPlane.constant = -spot.sill;
+    answer = { spot, to: spots[k + 1], t: 0 };
     sounds.grind(false);   // a slab of stone pulled out of its place
   };
-  const pose = (dt, t) => {
-    const a = answer, s = a.t, sp = a.spot, f = sp.f;
-    let shut, up, point;
-    if (reduceMotion) { shut = up = point = s < STILL ? 1 : 0; }
+  const from = new THREE.Vector3(), to = new THREE.Vector3();
+  const pose = (t) => {
+    const a = answer, s = a.t, sp = a.spot;
+    let shut, rise, fly, gone;
+    if (reduceMotion) { shut = s < STILL ? 1 : 0; rise = fly = 1; gone = s < STILL ? 0 : 1; }
     else {
       const at = (name) => along(s, ...ends[name]);
       shut = Math.min(at("open"), 1 - at("close"));
-      up = Math.min(at("rise"), 1 - at("sink"));
-      point = Math.min(at("turn"), 1 - at("back"));
+      rise = at("rise"); fly = at("fly"); gone = at("into");
     }
     sp.shape.set(shut);
-    // he stands inside the stone, a little out of its face, and rises from below the sill until his shoulders are over it
-    const base = f.at(sp.sill + SHOULDER - 1.32 - (1 - up) * 1.6, 0, PROUD);
-    who.group.position.copy(base);
-    // first he looks out at the wanderer, then turns to the stone he points at
-    const look = heading(base, walker.position), to = heading(base, a.to.mid);
-    // he can only turn so far from looking straight out before the stone is in the way of his arm: further than that he points
-    // as near to it as he can (the stone he means flares up, so that nobody can mistake it)
-    const outward = Math.atan2(f.out.x, f.out.z), aside = (h) => outward + THREE.MathUtils.clamp(Math.atan2(Math.sin(h - outward), Math.cos(h - outward)), -REACH, REACH);
-    const from = aside(look), aim = aside(to);
-    const turn = from + Math.atan2(Math.sin(aim - from), Math.cos(aim - from)) * point;
-    who.setHeading(turn);
-    // the arm on the avenue's side points: the one you see
-    const arm = Math.cos(turn) * f.out.x - Math.sin(turn) * f.out.z > 0 ? 1 : -1;
-    who.kneel(0, point, LIFT, arm);
-    who.update(dt, t, false, 0, 0, 0, wind);
-    who.group.visible = up > 0.001 && sp.onStone.visible && sp.onStone.scale.y > 0.99;
+    // out of the window's middle and up a little, then in an arc to the middle of the next stone's face
+    from.copy(sp.mid).addScaledVector(sp.f.out, 0.1 + LIGHT.out * rise);
+    to.copy(a.to.mid).addScaledVector(a.to.f.out, 0.1);
+    light.position.lerpVectors(from, to, fly);
+    light.position.y += Math.sin(Math.PI * fly) * LIGHT.arc;
+    light.quaternion.copy(sp.f.turn);
+    light.scale.setScalar(Math.max(0.001, Math.max(1, camera.position.distanceTo(light.position) / LIGHT.seen) * (reduceMotion ? 1 : 1 + LIGHT.pulse[0] * Math.sin(t * LIGHT.pulse[1])) * Math.min(rise * 1.5, 1) * (1 - gone)));
+    light.visible = rise > 0.001 && gone < 0.999;
     if (!a.shutting && (reduceMotion ? s >= STILL : s >= ends.close[0])) { a.shutting = true; sounds.grind(); }   // pushed back into its place
-    if (reduceMotion ? s >= STILL : s >= ends.all) { sp.shape.set(0); who.group.visible = false; who.kneel(0); answer = null; }
+    if (reduceMotion ? s >= STILL : s >= ends.all) { sp.shape.set(0); light.visible = false; answer = null; }
   };
   // in the map editor the windows stand ajar, so that there is something to see
   if (editing) for (const sp of spots) if (!sp.last) sp.shape.set(0.45);
@@ -232,12 +202,16 @@ export const makeWindows = (kit) => {
       level = Math.max(level, k + 1);
     },
     showing: () => (answer ? answer.spot.stone : doorK < doorAim ? door.stone : null),   // the stone that is answering just now
-    pointsAt: () => (answer && answer.to && (reduceMotion || answer.t > ends.turn[0] + ends.turn[1] * 0.6) && answer.t < (reduceMotion ? STILL : ends.back[0]) ? answer.to.stone : null),   // the stone he points at, while he does
+    // what the wanderer watches just now: the window, then the light on its way (null: nothing)
+    watching: () => (answer ? (light.visible ? light.position : answer.spot.mid) : doorK < doorAim ? door.mid : null),
+    pointsAt: () => (answer && answer.to && (reduceMotion || answer.t > ends.into[0] - 0.2) ? answer.to.stone : null),   // the stone the light goes into: it flares up while it does, and a while after
     saved: () => level,
     night: (k) => { nightK = k; },
+    // the door in the third stone: where to stand before it, the middle of its foot, and which way is out of it (the way into the room behind it)
+    door: door ? { stone: door.stone, step: door.f.at(0, 0, 1.4).setY(0), foot: door.f.at(0).setY(0), out: door.f.out.clone().setY(0).normalize(), isOpen: () => level >= spots.length } : null,
     frame: (dt, t) => {
       if (spots.length) glow(spots[0].stone.light);   // as strongly as the stone itself glows (its share of the glow, stones.js)
-      if (answer) { answer.t += dt; pose(dt, t); }
+      if (answer) { answer.t += dt; pose(t); }
       if (doorK !== doorAim) { doorK = reduceMotion ? doorAim : Math.min(doorAim, doorK + dt / DOOR.time); setDoor(); }
     },
   };

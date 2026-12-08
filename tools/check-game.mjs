@@ -79,6 +79,11 @@ const VIEWS = [
   { name: "5l12-passage-blue-lantern", size: DESKTOP, save: { walker: { x: 0, z: -1850 }, inside: "passage", lantern: { held: true, blue: true } } },
   { name: "5l13-hall-at-the-end", size: DESKTOP, save: { walker: { x: 0, z: -1996 }, inside: "passage", lantern: { held: true, blue: true } } },
   { name: "5l14-passage-phone", size: PHONE, save: { walker: { x: 0, z: -1850 }, inside: "passage", lantern: { held: true, blue: true } } },
+  // the room behind the door in the third stone (world/stoneroom.js)
+  { name: "5l15-stone-door-open", size: DESKTOP, save: { walker: { x: -18.36, z: -578.8 }, windows: 3 } },
+  { name: "5l16-stone-room-first-window-glows", size: DESKTOP, save: { walker: { x: -21.07, z: -1972 }, windows: 3, inside: "stone" } },
+  { name: "5l17-stone-room-two-open", size: DESKTOP, save: { walker: { x: -21.07, z: -1974 }, windows: 3, inside: "stone", panes: 2 } },
+  { name: "5l18-stone-room-all-open-phone", size: PHONE, save: { walker: { x: -21.07, z: -1972 }, windows: 3, inside: "stone", panes: 4 } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

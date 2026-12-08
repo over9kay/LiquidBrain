@@ -44,10 +44,10 @@ const SEAMS = { pen: 1.6, dark: 0.14, lit: 0.55 };   // the seams: their pen, ho
 const BEDS = [2.2, 4.6, 6.8];   // heights of the lines between the beds of rock along the passage's walls
 const FAR_SIDE = "light-dark(#fdfcfa, #9aa6d8)";   // what is seen through the opening: the day, or the night, on the far side
 const FAR_INK = "light-dark(#8fa7c2, #5a6aa0)";    // the hills drawn in it
-const MOUTH = { color: "light-dark(#e4edff, #5a6aa0)", wide: 2.6, spread: 1, long: 4, strength: 0.4 };   // the torch's light falling in at the mouth: the way out
+const MOUTH = { color: "light-dark(#e4edff, #5a6aa0)", wide: 2.6, spread: 1, long: 4, strength: 0.4 };   // the torch's light falling in at the mouth: the way out (exitLight in kit.js)
 
 export const makePassage = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, hash, editable, editing, gate, lantern } = kit;
+  const { scene, flat, inkLine, lines, boxEdges, hash, exitLight, editable, editing, gate, lantern } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = gate.x, south = gate.z - BEHIND, end = south - WAY.long, open = end - HALL.flare, north = open - HALL.deep, hw = HALL.wide / 2;
@@ -130,9 +130,9 @@ export const makePassage = (kit) => {
   g.add(lines(edges, inkLine(CARVE, 1.5, { over: 0.03, wob: 0.7, opacity: 0.5 })));
 
   // the torch's light falling in at the mouth: click it to go out
-  const M = MOUTH, d = M.wide / 2;
-  const way = shine([[cx - d, 0.016, south + 0.3], [cx + d, 0.016, south + 0.3], [cx + d + M.spread, 0.016, south - M.long], [cx - d - M.spread, 0.016, south - M.long]], M.color, M.strength);
-  way.userData.way = true;
+  const M = MOUTH, exit = exitLight({ cx, z: south - 0.3, wide: M.wide, long: M.long, spread: M.spread, color: M.color, strength: M.strength });
+  const way = exit.mesh;
+  g.add(exit.group);
 
   // what can't be walked through: the rock on either side of the passage (the walker's ground is one box, as wide as the hall), and the pillars
   const rock = WAY.half - KEEP.side + 0.45;   // the walker is kept its own width (walking.js) from these
@@ -152,8 +152,9 @@ export const makePassage = (kit) => {
     // how much of the hall's light reaches a place (0 in the passage, 1 well inside the hall)
     lit: (p) => THREE.MathUtils.smoothstep(end - p.z, 0, HALL_LIGHT),
     // every frame, while you are in it: the seams show more where the lantern's light is
-    frame: () => {
+    frame: (t) => {
       if (!g.visible) return;
+      exit.frame(t);
       const l = lantern.light();
       seamInk.opacity = SEAMS.dark + SEAMS.lit * (lantern.held() ? l.power : 0);
     },
