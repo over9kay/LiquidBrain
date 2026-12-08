@@ -41,6 +41,8 @@ const BEHIND = [0, 46, 130];    // how far behind the wall each of the three row
 const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dark cleft (half its width at the foot, its height) and the shaded recess around it
 const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6, ajar: 0.45 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians), the seconds that takes, and how far open the map editor shows it (0..1)
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
+const STEPS = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];   // the three worn steps up to the threshold, lowest first: half the width of each, how far out from the wall it reaches, how high its tread is
+const STEP_UP = 0.5;            // whoever walks up or down them rises or sinks over this much of the way before each edge, so the body is lifted onto the next tread with the stride, not in one jump
 /* the colours of the rock by day and by night: the lit tone, the shade tone, the dark of the cleft,
    the haze the mountain pales into with distance, and the torch's light where it falls on rock and ground */
 const ROCK = { lit: "light-dark(#b3c7d8,#3a4672)", shade: "light-dark(#8fa7c2,#2c365e)", dark: "light-dark(#46527c,#151a36)", haze: "light-dark(#eef1ee,#6f6594)", light: "light-dark(#e4edff,#8fb0ff)" };
@@ -267,7 +269,7 @@ export const makeMountain = (kit) => {
     }
 
     // three worn steps up to the threshold: treads in the light, risers in the shade
-    const steps = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];
+    const steps = STEPS;
     steps.forEach(([w, d, y], i) => {
       const y0 = i ? steps[i - 1][2] : 0, zf = z + d, zb = i < 2 ? z + steps[i + 1][1] : z, lz = zf + 0.03, ly = y + 0.01;
       quad([-w, y, zf], [w, y, zf], [w, y, z], [-w, y, z], LIT, 0.85);
@@ -589,5 +591,18 @@ export const makeMountain = (kit) => {
   // only the map editor builds a part a second time: the box for the gate's whisper is on the page, not in the scene
   const dispose = () => whisperBox.remove();
   const gate = new THREE.Vector3(FLAME.x, 0, WALL_Z);   // the foot of the cleft, where the passage behind the torch begins (world/passage.js)
-  return { frame, night, lamps, door, gate, lean, dispose };
+  // how high whoever walks on the steps before the torch stands at a spot: on the plain 0, on a tread its height, and in
+  // between, near an edge, on the way up from the one to the other (behind the steps, in the cleft, on the threshold)
+  const onSteps = (at) => {
+    let y = 0;
+    STEPS.forEach(([w, d, h], i) => {
+      if (Math.abs(at.x - FLAME.x) > w) return;
+      const below = i ? STEPS[i - 1][2] : 0, k = THREE.MathUtils.smoothstep(WALL_Z + d + STEP_UP - at.z, 0, STEP_UP);
+      y += (h - below) * k;   // each edge lifts it by the height of its riser
+    });
+    return y;
+  };
+  // the torch: where its stand meets the threshold (x, z) and how high that is (y), how high its bowl's rim is, and half its width there
+  const torch = { foot: new THREE.Vector3(FLAME.x, STEPS[STEPS.length - 1][2], FLAME.z - 0.05), rim: TORCH_Y, wide: 0.86 };
+  return { frame, night, lamps, door, gate, lean, onSteps, torch, dispose };
 };

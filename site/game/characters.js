@@ -201,6 +201,10 @@ const ease = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k
 const mix = (a, b, k) => a + (b - a) * k;
 /* kneeling down and reaching into something (the hollow trunk), and the pocket watch that is found there */
 const KNEEL = { drop: 0.4, lean: 0.12, legs: [0.98, 1.12], nod: 0.32 };   // kneeling: how far the figure comes down, how far it bends forward (radians), how far each leg folds back, how far the head bows
+/* climbing steps or stairs: the leg brought forward is lifted higher and its knee bent further, and the body leans into the climb */
+const CLIMB = { thigh: 0.45, knee: 0.7, lean: 0.12 };   // at a full climb: how much further the thigh is raised as the leg comes forward, how much further the knee bends then (both radians, on top of the walk), how much more it leans forward
+/* holding up what it carries, high above its head (the lantern to the blue torch's flame): the arm on the lantern's side */
+const HOLD = { aim: -3, out: 0.1 };   // which way the arm points then (radians, 0 = hanging down, -pi straight up), and how far out to its own side
 const ARM = { long: 0.85, thick: 0.05, hand: 0.058, at: [0.17, 1.32, 0.1], into: -1.3, up: -1.95, out: -0.4 };   // the arm that comes out from under the cloak: its length, half its thickness, the hand, where the shoulder is, which way it points when it reaches in and when it holds something up (radians, 0 = hanging down), and how far it points away from the body to its own side (less than 0: across the front of the body)
 const WATCH = {
   size: 0.105,             // half the width of the watch
@@ -430,6 +434,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     return p.x + (q.x - p.x) * THREE.MathUtils.clamp((y - p.y) / (q.y - p.y), 0, 1);
   };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
+  let climbing = 0, holding = 0;     // how much it climbs (0..1) and how far up it holds what it carries (0..1): see climb and holdUp, below
   let flight = 0, swift = 0, rush = 0;   // what fly() was told: how much it flies instead of walking (0..1), how near its max speed it is (0..1), and how far past it, toward the hard cap (0..1)
   let spread = 0, pitch = 0, bank = 0; // in flight: how far the cloak is spread (0 = the mantle .. 1 = the sail), how far it tips forward, how far it lies into a curve
   let pace = 0, gain = 0, veer = 0, fast = 0, rushed = 0;   // its speed, how quickly that grows, how quickly it turns, and `swift` and `rush` followed softly
@@ -884,17 +889,19 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
       leg.at += leg.by * dt;
     });
     const back = (i) => (trail[i].at - pitch) * g, bent = (i) => mix(TRAIL.knee[i][0], TRAIL.knee[i][1], sail) * g;
-    legs[0].rotation.x = swing + back(0) + (KNEEL.legs[0] - swing) * kneel;
-    legs[1].rotation.x = -swing + back(1) + (KNEEL.legs[1] + swing) * kneel;
+    // climbing, the leg that is brought forward is raised higher, onto the next step (less than 0 is forward)
+    const up = climbing * speed * (1 - kneel) * (1 - g), raised = (i) => -CLIMB.thigh * up * Math.max(0, (i ? 1 : -1) * Math.cos(stride));
+    legs[0].rotation.x = swing + back(0) + (KNEEL.legs[0] - swing) * kneel + raised(0);
+    legs[1].rotation.x = -swing + back(1) + (KNEEL.legs[1] + swing) * kneel + raised(1);
     // the knee bends while its leg is brought forward and is straight while the leg carries the weight
-    const bend = Math.cos(stride) * STRIDE.knee * speed * (1 - kneel) * (1 - g);
+    const bend = Math.cos(stride) * STRIDE.knee * (1 + CLIMB.knee / STRIDE.knee * climbing) * speed * (1 - kneel) * (1 - g);
     knees[0].rotation.x = Math.max(0, -bend) + bent(0);
     knees[1].rotation.x = Math.max(0, bend) + bent(1);
     // weight: the body comes down as the legs spread, so the leg that carries it stays on the ground, and rises as they pass
     // each other; a little side to side, leaning into the walk; breathing when still
     const bob = -LEG * (1 - Math.cos(swing));
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm * (1 - g);
-    const stoop = 0.1 * speed * (1 - g) + KNEEL.lean * kneel;   // how far it leans as it walks, stands or kneels
+    const stoop = (0.1 + CLIMB.lean * climbing) * speed * (1 - g) + KNEEL.lean * kneel;   // how far it leans as it walks, climbs, stands or kneels
     // flying it floats: lifted off the ground, rising and sinking slowly; lower once it is under way
     model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
     model.rotation.set(stoop + pitch * g, heading, Math.sin(stride) * 0.035 * speed * (1 - g));
@@ -1020,11 +1027,13 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     ribbonGeo.computeVertexNormals();
     settled = true;
     // the arm: it grows out from the shoulder as far as it reaches, toward the hole or lifted before the face
-    arm.visible = reach > 0.02;
-    const aim = ARM.into + (ARM.up - ARM.into) * lift, long = ARM.long * reach;
-    arm.position.set(ARM.at[0] * armSide, ARM.at[1], ARM.at[2]);
-    arm.rotation.set(aim, ARM.out * armSide, 0);
-    sleeve.scale.y = Math.max(0.05, reach);
+    // (holding something up, it is the arm on the lantern's side, raised high)
+    const out = Math.max(reach, holding), side = holding > 0 ? 1 : armSide;
+    arm.visible = out > 0.02;
+    const aim = mix(ARM.into + (ARM.up - ARM.into) * lift, HOLD.aim, holding), long = ARM.long * out;
+    arm.position.set(ARM.at[0] * side, ARM.at[1], ARM.at[2]);
+    arm.rotation.set(aim, mix(ARM.out, HOLD.out, holding) * side, 0);
+    sleeve.scale.y = Math.max(0.05, out);
     sleeve.position.y = -long / 2;
     hand.position.y = -long;
     // the watch: in the hand, or tied to the bedroll, or on its way from the one to the other. On the back it swings with each step
@@ -1047,6 +1056,12 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     // kneeling: k 0 (standing) .. 1 (down on the knees); out: how far the arm is out (0..1); up: 0 = it points into the hole, 1 = it is held up;
     // side: which arm, 1 or -1 (the one on the side you see)
     kneel: (k, out = 0, up = 0, side = armSide) => { kneel = k; reach = out; lift = up; armSide = side; },
+    // climbing steps or stairs: k 0 (level ground) .. 1 (a full climb)
+    climb: (k) => { climbing = k; },
+    // holding up what it carries, high above its head: k 0 (not at all) .. 1 (the arm all the way up)
+    holdUp: (k) => { holding = k; },
+    // where its hand is just now, on the figure (the turning part that carries the lantern): the lantern's staff is put into it
+    hand: (into) => { arm.updateMatrix(); return into.copy(hand.position).applyMatrix4(arm.matrix); },
     // flying: k 0 (it walks) .. 1 (it has left the ground, FLIGHT); fast: how near its max speed it is just now (0..1); past: how far past it, toward the hard cap (0..1)
     fly: (k, fast = 0, past = 0) => { flight = k; swift = fast; rush = past; },
     // the cloak, for the pen (walker.js): the cloak itself, the shape to outline once it is open, and the two holders, one for each outline
