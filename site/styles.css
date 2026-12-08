@@ -163,6 +163,8 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .home.below .stage canvas{filter:invert(1) hue-rotate(180deg)}
 .home.below .stage{background:var(--rock-dark)}
 .shade{position:fixed;inset:0;z-index:6;background:var(--rock-dark);opacity:0;pointer-events:none}
+/* the dark in the passage behind the torch (scene.js) lies over the picture for a long while: under the title, the sound button and the Impressum, so they stay readable */
+.shade.passage{z-index:2}
 .nogl{display:none;position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--ink)}
 body.no-gl .nogl{display:flex}
 body.no-gl .hint{display:none}
