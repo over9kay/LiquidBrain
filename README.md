@@ -101,7 +101,8 @@ site/                     The website: only this folder is published
       key.js              The key south of the start and the footprints, seen by lantern light
       keyplate.js         The plate beside the key that shows a house and a key
       copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
-      windows.js          Three stones down the road: a window the copy points out of, and a door
+      windows.js          Three stones down the road: windows a light flies between, and a door
+      stoneroom.js        The room behind that door: four windows to open in turn before the way out opens
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
       house.js            The room inside the cottage: stove, table and lamp, stairs, a rug with the lost l
       attic.js            The attic up the cottage's stairs, and the mirror with the black figure in it

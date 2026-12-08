@@ -31,7 +31,9 @@
              ground where he stood; open: true once it has been opened. null again once his name has been spelled
              there from the bottom up: he is back, and the door is gone
    windows   how far the chain of stone windows down the road has come (world/windows.js): 0 nothing yet, 1 the first
-             window has answered (its copy pointed at the second stone), 2 the second has, 3 the door in the third is open
+             window has answered (its light went to the second stone), 2 the second has, 3 the door in the third is open
+   panes     how many of the four windows in the room behind that door are open (world/stoneroom.js), 0 to 4; at 4 the
+             way out of it is open again
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
@@ -44,7 +46,7 @@
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
