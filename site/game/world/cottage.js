@@ -32,6 +32,7 @@ const SPILL_BAR = 0.07;          // the cross the glazing bars leave in it, as a
 const DOOR_OPEN = 1.95;         // how far the door swings out when it is unlocked, in radians
 const DOOR_TIME = 2.2;         // seconds it takes to swing open
 const SMOKE_WIND = [0.6, 1.7];   // the smoke leans with the wind: this many times SMOKE.lean in still air, and in the hardest gust
+const BLOCK = 1.2;               // turned on the map, the house is stood in for by boxes no bigger than this for the walker to go round (see `blocks` below)
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
@@ -207,12 +208,29 @@ export const makeCottage = (kit) => {
     scene.add(shadow);
     // what you can't walk through: the house, its steps and the fence, wherever they were put
     const feet = [[x0 - 0.3, z0], [x1 + 1.4, z0], [x1 + 1.4, z1 + 1.9], [x0 - 0.3, z1 + 1.9]].map(([x, z]) => world(x, 0, z));
+    // what the walker goes round: the house with its fence, and its steps, each as boxes that lie square on the map. Turned on the
+    // map, one box round all of it would stand far out before its door, where nobody could then come near the steps; so a turned
+    // house is stood in for by many small boxes that follow its walls
+    const blocks = [];
+    const cover = (lx0, lx1, lz0, lz1) => {
+      const corners = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([x, z]) => world(x, 0, z));
+      const square = (pts) => ({ minX: Math.min(...pts.map(p => p.x)), maxX: Math.max(...pts.map(p => p.x)), minZ: Math.min(...pts.map(p => p.z)), maxZ: Math.max(...pts.map(p => p.z)) });
+      const whole = square(corners(lx0, lx1, lz0, lz1)), turned = (whole.maxX - whole.minX) * (whole.maxZ - whole.minZ) > (lx1 - lx0) * (lz1 - lz0) * 1.02;
+      const nx = turned ? Math.ceil((lx1 - lx0) / BLOCK) : 1, nz = turned ? Math.ceil((lz1 - lz0) / BLOCK) : 1;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const a0 = lx0 + (lx1 - lx0) * i / nx, a1 = lx0 + (lx1 - lx0) * (i + 1) / nx, b0 = lz0 + (lz1 - lz0) * j / nz, b1 = lz0 + (lz1 - lz0) * (j + 1) / nz;
+        blocks.push({ box: square(corners(a0, a1, b0, b1)) });
+      }
+    };
+    cover(x0 - 0.3, x1 + 1.4, z0, z1);
+    cover(-1.55, 0.15, z1, z1 + 1.9);
     // the house goes into the ground whole before the lens, close behind you, would cut it into strips; its light and its shadow go with it
     const southStep = Math.max(...feet.map(p => p.z));
     sinks(g, southStep, [shadow], 4);
     return {
       meshes: [wood, stone, roof, chimney, ...steps],
       box: { minX: Math.min(...feet.map(p => p.x)), maxX: Math.max(...feet.map(p => p.x)), minZ: Math.min(...feet.map(p => p.z)), maxZ: Math.max(...feet.map(p => p.z)) },
+      blocks,   // …and what the walker goes round: the same, closer to the house when it is turned on the map
       top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
       above: world(0, RIDGE + 1.7, 0), // … and over the chimney where a narrow screen has no room beside it
       front: world(-2.4, 0, z1 + 3.2),
@@ -257,5 +275,5 @@ export const makeCottage = (kit) => {
       },
     };
   })();
-  return cottage;   // { meshes, box, top, front, night, frame, and the door: unlock, unlocked, opened, way, spot }
+  return cottage;   // { meshes, box, blocks, top, front, night, frame, and the door: unlock, unlocked, opened, way, spot }
 };

@@ -8,8 +8,8 @@
    at the start (LOOSE): i, n and d. The others are lost about the
    world (LOST): the w in the small obelisk among the curl trees
    (world/obelisk.js), an a under the flower, which shows once it has
-   bloomed, a j in the room behind the door in the rock, an l at the
-   foot of the cottage's steps once its door stands open, and a second a at
+   bloomed, a j in the room behind the door in the rock, an l on the
+   rug in the cottage (world/house.js), and a second a at
    the foot of the old stone with Ajal's name. Click one and the
    wanderer picks it up, carries it on the bedroll and sets it down
    with the others the next time it comes to the stone.
@@ -36,14 +36,14 @@ const FLOOR = [[-1.95, 0.8], [-0.65, 0.65], [0.65, 0.75], [1.95, 0.85], [-1.3, 1
 const STAND = { lean: 0.42, sunk: 0.07, turn: 0.3, tip: 0.12 };   // how a runestone stands in the sand: leaning back (radians), sunk in, and turned and tipped a little, each its own way
 /* the lost runestones. key: its name in the saved game; letter: its rune; in: what holds it, where it is (see `holders` in
    makeRunes): "obelisk" (in the small obelisk's socket), "flower" (at the flower's foot, shown once it has bloomed), "room"
-   (on the floor of the room behind the door in the rock), "cottage" (at the foot of its steps, shown once the door stands open: it came out with the copy),
+   (on the floor of the room behind the door in the rock), "house" (on the rug in the cottage, world/house.js),
    "clue" (by the old stone with Ajal's name); beside: how far from that thing's middle (across, toward you); id, label: its
    name in the map editor, for one that can be moved there by itself; carry: where it hangs on the wanderer's bedroll */
 const LOST = [
   { key: "w", letter: "w", in: "obelisk", carry: [0.27, 1.02, -0.5] },
   { key: "a", letter: "a", in: "flower", beside: [0.34, 0.26], carry: [-0.27, 1.0, -0.5] },
   { key: "j", letter: "j", in: "room", beside: [-3.2, 1.4], carry: [0.13, 1.1, -0.53] },
-  { key: "l", letter: "l", in: "cottage", beside: [-1.3, 1.0], carry: [-0.13, 0.9, -0.55] },
+  { key: "l", letter: "l", in: "house", beside: [-1.2, 4.6], carry: [-0.13, 0.9, -0.55] },
   { key: "a2", letter: "a", in: "clue", beside: [2.1, 0.9], id: "rune-stone-a", label: "Lost runestone (the second a)", carry: [0.0, 0.96, -0.56] },
 ];
 const FALL = { drop: 0.55, rest: 0.9, socket: 0.6 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
@@ -71,7 +71,7 @@ export const runeSegs = (letter, ox, oy, r, z) => {
 };
 
 export const makeRunes = (kit) => {
-  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, obelisk, flower, room, cottage, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
+  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, obelisk, flower, room, house, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
   const host = avenue.stones.find(s => s.name === HOST);
 
   /* ---------- the face of the stone: where its middle line runs, and which way it looks ---------- */
@@ -180,7 +180,7 @@ export const makeRunes = (kit) => {
     obelisk: () => ({ x: obelisk.at.x, z: obelisk.at.z, y: 0, shown: () => true }),
     flower: (b) => ({ x: flower.at.x + b[0], z: flower.at.z + b[1], y: 0, shown: () => flower.bloomed() }),
     room: (b) => ({ x: (room.box.minX + room.box.maxX) / 2 + b[0], z: room.box.minZ + b[1], y: 0, parent: room.group, shown: () => true }),
-    cottage: (b) => ({ x: cottage.way[2].x + b[0], z: cottage.way[2].z + b[1], y: 0, shown: () => cottage.opened() > 0.9 }),
+    house: (b) => { const at = house.floor(b[0], b[1]); return { x: at.x, z: at.z, y: 0, parent: house.group, shown: () => true }; },   // beside: across from the room's middle, forward from its back wall
     clue: (b) => ({ x: (clue.box.minX + clue.box.maxX) / 2 + b[0], z: clue.box.maxZ + b[1], y: 0, shown: () => true }),
   };
   let carrier = null;

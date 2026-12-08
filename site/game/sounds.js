@@ -11,7 +11,7 @@
    or whispers come out quite the same.
 
    The game asks for a sound by name, through the kit:
-     sounds.step("sand")        one footfall ("stone" inside the rock)
+     sounds.step("sand")        one footfall ("stone" inside the rock, "wood" in the cottage)
      sounds.grind()             a stone is pushed into a socket and settles
      sounds.grind(false)        a stone is pulled out again (no settling knock)
      sounds.whisper(near, side) one whisper; near 0..1, side -1 left .. 1 right
@@ -30,11 +30,12 @@ const HISS_SECONDS = 2;
 
 /* a footfall, for each kind of ground:
    loud: how loud (1 would be as loud as it goes); rise, fade: seconds it takes to come and to go;
-   low, high: the part of the hiss that is let through, in hertz (sand is a soft "shff", stone a short dull tap);
+   low, high: the part of the hiss that is let through, in hertz (sand is a soft "shff", stone a short dull tap, the planks a lower, hollower knock);
    apart: how far left and right the two feet are set from each other (0 = both in the middle, 1 = one in each ear) */
 const STEP = {
   sand: { loud: 0.09, rise: 0.03, fade: 0.17, low: 700, high: 3200, apart: 0.12 },
   stone: { loud: 0.18, rise: 0.004, fade: 0.07, low: 250, high: 1300, apart: 0.12 },
+  wood: { loud: 0.15, rise: 0.005, fade: 0.1, low: 140, high: 900, apart: 0.12 },
 };
 // how much one step differs from the next in loudness and colour (0 = all the same)
 const STEP_VARIES = 0.25;

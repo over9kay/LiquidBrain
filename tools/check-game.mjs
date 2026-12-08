@@ -66,7 +66,8 @@ const VIEWS = [
   { name: "5l3-small-obelisk-day", size: DESKTOP, save: { walker: { x: -52, z: -77 } } },
   { name: "5l4-small-obelisk-spent", size: DESKTOP, save: { walker: { x: -52, z: -77 }, runes: { lost: { w: "carried" }, slots: [null, null, null, null] } } },
   { name: "5l5-a-by-the-flower", size: DESKTOP, save: { walker: { x: 17.2, z: 19.6 }, flower: { x: 18.04, z: 16.55, bloomed: true } } },
-  { name: "5l6-l-by-the-cottage-steps", size: DESKTOP, save: { walker: { x: 217, z: -22 }, key: true, door: true, elder: { d: 0, done: true } } },
+  { name: "5l6-inside-the-cottage", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", key: true, door: true, elder: { d: 0, done: true } } },
+  { name: "5l7-inside-the-cottage-night", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

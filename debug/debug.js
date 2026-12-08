@@ -41,7 +41,7 @@ const LOST = [             // the lost runestones (runes.js): their names in the
   { key: "w", label: "Lost w (in the small obelisk)" },
   { key: "a", label: "Lost a (by the flower)" },
   { key: "j", label: "Lost j (in the room)" },
-  { key: "l", label: "Lost l (by the cottage steps)" },
+  { key: "l", label: "Lost l (in the cottage)" },
   { key: "a2", label: "Lost second a" },
 ];
 const TIME_NAMES = { now: "now", new: "when the avenue was new", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
@@ -51,17 +51,20 @@ const WHERE = [            // where a lost runestone can be: its word in the sav
   ["here", "at the rune stone"],
 ];
 
+// a cottage that can no longer be gone into: a game that was in it is set down at the foot of its steps
+const outOfHouse = (p) => { if (p.inside !== "house") return; p.inside = false; const at = tools.places().find(x => x.name === "Cottage"); if (at) p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; };
+
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
-  { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; } } },
-  { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else p.elder = null; } },
-  { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; } },
+  { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; outOfHouse(p); } } },
+  { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else { p.elder = null; outOfHouse(p); } } },
+  { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; else outOfHouse(p); } },
   // a copy that flies is at the mountain in under two minutes. Ticked here, it changes the copy that is already out, or the next one
   { label: "Copy flies", get: p => !!(p.elder && p.elder.flies), set: (p, on) => { p.elder = { d: 0, done: false, ...p.elder, flies: on }; p.key = p.door = true; } },
   { label: "Copy gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
-  { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on) p.inside = false; } },
+  { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on && p.inside !== "house") p.inside = false; } },
   { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
@@ -163,7 +166,14 @@ const makeDebug = () => {
   const spell = (word) => rewrite(g => { const r = runesOf(g); r.slots = word ? [...WORDS[word]] : [null, null, null, null]; for (const k of r.slots) if (LOST.some(l => l.key === k)) r.lost[k] = "here"; });
 
   // going to places
-  const go = (place) => rewrite(g => { g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2) }; g.inside = !!place.inside; if (place.inside) g.below = false; if (place.inside) g.gate = true; });
+  // into a room: the room in the rock needs its door open, the cottage its door unlocked and the copy come out of it
+  const go = (place) => rewrite(g => {
+    g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2) };
+    g.inside = place.inside || false;
+    if (place.inside) g.below = false;
+    if (place.inside === "rock") g.gate = true;
+    if (place.inside === "house") { g.key = g.door = true; g.elder = g.elder || { d: 0, done: false }; }
+  });
 
   // day and night: the one thing that changes without loading the page again
   const night = el("input", { type: "checkbox", checked: tools.isNight() });
