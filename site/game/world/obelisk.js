@@ -1,8 +1,9 @@
 /* ------------------------------------------------------------------
    OBELISK — a very small obelisk that holds the runestone w.
 
-   It stands among the curl trees north-west of the start, about as
-   high as the wanderer's chest. Four runes are cut down its face, one
+   It stands among the curl trees north-west of the start, a little
+   taller than the wanderer, so that the word on it can be read even
+   on a phone. Four runes are cut down its face, one
    above the other: the wind's name, w i n d. The w is not cut: it is a
    runestone set into a socket at the top (drawn by world/runes.js,
    which hangs it in `socket`).
@@ -20,20 +21,20 @@ import { runeSegs } from "./runes.js";
 
 /* tweak freely */
 const HOME = { x: -52, z: -82 };   // where it stands: among the curl trees north-west of the start (where the lost d lay before)
-const BODY = { foot: 0.25, top: 0.18, tall: 1.25, cap: 0.2 };   // half its width at the foot and at the top, the height of its shaft, the height of the small pyramid on top
-const CELLS = { top: 1.06, pitch: 0.25, size: 0.19, deep: 0.03 };   // the four cells down its face: the middle of the top one, how far apart they are, how wide each is, how deep the socket is
+const BODY = { foot: 0.5, top: 0.38, tall: 2.4, cap: 0.36 };   // half its width at the foot and at the top, the height of its shaft, the height of the small pyramid on top
+const CELLS = { top: 2.07, pitch: 0.52, size: 0.42, deep: 0.05 };   // the four cells down its face: the middle of the top one, how far apart they are, how wide each is, how deep the socket is
 const CUT = ["i", "n", "d"];       // the runes cut under the socket, top to bottom
 const REACH = 40;                  // the ring round it: inside this many units the wanderer flies while the w is in
 const RING = { dashes: 150, long: 0.5, pen: 1.3, ink: 0.35, stir: 0.035 };   // the ring of stirred sand: how many dashes, how long each is, its pen, how strongly it shows, how fast it turns (radians a second)
 const GLOW = { color: "light-dark(#fff8e0, #ffe6a8)", day: 0.6, night: 1, face: 0.55, rays: 0.85, cut: 0.9, pace: 1.3, swell: 0.08, fade: 1.6 };   // its light (the light of a word in the slots): how strong by day and at night, on its face, in its rays and in its cut runes; how fast it swells and sinks and by how much; the seconds it takes to die once the w is out
-const HIT = { radius: 0.9, tall: 1.8 };   // what the pointer hits: more room than the small stone itself
+const HIT = { radius: 1.2, tall: 3 };   // what the pointer hits: more room than the small stone itself
 
 export const makeObelisk = (kit) => {
   const { scene, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, put, reduceMotion, OUTLINE } = kit;
   const g = new THREE.Group();
   g.position.set(HOME.x, 0, HOME.z);
   scene.add(g);
-  put(g, "wind-obelisk", { label: "Small WIND obelisk (holds the w)", size: [0.6, 1.5, 0.6] });   // the map editor lists it
+  put(g, "wind-obelisk", { label: "Small WIND obelisk (holds the w)", size: [1.1, 2.8, 1.1] });   // the map editor lists it
 
   /* ---------- the stone: a shaft that narrows upward, and a small pyramid on it ---------- */
   const half = (y) => BODY.foot + (BODY.top - BODY.foot) * (y / BODY.tall);   // half its width at height y
@@ -86,8 +87,8 @@ export const makeObelisk = (kit) => {
     const s = runeSegs(letter, 0, cellY(n + 1), CELLS.size * 0.42, 0);
     for (let i = 0; i < s.length; i += 3) cutSegs.push(...onFace(s[i], s[i + 1], 0.014));
   });
-  g.add(lines(cutSegs, inkLine("ink", 1.7, { over: 0.02, wob: 0.4 })));
-  const cutLit = inkLine(GLOW.color, 1.7, { over: 0, wob: 0.4, opacity: 0 });
+  g.add(lines(cutSegs, inkLine("ink", 2.4, { over: 0.02, wob: 0.4 })));
+  const cutLit = inkLine(GLOW.color, 2.4, { over: 0, wob: 0.4, opacity: 0 });
   const litRunes = lines(cutSegs.map((v, i) => (i % 3 === 2 ? v + 0.004 : v)), cutLit);
   litRunes.renderOrder = 0.2;
   g.add(litRunes);
@@ -104,7 +105,7 @@ export const makeObelisk = (kit) => {
   const rayMat = inkLine(GLOW.color, 1.6, { over: 0, wob: 0.4, opacity: 0 });
   {
     const rays = [];
-    for (const side of [-1, 1]) for (const [y, tilt, long] of [[0.35, -0.08, 0.3], [0.75, 0.04, 0.42], [1.12, 0.12, 0.34], [1.42, 0.2, 0.26]]) {
+    for (const side of [-1, 1]) for (const [y, tilt, long] of [[0.6, -0.08, 0.4], [1.35, 0.04, 0.55], [2.05, 0.12, 0.45], [2.55, 0.2, 0.32]]) {
       const from = half(y) + 0.14;
       rays.push(side * from, y, half(y), side * (from + long), y + tilt, half(y));
     }

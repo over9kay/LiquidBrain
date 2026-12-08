@@ -46,7 +46,7 @@ const LOST = [
   { key: "l", letter: "l", in: "cottage", beside: [-1.3, 1.0], carry: [-0.13, 0.9, -0.55] },
   { key: "a2", letter: "a", in: "clue", beside: [2.1, 0.9], id: "rune-stone-a", label: "Lost runestone (the second a)", carry: [0.0, 0.96, -0.56] },
 ];
-const FALL = { drop: 0.45, rest: 0.9, socket: 0.27 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
+const FALL = { drop: 0.55, rest: 0.9, socket: 0.6 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
 const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"], laja: ["l", "a", "j", "a"] };   // the words the slots know, top to bottom. The last is Ajal's name read from the bottom up: it undoes what his name did
 const DRAG = { out: 0.45, snap: 0.62, low: 0.45, ease: 14, quick: 30, reach: 1.25, least: 20 };   // dragging: how far before the stone's face a lifted runestone is held, how near a slot it must be let go to go in, how low it can be carried, how quickly a stone glides to its place and follows the pointer, how much room around a stone still grabs it (times its size, and at least so many pixels)
