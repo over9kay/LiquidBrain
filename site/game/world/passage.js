@@ -134,9 +134,10 @@ export const makePassage = (kit) => {
   const way = exit.mesh;
   g.add(exit.group);
 
-  // what can't be walked through: the rock on either side of the passage (the walker's ground is one box, as wide as the hall), and the pillars
+  // what can't be walked through: the rock on either side of the passage (the walker's ground is one box, as wide as the hall), and the pillars.
+  // The rock ends at the passage's mouth: the floor drawn on toward you lies over the plain before the torch, and walls there would stand on it unseen
   const rock = WAY.half - KEEP.side + 0.45;   // the walker is kept its own width (walking.js) from these
-  obstacles.push({ box: { minX: cx - hw - 4, maxX: cx - rock, minZ: open, maxZ: near } }, { box: { minX: cx + rock, maxX: cx + hw + 4, minZ: open, maxZ: near } });
+  obstacles.push({ box: { minX: cx - hw - 4, maxX: cx - rock, minZ: open, maxZ: south } }, { box: { minX: cx + rock, maxX: cx + hw + 4, minZ: open, maxZ: south } });
 
   return {
     group: g,

@@ -333,7 +333,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || going || setting || touching || fainting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -703,7 +703,7 @@ const fetchFrame = (dt) => {
    While you are in a room, everything of the plain is hidden and the walker keeps within the room's walls. In the rock the page
    behind the scene is the rock's dark and the lantern burns whatever the hour; in the cottage day and night go on as outside.
    With reduced motion the picture does not fade: it changes at once */
-const PASS = { deep: 2.5, out: 1, dark: 3, indoors: 1.2, torch: 1.3 };   // through a door: how far behind the mountain's face the wanderer walks before the room appears, how far out on the plain it comes to a stop on its way back, over how many units of its way the picture goes dark and clears again, how far past the cottage's threshold it walks in before its room appears, and how far to the right of the blue torch it passes it on its way into the passage
+const PASS = { deep: 2.5, out: 1, dark: 3, indoors: 1.2, torch: 1.5 };   // through a door: how far behind the mountain's face the wanderer walks before the room appears, how far out on the plain it comes to a stop on its way back, over how many units of its way the picture goes dark and clears again, how far past the cottage's threshold it walks in before its room appears, and how far to the right of the blue torch it passes it on its way into the passage
 const shade = document.getElementById("shade");   // the dark that covers the change (the map editor's page has none)
 let inside = false;         // the room the wanderer is in just now ("rock", "house", "attic" or "passage"), or false out on the plain
 let passing = null;         // { into, path, then, next, far, rise } while the wanderer walks through a door
@@ -748,14 +748,25 @@ const doorWays = (which) => {
     return { in: [foot.clone(), foot.clone().addScaledVector(out, -PASS.deep)], out: [stoneStep()] };
   }
   if (which === "passage") {
-    // past the torch on its right, between it and the cleft's side, into the dark
-    const x = mountain.gate.x, z = mountain.gate.z;
-    return { in: [new THREE.Vector3(x + PASS.torch, 0, z - PASS.deep)], out: [new THREE.Vector3(x + PASS.torch, 0, -WORLD), new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
+    // to the foot of the steps on the torch's right, then straight up them past the torch, between it and the cleft's side,
+    // into the dark (and the same way back down)
+    const x = mountain.gate.x + PASS.torch, z = mountain.gate.z;
+    return { in: [new THREE.Vector3(x, 0, -WORLD), new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD), new THREE.Vector3(mountain.gate.x, 0, -WORLD + PASS.out)], rise: mountain.onSteps };
   }
   const [inner, sill, foot] = cottage.way, dx = inner.x - sill.x, dz = inner.z - sill.z, d = Math.hypot(dx, dz) || 1;
   const deep = new THREE.Vector3(inner.x + dx / d * PASS.indoors, 0, inner.z + dz / d * PASS.indoors);
   const out = new THREE.Vector3(foot.x - dx / d * PASS.out, 0, foot.z - dz / d * PASS.out);
   return { in: [foot.clone(), sill.clone(), deep], out: [sill.clone(), foot.clone(), out], from: deep, rise: onSteps };
+};
+// climbing: the steeper the wanderer rises or sinks on its way, the more it lifts its legs and leans into it (characters.js)
+const CLIMB_STEEP = 0.35;   // rising (or sinking) this much for every unit walked is a full climb
+const CLIMB_EASE = 5;       // how quickly the climbing comes and goes (per second): a stair's treads and edges run together into one climb
+let climbK = 0, climbY = 0;
+const climbFrame = (dt, moving) => {
+  const y = walker.position.y, steep = moving && lastMove.moved > 1e-4 ? Math.abs(y - climbY) / lastMove.moved : 0;
+  climbY = y;
+  climbK += (Math.min(1, steep / CLIMB_STEEP) - climbK) * (1 - Math.exp(-dt * CLIMB_EASE));
+  wanderer.climb(climbK);
 };
 // how far it is along a way, from where the walker stands
 const wayLong = (from, path) => { let d = 0, p = from; for (const q of path) { d += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return d; };
@@ -772,16 +783,22 @@ const pass = (into, which = into ? null : inside) => {
     : { into: ROOMS[which].under || false, path: [r.wings], then: w.from || w.in[w.in.length - 1], next: w.out, rise: w.riseIn, riseAfter: w.rise };
   passing.far = wayLong(walker.position, passing.path);
 };
-const passFrame = (dt) => {
-  const p = passing, at = walker.position, x0 = at.x, z0 = at.z;
+// walk on along a way laid out beforehand (path: the points still ahead, taken off as they are reached; rise: how high the
+// wanderer stands at a spot on it, for steps and stairs)
+const alongWay = (dt, path, rise) => {
+  const at = walker.position, x0 = at.x, z0 = at.z;
   let go = WALK_SPEED * dt;
-  while (go > 1e-6 && p.path.length) {
-    const to = p.path[0], dx = to.x - at.x, dz = to.z - at.z, d = Math.hypot(dx, dz);
-    if (d <= go) { at.x = to.x; at.z = to.z; go -= d; p.path.shift(); } else { at.x += dx / d * go; at.z += dz / d * go; go = 0; }
+  while (go > 1e-6 && path.length) {
+    const to = path[0], dx = to.x - at.x, dz = to.z - at.z, d = Math.hypot(dx, dz);
+    if (d <= go) { at.x = to.x; at.z = to.z; go -= d; path.shift(); } else { at.x += dx / d * go; at.z += dz / d * go; go = 0; }
   }
-  at.y = p.rise ? p.rise(at) : 0;   // up or down the cottage's steps, or its stairs
+  at.y = rise ? rise(at) : 0;
   lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
   progress.distance += lastMove.moved;
+};
+const passFrame = (dt) => {
+  const p = passing, at = walker.position;
+  alongWay(dt, p.path, p.rise);   // up or down the cottage's steps, its stairs, or the steps before the torch
   const left = wayLong(at, p.path), dark = Math.min(PASS.dark, p.far), k = p.then ? 1 - left / dark : left / dark;
   if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3);
   if (p.path.length) return true;
@@ -854,7 +871,8 @@ const doorFrame = () => {
    at the same depth every time the picture is black: it has passed out. It wakes a few steps before the torch, kneeling, and
    gets up; the hour has turned (day is night, night is day), for it has lain there a while. Nothing more is lost.
    The way through is the torch's own light. A lantern carried cold to the torch by day leans the flame toward it from afar, and
-   close by a spark leaps over: from then on the lantern burns blue (world/lantern.js). In the passage that light keeps a round
+   close by the wanderer climbs the steps to the torch, holds the lantern up high under its bowl, and the blue flame spills over
+   the rim into it; it lowers the lantern and climbs down again. From then on the lantern burns blue (world/lantern.js). In the passage that light keeps a round
    of the dark open around the wanderer, the whispers stay faint, and the hall at the end is reached. A warm lantern (at night)
    does not help: its light is the wrong one. In the hall the light from its far opening has won over the dark.
    The dark is drawn as the shade over the picture with a clear round around the wanderer, which grows smaller as it gets
@@ -862,7 +880,9 @@ const doorFrame = () => {
 const DARK = { faint: 56, open: 7, blue: 5.5, least: 0.3, most: 0.9, soft: [70, 0.9] };   // faint: how far in (units) it goes black, without the blue light; open: the clear round around the wanderer at the passage's mouth, and blue: the one the blue light keeps (units); least: how dark it is beyond the round at the mouth; most: how dark beyond the blue light's round deep in; soft: how soft the round's edge is (at least so many pixels, or this share of its size)
 const WHISPERING = { slow: 2.6, fast: 0.35, faint: 0.3, blue: [4, 0.22] };   // the whispers in the passage: seconds between them at its mouth and just before it goes black, how loud they are at the mouth (louder deeper in); with the blue light: seconds between them, and how loud
 const FAINT = { black: 2.6, clear: 2.4, kneel: 1.6, rise: 1.3, before: 6, still: [0.8, 1.4] };   // passing out: seconds the picture stays black; seconds it takes to clear again; seconds the wanderer kneels before it gets up, and how long getting up takes; how far before the torch it wakes (units); with reduced motion: seconds of black and of the kneeling picture
-const KINDLE_NEAR = 5;      // how near the torch a cold lantern must be carried by day for the spark to leap over
+const KINDLE_NEAR = 5;      // how near the torch a cold lantern must be carried by day for the wanderer to go up and light it
+const HOLD_AT = { aside: -0.25, before: 0.45 };   // where the wanderer stands to hold the lantern up to the flame: how far to the side of the torch's stand (less than 0: west, so the lantern, on its right hand, comes under the bowl's rim) and how far in front of it
+const HOLD_UP = { turn: 0.5, lift: 1.3, hold: 0.9, lower: 1.1, still: 1.2 };   // seconds: to turn to the torch, to lift the lantern up high, to hold it there once it has caught, to lower it again; with reduced motion: how long it is simply held up
 let fainting = null;        // { t, woke } from the moment it goes black until the wanderer has got up again
 let whisperIn = 0, whisperSide = 1;   // seconds to the next whisper in the passage, and the side it is heard from
 const onScreen = new THREE.Vector3();   // where the wanderer is on the screen, for the clear round in the dark
@@ -919,14 +939,49 @@ const faintFrame = (dt) => {
   wanderer.kneel(f.t < kneels ? 1 : 1 - smooth((f.t - kneels) / FAINT.rise));
   if (f.t >= long) { wanderer.kneel(0); fainting = null; store(); }
 };
-// by day, a cold lantern carried toward the torch: the flame leans toward it, and close by it catches
+// by day, a cold lantern carried toward the torch: the flame leans toward it, and close by the wanderer goes up to light it
+let lighting = null;        // { stage, t, path } while it goes up the steps, lights the lantern and comes down again
 const kindleFrame = () => {
   const cold = lantern.held() && !lantern.blue() && !inside && !below && nightAim === 0 && nightNow === 0;
-  mountain.lean(cold ? lantern.lamps[0].at : null);
+  mountain.lean(cold || lighting ? lantern.lamps[0].at : null);
   if (!cold || busy() || Math.hypot(walker.position.x - mountain.gate.x, walker.position.z + WORLD) > KINDLE_NEAR) return;
-  walkTo(walker.position.clone());   // it stops to watch
+  walkTo(walker.position.clone());   // it stops whatever it was walking to
   held = null;
-  lantern.kindle(mountain.lamps[0].at, store);
+  hideTag();
+  const t = mountain.torch.foot, x = t.x + HOLD_AT.aside;
+  lighting = { stage: "up", t: 0, path: [new THREE.Vector3(x, 0, -WORLD), new THREE.Vector3(x, 0, t.z + HOLD_AT.before)] };
+};
+const handAt = new THREE.Vector3();
+const lightFrame = (dt) => {
+  const l = lighting, H = HOLD_UP, torch = mountain.torch;
+  l.t += dt;
+  const next = (stage) => { l.stage = stage; l.t = 0; };
+  if (l.stage === "up" || l.stage === "down") {
+    alongWay(dt, l.path, mountain.onSteps);
+    if (l.path.length) return true;
+    if (l.stage === "down") { lighting = null; walker.position.y = 0; walkTo(walker.position.clone()); store(); return false; }
+    next("turn");
+    return false;
+  }
+  wanderer.faceTo(Math.PI, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));   // it faces the torch
+  // how far the lantern is held up: up while it lifts it, all the way while the flame comes over and a while after, down again
+  const k = l.stage === "turn" ? 0 : l.stage === "lift" ? (reduceMotion ? 1 : smooth(l.t / H.lift)) : l.stage === "lower" ? (reduceMotion ? 0 : 1 - smooth(l.t / H.lower)) : 1;
+  wanderer.holdUp(k);
+  lantern.raise(k, wanderer.hand(handAt));
+  if (l.stage === "turn" && l.t >= (reduceMotion ? 0 : H.turn)) next("lift");
+  else if (l.stage === "lift" && l.t >= (reduceMotion ? 0 : H.lift)) {
+    // the blue flame spills over the bowl's rim on the lantern's side and goes down into it
+    const side = Math.sign(lantern.lamps[0].at.x - torch.foot.x) || 1;
+    next("catch");
+    lantern.kindle(new THREE.Vector3(torch.foot.x + side * torch.wide, torch.rim, torch.foot.z), () => { next("hold"); store(); });
+  } else if (l.stage === "hold" && l.t >= (reduceMotion ? H.still : H.hold)) next("lower");
+  else if (l.stage === "lower" && l.t >= (reduceMotion ? 0 : H.lower)) {
+    wanderer.holdUp(0);
+    lantern.raise(0);
+    l.stage = "down";
+    l.path = [new THREE.Vector3(walker.position.x, 0, -WORLD + PASS.out)];
+  }
+  return false;
 };
 
 /* the plain underneath (world/underside.js). Under the open door in the ground lies a second plain: the same plain turned over.
@@ -1214,7 +1269,7 @@ let frozen = false;   // the debug window (further down) has rewritten the saved
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
-  if (!passing && !going) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
+  if (!passing && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -1366,12 +1421,13 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : going ? goFrame(dt) : step(dt);
+  const moving = passing ? passFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
   if (!passing && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
   wanderer.fly(flying, swift, rush);
+  climbFrame(dt, moving);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);

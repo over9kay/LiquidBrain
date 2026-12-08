@@ -41,7 +41,8 @@ const GLASS = ["#e9e3d2", "#ffd27a"];                   // its panes: dark by da
 const POOL = { reach: 5.2, inner: 0.56, strength: 0.3, rim: 0.6, dashes: 18, rays: 6 };   // the light on the ground: how far it reaches, the inner round's share of that, how strong each round is, the ink of its rim, how many dashes and rays
 const POOL_COLOR = "light-dark(#fff8e0, #ffe6a8)";      // the light on the ground and its ink (the stones' light has the same)
 const BLUE = { glass: "#bcd0ff", light: "light-dark(#6f8fd6, #8fb0ff)", spark: "light-dark(#6f8fd6, #b9ceff)" };   // once it has caught the blue flame from the torch: its panes, its light on the ground and its rays (the torch's own blue, world/mountain.js), and the spark that carries the flame over
-const KINDLE = { time: 1.6, rise: 1.4, size: 0.3 };   // the spark from the torch to the lantern: the seconds it takes on its way, how high it arcs above the straight line, how big it is
+const KINDLE = { time: 0.7, rise: 0.15, size: 0.3 };  // the blue flame going over from the torch's bowl into the lantern held up under it: the seconds it takes, how far it bows out on the way, how big it is
+const RAISE = { grip: 0.05, lean: 0.06 };   // held up high (to the torch's flame): how far up its staff the hand holds it then, and how far it leans forward (radians)
 const LAMP_REACH = 7;            // from how far the lantern lights whoever comes up to it while it stands
 const SHADE_Y = 0.025;           // how far above the ground the staff's shadow is drawn
 
@@ -152,7 +153,8 @@ export const makeLamp = (kit) => {
     // (0..1); indoors: it is inside the rock; walking: 0..1, how much the one who carries it is walking; stride: how far along
     // its step it is; flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its
     // max speed it flies; blue: 0..1, how much its flame is the torch's blue one. Returns where its flame is
-    frame: (dt, t, carrier, on, indoors = false, walking = 0, stride = 0, flying = 0, swift = 0, blue = 0) => {
+    // raised: 0..1, how far it is held up high; hand: where the hand is then, on the carrier
+    frame: (dt, t, carrier, on, indoors = false, walking = 0, stride = 0, flying = 0, swift = 0, blue = 0, raised = 0, hand = null) => {
       const held = !!carrier;
       // the lantern swings on its hook with each step and in the wind; it hangs still for those who asked for less motion
       const aim = reduceMotion ? 0 : (held ? Math.sin(stride) * SWING.walk * walking : 0) + Math.sin(t * 1.9) * SWING.wind * wind.force;
@@ -168,6 +170,13 @@ export const makeLamp = (kit) => {
         const lean = CARRY.lean + couched, k = THREE.MathUtils.smoothstep(couched, 0, COUCH.tucked);
         g.rotation.x = lean;
         g.position.set(CARRY.x, THREE.MathUtils.lerp(CARRY.y, COUCH.under[0] - COUCH.behind * Math.cos(lean), k), THREE.MathUtils.lerp(CARRY.z, COUCH.under[1] - COUCH.behind * Math.sin(lean), k));
+        // held up high: the staff goes up with the hand, which holds it near its foot
+        if (raised > 0 && hand) {
+          const up = lean + (RAISE.lean - lean) * raised;
+          g.rotation.x = up;
+          b.set(hand.x, hand.y - RAISE.grip * Math.cos(up), hand.z - RAISE.grip * Math.sin(up));
+          g.position.lerp(b, raised);
+        }
       }
       // a lantern on a hook still hangs straight down then, and so does the key; the air they are flown through carries both back a little
       blown += ((reduceMotion ? 0 : SWING.flown * swift * aloft) - blown) * (1 - Math.exp(-dt * SWING.caught));
@@ -234,6 +243,8 @@ export const makeLantern = (kit) => {
   spark.visible = false;
   scene.add(spark);
   let kindling = null;   // { t, from, done } while the spark is on its way
+  let raised = 0;        // how far it is held up high (0..1), and where the hand that holds it is then
+  const hand = new THREE.Vector3();
   const hold = () => {
     if (!carrier || g.parent === carrier) return;
     drawn.hold(carrier);
@@ -249,7 +260,9 @@ export const makeLantern = (kit) => {
     take: () => { held = true; hold(); },
     blue: () => blue,
     kindling: () => !!kindling,
-    // catch the blue flame: a spark leaves the torch (from: where its flame is) and comes to the lantern; then it burns blue.
+    // held up high: k 0..1, and the hand on the carrier that holds it (characters.js, hand())
+    raise: (k, at) => { raised = k; if (at) hand.copy(at); },
+    // catch the blue flame: a spark leaves the torch (from: the underside of its bowl) and goes into the lantern; then it burns blue.
     // done: called once it does. With reduced motion it simply burns blue
     kindle: (from, done) => { if (blue || kindling) return; if (reduceMotion) { blue = true; done(); return; } kindling = { t: 0, from: from.clone(), done }; },
     key: (shown) => { drawn.keyring.visible = shown; },   // the found key hangs on the staff
@@ -261,11 +274,11 @@ export const makeLantern = (kit) => {
     night: (k) => { nightK = k; },
     // every frame: what the one who carries it does just now is handed on to the drawing (frame() in makeLamp, above)
     frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
-      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0));
+      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand));
       lamp.at.copy(spot);
       lamp.color.copy(blue ? blueColor : warmColor);
       if (kindling) {
-        // the spark arcs over from the torch, a little higher than the straight line, and goes into the lantern
+        // the blue flame drips over from the bowl, bowing out a little, and goes into the lantern
         const k = Math.min(1, (kindling.t += dt) / KINDLE.time), e = k * k * (3 - 2 * k);
         spark.position.lerpVectors(kindling.from, spot, e);
         spark.position.y += Math.sin(Math.PI * e) * KINDLE.rise;
