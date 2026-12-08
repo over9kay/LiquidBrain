@@ -335,8 +335,60 @@ const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[i
 // from the place the code gives the thing, and lists it with editable({ ..., copies: true }) like the thing itself
 const copiesOf = (id) => Object.keys(layout).filter(k => layout[k] && layout[k].of === id).map(k => ({ id: k, n: +k.slice(id.length + 1) || 0 })).sort((a, b) => a.n - b.n);
 
+/* ---------- the way out of a room (room.js, house.js) ----------
+   The light that falls in through the door, lying on the floor, so that it reads as the way out: a threshold of a lighter tone
+   across the doorway, the light itself, which swells and sinks a little, a rim of short strokes where it ends, rays that fan
+   in from the door, and motes of dust that drift out through it toward the door (with reduced motion all of it holds still).
+   cx, z: the middle of the doorway (z: the doorway's line); wide: the doorway's width; long: how far in the light reaches;
+   spread: how much wider it gets on either side; color: its colour (a day and a night pair); strength: how strong it lies.
+   Returns its group, the patch of light (what a click on it hits) and what it does each frame */
+const EXIT = { sill: 0.14, deep: 0.45, out: 0.3, rays: 6, rim: 9, pulse: [0.15, 0.9], motes: 10, mote: 0.05, drift: 0.55, high: 0.9 };   // the threshold: its height, its depth and how far it reaches past the doorway on either side; how many rays and rim strokes; how much and how fast the light swells; the motes: how many, their size, how fast they drift out (units a second), how high they float
+const exitLight = ({ cx, z, wide, long, spread, color, strength }) => {
+  const g = new THREE.Group(), d = wide / 2, far = z - long, y = 0.015;
+  const quad = (pts, mat) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts.flat()), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    return new THREE.Mesh(geo, mat);
+  };
+  const lightMat = flat(color, { transparent: true, opacity: strength, depthWrite: false, side: THREE.DoubleSide });
+  const patch = quad([[cx - d, y, z], [cx + d, y, z], [cx + d + spread, y, far], [cx - d - spread, y, far]], lightMat);
+  patch.renderOrder = -0.76;   // under every line
+  patch.userData.way = true;   // click it to go out
+  // the threshold: a low step of a lighter tone across the doorway, with its edges inked
+  const sx = d + EXIT.out, sill = new THREE.Mesh(new THREE.BoxGeometry(sx * 2, EXIT.sill, EXIT.deep), flat(color));
+  sill.position.set(cx, EXIT.sill / 2, z - EXIT.deep / 2);
+  // the rim where the light ends, and rays that fan in from the door
+  const rim = [], rays = [];
+  for (let i = 0; i < EXIT.rim; i++) { const u = (i + 0.3) / EXIT.rim, x0 = cx - d - spread + (2 * d + 2 * spread) * u; rim.push(x0, y, far - 0.15 - (i % 2) * 0.12, x0 + 0.28, y, far - 0.18 - (i % 3) * 0.08); }
+  for (let i = 0; i < EXIT.rays; i++) { const u = (i + 0.5) / EXIT.rays - 0.5; rays.push(cx + u * wide * 0.8, y, z - EXIT.deep - 0.2, cx + u * (wide + 2 * spread) * 0.85, y, far + 0.6 + (i % 2) * 0.5); }
+  const rayInk = inkLine(color, 1.6, { over: 0, wob: 0.4, opacity: 0.8 });
+  g.add(patch, sill, lines(boxEdges(cx - sx, cx + sx, 0, EXIT.sill, z - EXIT.deep, z), inkLine("ink", 1.4, { over: 0.03, wob: 0.6 })), lines(rim, rayInk), lines(rays, rayInk));
+  // the motes: small diamonds of the light's colour, each on a line of its own from deep in the light out to the doorway
+  const moteMat = flat(color, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const motes = [];
+  for (let i = 0; i < EXIT.motes; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(EXIT.mote, EXIT.mote), moteMat.clone());
+    m.rotation.z = Math.PI / 4;
+    m.userData.lane = { x: cx + (hash(i, 3, 7) - 0.5) * wide, y: 0.15 + hash(i, 5, 1) * EXIT.high, at: hash(i, 9, 2) };
+    motes.push(m);
+    g.add(m);
+  }
+  const frame = (t) => {
+    lightMat.opacity = strength * (1 + (reduceMotion ? 0 : EXIT.pulse[0] * Math.sin(t * EXIT.pulse[1])));
+    for (const m of motes) {
+      const L = m.userData.lane, k = reduceMotion ? L.at : (L.at + t * EXIT.drift / long) % 1;
+      m.position.set(L.x, L.y + Math.sin(k * 7 + L.at * 9) * 0.06, far + long * k);
+      m.material.opacity = 0.9 * Math.sin(Math.PI * k);
+      m.material.color.copy(moteMat.color);
+    }
+  };
+  frame(0);
+  return { group: g, mesh: patch, frame };
+};
+
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed, copiesOf,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
