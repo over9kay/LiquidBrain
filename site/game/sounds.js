@@ -46,11 +46,30 @@ const STEP_VARIES = 0.25;
    knock, knockAt: how loud the stone settles at the end, and how deep that knock is (hertz) */
 const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritAt: 2300, knock: 0.22, knockAt: 85 };
 
-/* a whisper from the torch:
-   loud: how loud right at the gate; lasts: seconds, shortest and longest; words: how many beats it has, fewest and most;
-   voice: the span (hertz) its tone wanders in, like a mouth changing shape; narrow: how much of a tone it has (higher = more voice, less breath);
-   air, airAt: how much plain breath lies over it, and from where up (hertz); aside: how far to its side it is heard (0..1) */
-const WHISPER = { loud: 0.3, lasts: [0.9, 1.7], words: [2, 4], voice: [900, 2700], narrow: 5, air: 0.12, airAt: 4500, aside: 0.5 };
+/* a whisper from the torch: a voice with no tone in it, only breath, saying words one cannot quite make out.
+   A whisper is breath shaped by the mouth: the vowels are the hiss let through at three narrow places at once (as a mouth
+   saying "a" or "o" lets it through), and the hissing sounds between them ("s", "sh", "f", a soft "t" or "k") are short,
+   brighter puffs. So each whisper is strung together from made-up syllables.
+   loud: how loud right at the gate; lasts: seconds, shortest and longest; syllable: seconds one vowel is held, shortest and longest;
+   gap: seconds of quiet between two words; sounds: how many syllables start with a hissing sound (0..1);
+   speaker: how high the voice sits, lowest and highest (1 = a grown man; each whisper picks one, so they seem to come from many mouths);
+   narrow: how sharp the mouth's three places are (higher = clearer vowels, lower = more plain breath);
+   breath, breathAt: how much plain breath lies over the vowels, and from where up (hertz); aside: how far to its side it is heard (0..1) */
+const WHISPER = { loud: 0.14, lasts: [0.9, 1.7], syllable: [0.08, 0.2], gap: [0.05, 0.16], sounds: 0.7, speaker: [0.95, 1.3], narrow: 8, breath: 0.05, breathAt: 3500, aside: 0.5 };
+/* the vowels a whisper is made of: where the mouth lets the breath through for each (hertz, for a grown man), "a", "e", "i", "o", "u" and the dull "uh" */
+const VOWELS = [[750, 1250, 2600], [500, 1850, 2600], [320, 2250, 3000], [500, 900, 2500], [370, 850, 2400], [550, 1450, 2500]];
+// how strongly each of the three places is heard (in a whisper the lowest is weak, the middle one carries the word)
+const FORMANT_LOUD = [2.2, 3, 1.8];
+/* the hissing sounds between the vowels: at, sharp: where the puff sits (hertz) and how narrow it is; lasts: seconds; loud: next to a vowel;
+   often: how often it comes up (the "s" most, as in every whisper one overhears) */
+const HISSES = [
+  { at: 6200, sharp: 2.5, lasts: 0.13, loud: 0.5, often: 4 },   // s
+  { at: 3000, sharp: 1.8, lasts: 0.13, loud: 0.55, often: 2 },  // sh
+  { at: 5500, sharp: 0.5, lasts: 0.08, loud: 0.3, often: 1 },   // f
+  { at: 1800, sharp: 0.6, lasts: 0.07, loud: 0.35, often: 2 },  // h
+  { at: 4200, sharp: 1.2, lasts: 0.025, loud: 0.8, often: 1 },  // t
+  { at: 2000, sharp: 1.2, lasts: 0.03, loud: 0.8, often: 1 },   // k
+];
 
 /* the hush of the torch's flame, heard under the whispers:
    loud: how loud right at the gate; pitch: where it sits (hertz); flutter: how many times a second it wavers (two waves, as the drawn flame has);
@@ -141,23 +160,55 @@ const grind = (settles = true) => {
   chain(cut(then, 0.18, 0.5), filter("lowpass", 500), k);
 };
 
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const pickHiss = () => {
+  let k = Math.random() * HISSES.reduce((sum, h) => sum + h.often, 0);
+  for (const h of HISSES) if ((k -= h.often) < 0) return h;
+  return HISSES[0];
+};
+
 const whisper = (near = 1, side = 0) => {
   if (!live() || near <= 0) return;
-  const W = WHISPER, at = ctx.currentTime, lasts = between(W.lasts), words = Math.round(between(W.words));
-  // its loudness goes up and down in beats, like words one cannot make out
-  const shape = new Float32Array(64), turn = Math.random() * Math.PI;
-  for (let i = 1; i < shape.length - 1; i++) {
-    const k = i / (shape.length - 1);
-    shape[i] = W.loud * near * Math.sqrt(swell(k)) * Math.pow(0.15 + 0.85 * Math.abs(Math.sin(Math.PI * k * words + turn)), 1.5);
+  const W = WHISPER, start = ctx.currentTime, end = start + between(W.lasts), who = between(W.speaker), loud = W.loud * near;
+  const src = cut(start, end - start + 0.3), vowel = volume(0), hissing = volume(0), mouth = volume(1);
+  // the mouth's three places, each a narrow part of the hiss; they glide from one vowel to the next as a mouth would
+  const places = FORMANT_LOUD.map((strength) => { const f = filter("bandpass", 1000, W.narrow); chain(src, f, volume(strength), vowel); return f; });
+  chain(src, filter("highpass", W.breathAt), volume(W.breath), vowel);
+  const puff = filter("bandpass", 5000, 1);
+  chain(src, puff, hissing);
+  chain(vowel, mouth); chain(hissing, mouth);
+  chain(mouth, pan(Math.max(-1, Math.min(1, side)) * W.aside), out);
+  let was = pick(VOWELS);
+  places.forEach((f, i) => f.frequency.setValueAtTime(was[i] * who, start));
+  // word after word, syllable after syllable, until the whisper's time is up; the first syllable of a word is the strongest
+  let t = start + 0.02;
+  while (t < end) {
+    const syllables = 1 + Math.floor(Math.random() * 3);
+    for (let n = 0; n < syllables && t < end; n++) {
+      const stress = loud * (n === 0 ? 1 : between([0.5, 0.8]));
+      if (Math.random() < W.sounds) {
+        const h = pickHiss(), lasts = vary(h.lasts, 0.25);
+        puff.frequency.setValueAtTime(h.at * Math.sqrt(who), t);
+        puff.Q.setValueAtTime(h.sharp, t);
+        hissing.gain.setValueAtTime(0, t);
+        hissing.gain.linearRampToValueAtTime(stress * h.loud, t + Math.min(0.03, lasts * 0.4));
+        hissing.gain.linearRampToValueAtTime(0, t + lasts);
+        t += lasts * 0.75;
+      }
+      const v = pick(VOWELS), lasts = between(W.syllable);
+      places.forEach((f, i) => {
+        f.frequency.setValueAtTime(was[i] * who, t);
+        f.frequency.linearRampToValueAtTime(v[i] * who, t + Math.min(0.05, lasts * 0.4));
+      });
+      was = v;
+      vowel.gain.setValueAtTime(0, t);
+      vowel.gain.linearRampToValueAtTime(stress, t + 0.025);
+      vowel.gain.linearRampToValueAtTime(stress * 0.6, t + lasts * 0.7);
+      vowel.gain.linearRampToValueAtTime(0, t + lasts);
+      t += lasts;
+    }
+    t += between(W.gap);
   }
-  const g = volume(0);
-  g.gain.setValueCurveAtTime(shape, at, lasts);
-  // its tone wanders from one place to the next with every beat
-  const voice = filter("bandpass", between(W.voice), W.narrow);
-  for (let i = 1; i <= words; i++) voice.frequency.linearRampToValueAtTime(between(W.voice), at + lasts * i / words);
-  const src = cut(at, lasts);
-  chain(src, voice, g, pan(Math.max(-1, Math.min(1, side)) * W.aside), out);
-  chain(src, filter("highpass", W.airAt), volume(W.air), g);
 };
 
 const torch = (near) => {
