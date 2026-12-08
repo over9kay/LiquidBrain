@@ -18,7 +18,8 @@
    gate      true once the door in the mountain stands open
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    inside    the room the walker is in: "rock" (the room behind the door in the mountain; a game saved before the cottage
-             had a room keeps true for it), "house" (inside the cottage), or false out on the plain
+             had a room keeps true for it), "house" (inside the cottage), "attic" (up its stairs), "passage" (the dark way
+             behind the blue torch), or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
              (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)

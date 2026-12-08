@@ -28,7 +28,7 @@ import * as THREE from "three";
 
 /* tweak freely */
 const AWAY = 80;                // how far north of the plain's edge the room lies (behind the mountain): out of the way of everything on the plain. Not south of it: a game picked up in the far south opens with the lens drawn back (lens.js)
-const ROOM = { wide: 10, deep: 6.5, tall: 5, apron: 40 };   // the room: its width, its depth, the height of its ceiling, and how far the floor, walls and ceiling run on toward you past the last step you can take
+const ROOM = { wide: 10, deep: 11, tall: 5, apron: 40 };   // the room: its width, its depth, the height of its ceiling, and how far the floor, walls and ceiling run on toward you past the last step you can take
 const KEEP = { side: 0.7, back: 0.7, front: 0.6 };          // how far the walker keeps from the side walls, the back wall and the open side
 const PLANK = 0.55;             // the width of a plank, on the floor and on the walls
 const BEAMS = 2.4;              // how far apart the beams across the ceiling lie
@@ -45,8 +45,9 @@ const SHELF = { x: [0.5, 2.5], y: 2.4, deep: 0.35 };
 const JARS = [[0.85, 0.34], [1.35, 0.26], [2.1, 0.4]];      // the jars on the shelf: where across, how tall
 const WINDOW = { x: -1.6, y: 1.6, wide: 1.5, tall: 1.3 };   // the window in the back wall: its middle across, its sill, its size
 const STAIRS = { x: [3.45, 5], front: 5.6, back: 0.9, steps: 8 };   // the stairs against the right wall: across, where the lowest step begins and where the top one ends (from the back wall); they rise to the ceiling
+const HATCH = 2.2;              // the opening in the ceiling over the top of the stairs: how far it reaches forward from the back wall
 const RUG = { x: [-2.8, -0.1], z: [3.5, 5.6], fringe: 9 };  // the rug on the floor, and how many threads hang from each of its short ends
-const WAY = { wide: 2.2, spread: 1, long: 2.6, strength: 0.42 };   // the light that falls in through the door: its width, how much wider it gets, how far it reaches in, how strong it is
+const WAY = { wide: 2.2, spread: 1, long: 3, strength: 0.5 };   // the light that falls in through the door (exitLight in kit.js): its width, how much wider it gets, how far it reaches in, how strong it is
 // its own colours, with a day and a night value each: the lamp's glass and its light, the glow of the stove, the day's light from the window
 const LAMP_GLASS = "light-dark(#fdfcfa, #ffcf75)";
 const LAMP_LIGHT = { color: "#ffd27a", floor: 0.55, wall: 0.3, reach: 3.2, lights: 7 };   // the lamp's warm round on the floor and its glow on the wall at night, how far it reaches, and from how far it lights whoever walks up to it
@@ -57,7 +58,7 @@ const DOOR_LIGHT = "light-dark(#fdfcfa, #5a6aa0)";          // the light that fa
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeHouse = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, editable, editing, cottage, WORLD, SHADE_INK, FINE } = kit;
+  const { scene, flat, shaded, inkLine, lines, boxEdges, exitLight, editable, editing, cottage, WORLD, SHADE_INK, FINE } = kit;
   const g = new THREE.Group();
   scene.add(g);
   // the room lies north of the plain, as far east as the cottage's door; its open side faces you
@@ -133,9 +134,13 @@ export const makeHouse = (kit) => {
   for (const [x, h] of JARS) block([x - 0.13, x + 0.13, SHELF.y, SHELF.y + h, 0.06, 0.3], [shaded("rose"), flat("rose"), flat("rose"), flat("rose"), flat("rose"), flat("rose")]);
   // the stairs: each step a block from the floor up, rising toward the back until the top one meets the ceiling's dark
   const [sx0, sx1] = STAIRS.x, rise = T / (STAIRS.steps + 1), tread = (STAIRS.front - STAIRS.back) / STAIRS.steps;
+  // where they go: a dark opening in the ceiling over the top steps, the way up into the attic (world/attic.js)
+  const hatch = quad([[cx + sx0, T - 0.01, Z(STAIRS.back)], [cx + sx1, T - 0.01, Z(STAIRS.back)], [cx + sx1, T - 0.01, Z(STAIRS.back + HATCH)], [cx + sx0, T - 0.01, Z(STAIRS.back + HATCH)]], flat(SHADE_INK, both));
+  g.add(hatch);
+  edges.push(...boxEdges(cx + sx0, cx + sx1, T - 0.02, T - 0.02, Z(STAIRS.back), Z(STAIRS.back + HATCH)));
   for (let i = 0; i < STAIRS.steps; i++) {
     const z1 = STAIRS.front - i * tread;
-    block([sx0, sx1, 0, rise * (i + 1), z1 - tread, z1], [flat("lav-lt"), shade, top, shade, pale, pale]);
+    block([sx0, sx1, 0, rise * (i + 1), z1 - tread, z1], [flat("lav-lt"), shade, top, shade, pale, pale]).userData.up = true;   // click them to go up
   }
   // the window in the back wall: the sky in its glass, a cross of bars, and a curtain drawn to its right
   const W = WINDOW, glass = new THREE.Mesh(new THREE.PlaneGeometry(W.wide, W.tall), flat("sky-mid", { polygonOffset: false }));
@@ -186,12 +191,9 @@ export const makeHouse = (kit) => {
   day.renderOrder = -0.76;
   g.add(day);
   // the light that falls in through the door: click it to go out
-  const wayMat = flat(DOOR_LIGHT, { transparent: true, opacity: WAY.strength, depthWrite: false, side: THREE.DoubleSide });
-  const d = WAY.wide / 2, wayNorth = south - WAY.long;
-  const way = quad([[cx - d, 0.016, south - 0.3], [cx + d, 0.016, south - 0.3], [cx + d + WAY.spread, 0.016, wayNorth], [cx - d - WAY.spread, 0.016, wayNorth]], wayMat);
-  way.renderOrder = -0.76;
-  way.userData.way = true;
-  g.add(way);
+  const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: DOOR_LIGHT, strength: WAY.strength });
+  const way = exit.mesh;
+  g.add(exit.group);
 
   g.add(lines(edges, inkLine("ink", 1.6, { over: 0.03, wob: 0.7 })), lines(grain, inkLine("ink", 0.9, { ...FINE, opacity: GRAIN })), lines(bars, inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));
 
@@ -212,7 +214,13 @@ export const makeHouse = (kit) => {
 
   return {
     group: g,
-    meshes: [way],   // what can be clicked inside
+    meshes: [way, ...g.children.filter(m => m.userData.up)],   // what can be clicked inside: the way out, and the stairs up
+    // the stairs: where the wanderer stands at their foot, where they end under the ceiling, and how high it stands at a spot on them
+    stairs: {
+      foot: new THREE.Vector3(cx + (sx0 + sx1) / 2, 0, Z(STAIRS.front) + 0.75),
+      top: new THREE.Vector3(cx + (sx0 + sx1) / 2, 0, Z(STAIRS.back)),
+      rise: (at) => T * THREE.MathUtils.clamp((Z(STAIRS.front) - at.z) / (STAIRS.front - STAIRS.back), 0, 1),
+    },
     obstacles,
     // the ground the walker may stand on, where it comes in, and where it steps in from and out to
     box: { minX: cx - hw + KEEP.side, maxX: cx + hw - KEEP.side, minZ: north + KEEP.back, maxZ: south - KEEP.front },
@@ -223,5 +231,6 @@ export const makeHouse = (kit) => {
     // the lamp on the table, for whoever walks up to it at night
     lamps: [{ at: lampAt, reach: LAMP_LIGHT.lights, color: new THREE.Color(LAMP_LIGHT.color), power: () => lit }],
     night: (k) => { lit = smooth((k - 0.3) / 0.4); shine(); },
+    frame: (t) => { if (g.visible) exit.frame(t); },
   };
 };

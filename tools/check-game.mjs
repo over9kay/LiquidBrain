@@ -68,6 +68,9 @@ const VIEWS = [
   { name: "5l5-a-by-the-flower", size: DESKTOP, save: { walker: { x: 17.2, z: 19.6 }, flower: { x: 18.04, z: 16.55, bloomed: true } } },
   { name: "5l6-inside-the-cottage", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", key: true, door: true, elder: { d: 0, done: true } } },
   { name: "5l7-inside-the-cottage-night", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true } } },
+  // up the cottage's stairs: the attic, and the black one in its mirror (world/attic.js)
+  { name: "5l7a-attic", size: DESKTOP, save: { walker: { x: 221.4, z: -1894 }, inside: "attic", key: true, door: true, elder: { d: 0, done: true } } },
+  { name: "5l7b-attic-night-phone", size: PHONE, save: { walker: { x: 223.44, z: -1893 }, inside: "attic", night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true } } },
   // the dark passage behind the blue torch (world/passage.js, scene.js "the dark passage")
   { name: "5l8-torch-leans-to-cold-lantern", size: DESKTOP, save: { walker: { x: 0, z: -1734 }, lantern: { held: true } } },
   { name: "5l9-plate-by-the-torch", size: DESKTOP, save: { walker: { x: 6.6, z: -1738 } } },

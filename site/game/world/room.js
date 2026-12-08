@@ -27,7 +27,7 @@
 import * as THREE from "three";
 
 /* tweak freely */
-const ROOM = { wide: 12, deep: 9, tall: 11, behind: 4, apron: 14 };   // the room: its width, its depth, the height of its walls, how much rock lies between it and the mountain's face, and how far the floor runs on toward you past the last step you can take
+const ROOM = { wide: 12, deep: 13.5, tall: 11, behind: 4, apron: 14 };   // the room: its width, its depth (the owner asked for the way out to lie further from the dial, December 2026), the height of its walls, how much rock lies between it and the mountain's face, and how far the floor runs on toward you past the last step you can take
 const KEEP = { side: 0.8, back: 0.75, front: 0.6 };   // how far the walker keeps from the side walls, from the back wall, and from the open side
 // the room's own colours. It is as dark by day as by night, so the two values of each pair are close
 const VOID = "rock-dark";                        // the dark around the room: the token the page behind it has too (.inside in styles.css)
@@ -42,7 +42,7 @@ const STAND = { beside: 0.5, off: 0.85, aside: 2.6 };   // where the wanderer st
 const EDGE = 2.2;                               // the last stretch of the lantern's light over which the carving fades in
 const GLINT = { color: "light-dark(#f2c14e, #ffc24d)", size: 0.12, pace: 2.2, width: 1.5 };   // what glints in the empty hollow (as in the rabbit's trunk): its colour, its size, how fast it twinkles, its pen
 const WALL_LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", strength: 0.2 };   // the lantern's light on the back wall: its colour (the lantern's own) and how strong it is
-const WAY = { color: "light-dark(#dfe7ee, #5a6aa0)", wide: 2.5, spread: 1.1, long: 3.2, strength: 0.42 };   // the light that falls in through the door: its colour by day and by night, its width at the door, how much wider it gets, how far it reaches into the room, how strong it is
+const WAY = { color: "light-dark(#dfe7ee, #5a6aa0)", wide: 2.5, spread: 1.1, long: 3.4, strength: 0.5 };   // the light that falls in through the door (exitLight in kit.js): its colour by day and by night, its width at the door, how much wider it gets, how far it reaches into the room, how strong it is
 const WATCH = { size: 0.15, case: "light-dark(#d9a93f, #e0b455)", face: "light-dark(#fdfcfa, #f1ecdf)", turn: 3 };   // the watch in the wall: half its width, its brass and its pale face (as in characters.js), and how fast its hands turn to another time (the higher, the faster)
 const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14, knob: 0.085, beat: [0.5, 2.6] };   // the two hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster); knob: the size of the round at each hand's tip, the place to take hold of it; beat: until a hand has first been turned the knobs swell and shrink, to say that they can be: by how much, and how fast. With reduced motion they are simply a little larger
 const START = 1.4;                              // once the watch is in the wall: the seconds the hands of light take to grow
@@ -52,7 +52,7 @@ const MARKS = 12;                               // the marks on the dial: each h
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeRoom = (kit) => {
-  const { scene, flat, inkLine, lines, circleSegs, reduceMotion, progress, editable, editing, door, lantern, TIMES } = kit;
+  const { scene, flat, inkLine, lines, circleSegs, exitLight, reduceMotion, progress, editable, editing, door, lantern, TIMES } = kit;
   const g = new THREE.Group();
   scene.add(g);
   // the room lies north of the mountain's face, its open side toward the door
@@ -155,12 +155,9 @@ export const makeRoom = (kit) => {
   glow.renderOrder = -0.75;   // under every line
   g.add(glow);
 
-  const wayMat = flat(WAY.color, { transparent: true, opacity: WAY.strength, depthWrite: false, side: THREE.DoubleSide });
-  const d = WAY.wide / 2, wayNorth = south - WAY.long;
-  const way = quad([[cx - d, 0.015, south - 0.3], [cx + d, 0.015, south - 0.3], [cx + d + WAY.spread, 0.015, wayNorth], [cx - d - WAY.spread, 0.015, wayNorth]], wayMat);
-  way.renderOrder = -0.76;
-  way.userData.way = true;   // click it to go out
-  g.add(way);
+  const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
+  const way = exit.mesh;   // click it to go out
+  g.add(exit.group);
 
   /* ---------- what the pointer hits ---------- */
   const dialHit = new THREE.Mesh(new THREE.CircleGeometry(DIAL.rim + 0.3, 16));
@@ -280,6 +277,7 @@ export const makeRoom = (kit) => {
     frame: (dt, t) => {
       doorway.userData.off = !door.isOpen();
       if (!g.visible) return;
+      exit.frame(t);
       const k = lit(cx, north);
       cut.opacity = k * DIAL.ink;
       carving.visible = k > 0.01;
