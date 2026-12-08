@@ -26,6 +26,9 @@
    down to a second plain underneath the first: the same plain turned
    over, dark where the other is pale, with the underside of the plain
    above for a sky.
+   Once its copy has come out, the cottage can be gone into: inside is
+   a room with a stove, a table and a lamp, and the l lies on its rug.
+   Every door is gone through by clicking it, or by walking into it.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -40,7 +43,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, room.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, room.js, house.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -70,7 +73,9 @@ import { makeCopy } from "./world/copy.js";
 import { makeWindows } from "./world/windows.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
+import { makeHouse } from "./world/house.js";
 import { makeRunes } from "./world/runes.js";
+import { makeObelisk } from "./world/obelisk.js";
 import { makeRuneClues } from "./world/runeclues.js";
 import { makeTimeClue } from "./world/timeclue.js";
 import { makeTrapdoor } from "./world/trapdoor.js";
@@ -120,25 +125,32 @@ lantern.key(key.taken() && !cottage.unlocked());   // found and not yet used: it
 const keyPlate = part("keyplate", "Places", makeKeyPlate, () => ({ lantern }));   // keyplate.js: the plate beside the key that shows what it is for
 const clue = part("clue", "Places", makeClue, () => ({ lantern }));   // clue.js: an old stone whose carving shows only in the lantern's light
 
-/* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js) ---------- */
-const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue }));
-runes.carriedBy(wanderer.model);   // a game in which the lost runestone was picked up carries it again
+/* ---------- the small obelisk that holds the w (obelisk.js); the runestones themselves are built further down ---------- */
+const obelisk = part("obelisk", "Places", makeObelisk);
 const trapdoor = part("trapdoor", "Places", makeTrapdoor, () => ({ at: AJAL }));   // trapdoor.js: the door in the ground where Ajal stood, once his name is spelled
 const treeMid = () => ({ x: (dryTree.box.minX + dryTree.box.maxX) / 2, z: (dryTree.box.minZ + dryTree.box.maxZ) / 2 });   // where the dry tree's trunk stands
 const under = part("underside", "Underneath", makeUnderside, () => ({ avenue, door: trapdoor.at, tree: treeMid() }));
 const cloak = part("cloak", "Underneath", makeCloak, () => ({ tree: treeMid() }));   // cloak.js: Ajal's empty cloak under the roots on the plain underneath, and his face beside it   // underside.js: what is overhead on the plain underneath, and the stairs down to it
-if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 const timeClue = part("timeclue", "Places", makeTimeClue, () => ({ avenue, lantern }));   // timeclue.js: a small dial at the foot of a front stone, seen by lantern light: how to set the great dial for another time
 const runeClues = part("runeclues", "Places", makeRuneClues, () => ({ lantern, torch: mountain.lamps[0].at }));
 
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
+const house = part("house", "Places", makeHouse, () => ({ cottage }));   // house.js: the inside of the cottage
+// the rooms that can be gone into, by the name the saved game keeps for each, and the part that draws it
+const ROOMS = { rock: { room, part: "room" }, house: { room: house, part: "house" } };
+
+/* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js).
+   The lost ones lie in the obelisk, by the flower, in the room and in the cottage, so these come after those ---------- */
+const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue, obelisk, flower, room, house }));
+runes.carriedBy(wanderer.model);   // a game in which a lost runestone was picked up carries it again
+if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 // copy.js: who comes out of the cottage is the wanderer as it stands at the door, with what it carries just then; he goes round the plants too
 const copy = part("copy", "The wanderer's copy", makeCopy, () => ({ cottage, door: mountain.door, runes, obstacles: [...avenue.obstacles, tree, cottage, dryTree, ajal, clue, keyPlate, ...runeClues.obstacles, ...flora.obstacles],
   carrying: () => ({ lantern: lantern.held(), watch: hasWatch && !room.hasWatch(), runes: runes.carried(), flies: runes.word() === "wind" }) }));
 const windows = part("windows", "Places", makeWindows, () => ({ avenue, walker }));   // windows.js: three stones down the road with a window or a door in them, and the copy who looks out ("the stone windows" below)
-const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -150,6 +162,7 @@ const settle = (anew) => {
   if (anew.flower) { const at = saved && Number.isFinite(saved.x) && Number.isFinite(saved.z) ? saved : flowerHome(); flower.place(at.x, at.z); }
   parts.start.editables = [{ id: "start", label: "Where a new game starts", group: "Places", x: s.x, z: s.z, rot: 0, size: [1.2, 2.2, 1.2], can: "move" }];
   parts.flower.editables = [{ id: "flower", label: "Flower", group: "Places", x: flower.at.x, z: flower.at.z, rot: 0, size: [1.2, 1.4, 1.2], can: "move" }];
+  runes.follow();   // the runestone a lies at the flower's foot: it goes where the flower went
 };
 
 /* where you clicked: a small inked ring that fades */
@@ -176,7 +189,7 @@ const EMBRACES = 3;         // the tree is in full leaf after this many embraces
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
   now: ["newstones", "underside", "cloak"],
   new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -188,7 +201,8 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, cottage, clue, ...runeClues.obstacles, ...flora.obstacles);
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles);   // the cottage's stove, table and stairs lie off the plain, in its room
+  if (there("obelisk")) inTheWay.push(obelisk);
   if (there("ajal")) inTheWay.push(dryTree, ajal);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
@@ -196,14 +210,16 @@ const applyTime = () => {
   if (there("windows")) inTheWay.push(windows);   // the open door in the third stone stands out into the avenue
 };
 applyTime();
-// which parts are drawn: out on the plain all that are there in this time, but not the room; in the room only the room and the
+// which parts are drawn: out on the plain all that are there in this time, but not the rooms; in a room only that room and the
 // lantern that is carried into it. A part that is not there throws no shadow in the lantern's light either. The map editor shows
-// the room out on the plain as well, behind the door, so that it can be seen where it lies
+// the rooms out on the plain as well (the one in the rock behind its door, the cottage's further north, behind the mountain), so that it can be
+// seen where they lie
+const aRoom = (p) => Object.values(ROOMS).some(r => parts[r.part] === p);
 const showParts = () => {
   for (const p of Object.values(parts)) {
     const away = !there(p.name);
     for (const c of p.lit) c.away = away;
-    p.group.visible = inside ? p === parts.room || p === parts.lantern : (editorStage.frame || p !== parts.room) && !away;
+    p.group.visible = inside ? p === parts[ROOMS[inside].part] || p === parts.lantern : (editorStage.frame || !aRoom(p)) && !away;
   }
 };
 // the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
@@ -213,16 +229,21 @@ const setTime = (id) => { time = id; applyTime(); showParts(); };
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, inTheWay);
+const { walkTo: walkOn, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, inTheWay);
+// every walk is sent through here, so that it is known where the walker was asked to go ("walking into a door", below)
+let wanted = null;          // the place the walker was last sent to, as asked (before walking.js keeps it out of what stands there)
+const walkTo = (pt, then, same) => { wanted = pt ? new THREE.Vector3(pt.x, 0, pt.z) : null; return walkOn(pt, then, same); };
 
-// a game that was left in the room behind the door is picked up there (the map editor shows the plain and the room both)
+// a game that was left in a room is picked up there (the map editor shows the plain and the rooms both). A game saved before
+// the cottage had a room kept `true` for the room in the rock
 const startInside = () => {
-  showParts();   // out on the plain the room is not drawn, nor what belongs to another time
+  showParts();   // out on the plain the rooms are not drawn, nor what belongs to another time
   if (below) setBelow(true);   // a game that was left on the plain underneath is picked up there
-  if (editorStage.frame || !progress.inside) return;
-  const p = walker.position, b = room.box;
-  if (p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ) p.copy(room.entry);   // the room has moved since: come in by the door
-  setInside(true);
+  const which = progress.inside === true ? "rock" : ROOMS[progress.inside] ? progress.inside : null;
+  if (editorStage.frame || !which) return;
+  const p = walker.position, r = ROOMS[which].room, b = r.box;
+  if (p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ) p.copy(r.entry);   // the room has moved since: come in by the door
+  setInside(which);
 };
 
 /* ---------- picking ---------- */
@@ -238,10 +259,11 @@ const pick = (e) => {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  // in the room behind the door there is only the room: its dial, the way out, its floor
+  // in a room there is only the room: its dial (in the rock), the way out, a runestone that lies there, its floor
   if (inside) {
-    const h = ray.intersectObjects(room.meshes, false)[0];
-    if (h) return h.object.userData.dial ? { dial: true } : { way: true };
+    const { room: r, part: name } = ROOMS[inside];
+    const h = ray.intersectObjects([...r.meshes, ...runes.meshes], false).find(h => !h.object.userData.off && (r.meshes.includes(h.object) || partOf(h.object) === name));
+    if (h) return h.object.userData.rune ? { rune: h.object.userData.rune } : h.object.userData.dial ? { dial: true } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -345,13 +367,14 @@ addEventListener("pointercancel", liftFinger);
 const STUDY = { near: 3.2, away: 5 };   // the lens comes close when the wanderer stands still within `near` of its place before the stone; sent away, it comes back once the wanderer has been further off than `away`
 const DRAG_QUIET = 120;     // ms after a runestone is let go in which the click that follows is not a click
 const FLIGHT_FADE = 1.6;    // the seconds it takes to leave the ground once the word stands, and to come down again
+const FLIGHT_LAND = 0.45;   // …and to come down when it goes through a door: it lands as it steps into the doorway, and walks through
 let studying = false;       // the lens is close to the rune stone
 let dismissed = false;      // the player sent the lens back: it stays with the wanderer for now
 let visiting = null;        // the other tall front stone the player clicked to look at
 let looking = null;         // that stone, while the lens is close to it
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
-let flightK = progress.runes && runes.word() === "wind" ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing flies at once
+let flightK = !progress.inside && ((progress.runes && runes.word() === "wind") || obelisk.near(walker.position)) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once (but not in a room)
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 /* the dial in the rock (world/room.js), once the watch is in it: click it and the wanderer goes to stand beside it, and the lens
@@ -385,9 +408,12 @@ const studyFrame = (dt, moving) => {
   const seen = tuning ? room.view : want ? runes.view : looking ? looking.view : null;
   comeClose(seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
-  // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out
-  const aim = runes.word() === "wind" ? 1 : 0;
-  flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / FLIGHT_FADE, 0, 1);
+  // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out. Within the ring
+  // round the small obelisk that still holds the w it flies too, and comes down over the ring's edge or once the w is out.
+  // In a room it walks, and on the way through a door, or down or up the stairs, it lands at once and walks through
+  const through = !!(passing || going);
+  const aim = !inside && !through && (runes.word() === "wind" || (there("obelisk") && obelisk.near(walker.position))) ? 1 : 0;
+  flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / (through ? FLIGHT_LAND : FLIGHT_FADE), 0, 1);
   flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
   if (runes.word() === "ajal" && !trapdoor.shown() && !ending) { ajal.leave(); trapdoor.appear(); store(); }
@@ -499,8 +525,8 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
-  if (hit.doorway) { const at = new THREE.Vector3(mountain.door.at.x, 0, -WORLD); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true); }); return; }
-  if (hit.way) { walkTo(room.entry, () => { if (walker.position.distanceTo(room.entry) < 0.6) pass(false); }); return; }
+  if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
+  if (hit.way) { const at = ROOMS[inside].room.entry; walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(false); }); return; }
   // the dial: go and stand before its middle, on the side you come from. With the watch on the bedroll and the hollow empty,
   // the wanderer sets it in. Once the watch is in: go and stand beside the dial; there the lens comes close and the hands can be turned
   if (hit.dial) {
@@ -533,8 +559,11 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   if (hit.cottage) {
-    // with the key the door is unlocked and swings open; without it the house stays shut. Once it is open there is nothing more to say
-    if (cottage.unlocked()) walkTo(cottage.front);
+    // with the key the door is unlocked and swings open; without it the house stays shut. Once it stands open and the copy has
+    // come out, the wanderer goes to the foot of the steps and in
+    const foot = cottage.way[2];
+    if (houseOpen()) walkTo(foot, () => { if (walker.position.distanceTo(foot) < DOOR_NEAR.door) pass(true, "house"); });
+    else if (cottage.unlocked()) walkTo(cottage.front);
     else if (key.taken() && (where() === "now" || where() === "ajal")) walkTo(cottage.front, () => { cottage.unlock(); lantern.key(false); });   // in another time its key does not turn
     else { walkTo(cottage.front); showCottageNote(); }
     return;
@@ -637,53 +666,132 @@ const fetchFrame = (dt) => {
   if (rise >= 1) done();
 };
 
-/* the room behind the door in the rock (world/room.js). Going in and out: the wanderer walks through the doorway, the picture
-   goes dark for a moment, and the other place is there. While you are inside, everything of the plain is hidden, the page
-   behind the scene is the rock's dark, the lantern burns whatever the hour, and the walker keeps within the room's walls.
+/* the rooms: the one behind the door in the rock (world/room.js) and the cottage's (world/house.js). Going in and out: the
+   wanderer walks through the doorway (up the cottage's steps), the picture goes dark for a moment, and the other place is there.
+   While you are in a room, everything of the plain is hidden and the walker keeps within the room's walls. In the rock the page
+   behind the scene is the rock's dark and the lantern burns whatever the hour; in the cottage day and night go on as outside.
    With reduced motion the picture does not fade: it changes at once */
-const PASS = { deep: 2.5, out: 1, dark: 3 };   // through the door: how far behind the mountain's face the wanderer walks before the room appears, how far out on the plain it comes to a stop on its way back, and over how many units of its way the picture goes dark and clears again
+const PASS = { deep: 2.5, out: 1, dark: 3, indoors: 1.2 };   // through a door: how far behind the mountain's face the wanderer walks before the room appears, how far out on the plain it comes to a stop on its way back, over how many units of its way the picture goes dark and clears again, and how far past the cottage's threshold it walks in before its room appears
 const shade = document.getElementById("shade");   // the dark that covers the change (the map editor's page has none)
-let inside = false;         // in the room just now
-let passing = null;         // { to, then, next, far } while the wanderer walks through the door
-const setInside = (yes) => {
-  inside = yes;
-  showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the room is not
-  sky.show(!yes);
-  for (const m of walkerShadow.userData.meshes) m.visible = !yes;   // the sun does not reach in here
-  document.documentElement.classList.toggle("inside", yes);
-  document.documentElement.dataset.theme = yes || nightNow > 0.5 ? "dark" : "light";   // the page's words stand on the dark in there
-  lantern.inside(yes);
-  keepIn(yes ? room.box : null);
+let inside = false;         // the room the wanderer is in just now ("rock" or "house"), or false out on the plain
+let passing = null;         // { into, path, then, next, far, rise } while the wanderer walks through a door
+const setInside = (which) => {
+  inside = which || false;
+  showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the rooms are not
+  sky.show(!inside);
+  for (const m of walkerShadow.userData.meshes) m.visible = !inside;   // the sun does not reach in here
+  document.documentElement.classList.toggle("inside", inside === "rock");
+  document.documentElement.classList.toggle("house", inside === "house");
+  document.documentElement.dataset.theme = inside === "rock" || nightNow > 0.5 ? "dark" : "light";   // the page's words stand on the dark in the rock
+  lantern.inside(inside === "rock");
+  keepIn(inside ? ROOMS[inside].room.box : null);
 };
-// walk through the door: into the room (true) or back out onto the plain
-const pass = (into) => {
+// where the wanderer stands before the open door in the rock, and whether the cottage can be gone into: its door stands open and
+// the copy has come out of it (not from the plain underneath, where no door leads anywhere yet)
+const rockStep = () => new THREE.Vector3(mountain.door.at.x, 0, -WORLD);
+const houseOpen = () => !below && cottage.unlocked() && cottage.opened() >= 1 && !!copy.saved();
+// the cottage's steps: how high the wanderer stands at a spot on its way up or down them (cottage.way: inside the doorway, the
+// threshold, the foot of the steps)
+const onSteps = (at) => {
+  const [, sill, foot] = cottage.way, dx = sill.x - foot.x, dz = sill.z - foot.z, long = Math.hypot(dx, dz);
+  return sill.y * THREE.MathUtils.clamp(((at.x - foot.x) * dx + (at.z - foot.z) * dz) / (long * long), 0, 1);
+};
+// the ways through each door: in from the plain to where the picture is dark (in), and out from there back onto the plain (out)
+const doorWays = (which) => {
+  if (which === "rock") {
+    const x = mountain.door.at.x, z = mountain.door.at.z;
+    return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
+  }
+  const [inner, sill, foot] = cottage.way, dx = inner.x - sill.x, dz = inner.z - sill.z, d = Math.hypot(dx, dz) || 1;
+  const deep = new THREE.Vector3(inner.x + dx / d * PASS.indoors, 0, inner.z + dz / d * PASS.indoors);
+  const out = new THREE.Vector3(foot.x - dx / d * PASS.out, 0, foot.z - dz / d * PASS.out);
+  return { in: [foot.clone(), sill.clone(), deep], out: [sill.clone(), foot.clone(), out], from: deep, rise: onSteps };
+};
+// how far it is along a way, from where the walker stands
+const wayLong = (from, path) => { let d = 0, p = from; for (const q of path) { d += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return d; };
+// walk through a door: into a room (which: "rock" or "house"), or (into false) out of the room it is in, back onto the plain
+const pass = (into, which = into ? null : inside) => {
   held = null;
   hideTag();
-  const x = mountain.door.at.x, z = mountain.door.at.z;
-  const behind = new THREE.Vector3(x, 0, z - PASS.deep), before = new THREE.Vector3(x, 0, -WORLD + PASS.out);
+  const w = doorWays(which), r = ROOMS[which].room;
+  // a way in begins with the foot of the steps: from there it goes up them (one who already stands on that spot starts up at once)
+  if (into && w.in.length > 1 && walker.position.distanceTo(w.in[0]) < 0.1) w.in.shift();
   // first to where the picture is dark, then (in the other place) from just out of sight to where it stops
-  passing = into ? { into, to: behind, then: room.wings, next: room.entry } : { into, to: room.wings, then: behind, next: before };
-  passing.far = walker.position.distanceTo(passing.to);
+  passing = into ? { into: which, path: w.in, then: r.wings, next: [r.entry], rise: w.rise }
+    : { into: false, path: [r.wings], then: w.from || w.in[w.in.length - 1], next: w.out, riseAfter: w.rise };
+  passing.far = wayLong(walker.position, passing.path);
 };
 const passFrame = (dt) => {
-  const p = passing, at = walker.position, dx = p.to.x - at.x, dz = p.to.z - at.z, left = Math.hypot(dx, dz), go = Math.min(left, WALK_SPEED * dt);
-  if (left > 1e-4) { at.x += dx / left * go; at.z += dz / left * go; }
-  progress.distance += go;
-  lastMove.dx = left > 1e-4 ? dx / left * go : 0; lastMove.dz = left > 1e-4 ? dz / left * go : 0; lastMove.moved = go;
-  const dark = Math.min(PASS.dark, p.far), k = p.then ? 1 - (left - go) / dark : (left - go) / dark;
+  const p = passing, at = walker.position, x0 = at.x, z0 = at.z;
+  let go = WALK_SPEED * dt;
+  while (go > 1e-6 && p.path.length) {
+    const to = p.path[0], dx = to.x - at.x, dz = to.z - at.z, d = Math.hypot(dx, dz);
+    if (d <= go) { at.x = to.x; at.z = to.z; go -= d; p.path.shift(); } else { at.x += dx / d * go; at.z += dz / d * go; go = 0; }
+  }
+  at.y = p.rise ? p.rise(at) : 0;   // up or down the cottage's steps
+  lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+  progress.distance += lastMove.moved;
+  const left = wayLong(at, p.path), dark = Math.min(PASS.dark, p.far), k = p.then ? 1 - left / dark : left / dark;
   if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3);
-  if (left - go > 0.02) return true;
+  if (p.path.length) return true;
   if (p.then) {
     // the picture is dark: change places
     setInside(p.into);
     at.copy(p.then);
-    passing = { into: p.into, to: p.next, then: null, far: p.then.distanceTo(p.next) };
+    passing = { into: p.into, path: p.next, then: null, rise: p.riseAfter };
+    passing.far = wayLong(at, passing.path);
+    at.y = passing.rise ? passing.rise(at) : 0;
     return true;
   }
   passing = null;
+  at.y = 0;
+  arrived = true;   // the door it came out of does not take it straight back ("walking into a door", below)
   if (shade) shade.style.opacity = "0";
   store();
   return false;
+};
+
+/* walking into a door. Every door that can be gone through opens by a click, and also when the wanderer walks right up to it
+   and on into it: it has to come within `near` of the door's step and be heading through it, toward a place on the far side
+   of the door's line, so that walking past a door, along a wall or away from it never takes anyone through. The doors: the one
+   in the rock and the cottage's (in, and out of each room through the light on its floor), the door in the ground (down its
+   stairs) and the stairs that lead back up from the plain underneath */
+const DOOR_NEAR = { door: 1.3, out: 1, wide: 2 };   // how near the door's step the wanderer must come: a door out on the plain, and the way out of a room; wide: how far to either side of its middle the way out of a room reaches (the light on its floor)
+const DOOR_INTO = 0.55;     // how straight it must be heading through it (1 = head on, 0.7 = slanting at 45 degrees)
+const DOOR_BEYOND = 0.2;    // how far short of the door's line the place it heads for may lie, and still count as through it
+const doorsHere = () => {
+  const list = [];
+  // a door: its step, the place it leads toward, how near the step one must come, and (wide) how far along the door's line the step reaches
+  const doorOf = (at, toward, near, open, wide = 0) => { const dx = toward.x - at.x, dz = toward.z - at.z, d = Math.hypot(dx, dz) || 1; list.push({ at, n: [dx / d, dz / d], near, open, wide }); };
+  if (inside) {
+    const r = ROOMS[inside].room, at = new THREE.Vector3(r.entry.x, 0, r.box.maxZ);
+    doorOf(at, r.wings, DOOR_NEAR.out, () => pass(false), DOOR_NEAR.wide);
+    return list;
+  }
+  if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
+  if (houseOpen()) doorOf(cottage.way[2], cottage.way[1], DOOR_NEAR.door, () => pass(true, "house"));
+  if (!below && there("trapdoor") && trapdoor.shown() && trapdoor.isOpen()) doorOf(trapdoor.foot, trapdoor.at, DOOR_NEAR.door, () => go(true));
+  if (below) doorOf(under.foot, under.onto, DOOR_NEAR.door, () => go(false));
+  return list;
+};
+let arrived = true;         // it has just come through a door (or the game has just begun) and still stands at one: that door waits until it has stepped off its step, or a key still held down would take it straight back
+const doorFrame = () => {
+  if (busy() || ending) return;
+  const p = walker.position, doors = doorsHere();
+  // how far from a door's step it stands: from the nearest spot of the step
+  const off = (d) => { const along = THREE.MathUtils.clamp((p.x - d.at.x) * -d.n[1] + (p.z - d.at.z) * d.n[0], -d.wide, d.wide); return Math.hypot(p.x - d.at.x + d.n[1] * along, p.z - d.at.z - d.n[0] * along); };
+  if (arrived) { arrived = doors.some(d => off(d) <= d.near); return; }
+  if (!wanted || !(steering || held || end())) return;   // only while it is on its way somewhere
+  const hx = wanted.x - p.x, hz = wanted.z - p.z, h = Math.hypot(hx, hz);
+  if (h < 0.05) return;
+  for (const d of doors) {
+    if (off(d) > d.near) continue;
+    const heading = (hx * d.n[0] + hz * d.n[1]) / h, beyond = (wanted.x - d.at.x) * d.n[0] + (wanted.z - d.at.z) * d.n[1];
+    if (heading < DOOR_INTO || beyond < -DOOR_BEYOND) continue;
+    wanted = null;
+    d.open();
+    return;
+  }
 };
 
 /* the plain underneath (world/underside.js). Under the open door in the ground lies a second plain: the same plain turned over.
@@ -726,7 +834,7 @@ const goFrame = (dt) => {
   }
   const k = reduceMotion ? 1 : Math.min(1, g.t / DESCENT.clear);
   if (shade) shade.style.opacity = (1 - smooth(k)).toFixed(3);
-  if (k >= 1) { going = null; store(); }
+  if (k >= 1) { going = null; arrived = true; store(); }   // the stairs it came out of do not take it straight back ("walking into a door", above)
   return false;
 };
 
@@ -1015,16 +1123,17 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   newAvenue.frame(t);
   if (cottage.frame) cottage.frame(t);
   flower.frame(dt, t);
-  mountain.frame(t, now, inside);   // no whispers reach into the rock
+  mountain.frame(t, now, !!inside);   // no whispers reach into a room
   room.frame(dt, t);
   south.frame(dt);
   cloak.frame(dt);
   air.frame(dt, t, look);
-  wake.frame(dt, flying, swift, rush, inside);   // no sand lies inside the rock
+  wake.frame(dt, flying, swift, rush, !!inside);   // no sand lies in a room
   lantern.frame(dt, t, walking, stride, flying, swift);
   key.frame(t);
   clue.frame();
   runes.frame(dt);
+  obelisk.frame(dt, t, runes.inObelisk());
   trapdoor.frame(dt);
   runeClues.frame();
   timeClue.frame();
@@ -1059,13 +1168,14 @@ export const debugTools = {
       { name: "Flower", ...south(flower.at) },
       { name: "Lantern", ...south(lantern.at) },
       { name: "Key and its plate", ...south(key.at) },
-      { name: "Lost runestone (d)", ...south(runes.lostAt("d")) },
+      { name: "Small WIND obelisk", ...south(runes.lostAt("w")) },
       { name: "Old stone", ...south({ x: (old.minX + old.maxX) / 2, z: old.maxZ }) },
       { name: "Ajal's tree", ...south(AJAL, BESIDE * 3) },
       { name: "Hollow trunk", ...south(tree.hole) },
       { name: "Cottage", ...south(cottage.way[2], 0) },
       { name: "Door in the rock", ...south(mountain.door.at) },
-      { name: "Inside the room", ...south(room.entry, 0), inside: true },
+      { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
+      { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -1091,7 +1201,7 @@ const frame = (now) => {
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
-  if (inside || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
+  if (inside === "rock" || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : going ? goFrame(dt) : step(dt);
   if (!passing && !going && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing
@@ -1102,7 +1212,7 @@ const frame = (now) => {
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
-  if (inside) for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in there is darker than any shadow
+  if (inside === "rock") for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in the rock is darker than any shadow
   followHold(now);
   steerFrame(now);
   fetchFrame(dt);
@@ -1111,6 +1221,7 @@ const frame = (now) => {
   meetFrame(dt);
   touchFrame(dt);
   cloakFrame(dt);
+  doorFrame();
   studyFrame(dt, moving);
   watchFrame(dt, moving, now);
 
@@ -1118,7 +1229,7 @@ const frame = (now) => {
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(wind.force, inside);   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
-  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside ? "stone" : "sand"); }   // sand out on the plain, the stone floor inside the rock
+  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inside === "rock" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock, the cottage's planks
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   world(dt, t, now, !!tagStone, walking, stride, flying, swift, rush);   // while a note hangs in the sky, the clouds' pen lines step back
 
@@ -1175,7 +1286,8 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "new", name: "The plain when the avenue was new", time: "new" },
   { id: "below", name: "The plain underneath", time: "now", below: true },
   { id: "below-ajal", name: "Underneath, at Ajal's hour (his cloak is cloth)", time: "ajal", below: true },
-  { id: "room", name: "The room behind the door in the rock", time: "now", inside: true },
+  { id: "room", name: "The room behind the door in the rock", time: "now", inside: "rock" },
+  { id: "house", name: "Inside the cottage", time: "now", inside: "house" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),
@@ -1184,9 +1296,10 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
     time = p.time;
     setInside(false);
     setBelow(!!p.below);   // this also lays out the time and draws only the parts that are there
-    if (p.inside) setInside(true);
-    // where the lens should look in it: the room lies behind the mountain's face, everything else is out on the plain
-    return p.inside ? { x: (room.box.minX + room.box.maxX) / 2, z: (room.box.minZ + room.box.maxZ) / 2, near: true } : null;
+    if (p.inside) setInside(p.inside);
+    // where the lens should look in it: the rooms lie behind the mountain's face, everything else is out on the plain
+    const b = p.inside ? ROOMS[p.inside].room.box : null;
+    return b ? { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, near: true } : null;
   },
   // what hangs over the plain underneath (its ceiling): hidden while the editor's lens is above it, or it would cover the map
   overhead: () => under.overhead,

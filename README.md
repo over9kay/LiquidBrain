@@ -11,6 +11,7 @@ The start-screen game at https://liquidbrain.games/: a small inked world you wal
 - Click the wilted flower near the start by day: the walker goes to it and it blooms again. At night it only stirs.
 - Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key in the sand south of the start (behind you as the game begins) with a plate beside it that shows a house and a key, and what is carved into an old stone near the dry tree.
 - With the key the cottage's door opens, and out steps a copy of the wanderer, exactly as it stood at the door, with whatever it carried. He goes to a door in the mountain: on foot that takes a quarter of an hour, and if the wanderer was flying when it opened the door, he flies. Click him from close by and three dots appear above him.
+- Once the copy has come out, the cottage can be entered: click it, or walk into its steps. Inside are a stove, a table with a lamp that burns at night, stairs going up, and a lost runestone on the rug. Every door can be gone through by clicking it or by walking right into it, and a flying wanderer lands as it steps through a door and walks in a room.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
 - Once the copy has gone into the mountain, click the open door to follow him into a dark room. Click the dial on its back wall with the watch on your back: the watch is set into it, and two hands of light grow on the dial. Click the dial again and the lens comes close: drag each hand to one of the twelve marks. A few settings are times; set to one, the dial answers with a ring of light and the plain outside the door is the plain of that time. The first is the time when the avenue was new: every stone whole and the dry tree green. How to set the hands for it is cut into the foot of the third tall stone at the front, and shows by lantern light. Five past twelve is now. The pale patch on the floor is the way out.
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
@@ -102,7 +103,9 @@ site/                     The website: only this folder is published
       copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
       windows.js          Three stones down the road: a window the copy points out of, and a door
       room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
-      runes.js            The runestones, the two lost ones, and the four slots for them in a front stone
+      house.js            The room inside the cottage: stove, table and lamp, stairs, a rug with the lost l
+      runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
+      obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies
       underside.js        The plain underneath: the ceiling that is the underside of the plain above, the dry tree's roots hanging from it, and the stairs down and up
       cloak.js            Ajal's empty cloak on the plain underneath, his face beside it, and the cloak as the wanderer puts it on (the second ending)
       trapdoor.js         The wooden door in the ground where Ajal stood, once his name is spelled in the slots (and gone again when it is spelled from the bottom up)

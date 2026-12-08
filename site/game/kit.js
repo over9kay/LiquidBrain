@@ -49,7 +49,7 @@ const clip = (obj) => { obj.traverse(o => { if (o.material) for (const m of [].c
 // So, like the stones, such a thing sinks into the ground whole before the plane reaches it (south: its side nearest the lens;
 // over: the last stretch of the way in which it goes down; shadows: what it casts on the ground, which goes with it)
 const sinking = [];
-const sinks = (group, south, shadows = [], over = 2.5) => { sinking.push({ group, south, shadows, over, y: group.scale.y }); };
+const sinks = (group, south, shadows = [], over = 2.5) => { const s = { group, south, shadows, over, y: group.scale.y }; sinking.push(s); return s; };   // the entry is handed back: a thing that is moved after it is built can set its `south` anew
 stage.prepend(renderer.domElement);
 
 /* ---------- colours come from the site's CSS tokens (light + dark) ---------- */

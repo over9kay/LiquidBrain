@@ -60,7 +60,14 @@ const VIEWS = [
   { name: "5z4-red-scarf", size: DESKTOP, save: { walker: { x: 5, z: 246 }, cloaks: 1 } },
   { name: "5z2-underneath-phone", size: PHONE, save: { walker: { x: 4, z: 238 }, below: true, runes: { lost: { d: "here", a2: "here" }, slots: ["a", "j", "a2", "l"] }, cellar: { open: true } } },
   // before the front stone with the slots, where the lens comes close: two runestones set in, then the wind's name whole (the stones lit, the wanderer floating), and on a phone
-  { name: "5l-rune-stone", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "sand", a2: "sand" }, slots: ["w", "i", null, null] } } },
+  { name: "5l-rune-stone", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 } } },   // a new game: only i, n and d stand before it
+  // the small obelisk that holds the w, among the curl trees: at night and by day (the wanderer flies within its ring), and dark once the w is out
+  { name: "5l2-small-obelisk-night", size: DESKTOP, save: { walker: { x: -52, z: -77 }, night: true } },
+  { name: "5l3-small-obelisk-day", size: DESKTOP, save: { walker: { x: -52, z: -77 } } },
+  { name: "5l4-small-obelisk-spent", size: DESKTOP, save: { walker: { x: -52, z: -77 }, runes: { lost: { w: "carried" }, slots: [null, null, null, null] } } },
+  { name: "5l5-a-by-the-flower", size: DESKTOP, save: { walker: { x: 17.2, z: 19.6 }, flower: { x: 18.04, z: 16.55, bloomed: true } } },
+  { name: "5l6-inside-the-cottage", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", key: true, door: true, elder: { d: 0, done: true } } },
+  { name: "5l7-inside-the-cottage-night", size: DESKTOP, save: { walker: { x: 219.22, z: -1832 }, inside: "house", night: true, lantern: { held: true }, key: true, door: true, elder: { d: 0, done: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

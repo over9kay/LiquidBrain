@@ -4,10 +4,15 @@
    One of the two tall stones at the front of the avenue (HOST) has
    four square slots cut into its face, one above the other. On the
    sand before it stand small square stones, each with a rune cut into
-   it; every rune stands for one letter (RUNES). Two more runestones
-   are lost somewhere on the plain (LOST): click one and the wanderer
-   picks it up, carries it on the bedroll and sets it down with the
-   others the next time it comes to the stone.
+   it; every rune stands for one letter (RUNES). Only three stand there
+   at the start (LOOSE): i, n and d. The others are lost about the
+   world (LOST): the w in the small obelisk among the curl trees
+   (world/obelisk.js), an a under the flower, which shows once it has
+   bloomed, a j in the room behind the door in the rock, an l on the
+   rug in the cottage (world/house.js), and a second a at
+   the foot of the old stone with Ajal's name. Click one and the
+   wanderer picks it up, carries it on the bedroll and sets it down
+   with the others the next time it comes to the stone.
 
    Standing before the stone, the lens comes close (scene.js, "the
    rune stone") and the runestones can be dragged into the slots and
@@ -25,17 +30,23 @@ const HOST = "front:2";          // which stone holds the slots (its name in the
 const SLOTS = { size: 0.8, pitch: 0.95, low: 2.0, deep: 0.05 };   // the slots: how wide each is, how far apart their middles are, how high the lowest one's middle is, how deep a stone sits in one
 const SLOT_PINS = [-0.7, 0.3, 0.7, -0.3];   // the hatching in a slot is pinned to one spot in it: this far beside its middle (in half slot widths), each slot its own, so that no two slots carry the same marks
 const TILE = { size: 0.66, thick: 0.16, pen: 1.9 };               // a runestone: its width and height, its thickness, and the pen its rune and edges are drawn with (pixels at full weight)
-const LOOSE = ["a", "j", "l", "w", "i", "n"];                    // the runestones that stand before the stone from the start
+const LOOSE = ["i", "n", "d"];                                   // the runestones that stand before the stone from the start
 // where each one stands on the sand: across from the stone's middle, and how far before its foot. The last places are for the lost ones
 const FLOOR = [[-1.95, 0.8], [-0.65, 0.65], [0.65, 0.75], [1.95, 0.85], [-1.3, 1.95], [1.3, 1.9], [0, 2.05], [-0.62, 3.0]];
 const STAND = { lean: 0.42, sunk: 0.07, turn: 0.3, tip: 0.12 };   // how a runestone stands in the sand: leaning back (radians), sunk in, and turned and tipped a little, each its own way
-/* the lost runestones. key: its name in the saved game; letter: its rune; id, label: its name in the map editor; x, z: where it
-   stands until it is found (the map editor can move it); byClue: it stands this far beside and before the old stone with
-   Ajal's name instead (world/clue.js); carry: where it hangs on the wanderer's bedroll */
+/* the lost runestones. key: its name in the saved game; letter: its rune; in: what holds it, where it is (see `holders` in
+   makeRunes): "obelisk" (in the small obelisk's socket), "flower" (at the flower's foot, shown once it has bloomed), "room"
+   (on the floor of the room behind the door in the rock), "house" (on the rug in the cottage, world/house.js),
+   "clue" (by the old stone with Ajal's name); beside: how far from that thing's middle (across, toward you); id, label: its
+   name in the map editor, for one that can be moved there by itself; carry: where it hangs on the wanderer's bedroll */
 const LOST = [
-  { key: "d", letter: "d", id: "rune-stone", label: "Lost runestone (d)", x: -52, z: -82, carry: [0.27, 1.02, -0.5] },             // by the curl trees
-  { key: "a2", letter: "a", id: "rune-stone-a", label: "Lost runestone (the second a)", byClue: [2.1, 0.9], carry: [0.0, 0.96, -0.56] },   // at the foot of the stone with his name
+  { key: "w", letter: "w", in: "obelisk", carry: [0.27, 1.02, -0.5] },
+  { key: "a", letter: "a", in: "flower", beside: [0.34, 0.26], carry: [-0.27, 1.0, -0.5] },
+  { key: "j", letter: "j", in: "room", beside: [-3.2, 1.4], carry: [0.13, 1.1, -0.53] },
+  { key: "l", letter: "l", in: "house", beside: [-1.2, 4.6], carry: [-0.13, 0.9, -0.55] },
+  { key: "a2", letter: "a", in: "clue", beside: [2.1, 0.9], id: "rune-stone-a", label: "Lost runestone (the second a)", carry: [0.0, 0.96, -0.56] },
 ];
+const FALL = { drop: 0.55, rest: 0.9, socket: 0.6 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
 const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"], laja: ["l", "a", "j", "a"] };   // the words the slots know, top to bottom. The last is Ajal's name read from the bottom up: it undoes what his name did
 const DRAG = { out: 0.45, snap: 0.62, low: 0.45, ease: 14, quick: 30, reach: 1.25, least: 20 };   // dragging: how far before the stone's face a lifted runestone is held, how near a slot it must be let go to go in, how low it can be carried, how quickly a stone glides to its place and follows the pointer, how much room around a stone still grabs it (times its size, and at least so many pixels)
@@ -60,7 +71,7 @@ export const runeSegs = (letter, ox, oy, r, z) => {
 };
 
 export const makeRunes = (kit) => {
-  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
+  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, obelisk, flower, room, house, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
   const host = avenue.stones.find(s => s.name === HOST);
 
   /* ---------- the face of the stone: where its middle line runs, and which way it looks ---------- */
@@ -141,7 +152,9 @@ export const makeRunes = (kit) => {
 
   // what the saved game knows: where each lost stone is ("sand", "carried" or "here") and which stone sits in which slot
   // (by its key: the letter, or the lost stone's own key)
-  const saved = progress.runes || {}, savedLost = saved.lost && typeof saved.lost === "object" ? saved.lost : {};
+  // A game saved before the w, a, j and l were lost (its saved stones name the lost d) had all four at the stone: it keeps them there
+  const saved = progress.runes || {}, savedLost = saved.lost && typeof saved.lost === "object" ? { ...saved.lost } : {};
+  if ("d" in savedLost) { for (const k of ["w", "a", "j", "l"]) savedLost[k] = "here"; delete savedLost.d; }
   const stones = [...LOOSE.map(letter => ({ key: letter, letter })), ...LOST.map(l => ({ key: l.key, letter: l.letter, lost: l, where: ["carried", "here"].includes(savedLost[l.key]) ? savedLost[l.key] : "sand" }))]
     .map((s, n) => ({ ...s, n, g: tile(s.letter), pos: homes[n].pos.clone(), turn: homes[n].turn.clone(), size: 1 }));
   const loose = (s) => !s.lost || s.where === "here";   // the ones that are at the stone, to be moved about
@@ -161,36 +174,53 @@ export const makeRunes = (kit) => {
   const snap = (s) => { s.g.position.copy(s.pos); s.g.quaternion.copy(s.turn); s.g.scale.setScalar(s.size); };
   for (const s of stones) if (loose(s)) { settle(s); snap(s); }
 
-  /* ---------- the lost runestones: each standing in the sand somewhere, or carried on the bedroll ---------- */
+  /* ---------- the lost runestones: each lying somewhere, or carried on the bedroll ---------- */
+  // what holds each one: where it lies (x, z, and y above the ground), the group it hangs in, and whether it can be seen just now
+  const holders = {
+    obelisk: () => ({ x: obelisk.at.x, z: obelisk.at.z, y: 0, shown: () => true }),
+    flower: (b) => ({ x: flower.at.x + b[0], z: flower.at.z + b[1], y: 0, shown: () => flower.bloomed() }),
+    room: (b) => ({ x: (room.box.minX + room.box.maxX) / 2 + b[0], z: room.box.minZ + b[1], y: 0, parent: room.group, shown: () => true }),
+    house: (b) => { const at = house.floor(b[0], b[1]); return { x: at.x, z: at.z, y: 0, parent: house.group, shown: () => true }; },   // beside: across from the room's middle, forward from its back wall
+    clue: (b) => ({ x: (clue.box.minX + clue.box.maxX) / 2 + b[0], z: clue.box.maxZ + b[1], y: 0, shown: () => true }),
+  };
   let carrier = null;
   const lostOnes = stones.filter(s => s.lost);
   for (const s of lostOnes) {
-    const L = s.lost, spot = new THREE.Group();
-    if (L.byClue) spot.position.set((clue.box.minX + clue.box.maxX) / 2 + L.byClue[0], 0, clue.box.maxZ + L.byClue[1]);
-    else spot.position.set(L.x, 0, L.z);
-    scene.add(spot);
-    put(spot, L.id, { label: L.label, size: [1, 1, 1] });   // the map editor lists it
-    sinks(spot, spot.position.z + 0.5);
-    // a few dashes of heaped sand where it stands
+    const L = s.lost, spot = new THREE.Group(), inObelisk = L.in === "obelisk";
+    const where = () => holders[L.in](L.beside);
+    const parent = where().parent || scene;
+    parent.add(spot);
+    const moved = L.id ? put(spot, L.id, { label: L.label, size: [1, 1, 1] }) : { dx: 0, dz: 0 };   // the map editor lists it (the others go with what holds them)
+    // a few dashes of heaped sand where it lies
     const heap = lines([-0.42, 0.03, 0.2, -0.16, 0.03, 0.26, -0.05, 0.03, 0.3, 0.24, 0.03, 0.27, 0.3, 0.03, 0.16, 0.46, 0.03, 0.12], inkLine("ink", 1.3, { over: 0, wob: 0.3 }));
-    spot.add(heap);
-    // what the pointer hits: more room than the small stone itself
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.3, 8));
-    mesh.position.y = 0.65;
-    mesh.visible = false;
-    mesh.userData.rune = s.key;
-    spot.add(mesh);
-    spot.updateWorldMatrix(true, true);
+    if (!inObelisk) spot.add(heap);
+    // what the pointer hits: more room than the small stone itself (the obelisk has its own)
+    const mesh = inObelisk ? obelisk.mesh : new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.3, 8));
+    if (!inObelisk) { mesh.position.y = 0.65; mesh.visible = false; mesh.userData.rune = s.key; spot.add(mesh); }
     s.mesh = mesh;
-    s.at = new THREE.Vector3().setFromMatrixPosition(spot.matrixWorld);
-    // put it where it is just now: in the sand, or on the back of whoever carries it
+    s.spot = spot;
+    s.at = new THREE.Vector3();
+    const sinking = parent === scene ? sinks(spot, 0) : null;
+    // put the spot where its holder says (the flower is set in its place after this is built, so this is asked again: follow())
+    s.follow = () => {
+      const w = where();
+      s.at.set(w.x + moved.dx, 0, w.z + moved.dz);
+      spot.position.copy(spot.parent.worldToLocal(new THREE.Vector3(s.at.x, w.y, s.at.z)));
+      spot.updateWorldMatrix(true, true);
+      if (sinking) sinking.south = s.at.z + 0.5;
+    };
+    s.follow();
+    s.shown = () => where().shown();
+    s.fall = -1;   // the w on its way out of the obelisk: seconds since it came loose (-1: not falling)
+    // put it where it is just now: in the sand (or the socket), or on the back of whoever carries it
     s.place = () => {
       const g = s.g;
-      mesh.userData.off = s.where !== "sand";
+      if (!inObelisk) mesh.userData.off = s.where !== "sand" || !s.shown();
       heap.visible = s.where === "sand";
-      if (s.where === "sand") { const at = standing(0, 0, 9 + s.n); spot.add(g); g.position.copy(at.pos); g.quaternion.copy(at.turn); g.scale.setScalar(1); }
+      if (s.where === "sand" && inObelisk) { obelisk.socket.add(g); g.position.set(0, 0, TILE.thick * FALL.socket / 2); g.quaternion.identity(); g.scale.setScalar(FALL.socket); }
+      else if (s.where === "sand") { const at = standing(0, 0, 9 + s.n); spot.add(g); g.position.copy(at.pos); g.quaternion.copy(at.turn); g.scale.setScalar(1); }
       else if (s.where === "carried" && carrier) { carrier.add(g); g.position.set(...L.carry); g.rotation.set(0, Math.PI, CARRY.tilt); g.scale.setScalar(CARRY.size); }
-      g.visible = s.where !== "carried" || !!carrier;
+      g.visible = (s.where !== "carried" || !!carrier) && (s.where !== "sand" || s.shown());
     };
     s.place();
   }
@@ -232,7 +262,17 @@ export const makeRunes = (kit) => {
     view: host.view,                                  // what the lens comes close to
     word,                                             // the word that stands in the slots just now ("wind", "ajal", "laja"), or null
     carriedBy: (model) => { carrier = model; for (const s of lostOnes) s.place(); },
-    take: (key) => { const s = stones.find(s => s.key === key); if (s.where === "sand") { s.where = "carried"; s.place(); } },
+    // pick a lost runestone up. The w drops out of the obelisk into the sand first, and lies there a moment (`falling`)
+    take: (key) => {
+      const s = stones.find(s => s.key === key);
+      if (s.where !== "sand") return;
+      s.where = "carried";
+      if (s.lost.in === "obelisk" && !reduceMotion) { s.fall = 0; obelisk.socket.parent.attach(s.g); if (sounds) sounds.grind(); }
+      else s.place();
+    },
+    falling: () => lostOnes.some(s => s.fall >= 0),
+    inObelisk: () => lostOnes.some(s => s.lost.in === "obelisk" && s.where === "sand"),   // is the w still in the small obelisk
+    follow: () => { for (const s of lostOnes) s.follow(); },   // the flower has been set in its place: the a goes with it
     // the lost runestones the wanderer carries on its bedroll just now, by their names
     carried: () => lostOnes.filter(s => s.where === "carried").map(s => s.key),
     // a second drawing of a lost runestone, hung on another bedroll just as the wanderer carries it: the one who comes out
@@ -285,12 +325,26 @@ export const makeRunes = (kit) => {
         s.g.quaternion.slerp(s.turn, k);
         s.g.scale.setScalar(s.g.scale.x + (s.size - s.g.scale.x) * k);
       }
+      // the lost ones that are not to be seen yet (the a before the flower has bloomed, the l before the door is open)
+      for (const s of lostOnes) if (s.where === "sand" && s.lost.in !== "obelisk") { const yes = s.shown(); s.g.visible = yes; s.mesh.userData.off = !yes; }
+      // the w drops out of the socket to the obelisk's foot, lies there a moment, then hangs on the bedroll
+      for (const s of lostOnes) {
+        if (s.fall < 0) continue;
+        s.fall += dt;
+        const k = Math.min(1, s.fall / FALL.drop), at = standing(0.55, 0.45, 9 + s.n);
+        if (!s.from) s.from = { pos: s.g.position.clone(), turn: s.g.quaternion.clone(), size: s.g.scale.x };
+        s.g.position.lerpVectors(s.from.pos, at.pos, k);
+        s.g.position.y = THREE.MathUtils.lerp(s.from.pos.y, at.pos.y, k * k);   // it falls, faster as it goes
+        s.g.quaternion.slerpQuaternions(s.from.turn, at.turn, k);
+        s.g.scale.setScalar(THREE.MathUtils.lerp(s.from.size, 1, k));
+        if (s.fall >= FALL.drop + FALL.rest) { s.fall = -1; s.from = null; s.place(); }
+      }
       const aim = word() ? 1 : 0;
       lit = reduceMotion ? aim : THREE.MathUtils.clamp(lit + Math.sign(aim - lit) * dt / LIGHT.time, 0, 1);
       glowMat.opacity = LIGHT.face * lit;
       rayMat.opacity = LIGHT.rays * lit;
     },
     // only the map editor builds a part a second time: a carried runestone comes off the wanderer's back
-    dispose: () => { for (const s of lostOnes) if (s.g.parent) s.g.parent.remove(s.g); },
+    dispose: () => { for (const s of lostOnes) { if (s.g.parent) s.g.parent.remove(s.g); if (s.spot.parent) s.spot.parent.remove(s.spot); } },
   };
 };
