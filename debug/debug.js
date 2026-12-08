@@ -52,7 +52,7 @@ const WHERE = [            // where a lost runestone can be: its word in the sav
 ];
 
 // a cottage that can no longer be gone into: a game that was in it is set down at the foot of its steps
-const outOfHouse = (p) => { if (p.inside !== "house") return; p.inside = false; const at = tools.places().find(x => x.name === "Cottage"); if (at) p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; };
+const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") return; p.inside = false; const at = tools.places().find(x => x.name === "Cottage"); if (at) p.walker = { x: +at.x.toFixed(2), z: +at.z.toFixed(2) }; };
 
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
@@ -173,7 +173,7 @@ const makeDebug = () => {
     g.inside = place.inside || false;
     if (place.inside) g.below = false;
     if (place.inside === "rock") g.gate = true;
-    if (place.inside === "house") { g.key = g.door = true; g.elder = g.elder || { d: 0, done: false }; }
+    if (place.inside === "house" || place.inside === "attic") { g.key = g.door = true; g.elder = g.elder || { d: 0, done: false }; }
   });
 
   // day and night: the one thing that changes without loading the page again
