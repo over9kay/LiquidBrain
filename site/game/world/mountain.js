@@ -53,6 +53,7 @@ const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of 
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
 const HEAR = 120;               // the whispers begin this close to the wall
 const HEAR_FULL = 45;           // and from this close they, and the flame's hush, are as loud as they get (sounds.js)
+const LEAN = { far: 40, full: 10, most: 0.38, reach: 0.3, side: 0.5, ease: 2.5 };   // the flame leans toward a cold lantern carried by day: from this far away it begins, from this near it leans all it can; how far it leans then (radians), how much taller it reaches; which way it leans when the lantern is straight before it (to the right, where the lantern is carried); and how quickly it follows (per second)
 const LINES = { contour: [1500, 300], structure: [1500, 500], built: [900, 300], fine: [300, 110] };   // each set of lines comes in between these two distances (the contour is always there, and only gains weight)
 
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -519,6 +520,9 @@ export const makeMountain = (kit) => {
   const FADED = [["structure", 0.62], ["built", 1], ["fine", 0.5]];   // the sets that come in with nearness, and how strong each gets
   const HEARD = [HEAR, HEAR_FULL];
   const LIGHT_SEEN = [LIGHT.seen, LIGHT.seen * 0.5], LIGHT_BY_DAY = [LIGHT.seen * 0.7, LIGHT.seen * 0.25];
+  // the cold lantern the flame leans toward ({ x, z }), or null: none is near, or it is night, or it burns already
+  let leanTo = null, leanK = 0, leanSide = 1, leanT = null;
+  const lean = (at) => { leanTo = at; };
   const frame = (t, now, hush = false) => {
     const camDist = camera.position.z - WALL_Z, W = stage.clientWidth, H = stage.clientHeight;
     // the air between you and the mountain: pale from far away, its full colour close up; its lines come in one set after the other
@@ -536,8 +540,13 @@ export const makeMountain = (kit) => {
     // flame: a restless, uneven flicker; where nothing may move it stands still
     const f = 0.5 + 0.25 * Math.sin(t * 13.1) + 0.15 * Math.sin(t * 23.7 + 1.3) + 0.1 * Math.sin(t * 41.3 + 0.4);
     const still = reduceMotion ? 0.5 : f, breath = reduceMotion ? 0.5 : 0.5 + 0.3 * Math.sin(t * 5.1) + 0.2 * Math.sin(t * 8.3 + 2);
-    flame.scale.set(0.9 + still * 0.2, 0.8 + still * 0.45, 1);
-    flame.rotation.z = reduceMotion ? 0 : Math.sin(t * 7.3) * 0.06;
+    // it leans toward a cold lantern that is carried up to it by day, and reaches for it: the way it could be lit
+    const want = leanTo ? smooth((LEAN.far - Math.hypot(leanTo.x - FLAME.x, leanTo.z - FLAME.z)) / (LEAN.far - LEAN.full)) : 0;
+    if (leanTo && Math.abs(leanTo.x - FLAME.x) > LEAN.side) leanSide = Math.sign(leanTo.x - FLAME.x);
+    leanK = reduceMotion ? want : leanK + (want - leanK) * Math.min(1, LEAN.ease * Math.max(0, t - (leanT ?? t)));
+    leanT = t;
+    flame.scale.set(0.9 + still * 0.2, (0.8 + still * 0.45) * (1 + LEAN.reach * leanK), 1);
+    flame.rotation.z = (reduceMotion ? 0 : Math.sin(t * 7.3) * 0.06 * (1 - leanK * 0.5)) - leanSide * LEAN.most * leanK;
     inner.scale.set(1, 0.85 + still * 0.3, 1);
     // its light: modest by day, strong by night, breathing a little with the flame
     const seen = fade(LIGHT_SEEN, camDist), grow = LIGHT.breath * (breath - 0.5) * 2;
@@ -573,10 +582,12 @@ export const makeMountain = (kit) => {
     }
   };
 
-  // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms; hush: no whispers, for one who is inside the rock); night(k) whenever the night value changes
+  // every frame: the air, the lines, the flame, its light and the whispers (t: seconds, now: the clock in ms; hush: no whispers, for one who is inside the rock); night(k) whenever the night value changes;
+  // lean(at): the cold lantern the flame should lean toward, or null
   // the torch as a lamp for whoever stands before it: it lights their near side and throws their shadow away from it
   const lamps = [{ at: new THREE.Vector3(FLAME.x, FLAME.y, FLAME.z), reach: TORCH_REACH, color: new THREE.Color(token(ROCK.light, "dark")), power: () => TORCH_BY_DAY + (1 - TORCH_BY_DAY) * nightK }];
   // only the map editor builds a part a second time: the box for the gate's whisper is on the page, not in the scene
   const dispose = () => whisperBox.remove();
-  return { frame, night, lamps, door, dispose };
+  const gate = new THREE.Vector3(FLAME.x, 0, WALL_Z);   // the foot of the cleft, where the passage behind the torch begins (world/passage.js)
+  return { frame, night, lamps, door, gate, lean, dispose };
 };
