@@ -40,6 +40,10 @@
    its blue flame, and that light keeps the dark back all the way to
    the hall at the passage's end.
    Every door is gone through by clicking it, or by walking into it.
+   An island of ruins hangs in the sky over the avenue, in view from
+   the first picture; a cold stone bowl stands under it, and west of
+   the torch a slab is set into the rock, shut. Nothing can be done
+   with any of the three yet: they belong to the temples to come.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -54,7 +58,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js, flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -84,6 +88,7 @@ import { makeCopy } from "./world/copy.js";
 import { makeWindows } from "./world/windows.js";
 import { makeStoneRoom } from "./world/stoneroom.js";
 import { makeFarSide } from "./world/farside.js";
+import { makeIsland } from "./world/island.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
 import { makeHouse } from "./world/house.js";
@@ -174,6 +179,7 @@ const stoneRoom = part("stoneroom", "Places", makeStoneRoom, () => ({ door: wind
 ROOMS.stone = { room: stoneRoom, part: "stoneroom" };
 const farSide = part("farside", "Places", makeFarSide, () => ({ hall: passage.opening.at }));   // farside.js: the quarry on the far side of the mountain, out through the hall's far opening
 ROOMS.far = { room: farSide, part: "farside", under: "passage" };   // going back from there is going into the hall
+const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, and the cold bowl under it
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -212,7 +218,7 @@ const EMBRACES = 3;         // the tree is in full leaf after this many embraces
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
   now: ["newstones", "underside", "cloak"],
   new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -226,6 +232,7 @@ const applyTime = () => {
   inTheWay.length = 0;
   inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles);   // the cottage's stove, table and stairs, and the passage's rock and pillars, lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
+  if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("ajal")) inTheWay.push(dryTree, ajal);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
@@ -1354,6 +1361,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   attic.frame();   // the one in the mirror does what the wanderer has just done
   passage.frame(t);
   farSide.frame(t);
+  island.frame();
   south.frame(dt);
   cloak.frame(dt);
   air.frame(dt, t, look);
@@ -1404,6 +1412,8 @@ export const debugTools = {
       { name: "Cottage", ...south(cottage.way[2], 0) },
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
+      { name: "Shut slab west of the torch", ...south(mountain.slab, BESIDE * 2) },
+      { name: "Cold bowl under the island", ...south(island.bowl, BESIDE * 2) },
       { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
       { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
       { name: "Inside the third stone", ...south(stoneRoom.entry, 0), inside: "stone" },
@@ -1546,7 +1556,7 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
     return b ? { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, near: true } : null;
   },
   // what hangs over the plain underneath (its ceiling): hidden while the editor's lens is above it, or it would cover the map
-  overhead: () => under.overhead,
+  overhead: () => (below ? under.overhead : island.overhead),
   rebuild: (name) => {
     const p = parts[name];
     if (p.result.dispose) p.result.dispose();

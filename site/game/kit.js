@@ -190,7 +190,8 @@ const setWind = (dt, t) => {
    marks are pinned. pad: [x, z], room added around every point that is off the ground (for a crown of leaves);
    still: the shadow grows and pales with the sun but does not turn (the dry tree's, in which Ajal stands);
    flat: [x, z]: the thing is a flat cut-out that faces you and stands at that spot. The lantern throws its shadow as if it
-   were round (lanternCast, below). Whatever casts a shadow here is given one by the lantern too */
+   were round (lanternCast, below). Whatever casts a shadow here is given one by the lantern too, unless it says
+   lantern: false (the island in the sky: it hangs far above any lantern) */
 const casters = [];
 const lay = (c) => {
   const reach = Math.hypot(SUN[0], SUN[1]), [hx, hz] = sunDir(SUN_HOME.turn), sx = c.still ? hx * reach : SUN[0], sz = c.still ? hz * reach : SUN[1], pts = [];
@@ -207,7 +208,7 @@ const lay = (c) => {
   }
   at.needsUpdate = true;
 };
-const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat = null } = {}) => {
+const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat = null, lantern = true } = {}) => {
   const max = pts.length * (pad ? 4 : 1) - 2, o = [pts[0][0], pts[0][2]], g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 9), 3));
   g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(max * 9).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -216,7 +217,7 @@ const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat 
   mesh.frustumCulled = false;   // its outline changes with the sun
   mesh.renderOrder = -0.8;      // under every line
   const c = { pts, mesh, pad, still, max, o };
-  c.lit = lanternCast(pts, { flat, shows: () => mesh.visible && mesh.material.opacity > 0.05 });
+  if (lantern) c.lit = lanternCast(pts, { flat, shows: () => mesh.visible && mesh.material.opacity > 0.05 });
   casters.push(c);
   lay(c);
   return mesh;

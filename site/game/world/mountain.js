@@ -19,6 +19,11 @@
    It opens for the wanderer's copy when he arrives (world/copy.js), and
    then stands open on the dark behind it.
 
+   Further west along the wall, out of sight from the torch, a slab is
+   set into the rock in a plain frame: a door with no handle, shut, with
+   a sill before it and an empty niche for a lamp beside it. Nothing on
+   this side opens it.
+
    All the rock is one shape in three flat tones (lit, shade, and the
    dark of the cleft) and the lines are four sets of pen strokes that
    come in one after the other as you get closer.
@@ -40,6 +45,7 @@ const PEAK = [[-730, 0], [-650, 66], [-606, 92], [-560, 100], [-516, 152], [-468
 const BEHIND = [0, 46, 130];    // how far behind the wall each of the three rows stands
 const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dark cleft (half its width at the foot, its height) and the shaded recess around it
 const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6, ajar: 0.45 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians), the seconds that takes, and how far open the map editor shows it (0..1)
+const SLAB = { x: -34, wide: 3.2, tall: 5.2, frame: 0.55, sill: [0.28, 0.9], niche: { aside: 3.3, y: 2.5, wide: 1, tall: 1.5 }, clear: 1.6 };   // the shut slab west of the torch: its middle, its size, the width of the frame round it, its sill (height, how far out it reaches); the lamp niche beside it (how far east of the slab's middle, how high its floor, its size); and how much room the wall's small marks leave round all of it
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
 const STEPS = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];   // the three worn steps up to the threshold, lowest first: half the width of each, how far out from the wall it reaches, how high its tread is
 const STEP_UP = 0.5;            // whoever walks up or down them rises or sinks over this much of the way before each edge, so the body is lifted onto the next tread with the stride, not in one jump
@@ -65,6 +71,9 @@ export const makeMountain = (kit) => {
   const v3 = new THREE.Vector3();
   const WALL_Z = -WORLD - WALL_BACK;
   const FLAME = { x: 0, y: TORCH_Y + 1.2, z: WALL_Z + 0.75 };   // the middle of the flame: the light is drawn around it
+  const slabX = SLAB.x + placed("lamp-slab").dx;   // layout.js may have slid it along the wall (east or west only: it is part of the wall)
+  // does a stretch of the wall (from x0 to x1) come too near the slab and its niche? The wall's small marks keep off them
+  const bySlab = (x0, x1 = x0) => Math.max(x0, x1) > slabX - SLAB.wide / 2 - SLAB.frame - SLAB.clear && Math.min(x0, x1) < slabX + SLAB.niche.aside + SLAB.niche.wide / 2 + SLAB.clear;
 
   /* ---------- the rock: every flat shape goes into one mesh, each corner with its tone ---------- */
   const LIT = 0, SHADE = 1, DARK = 2, GROUND = 3;
@@ -163,7 +172,7 @@ export const makeMountain = (kit) => {
       // ledges: a broken line across part of the block, and the thin shadow it throws on the rock below
       for (let c = 0; c < 2; c++) {
         const y = c === 0 ? 4 + r(50) * 7 : 15 + r(51) * 16, u = a + (end - a) * r(52 + c) * 0.5, v = Math.min(end - 2, u + 10 + r(54 + c) * 36), d = 0.4 + r(56 + c) * 0.4;
-        if (y > Math.min(h, hr) - cap - 6 || v - u < 10 || (u < GATE.alcove + 3 && v > -GATE.alcove - 3)) continue;
+        if (y > Math.min(h, hr) - cap - 6 || v - u < 10 || (u < GATE.alcove + 3 && v > -GATE.alcove - 3) || bySlab(u, v)) continue;
         const sag = (r(58 + c) - 0.5) * 1.2;
         shape([[u, y], [v, y + sag], [v - 1.5, y + sag - d], [u + 3, y - d * 0.8]], z, SHADE);
         path(structure, [[u - 1, y], [(u + v) / 2, y + sag * 0.5 + 0.15], [v + 0.5, y + sag]], z);
@@ -199,21 +208,21 @@ export const makeMountain = (kit) => {
   // along the part of the wall you can walk up to: small overhangs with a wedge of shadow under each, and a broken line where rock meets ground
   for (let i = -NEAR_HALF / 22; i < NEAR_HALF / 22; i++) {
     const r = (c) => hash(i, 31, c), x = (i + r(0)) * 22, y = 1.6 + r(1) * r(2) * 30, len = 2.5 + r(3) * 7, d = 0.3 + r(4) * 0.45, sag = (r(5) - 0.5) * 0.7;
-    if (Math.abs(x + len / 2) < GATE.alcove + len || y > Math.min(face(x), face(x + len))) continue;
+    if (Math.abs(x + len / 2) < GATE.alcove + len || y > Math.min(face(x), face(x + len)) || (y < SLAB.tall + 4 && bySlab(x, x + len))) continue;
     shape([[x, y], [x + len, y + sag], [x + len - 0.7, y + sag - d], [x + 1.1, y - d * 0.7]], WALL_Z, SHADE);
     path(structure, [[x - 0.6, y], [x + len * 0.5, y + sag * 0.5 + 0.08], [x + len + 0.4, y + sag]], WALL_Z);
   }
   // here and there a bed hangs over the one below it: a long thin wedge of shade under its line, cut off at a slant
   for (let i = -NEAR_HALF / 120; i < NEAR_HALF / 120; i++) {
     const r = (c) => hash(i, 33, c), x = (i + r(0) * 0.7) * 120, w = 12 + r(1) * 14, c = 1 + Math.floor(r(2) * (BEDS.length - 1)), deep = (BEDS[c] - BEDS[c - 1]) * (0.07 + r(3) * 0.09);
-    if (Math.abs(x + w / 2) < GATE.alcove + w || BEDS[c] + 2 > Math.min(face(x), face(x + w))) continue;
+    if (Math.abs(x + w / 2) < GATE.alcove + w || BEDS[c] + 2 > Math.min(face(x), face(x + w)) || (c === 1 && bySlab(x, x + w))) continue;
     const hang = [[x, bed(c, x)], [x + w, bed(c, x + w)], [x + w - 1 - r(4) * 2, bed(c, x + w) - deep * 0.7], [x + w * (0.2 + r(5) * 0.2), bed(c, x) - deep]];
     shape(hang, WALL_Z, SHADE);
     path(structure, [hang[0], hang[1]], WALL_Z);
   }
   for (let i = -NEAR_HALF / 16; i < NEAR_HALF / 16; i++) {
     const x = (i + hash(i, 32, 0) * 0.5) * 16, len = 5 + hash(i, 32, 1) * 12;
-    if (hash(i, 32, 2) < 0.62 && (x > GATE.alcove || x + len < -GATE.alcove)) structure.push(x, 0.02, WALL_Z + OVER, x + len, 0.02, WALL_Z + OVER);
+    if (hash(i, 32, 2) < 0.62 && (x > GATE.alcove || x + len < -GATE.alcove) && !bySlab(x, x + len)) structure.push(x, 0.02, WALL_Z + OVER, x + len, 0.02, WALL_Z + OVER);
   }
 
   // a round that is not quite round: the edge of a patch of light
@@ -299,6 +308,37 @@ export const makeMountain = (kit) => {
     ]) { shape(part, tz, SHADE, { glow: 0.25 }); path(built, [...part, part[0]], tz); }
   }
 
+  /* ---------- the shut slab west of the torch: a frame cut into the rock, the slab in it, a sill, and a lamp niche beside it ---------- */
+  {
+    const z = WALL_Z, hw = SLAB.wide / 2, H = SLAB.tall, f = SLAB.frame, [sillH, sillOut] = SLAB.sill, N = SLAB.niche, nx = slabX + N.aside, nw = N.wide / 2;
+    // the frame lies in shade, a step back from the face; the slab in it catches the light, and its east edge does not
+    const frame = [[slabX - hw - f, 0], [slabX - hw - f, H + f], [slabX + hw + f, H + f], [slabX + hw + f, 0]];
+    const slab = [[slabX - hw, sillH], [slabX - hw, H], [slabX + hw, H], [slabX + hw, sillH]];
+    shape(frame, z, SHADE);
+    shape(slab, z, LIT);
+    shape([[slabX + hw - 0.3, sillH], [slabX + hw - 0.3, H], [slabX + hw, H], [slabX + hw, sillH]], z, SHADE);
+    path(built, frame, z);
+    path(built, [...slab, slab[0]], z);
+    // one joint across the slab, a third of the way up: it is two stones, and there is no handle and no ring on it
+    path(built, [[slabX - hw + 0.25, H * 0.36], [slabX + hw - 0.5, H * 0.36]], z);
+    // the sill: one low stone before it
+    const zf = z + sillOut, w = hw + f;
+    quad([slabX - w, sillH, zf], [slabX + w, sillH, zf], [slabX + w, sillH, z], [slabX - w, sillH, z], LIT);
+    quad([slabX - w, 0, zf], [slabX + w, 0, zf], [slabX + w, sillH, zf], [slabX - w, sillH, zf], SHADE);
+    quad([slabX + w, 0, zf], [slabX + w, 0, z], [slabX + w, sillH, z], [slabX + w, sillH, zf], SHADE);
+    quad([slabX - w, 0, zf], [slabX - w, 0, z], [slabX - w, sillH, z], [slabX - w, sillH, zf], LIT);
+    built.push(slabX - w, sillH + 0.01, zf + 0.03, slabX + w, sillH + 0.01, zf + 0.03, slabX - w, 0.01, zf + 0.03, slabX + w, 0.01, zf + 0.03,
+      slabX - w, 0, zf + 0.03, slabX - w, sillH, zf + 0.03, slabX + w, 0, zf + 0.03, slabX + w, sillH, zf + 0.03,
+      slabX - w, sillH + 0.01, zf, slabX - w, sillH + 0.01, z, slabX + w, sillH + 0.01, zf, slabX + w, sillH + 0.01, z);
+    // the niche: a small dark hollow with a rounded top, a ledge under it, empty
+    const arch = [[-nw, 0], [-nw, N.tall * 0.62], [-nw * 0.7, N.tall * 0.88], [0, N.tall], [nw * 0.7, N.tall * 0.88], [nw, N.tall * 0.62], [nw, 0]].map(([x, y]) => [nx + x, N.y + y]);
+    shape(arch, z, DARK);
+    path(built, [...arch, arch[0]], z);
+    const ledge = [[nx - nw - 0.2, N.y - 0.18], [nx - nw - 0.2, N.y], [nx + nw + 0.2, N.y], [nx + nw + 0.2, N.y - 0.18]];
+    shape(ledge, z, LIT);
+    path(built, [...ledge, ledge[0]], z);
+  }
+
   // the colours are worked out here, not by the scene's tint(): the mountain pales with distance and lights up by the torch
   const tones = Object.fromEntries(Object.entries({ ...ROCK, ground: "ochre" }).map(([k, c]) => [k, { day: new THREE.Color(token(c, "light")), night: new THREE.Color(token(c, "dark")), now: new THREE.Color() }]));
   const U = { uLit: { value: tones.lit.now }, uShade: { value: tones.shade.now }, uDark: { value: tones.dark.now }, uGround: { value: tones.ground.now }, uHaze: { value: tones.haze.now }, uLight: { value: tones.light.now },
@@ -365,6 +405,7 @@ export const makeMountain = (kit) => {
   };
   setDoor();
   editable({ id: "rock-door", label: "Door in the rock (along the wall)", x: doorX, z: WALL_Z, rot: 0, size: [DOOR.wide, DOOR.tall, DOOR.thick], can: "move", slide: true });   // lists it in the local map editor
+  editable({ id: "lamp-slab", label: "Shut slab with a lamp niche (along the wall)", x: slabX, z: WALL_Z, rot: 0, size: [SLAB.wide + SLAB.frame * 2, SLAB.tall + SLAB.frame, SLAB.sill[1]], can: "move", slide: true });
   const door = {
     at: new THREE.Vector3(doorX, 0, WALL_Z),   // the middle of its threshold
     open: () => { doorAim = 1; },
@@ -380,18 +421,18 @@ export const makeMountain = (kit) => {
     fineKey = tx;
     const segs = [], z = WALL_Z + OVER;
     for (let g = tx - FINE_R; g <= tx + FINE_R; g++) {
-      const r = (c) => hash(g, 77, c), clear = (x, y) => (Math.abs(x) < LIGHT.wall + 2 && y < 24) || y > face(x);   // none on the gate and in its light, none above the wall
+      const r = (c) => hash(g, 77, c), clear = (x, y) => (Math.abs(x) < LIGHT.wall + 2 && y < 24) || y > face(x) || (y < SLAB.tall + 3 && bySlab(x));   // none on the gate and in its light, none above the wall, none on the slab
       // the lines between the beds of rock, drawn in pulls with the pen lifted in between, and upright joints from one bed to the next
       for (let c = 0; c < BEDS.length; c++) {
         for (let k = 0, x = g * FINE_TILE; x < (g + 1) * FINE_TILE; k++) {
           const len = 9 + r(300 + c * 40 + k * 2) * 26, x1 = Math.min(x + len, (g + 1) * FINE_TILE);
           const d = (x1 - x) / Math.ceil((x1 - x) / 5);
-          if (!(x < GATE.alcove && x1 > -GATE.alcove) && BEDS[c] + 2 < Math.min(face(x), face(x1))) for (let u = x; u < x1 - 0.01; u += d) segs.push(u, bed(c, u), z, Math.min(x1, u + d), bed(c, Math.min(x1, u + d)), z);
+          if (!(x < GATE.alcove && x1 > -GATE.alcove) && !(c === 0 && bySlab(x, x1)) && BEDS[c] + 2 < Math.min(face(x), face(x1))) for (let u = x; u < x1 - 0.01; u += d) segs.push(u, bed(c, u), z, Math.min(x1, u + d), bed(c, Math.min(x1, u + d)), z);
           x = x1 + 3 + r(301 + c * 40 + k * 2) * 11;
         }
         for (let k = 0; k < 2; k++) {
           const x = (g + r(500 + c * 20 + k * 3)) * FINE_TILE, top = bed(c, x), low = c ? bed(c - 1, x) : 0, part = 0.55 + r(501 + c * 20 + k * 3) * 0.45, lean = (r(502 + c * 20 + k * 3) - 0.5) * 1.4;
-          if (Math.abs(x) < GATE.alcove + 1 || BEDS[c] + 2 > face(x)) continue;
+          if (Math.abs(x) < GATE.alcove + 1 || BEDS[c] + 2 > face(x) || (c < 2 && bySlab(x))) continue;
           segs.push(x, top, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean * 0.4, top - (top - low) * part * 0.5, z, x + lean, top - (top - low) * part, z);
         }
       }
@@ -604,5 +645,6 @@ export const makeMountain = (kit) => {
   };
   // the torch: where its stand meets the threshold (x, z) and how high that is (y), how high its bowl's rim is, and half its width there
   const torch = { foot: new THREE.Vector3(FLAME.x, STEPS[STEPS.length - 1][2], FLAME.z - 0.05), rim: TORCH_Y, wide: 0.86 };
-  return { frame, night, lamps, door, gate, lean, onSteps, torch, dispose };
+  const slabAt = new THREE.Vector3(slabX, 0, WALL_Z);   // the middle of the shut slab's sill
+  return { frame, night, lamps, door, gate, slab: slabAt, lean, onSteps, torch, dispose };
 };
