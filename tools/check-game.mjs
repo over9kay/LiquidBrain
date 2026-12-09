@@ -116,6 +116,13 @@ const VIEWS = [
   { name: "5l39-long-wall-third-frame-open", size: DESKTOP, save: { walker: { x: -12, z: -2430 }, inside: "frames", well: { bar: true, figure: true, rail: 2, frame: true }, lantern: { held: true, blue: true } } },
   { name: "5l40-low-gallery-lift-phone", size: PHONE, save: { walker: { x: -5.6, z: -2239.1 }, inside: "low", well: { bar: true, figure: true, rail: 2, frame: true }, lantern: { held: true, blue: true } } },
   { name: "5l41-top-gallery-lift-up", size: DESKTOP, save: { walker: { x: -6, z: -2240.5 }, inside: "well", well: { ladder: true, lift: "top" }, lantern: { held: true, blue: true } } },
+  { name: "5l42-beam-room", size: DESKTOP, save: { walker: { x: 115.6, z: -2251.3 }, inside: "beam", well: { lift: "top" }, lantern: { held: false, blue: true, planted: { in: "beam", x: 117.2, z: -2253.7, north: true, deep: 0 } } } },
+  { name: "5l43-beam-room-lantern-across", size: DESKTOP, save: { walker: { x: 118.8, z: -2252.6 }, inside: "beam", well: { lift: "top", beam: "n" }, lantern: { held: false, blue: true, planted: { in: "beam", x: 117.2, z: -2265.7, north: true, deep: 0 } } } },
+  { name: "5l44-two-hands", size: DESKTOP, save: { walker: { x: 116, z: -2311 }, inside: "hands", well: { lift: "top", beam: "n" }, lantern: { held: false, blue: true, planted: { in: "hands", x: 117.2, z: -2307.7, north: true, deep: 0 } } } },
+  { name: "5l45-two-hands-bridge-out-phone", size: PHONE, save: { walker: { x: 117.2, z: -2322 }, inside: "hands", well: { lift: "top", beam: "n", hands: true }, lantern: { held: true, blue: true } } },
+  { name: "5l46-well-floor", size: DESKTOP, save: { walker: { x: -2, z: -2251 }, inside: "floor", well: { lift: "top", beam: "n", hands: true }, lantern: { held: true, blue: true } } },
+  { name: "5l47-well-floor-stair-phone", size: PHONE, save: { walker: { x: 12, z: -2257 }, inside: "floor", well: { lift: "top", beam: "n", hands: true }, lantern: { held: true, blue: true } } },
+  { name: "5l48-low-gallery-stair-head-open", size: DESKTOP, save: { walker: { x: 9, z: -2241.5 }, inside: "low", well: { lift: "top", beam: "n", hands: true, stair: true }, lantern: { held: true, blue: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

@@ -14,7 +14,8 @@
    Here the lens rises and looks down into the depth (lookDown in
    lens.js): `down` says how much, by where the wanderer stands.
 
-   Three galleries can be walked: the top one, and the two under it.
+   Three galleries can be walked: the top one, and the two under it;
+   and the floor of the shaft.
 
    At the east end of the top gallery a doorway leads on into the east
    wing (world/firstgap.js): click it, or walk into it. The pale patch
@@ -38,8 +39,17 @@
    in the top gallery's rail from the start. Step into the basket and
    it rises to the top gallery, and from then on it goes between the
    two (click it, or walk into it; if it is at the other end it comes
-   first). At the east end of the low gallery the doorway of the
-   north wing is still walled up.
+   first). At the east end of the low gallery a doorway leads into the
+   north wing (world/turnbeam.js).
+
+   The north wing ends on the well's floor (`floor`, below): the
+   shaft's round paving, with the Great Lamp far overhead. A stair
+   runs up from it in the shaft's wall, along the east side, to the
+   east end of the low gallery's rail. A bar lies across its head up
+   there until it has been climbed once; from then on it is walked
+   both ways (click it, or walk onto it). While the wanderer is on it
+   the lens comes round behind the wall, so down there the wall and
+   the stair are drawn from within only, and the lens looks through.
 
    All three galleries are drawn by this one part. On the lower ones
    the whole well is simply lifted by one or two galleries' height, so
@@ -99,6 +109,16 @@ const LOW = { east: 20.5, door: 17.2, entry: 3, look: 0.2 };
 // the gap the wanderer stands to step in, its pen, and its counterweight: how far east of the basket it hangs, its size
 // (across, tall), and how high over a gallery's floor it hangs when the basket is at the other end
 const LIFT = { bay: 2, wide: 1.5, deep: 1.5, out: 0.95, tall: 2.2, floor: 0.14, step: 0.95, pen: 1.8, weight: { x: 1.45, size: [0.7, 1.2], up: 1.3 } };
+
+// the floor of the well, as a place of its own: how far from the shaft's middle it can be walked, how far across from the
+// middle the way back lies (the stair from the north wing), how much the lens looks down there (0..1), how far its floor
+// runs on toward you, and how far apart the rings and the spokes of its paving are (units; and how many spokes)
+const FLOOR = { reach: 15.6, entry: -4, look: 0, apron: 34, rings: 5, spokes: 12 };
+// the stair in the shaft's wall, from the floor up to the east end of the low gallery's rail: where round the wall it begins
+// (radians from the north; it ends where the rail does), its width, how many steps it has, how far before its first step
+// the wanderer steps onto it (radians), where on the way up the picture changes from the one place to the other (0..1),
+// over how many units of the way it goes dark for that, and how far before the gap in the rail the wanderer stands above
+const WALL_STAIR = { from: 1.3, wide: 1.9, steps: 14, lead: 0.07, change: 0.93, dim: 0.8, step: 0.95 };
 
 export const makeLampWell = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern, pen } = kit;
@@ -163,7 +183,11 @@ export const makeLampWell = (kit) => {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     return new THREE.Mesh(geo, flat(color, both));
   };
-  g.add(solid(wall.pos, STONE.side));
+  // the round wall twice: as it is seen from the galleries, and for the well's floor one that is seen from within the
+  // shaft only. Down there the lens goes round behind the wall when the wanderer climbs the stair in it, and looks through it
+  const wallAll = solid(wall.pos, STONE.side), wallWithin = solid(wall.pos, STONE.side);
+  wallWithin.material = flat(STONE.side);
+  g.add(wallAll, wallWithin);
   const bottom = new THREE.Mesh(new THREE.CircleGeometry(R, n), flat(STONE.deep, both));
   bottom.rotation.x = -Math.PI / 2;
   bottom.position.set(cx, floorDeep, cz);
@@ -285,8 +309,6 @@ export const makeLampWell = (kit) => {
   westLine.position.z = f;
   westWay.add(westFill, westLine);
   mid.add(westWay);
-  // a doorway that is still walled up: its outline, and the blocks that fill it
-  const walledUp = () => lines([...doorSegs(1), -1.15, 1.1, 0, 1.15, 1.1, 0, -1.15, 2.2, 0, 1.15, 2.2, 0, -1.15, 3.3, 0, 1.15, 3.3, 0, 0.3, 0, 0, 0.3, 1.1, 0, -0.4, 1.1, 0, -0.4, 2.2, 0, 0.2, 2.2, 0, 0.2, 3.3, 0], inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: 0.4 }));
   const mx = cx + MID.entry, midExit = exitLight({ cx: mx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   mid.add(midExit.group);
   mid.add(nearWall({ x0: west, x1: cx + half, z: south - 0.3, doors: [mx], tall: MH, apron: near - south }));
@@ -302,7 +324,7 @@ export const makeLampWell = (kit) => {
 
   /* ---------- the low gallery, two galleries' height under the top one ---------- */
   // built like the lower one, with its floor at 0 and set down by two galleries' height: its floor, its end walls, the wall
-  // the north wing's doorway is in (still walled up), its rail with the lift's gap, and the way back to the west wing's stair
+  // the north wing's doorway is in, its rail with the lift's gap, and the way back to the west wing's stair
   const lowEast = cx + LOW.east, LH = H + drop * 2, lowJoints = [], lowFirm = [];
   low.position.y = -drop * 2;
   low.add(quad([[cx - half, 0, near], [lowEast, 0, near], [lowEast, 0, edge], [cx - half, 0, edge]], flat(STONE.floor, both)));
@@ -319,11 +341,21 @@ export const makeLampWell = (kit) => {
     lowFirm.push(x - RAIL.post / 2, 0, edge + RAIL.post, x - RAIL.post / 2, RAIL.tall, edge + RAIL.post, x + RAIL.post / 2, 0, edge + RAIL.post, x + RAIL.post / 2, RAIL.tall, edge + RAIL.post);
   }
   railBar(low, lowFirm, cx - half, gapW);
-  railBar(low, lowFirm, gapE, cx + half);
+  railBar(low, lowFirm, gapE, cx + half - bay);   // its last bay is the head of the stair in the shaft's wall
   lowFirm.push(cx - half, 0.03, edge, cx + half, 0.03, edge);
-  const north = walledUp();
-  north.position.set(cx + LOW.door, 0, edge + f * 2);
-  low.add(north);
+  // until that stair has first been climbed, a bar lies across it
+  const stairGate = new THREE.Group(), stairGateFirm = [];
+  railBar(stairGate, stairGateFirm, cx + half - bay, cx + half);
+  stairGate.add(lines(stairGateFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+  low.add(stairGate);
+  // the doorway of the north wing
+  const northX = cx + LOW.door, northWay = new THREE.Group(), northFill = doorFill(dark);
+  northWay.position.set(northX, 0, edge + f * 2);
+  northFill.userData.to = "beam";   // click it to go on into the north wing
+  const northLine = lines(doorSegs(1), inkLine(STONE.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 }));
+  northLine.position.z = f;
+  northWay.add(northFill, northLine);
+  low.add(northWay);
   const wx = cx + LOW.entry, lowExit = exitLight({ cx: wx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   low.add(lowExit.group);
   low.add(nearWall({ x0: cx - half, x1: lowEast, z: south - 0.3, doors: [wx], tall: LH, apron: near - south }));
@@ -357,6 +389,87 @@ export const makeLampWell = (kit) => {
   const liftHit = (into, to) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bay, V.tall, V.deep + V.out)); m.position.set(liftX, V.tall / 2, edge - (V.deep + V.out) / 2 + 0.4); m.visible = false; m.userData.to = to; into.add(m); return m; };
   const rideUp = liftHit(low, "lift"), rideDown = liftHit(top, "drop");
   const liftKnown = () => !!(progress.well && progress.well.lift);   // the basket has been up at the top gallery: its gap there is open
+
+  /* ---------- the stair in the shaft's wall, from the floor up to the east end of the low gallery's rail ---------- */
+  // It is part of the whole well, and so is seen from every gallery. Each step is a piece of a ring along the wall; under
+  // the steps the stair is solid down to the floor. Its last step is level with the low gallery, and a small landing joins
+  // the two. Each of its faces is drawn from its own side only (its steps from above, its side from the shaft's middle,
+  // its risers from below the stair): at the stair's foot the lens stands behind it, inside the rock, and looks through it
+  const S = WALL_STAIR, climbs = SHAFT.deep - drop * 2, inside = R - S.wide, walkR = R - S.wide / 2, lowY = -drop * 2, stair = { tread: [], face: [], riser: [] }, stairFirm = [];
+  // a flat piece (three or four corners), its corners put in the order that turns its face the way of `toward`
+  const facing = (list, pts, toward) => {
+    const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const out = (u[1] * v[2] - u[2] * v[1]) * toward[0] + (u[2] * v[0] - u[0] * v[2]) * toward[1] + (u[0] * v[1] - u[1] * v[0]) * toward[2];
+    const q = out < 0 ? [...pts].reverse() : pts;
+    list.push(...q[0], ...q[1], ...q[2]);
+    if (q.length > 3) list.push(...q[0], ...q[2], ...q[3]);
+  };
+  const up = [0, 1, 0], inward = (a) => [-Math.sin(a), 0, Math.cos(a)], downStair = (a) => [-Math.cos(a), 0, -Math.sin(a)];   // toward the shaft's middle, and the way the stair goes down, at a place round the wall
+  for (let i = 0; i < S.steps; i++) {
+    const a0 = S.from + (open - S.from) * i / S.steps, a1 = S.from + (open - S.from) * (i + 1) / S.steps, y0 = floorDeep + climbs * i / S.steps, y = floorDeep + climbs * (i + 1) / S.steps;
+    facing(stair.tread, [round(a0, y), round(a1, y), round(a1, y, inside), round(a0, y, inside)], up);
+    facing(stair.face, [round(a0, y, inside), round(a1, y, inside), round(a1, floorDeep, inside), round(a0, floorDeep, inside)], inward(a0));
+    facing(stair.riser, [round(a0, y0), round(a0, y), round(a0, y, inside), round(a0, y0, inside)], downStair(a0));
+    stairFirm.push(...round(a0, y, inside), ...round(a1, y, inside), ...round(a0, y, inside), ...round(a0, y, R - f), ...round(a0, y0, inside), ...round(a0, y, inside));
+  }
+  const landX = cx + Math.sqrt(inside * inside - GALLERY.rail * GALLERY.rail);   // where the stair's inner side meets the gallery's edge
+  facing(stair.tread, [round(open, lowY, inside), round(open, lowY), [landX, lowY, edge]], up);
+  facing(stair.face, [[landX, lowY, edge], round(open, lowY, inside), round(open, floorDeep, inside), [landX, floorDeep, edge]], inward(open));
+  stairFirm.push(landX, lowY, edge, ...round(open, lowY, inside));
+  const oneSide = (pos, color) => { const m = solid(pos, color); m.material = flat(color); return m; };
+  g.add(oneSide(stair.tread, STONE.floor), oneSide(stair.face, STONE.back), oneSide(stair.riser, STONE.block), lines(stairFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+  // the way up it: along the middle of its steps. arc(a0, a1): the places to walk through from a0 round to a1 (a1 itself the last)
+  const arcAt = (a) => new THREE.Vector3(cx + Math.sin(a) * walkR, 0, cz - Math.cos(a) * walkR);
+  const arc = (a0, a1, n = 6) => Array.from({ length: n }, (_, i) => arcAt(a0 + (a1 - a0) * (i + 1) / n));
+  const stairFoot = S.from - S.lead, stairMid = S.from + (open - S.from) * S.change, stairTop = new THREE.Vector3(cx + half - bay / 2, 0, edge + S.step);
+  // how high over the well's floor the wanderer stands at a spot on it
+  const onStair = (at) => climbs * THREE.MathUtils.clamp((Math.atan2(at.x - cx, cz - at.z) - S.from) / (open - S.from), 0, 1);
+  const stairKnown = () => !!(progress.well && progress.well.stair);   // it has been climbed: the bar across its head is gone
+  // what a click on its head hits, on the low gallery: not drawn
+  const sinkHit = new THREE.Mesh(new THREE.BoxGeometry(bay, LIFT.tall, 2.4));
+  sinkHit.position.set(cx + half - bay / 2, LIFT.tall / 2, edge - 0.8);
+  sinkHit.visible = false;
+  sinkHit.userData.to = "sink";   // click it to go down to the well's floor
+  low.add(sinkHit);
+
+  /* ---------- the floor of the well ---------- */
+  // built with its floor at 0 and set down to the shaft's bottom: its paving (the shaft's round, cut off straight on your
+  // side, where the galleries' rock stands), the floor and walls that run on toward you, and the way back to the north
+  // wing's stair
+  const floorG = new THREE.Group(), FH = H + SHAFT.deep, floorNear = edge + (editing ? 0 : FLOOR.apron), paving = [], floorJoints = [], floorFirm = [];
+  floorG.position.y = floorDeep;
+  g.add(floorG);
+  for (let i = 0; i < n; i++) paving.push(cx, 0, cz, ...round(-open + (i / n) * open * 2, 0), ...round(-open + ((i + 1) / n) * open * 2, 0));
+  paving.push(cx, 0, cz, ...round(open, 0), ...round(-open, 0));
+  push(paving, [cx - half, 0, edge], [cx + half, 0, edge], [cx + half, 0, floorNear], [cx - half, 0, floorNear]);
+  floorG.add(solid(paving, STONE.floor));
+  // its side walls are seen from between them only: from behind them the lens looks through (it gets there with the wanderer on the stair)
+  const floorSides = [];
+  for (const sx of [-1, 1]) facing(floorSides, [[cx + sx * half, 0, floorNear], [cx + sx * half, 0, edge], [cx + sx * half, FH, edge], [cx + sx * half, FH, floorNear]], [-sx, 0, 0]);
+  floorG.add(oneSide(floorSides, STONE.side));
+  for (let r = FLOOR.rings; r < R; r += FLOOR.rings) for (let i = 0; i < 48; i++) {
+    const a = round((i / 48) * Math.PI * 2, f, r), b = round(((i + 1) / 48) * Math.PI * 2, f, r);
+    if (a[2] < edge && b[2] < edge) floorJoints.push(...a, ...b);
+  }
+  for (let i = 0; i < FLOOR.spokes; i++) { const a = -open + ((i + 0.5) / FLOOR.spokes) * open * 2; floorJoints.push(...round(a, f, FLOOR.rings), ...round(a, f, R - f)); }
+  for (let i = 0; i < n; i++) floorFirm.push(...round(-open + (i / n) * open * 2, f, R - f), ...round(-open + ((i + 1) / n) * open * 2, f, R - f));   // where the wall stands on the floor
+  const fx = cx + FLOOR.entry, floorExit = exitLight({ cx: fx, z: edge - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
+  floorG.add(floorExit.group);
+  floorG.add(nearWall({ x0: cx - half, x1: cx + half, z: edge - 0.3, doors: [fx], tall: FH, apron: floorNear - edge }));
+  floorG.add(lines(floorJoints, seams.ink), lines(floorFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+  // what a click on the stair's foot hits, from the floor: not drawn
+  const riseHit = new THREE.Mesh(new THREE.BoxGeometry(S.wide + 0.6, 3, 3.4));
+  riseHit.position.copy(arcAt(S.from + 0.12)).setY(1.5);
+  riseHit.visible = false;
+  riseHit.userData.to = "rise";   // click it to go up to the low gallery
+  floorG.add(riseHit);
+  // in the walker's way down there: what the round wall cuts off the square that can be walked (boxes, as walking.js wants
+  // them: three at either corner beyond the middle, one at either corner on your side), and the stair along the east wall.
+  // Each: from where across, from where to where toward you, all from the shaft's middle; it reaches from there to the wall
+  const FR = FLOOR.reach, far = R + 2, cornerAt = [[0.865, -FR - 1, -0.5], [0.705, -FR - 1, -0.705], [0.5, -FR - 1, -0.865], [0.87, 0.5, 1]];
+  const floorBlocks = [-1, 1].flatMap(sx => cornerAt.map(([x, z0, z1]) => ({ sx, x: x * FR, z0: z0 < -1 ? z0 : z0 * FR, z1: z1 * FR })));
+  for (const [x, z0, z1] of [[14.4, -4, 2.6], [13.6, 2.6, 6.3], [12.6, 6.3, 8.3], [landX - cx, 8.3, far]]) floorBlocks.push({ sx: 1, x, z0, z1 });
+  const floorInWay = floorBlocks.map(b => ({ box: { minX: b.sx > 0 ? cx + b.x : cx - far, maxX: b.sx > 0 ? cx + far : cx - b.x, minZ: cz + b.z0, maxZ: Math.min(cz + b.z1, edge) } }));   // (never past the shaft's edge: there the galleries are walked)
 
   /* ---------- the ladder: drawn up in the hatch until the slab under it is stepped on, then down for good ---------- */
   // it leans: its foot stands toward you from under the hatch. Its rails and rungs are laid out along its own length (from
@@ -397,7 +510,7 @@ export const makeLampWell = (kit) => {
   return {
     group: g,
     meshes: [exit.mesh, fill, pit, rideDown],   // what can be clicked here: the way back, the doorway of the east wing, the hatch (once the ladder is down), and the lift (once it has been up here)
-    obstacles: [inWay],
+    obstacles: [inWay, ...floorInWay],
     dark: true,                  // in the rock: dark whatever the hour (scene.js)
     box: { minX: cx - half + KEEP.side, maxX: east - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
     entry: new THREE.Vector3(cx, 0, south - 2),
@@ -428,7 +541,7 @@ export const makeLampWell = (kit) => {
     // the low gallery, as a place of its own like the lower one: the wanderer comes onto it from the west wing's stair
     low: {
       group: g,
-      meshes: [lowExit.mesh, rideUp],   // what can be clicked there: the way back, and the lift
+      meshes: [lowExit.mesh, rideUp, northFill, sinkHit],   // what can be clicked there: the way back, the lift, the doorway of the north wing, and the head of the stair down to the floor (once it has been climbed)
       obstacles: [],
       dark: true,
       box: { minX: cx - half + KEEP.side, maxX: lowEast - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
@@ -437,6 +550,34 @@ export const makeLampWell = (kit) => {
       wide: WAY.wide / 2,
       cut: [new THREE.Plane(new THREE.Vector3(0, 0, 1), -edge)],
       down: () => LOW.look,
+    },
+    // the doorway of the north wing, at the east end of the low gallery
+    north: { at: new THREE.Vector3(northX, 0, edge), step: new THREE.Vector3(northX, 0, edge + STEP), half: DOORWAY.wide / 2 },
+    // the floor of the well, as a place of its own like the galleries: the wanderer comes onto it from the north wing's stair
+    floor: {
+      group: g,
+      meshes: [floorExit.mesh, riseHit],   // what can be clicked there: the way back, and the stair up to the low gallery
+      obstacles: [],
+      dark: true,
+      box: { minX: cx - FR, maxX: cx + FR, minZ: cz - FR, maxZ: edge - KEEP.front },
+      entry: new THREE.Vector3(fx, 0, edge - 2),
+      wings: new THREE.Vector3(fx, 0, edge + 1.5),
+      wide: WAY.wide / 2,
+      down: () => FLOOR.look,
+    },
+    // the stair in the shaft's wall, between the floor and the low gallery. foot: where the wanderer steps onto it below,
+    // first: a spot on its first steps; top: where it stands before the gap in the rail above, onto: the stair's last
+    // step; half: half the width that can be walked. way(up): the way up it (or down), in three pieces: to where the
+    // picture changes from the one place to the other, that spot, and on from there. rise: how high the wanderer stands
+    // at a spot on it, seen from the floor and seen from the low gallery. dim: over how much of the way the picture goes
+    // dark for the change. known(): it has been climbed; climbed(): now it has
+    wallStair: {
+      foot: arcAt(stairFoot), first: arcAt(S.from + 0.1), top: stairTop, onto: arcAt(open), half: S.wide / 2 - 0.35, dim: S.dim,
+      way: (up) => (up ? { path: [arcAt(stairFoot), ...arc(stairFoot, stairMid)], then: arcAt(stairMid), next: [...arc(stairMid, open), stairTop.clone()] }
+        : { path: [stairTop.clone(), arcAt(open), ...arc(open, stairMid)], then: arcAt(stairMid), next: [...arc(stairMid, stairFoot), arcAt(stairFoot - 0.1)] }),
+      rise: { floor: onStair, low: (at) => onStair(at) - climbs },
+      known: stairKnown,
+      climbed: () => { progress.well = { ...progress.well, stair: true }; },
     },
     // the lift between the low gallery and the top one. step: where the wanderer stands before its gap in the rail (on
     // either gallery), at: the middle of the basket, half: half the width of the way in. level(): where the basket hangs
@@ -459,17 +600,24 @@ export const makeLampWell = (kit) => {
       sink: (at) => -HATCH.sink * THREE.MathUtils.clamp(1 - (hz - at.z) / D.off, 0, 1),
       isDown: () => out >= 1,
     },
-    // every frame. which: the place the wanderer is in ("mid": the lower gallery, "low": the low one); walker: where it is
+    // every frame. which: the place the wanderer is in ("mid": the lower gallery, "low": the low one, "floor": the well's floor); walker: where it is
     frame: (dt, t, which, walker) => {
       if (!g.visible) return;
       // on the lower gallery the whole well is lifted, so that its floor is the ground; and only what is seen from there is drawn
-      const lower = which === "mid", lowest = which === "low";
-      g.position.y = lower ? drop : lowest ? drop * 2 : 0;
-      top.visible = !lower && !lowest;
+      const lower = which === "mid", lowest = which === "low", onFloor = which === "floor";
+      g.position.y = lower ? drop : lowest ? drop * 2 : onFloor ? SHAFT.deep : 0;
+      top.visible = !lower && !lowest && !onFloor;
       mid.visible = lower;
       low.visible = lowest;
+      floorG.visible = onFloor;
+      bottom.visible = !onFloor;   // down there its own paving lies on the shaft's floor
+      wallAll.visible = !onFloor;
+      wallWithin.visible = onFloor;
       midExit.frame(t);
       lowExit.frame(t);
+      floorExit.frame(t);
+      stairGate.visible = !stairKnown();
+      sinkHit.userData.off = !stairKnown();   // a stair that has never been climbed is not gone down from above
       gate.visible = !liftKnown();
       rideDown.userData.off = !liftKnown();   // a lift that has never come up is not called from above
       // a step on the slab lets the ladder down, for good
