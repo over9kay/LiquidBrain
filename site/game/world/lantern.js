@@ -156,8 +156,9 @@ export const makeLamp = (kit) => {
     // into the hand of whoever carries it: `carrier` is the turning part of that figure
     hold: (carrier) => { carrier.add(g); g.position.set(CARRY.x, CARRY.y, CARRY.z); g.rotation.set(CARRY.lean, 0, 0); },
     hide: () => { g.visible = pool.visible = bluePool.visible = staffShadow.visible = cageShadow.visible = false; },   // its carrier is gone
-    // where there is no floor there is no light on it: planes: what is cut away lies behind all of them (null: nothing is)
-    cut: (planes) => { for (const m of [poolMat, bluePoolMat, rimMat, blueRimMat]) { m.clippingPlanes = planes; m.clipIntersection = true; m.needsUpdate = true; } },
+    // where there is no floor there is no light on it: planes: what is cut away lies behind all of them (null: nothing is).
+    // any: behind any one of them instead, so that only what lies before them all is kept (the one floor the lantern is on)
+    cut: (planes, any = false) => { for (const m of [poolMat, bluePoolMat, rimMat, blueRimMat]) { m.clippingPlanes = planes; m.clipIntersection = !any; m.needsUpdate = true; } },
     // every frame. carrier: the turning part of the figure that carries it (null while it stands); on: how much it burns
     // (0..1); indoors: it is inside the rock; walking: 0..1, how much the one who carries it is walking; stride: how far along
     // its step it is; flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its
