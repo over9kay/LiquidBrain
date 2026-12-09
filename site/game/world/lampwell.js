@@ -14,7 +14,7 @@
    Here the lens rises and looks down into the depth (lookDown in
    lens.js): `down` says how much, by where the wanderer stands.
 
-   Two galleries can be walked: the top one, and the one under it.
+   Three galleries can be walked: the top one, and the two under it.
 
    At the east end of the top gallery a doorway leads on into the east
    wing (world/firstgap.js): click it, or walk into it. The pale patch
@@ -29,11 +29,22 @@
    slab in the floor lets the ladder down, for good. From then on the
    two galleries are one climb apart: click the ladder (or the hatch,
    from above), or walk into it. At the west end of the lower gallery
-   the doorway of the west wing is still walled up.
+   a doorway leads into the west wing (world/wallarch.js).
 
-   Both galleries are drawn by this one part. On the lower one the
-   whole well is simply lifted by a gallery's height, so that the
-   wanderer's floor is the ground there as everywhere (`frame`).
+   The west wing ends on the low gallery (`low`, below), one gallery
+   further down again. In its rail is a gap, and in the gap hangs a
+   basket on a chain: the lift. A block of stone on a second chain is
+   its counterweight; that block is what hangs beside the barred gap
+   in the top gallery's rail from the start. Step into the basket and
+   it rises to the top gallery, and from then on it goes between the
+   two (click it, or walk into it; if it is at the other end it comes
+   first). At the east end of the low gallery the doorway of the
+   north wing is still walled up.
+
+   All three galleries are drawn by this one part. On the lower ones
+   the whole well is simply lifted by one or two galleries' height, so
+   that the wanderer's floor is the ground there as everywhere
+   (`frame`).
 
    It is bare: plain shapes and the joints of the stone, to judge the
    place by. It lies north of the foot of the stair and follows it.
@@ -79,12 +90,21 @@ const HATCH = { x: 8, far: 2.6, size: 1.3, thick: 0.5, frame: 0.7, sink: 1.8 };
 // climbs (1: as fast as it walks)
 const LADDER = { wide: 0.8, lean: 1.5, rung: 0.5, over: 0.9, peek: 1.1, time: 2.4, step: 0.5, off: 1.25, pen: 2, pace: 0.3 };
 const LADDER_SLAB = { x: -2.4, far: 3.3 };   // the slab that lets the ladder down: how far across from the ladder, and how far from the rail
+// the low gallery, two galleries' height under the top one: how far its east end reaches past the shaft (there the wall with
+// the north wing's doorway stands), how far across from the middle that doorway is, how far across the way back lies (the
+// stair from the west wing), and how much the lens looks down there (0..1)
+const LOW = { east: 20.5, door: 17.2, entry: 3, look: 0.2 };
+// the lift: between which posts of the rail its gap is (counted from the west end), the basket's size across and from front to
+// back, how far its middle hangs out past the gallery's edge, the height of its frame, how thick its floor is, how far before
+// the gap the wanderer stands to step in, its pen, and its counterweight: how far east of the basket it hangs, its size
+// (across, tall), and how high over a gallery's floor it hangs when the basket is at the other end
+const LIFT = { bay: 2, wide: 1.5, deep: 1.5, out: 0.95, tall: 2.2, floor: 0.14, step: 0.95, pen: 1.8, weight: { x: 1.45, size: [0.7, 1.2], up: 1.3 } };
 
 export const makeLampWell = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
+  const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern, pen } = kit;
   const { quad, seamInk, courses, doorFill, doorSegs, pressSlab } = makeLampKit(kit);
-  const g = new THREE.Group(), top = new THREE.Group(), mid = new THREE.Group();   // the whole well; what is drawn only from the top gallery; what only from the lower one
-  g.add(top, mid);
+  const g = new THREE.Group(), top = new THREE.Group(), mid = new THREE.Group(), low = new THREE.Group();   // the whole well; what is drawn only from the top gallery; what only from the lower one; what only from the low one
+  g.add(top, mid, low);
   scene.add(g);
   // the gallery's open side lies toward you; the shaft's middle is north of its rail
   const cx = door.at.x, south = door.at.z - BEHIND, edge = south - GALLERY.deep, cz = edge - GALLERY.rail, R = SHAFT.r;
@@ -111,11 +131,23 @@ export const makeLampWell = (kit) => {
     top.add(post);
     topFirm.push(x - RAIL.post / 2, 0, edge + RAIL.post, x - RAIL.post / 2, RAIL.tall, edge + RAIL.post, x + RAIL.post / 2, 0, edge + RAIL.post, x + RAIL.post / 2, RAIL.tall, edge + RAIL.post);
   }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(half * 2, RAIL.top, RAIL.post * 1.4), block);
-  bar.position.set(cx, RAIL.tall + RAIL.top / 2, edge + RAIL.post / 2);
-  top.add(bar);
-  topFirm.push(...boxEdges(cx - half, cx + half, RAIL.tall, RAIL.tall + RAIL.top, edge - RAIL.post * 0.2, edge + RAIL.post * 1.2));
+  // the bar on top of a rail, from x0 to x1, and its edges
+  const railBar = (into, list, x0, x1) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, RAIL.top, RAIL.post * 1.4), block);
+    bar.position.set((x0 + x1) / 2, RAIL.tall + RAIL.top / 2, edge + RAIL.post / 2);
+    into.add(bar);
+    list.push(...boxEdges(x0, x1, RAIL.tall, RAIL.tall + RAIL.top, edge - RAIL.post * 0.2, edge + RAIL.post * 1.2));
+  };
+  // the lift's gap in the rail lies between two of its posts
+  const bay = half * 2 / count, gapW = cx - half + LIFT.bay * bay, gapE = gapW + bay, liftX = (gapW + gapE) / 2;
+  railBar(top, topFirm, cx - half, gapW);
+  railBar(top, topFirm, gapE, cx + half);
   topFirm.push(cx - half, 0.03, edge, cx + half, 0.03, edge);   // where the floor ends
+  // until the basket has first come up, a bar lies across the gap
+  const gate = new THREE.Group(), gateFirm = [];
+  railBar(gate, gateFirm, gapW, gapE);
+  gate.add(lines(gateFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+  top.add(gate);
 
   /* ---------- the shaft: its round wall, from the ends of the rail round the north, and its floor far below ---------- */
   const open = Math.acos(-GALLERY.rail / R), n = SHAFT.sides, wall = { pos: [] }, floorDeep = -SHAFT.deep;
@@ -244,11 +276,16 @@ export const makeLampWell = (kit) => {
   midBar.position.set(cx, RAIL.tall + RAIL.top / 2, edge + RAIL.post / 2);
   mid.add(midBar);
   midFirm.push(...boxEdges(cx - half, cx + half, RAIL.tall, RAIL.tall + RAIL.top, edge - RAIL.post * 0.2, edge + RAIL.post * 1.2), cx - half, 0.03, edge, cx + half, 0.03, edge);
-  // the doorway of the west wing, still walled up: its outline, and the blocks that fill it
-  const walled = new THREE.Group();
-  walled.position.set(cx + MID.door, 0, edge + f * 2);
-  walled.add(lines([...doorSegs(1), -1.15, 1.1, 0, 1.15, 1.1, 0, -1.15, 2.2, 0, 1.15, 2.2, 0, -1.15, 3.3, 0, 1.15, 3.3, 0, 0.3, 0, 0, 0.3, 1.1, 0, -0.4, 1.1, 0, -0.4, 2.2, 0, 0.2, 2.2, 0, 0.2, 3.3, 0], inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: 0.4 })));
-  mid.add(walled);
+  // the doorway of the west wing
+  const westX = cx + MID.door, westWay = new THREE.Group(), westFill = doorFill(dark);
+  westWay.position.set(westX, 0, edge + f * 2);
+  westFill.userData.to = "arch";   // click it to go on into the west wing
+  const westLine = lines(doorSegs(1), inkLine(STONE.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 }));
+  westLine.position.z = f;
+  westWay.add(westFill, westLine);
+  mid.add(westWay);
+  // a doorway that is still walled up: its outline, and the blocks that fill it
+  const walledUp = () => lines([...doorSegs(1), -1.15, 1.1, 0, 1.15, 1.1, 0, -1.15, 2.2, 0, 1.15, 2.2, 0, -1.15, 3.3, 0, 1.15, 3.3, 0, 0.3, 0, 0, 0.3, 1.1, 0, -0.4, 1.1, 0, -0.4, 2.2, 0, 0.2, 2.2, 0, 0.2, 3.3, 0], inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: 0.4 }));
   const mx = cx + MID.entry, midExit = exitLight({ cx: mx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   mid.add(midExit.group);
   // the frame of the hatch above: all that is drawn of the top gallery from down here (the lens is under it)
@@ -260,6 +297,63 @@ export const makeLampWell = (kit) => {
   }
   midFirm.push(...boxEdges(lx - hh - F, lx + hh + F, drop - T, drop, hz - hh - F, hz + hh + F), ...boxEdges(lx - hh, lx + hh, drop - T, drop, hz - hh, hz + hh));
   mid.add(lines(midJoints, seams.ink), lines(midFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+
+  /* ---------- the low gallery, two galleries' height under the top one ---------- */
+  // built like the lower one, with its floor at 0 and set down by two galleries' height: its floor, its end walls, the wall
+  // the north wing's doorway is in (still walled up), its rail with the lift's gap, and the way back to the west wing's stair
+  const lowEast = cx + LOW.east, LH = H + drop * 2, lowJoints = [], lowFirm = [];
+  low.position.y = -drop * 2;
+  low.add(quad([[cx - half, 0, near], [lowEast, 0, near], [lowEast, 0, edge], [cx - half, 0, edge]], flat(STONE.floor, both)));
+  low.add(quad([[cx - half, 0, near], [cx - half, 0, edge], [cx - half, LH, edge], [cx - half, LH, near]], flat(STONE.side, both)));
+  low.add(quad([[lowEast, 0, near], [lowEast, 0, edge], [lowEast, LH, edge], [lowEast, LH, near]], flat(STONE.side, both)));
+  low.add(quad([[cx + half, 0, edge], [lowEast, 0, edge], [lowEast, LH, edge], [cx + half, LH, edge]], flat(STONE.back, both)));
+  lowJoints.push(cx - half, f, south, cx - half, f, edge, lowEast, f, south, lowEast, f, edge, cx + half, f, edge + f, lowEast, f, edge + f, cx + half, 0, edge + f, cx + half, LH, edge + f);
+  lowJoints.push(...courses([cx + half, edge], [lowEast, edge], LH, { out: [0, f] }), ...courses([cx - half, south], [cx - half, edge], LH, { out: [f, 0], seed: 2 }), ...courses([lowEast, south], [lowEast, edge], LH, { out: [-f, 0], seed: 2 }));
+  for (let x = cx - half + 2.8; x < lowEast; x += 2.8) lowJoints.push(x, f, south, x, f, edge);   // the slabs of its floor
+  for (let i = 0; i <= count; i++) {
+    const x = cx - half + (i / count) * half * 2, post = new THREE.Mesh(postGeo, block);
+    post.position.set(x, RAIL.tall / 2, edge + RAIL.post / 2);
+    low.add(post);
+    lowFirm.push(x - RAIL.post / 2, 0, edge + RAIL.post, x - RAIL.post / 2, RAIL.tall, edge + RAIL.post, x + RAIL.post / 2, 0, edge + RAIL.post, x + RAIL.post / 2, RAIL.tall, edge + RAIL.post);
+  }
+  railBar(low, lowFirm, cx - half, gapW);
+  railBar(low, lowFirm, gapE, cx + half);
+  lowFirm.push(cx - half, 0.03, edge, cx + half, 0.03, edge);
+  const north = walledUp();
+  north.position.set(cx + LOW.door, 0, edge + f * 2);
+  low.add(north);
+  const wx = cx + LOW.entry, lowExit = exitLight({ cx: wx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
+  low.add(lowExit.group);
+  low.add(lines(lowJoints, seams.ink), lines(lowFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
+
+  /* ---------- the lift: a basket on a chain in the gap of the rail, and its counterweight ---------- */
+  // The basket hangs in the shaft, just past the gallery's edge. It is part of the whole well (and so is seen from every
+  // gallery it can be seen from): `level` says where it hangs, 0 at the low gallery, 1 at the top one, and the counterweight
+  // hangs as far up as the basket is down
+  const V = LIFT, bz = edge - V.out, bw = V.wide / 2, bd = V.deep / 2, liftInk = inkLine(STONE.carve, V.pen, { over: 0, wob: 0.3, opacity: 0.85 });
+  const basket = new THREE.Group(), plate = new THREE.Mesh(new THREE.BoxGeometry(V.wide, V.floor, V.deep), [flat(STONE.side), flat(STONE.side), flat(STONE.block), flat(STONE.deep), flat(STONE.back), flat(STONE.back)]);
+  plate.position.y = -V.floor / 2;
+  const cage = [...boxEdges(-bw, bw, -V.floor, 0, -bd, bd), ...boxEdges(-bw, bw, V.tall, V.tall, -bd, bd)];
+  for (const [x, z] of [[-bw, -bd], [bw, -bd], [bw, bd], [-bw, bd]]) cage.push(x, 0, z, x, V.tall, z, x, V.tall, z, 0, V.tall + 0.7, 0);   // a post at each corner, and from its top a stay to the chain
+  cage.push(-bw, RAIL.tall, -bd, bw, RAIL.tall, -bd, -bw, RAIL.tall, -bd, -bw, RAIL.tall, bd, bw, RAIL.tall, -bd, bw, RAIL.tall, bd);   // a rail round three sides: the fourth is the way in
+  basket.add(plate, lines(cage, liftInk));
+  const W = V.weight, weight = new THREE.Group(), stoneW = new THREE.Mesh(new THREE.BoxGeometry(W.size[0], W.size[1], W.size[0]), block);
+  stoneW.position.y = W.size[1] / 2;
+  weight.add(stoneW, lines(boxEdges(-W.size[0] / 2, W.size[0] / 2, 0, W.size[1], -W.size[0] / 2, W.size[0] / 2), inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
+  const chains = lines([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0], liftInk, { sub: 0 });   // the two chains, up into the dark: set anew whenever the lift moves
+  g.add(basket, weight, chains);
+  let level = progress.well && progress.well.lift === "top" ? 1 : 0;   // where the basket hangs: 0 at the low gallery .. 1 at the top one
+  const hangs = () => {
+    const y = (level - 1) * drop * 2, wy = -level * drop * 2 + W.up;
+    basket.position.set(liftX, y, bz);
+    weight.position.set(liftX + W.x, wy, bz);
+    pen.setSegs(chains, [liftX, y + V.tall + 0.7, bz, liftX, H, bz, liftX + W.x, wy + W.size[1], bz, liftX + W.x, H, bz]);
+  };
+  hangs();
+  // what a click on the basket (or on its gap in the rail) hits, on the low gallery and on the top one: not drawn
+  const liftHit = (into, to) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bay, V.tall, V.deep + V.out)); m.position.set(liftX, V.tall / 2, edge - (V.deep + V.out) / 2 + 0.4); m.visible = false; m.userData.to = to; into.add(m); return m; };
+  const rideUp = liftHit(low, "lift"), rideDown = liftHit(top, "drop");
+  const liftKnown = () => !!(progress.well && progress.well.lift);   // the basket has been up at the top gallery: its gap there is open
 
   /* ---------- the ladder: drawn up in the hatch until the slab under it is stepped on, then down for good ---------- */
   // it leans: its foot stands toward you from under the hatch. Its rails and rungs are laid out along its own length (from
@@ -299,7 +393,7 @@ export const makeLampWell = (kit) => {
 
   return {
     group: g,
-    meshes: [exit.mesh, fill, pit],   // what can be clicked here: the way back, the doorway of the east wing, and the hatch (once the ladder is down)
+    meshes: [exit.mesh, fill, pit, rideDown],   // what can be clicked here: the way back, the doorway of the east wing, the hatch (once the ladder is down), and the lift (once it has been up here)
     obstacles: [inWay],
     dark: true,                  // in the rock: dark whatever the hour (scene.js)
     box: { minX: cx - half + KEEP.side, maxX: east - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
@@ -316,7 +410,7 @@ export const makeLampWell = (kit) => {
     // wanderer comes onto it from the east wing's stair, and how much the lens looks down there
     mid: {
       group: g,
-      meshes: [midExit.mesh, climb],   // what can be clicked there: the way back, and the ladder (once it is down)
+      meshes: [midExit.mesh, climb, westFill],   // what can be clicked there: the way back, the ladder (once it is down), and the doorway of the west wing
       obstacles: [],
       dark: true,
       box: { minX: west + KEEP.side, maxX: cx + half - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
@@ -325,6 +419,32 @@ export const makeLampWell = (kit) => {
       wide: WAY.wide / 2,
       cut: [new THREE.Plane(new THREE.Vector3(0, 0, 1), -edge)],
       down: () => MID.look,
+    },
+    // the doorway of the west wing, at the west end of the lower gallery
+    west: { at: new THREE.Vector3(westX, 0, edge), step: new THREE.Vector3(westX, 0, edge + STEP), half: DOORWAY.wide / 2 },
+    // the low gallery, as a place of its own like the lower one: the wanderer comes onto it from the west wing's stair
+    low: {
+      group: g,
+      meshes: [lowExit.mesh, rideUp],   // what can be clicked there: the way back, and the lift
+      obstacles: [],
+      dark: true,
+      box: { minX: cx - half + KEEP.side, maxX: lowEast - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
+      entry: new THREE.Vector3(wx, 0, south - 2),
+      wings: new THREE.Vector3(wx, 0, south + 1.5),
+      wide: WAY.wide / 2,
+      cut: [new THREE.Plane(new THREE.Vector3(0, 0, 1), -edge)],
+      down: () => LOW.look,
+    },
+    // the lift between the low gallery and the top one. step: where the wanderer stands before its gap in the rail (on
+    // either gallery), at: the middle of the basket, half: half the width of the way in. level(): where the basket hangs
+    // (0: at the low gallery .. 1: at the top one); hang(k): hang it there; rise: how high above the gallery it is on the
+    // wanderer stands in the basket just now (which: that gallery); known(): it has been up at the top gallery
+    lift: {
+      step: new THREE.Vector3(liftX, 0, edge + LIFT.step), at: new THREE.Vector3(liftX, 0, bz), half: bay / 2 - RAIL.post,
+      level: () => level,
+      hang: (k) => { level = THREE.MathUtils.clamp(k, 0, 1); hangs(); },
+      rise: (which) => (level - (which === "low" ? 0 : 1)) * drop * 2,
+      known: liftKnown,
     },
     // the ladder between the two galleries. foot: where the wanderer steps onto it below, head: its top, under the hatch;
     // hatch: the hatch in the top gallery's floor, off: where the wanderer steps off it up there (and onto it, to go down).
@@ -336,21 +456,25 @@ export const makeLampWell = (kit) => {
       sink: (at) => -HATCH.sink * THREE.MathUtils.clamp(1 - (hz - at.z) / D.off, 0, 1),
       isDown: () => out >= 1,
     },
-    // every frame. which: the place the wanderer is in ("mid": the lower gallery); walker: where it is
+    // every frame. which: the place the wanderer is in ("mid": the lower gallery, "low": the low one); walker: where it is
     frame: (dt, t, which, walker) => {
       if (!g.visible) return;
       // on the lower gallery the whole well is lifted, so that its floor is the ground; and only what is seen from there is drawn
-      const low = which === "mid";
-      g.position.y = low ? drop : 0;
-      top.visible = !low;
-      mid.visible = low;
+      const lower = which === "mid", lowest = which === "low";
+      g.position.y = lower ? drop : lowest ? drop * 2 : 0;
+      top.visible = !lower && !lowest;
+      mid.visible = lower;
+      low.visible = lowest;
       midExit.frame(t);
+      lowExit.frame(t);
+      gate.visible = !liftKnown();
+      rideDown.userData.off = !liftKnown();   // a lift that has never come up is not called from above
       // a step on the slab lets the ladder down, for good
-      if (low && !coming && out < 1 && press.under(walker)) { coming = true; progress.well = { ...progress.well, ladder: true }; sounds.grind(); }
+      if (lower && !coming && out < 1 && press.under(walker)) { coming = true; progress.well = { ...progress.well, ladder: true }; sounds.grind(); }
       if (coming) { out = reduceMotion ? 1 : Math.min(1, out + dt / D.time); if (out >= 1) coming = false; setLadder(); }
       // in the walker's way: the open hatch above, the ladder's foot below
-      if (out < 1) aside();
-      else if (low) Object.assign(inWay.box, { minX: lx - lw, maxX: lx + lw, minZ: hz, maxZ: footZ });
+      if (out < 1 || lowest) aside();
+      else if (lower) Object.assign(inWay.box, { minX: lx - lw, maxX: lx + lw, minZ: hz, maxZ: footZ });
       else Object.assign(inWay.box, { minX: lx - hh, maxX: lx + hh, minZ: hz - hh, maxZ: hz + hh });
       exit.frame(t);
       seams.lit(lantern.held() ? lantern.light().power : 0);

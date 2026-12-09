@@ -34,6 +34,8 @@ import * as THREE from "three";
 /* tweak freely */
 const HOME = { x: 24, z: -30 };   // where it stands until it is taken: east of the avenue, in sight from the start
 const STAFF = { tall: 3.1, thick: 0.035, arm: 0.42 };   // the staff: its height, half its thickness at the foot, how far the arm at its top reaches out
+export const FLAME_OUT = STAFF.arm - 0.03;   // how far out from the staff the flame hangs, under the end of its arm
+export const FLAME_HIGH = STAFF.tall - 0.5;   // how high over the staff's foot the flame hangs (the rooms of the Lamp Well reckon their shadows with it)
 const CAGE = { wide: 0.26, tall: 0.36, drop: 0.2 };     // the lantern itself: its width, its height, how far under the arm it hangs
 const CARRY = { x: 0.52, y: 0.1, z: 0.16, lean: 0.07 }; // carried: where the staff is held beside the walker (to its right, off the ground, a little ahead) and how far it leans forward
 // carried in flight it is lowered like a lance and tucked under its carrier's arm. under: where that is on the carrier (how high,
@@ -72,7 +74,7 @@ export const makeLamp = (kit) => {
 
   // the lantern hangs from the end of the arm and swings there
   const hang = new THREE.Group();
-  hang.position.set(STAFF.arm - 0.03, STAFF.tall - 0.12, 0);
+  hang.position.set(FLAME_OUT, STAFF.tall - 0.12, 0);
   g.add(hang);
   const w = CAGE.wide / 2, top = -CAGE.drop, low = top - CAGE.tall;
   const glassMat = new THREE.MeshBasicMaterial();
@@ -238,10 +240,10 @@ export const makeLantern = (kit) => {
   mesh.userData.lantern = true;
   g.add(mesh);
 
-  const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: drawn.color, power: () => burns(), trueShadows: true };
+  const lamp = { at: new THREE.Vector3(home.x, FLAME_HIGH, home.z), reach: LAMP_REACH, color: drawn.color, power: () => burns(), trueShadows: true };
   const spot = new THREE.Vector3();
-  // set down in a ring in the Lamp Well: { in: the room, x, z, north: the lantern hangs on the staff's north side }, or null
-  const sound = (s) => (s && typeof s.in === "string" && Number.isFinite(s.x) && Number.isFinite(s.z) ? { in: s.in, x: s.x, z: s.z, north: !!s.north } : null);
+  // set down in a ring in the Lamp Well: { in: the room, x, z, north: the lantern hangs on the staff's north side, deep: how far the staff has gone down into the ring }, or null
+  const sound = (s) => (s && typeof s.in === "string" && Number.isFinite(s.x) && Number.isFinite(s.z) ? { in: s.in, x: s.x, z: s.z, north: !!s.north, deep: Number.isFinite(s.deep) ? s.deep : 0 } : null);
   let planted = sound(progress.lantern && progress.lantern.planted);
   let held = !!(progress.lantern && progress.lantern.held) && !planted, carrier = null, nightK = 0, indoors = false;
   let blue = !!(progress.lantern && progress.lantern.blue);   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
@@ -249,7 +251,7 @@ export const makeLantern = (kit) => {
   let seenIn = false;           // the room that is drawn just now (false: the plain)
   const standThere = () => {
     if (g.parent !== scene) scene.add(g);
-    g.position.set(planted.x, 0, planted.z);
+    g.position.set(planted.x, -planted.deep, planted.z);   // in a deep ring the staff goes down into the floor, and the lantern hangs low
     g.rotation.set(0, planted.north ? ARM_TURN : 0, 0);
     g.visible = planted.in === seenIn;   // a lantern left in a room is not seen from anywhere else
     stand.set(planted.x, 0, planted.z);
@@ -284,8 +286,8 @@ export const makeLantern = (kit) => {
     carriedBy: (model) => { carrier = model; if (held) hold(); },
     take: () => { held = true; planted = null; g.visible = true; mesh.scale.set(1, 1, 1); hold(); },
     // set down in a floor ring of the Lamp Well (room: the name of the room it is in; at: the ring; north: the lantern hangs on
-    // the staff's north side), and where it stands then, if it does
-    plant: (room, at, north = false) => { if (!held) return; held = false; planted = { in: room, x: at.x, z: at.z, north }; standThere(); },
+    // the staff's north side; deep: how far the staff goes down into the ring), and where it stands then, if it does
+    plant: (room, at, north = false, deep = 0) => { if (!held) return; held = false; planted = { in: room, x: at.x, z: at.z, north, deep }; standThere(); },
     planted: () => planted,
     // the room that is drawn just now: a lantern that stands in another one is not drawn
     seenIn: (room) => { seenIn = room || false; if (planted) { g.visible = planted.in === seenIn; mesh.userData.off = !g.visible; } },
