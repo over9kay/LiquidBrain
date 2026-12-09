@@ -104,6 +104,18 @@ const VIEWS = [
   { name: "5l31-lower-gallery-ladder-drawn-up", size: DESKTOP, save: { walker: { x: 0, z: -2240 }, inside: "mid", lantern: { held: true, blue: true } } },
   { name: "5l32-lower-gallery-ladder-down-phone", size: PHONE, save: { walker: { x: 6, z: -2239.5 }, inside: "mid", well: { ladder: true }, lantern: { held: true, blue: true } } },
   { name: "5l33-top-gallery-hatch-open", size: DESKTOP, save: { walker: { x: 5, z: -2240 }, inside: "well", well: { ladder: true }, lantern: { held: true, blue: true } } },
+  // its west wing: the arch whose shadow is a doorway, and the cell behind that wall (world/wallarch.js); the figure in the
+  // wall with the wanderer's shadow on it, and open (world/wallfigure.js); the long wall with the doorway of shadow in its
+  // middle frame, and with its third frame open (world/longwall.js); the well's low gallery with the lift basket, and the
+  // top gallery once the basket has come up (world/lampwell.js)
+  { name: "5l34-arch-shadow-is-a-doorway", size: DESKTOP, save: { walker: { x: -18.3, z: -2283.5 }, inside: "arch", lantern: { held: false, blue: true, planted: { in: "arch", x: -20.2, z: -2282.3, north: true } } } },
+  { name: "5l35-cell-behind-the-wall", size: DESKTOP, save: { walker: { x: -20.2, z: -2330.1 }, inside: "cell", lantern: { held: false, blue: true, planted: { in: "arch", x: -20.2, z: -2282.3, north: true } } } },
+  { name: "5l36-figure-shadow-on-the-wall", size: DESKTOP, save: { walker: { x: -19.09, z: -2377.85 }, inside: "figure", well: { bar: true }, lantern: { held: false, blue: true, planted: { in: "figure", x: -20.2, z: -2375.1, north: true, deep: 1.7 } } } },
+  { name: "5l37-figure-open-phone", size: PHONE, save: { walker: { x: -16.5, z: -2378 }, inside: "figure", well: { bar: true, figure: true }, lantern: { held: true, blue: true } } },
+  { name: "5l38-long-wall-doorway-in-the-middle-frame", size: DESKTOP, save: { walker: { x: -13.5, z: -2426.5 }, inside: "frames", well: { bar: true, figure: true }, lantern: { held: false, blue: true, planted: { in: "frames", x: -15.2, z: -2425.3, north: true } } } },
+  { name: "5l39-long-wall-third-frame-open", size: DESKTOP, save: { walker: { x: -12, z: -2430 }, inside: "frames", well: { bar: true, figure: true, rail: 2, frame: true }, lantern: { held: true, blue: true } } },
+  { name: "5l40-low-gallery-lift-phone", size: PHONE, save: { walker: { x: -5.6, z: -2239.1 }, inside: "low", well: { bar: true, figure: true, rail: 2, frame: true }, lantern: { held: true, blue: true } } },
+  { name: "5l41-top-gallery-lift-up", size: DESKTOP, save: { walker: { x: -6, z: -2240.5 }, inside: "well", well: { ladder: true, lift: "top" }, lantern: { held: true, blue: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

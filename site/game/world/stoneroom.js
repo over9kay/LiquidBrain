@@ -50,7 +50,7 @@ const WAY = { wide: 2.2, spread: 1, long: 3, strength: 0.5 };   // that light (e
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeStoneRoom = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, exitLight, editable, editing, progress, reduceMotion, sounds, door, WORLD, FINE } = kit;
+  const { scene, flat, shaded, inkLine, lines, boxEdges, exitLight, nearWall, editable, editing, progress, reduceMotion, sounds, door, WORLD, FINE } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = door ? door.foot.x : 0, south = -WORLD - AWAY, north = south - ROOM.deep, hw = ROOM.wide / 2, T = ROOM.tall;
@@ -146,6 +146,10 @@ export const makeStoneRoom = (kit) => {
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY_LIGHT, strength: WAY.strength });
   const way = exit.mesh;
   g.add(exit.group);
+  // where the wall the door is in stands: whole while the door is shut, with its doorway once it is open
+  const front = (doors) => nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors, sides: [[[cx - hw, 0], [cx - hw, T], [cx + hw, T], [cx + hw, 0]]], apron: near - south });
+  const frontShut = front([]), frontOpen = front([{ x: cx, wide: WAY.wide }]);
+  g.add(frontShut, frontOpen);
 
   /* ---------- opening the windows, in their order ---------- */
   let opened = THREE.MathUtils.clamp(progress.panes || 0, 0, PANES.at.length);   // how many are open
@@ -162,7 +166,8 @@ export const makeStoneRoom = (kit) => {
       if (!opening || opening.pane !== p) { setPane(p, done || editing ? 1 : 0); p.spark.visible = false; p.flareMat.opacity = 0; }
       p.slab.userData.off = !!opening || glowing() !== p;   // only the glowing one can be clicked
     }
-    exit.group.visible = !shut();
+    exit.group.visible = frontOpen.visible = !shut();
+    frontShut.visible = shut();
     way.userData.off = shut();
   };
   show();

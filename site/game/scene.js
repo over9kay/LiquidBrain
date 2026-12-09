@@ -51,6 +51,9 @@
    so that a shadow it throws lies still, and carries over a gap. The
    wing's three rooms end on the well's lower gallery, where a ladder
    is let down: from then on the two galleries are one climb apart.
+   From the lower gallery the west wing leads on: there a shadow on a
+   wall is a door, the wanderer's own shadow is a key, and the last
+   room ends on the low gallery, where a lift basket rises to the top.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -101,6 +104,9 @@ import { makeLampDoor } from "./world/lampdoor.js";
 import { makeLampWell } from "./world/lampwell.js";
 import { makeTwoRings } from "./world/tworings.js";
 import { makeTurnSlab } from "./world/turnslab.js";
+import { makeWallArch } from "./world/wallarch.js";
+import { makeWallFigure } from "./world/wallfigure.js";
+import { makeLongWall } from "./world/longwall.js";
 import { makeFirstGap } from "./world/firstgap.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
@@ -192,7 +198,7 @@ const stoneRoom = part("stoneroom", "Places", makeStoneRoom, () => ({ door: wind
 ROOMS.stone = { room: stoneRoom, part: "stoneroom" };
 const farSide = part("farside", "Places", makeFarSide, () => ({ hall: passage.opening.at }));   // farside.js: the quarry on the far side of the mountain, out through the hall's far opening
 ROOMS.far = { room: farSide, part: "farside", under: "passage" };   // going back from there is going into the hall
-/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js; what they share is in lampkit.js).
+/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js; what they share is in lampkit.js).
    Each room is a part and a place of its own, entered from the one before it ("the Lamp Well" below) ---------- */
 const lampDoor = part("lampdoor", "The Lamp Well", makeLampDoor, () => ({ stair: farSide.stair, lantern }));   // the foot of the stair in the quarry, and the door the lantern's light draws
 const lampWell = part("lampwell", "The Lamp Well", makeLampWell, () => ({ door: lampDoor.door, lantern }));    // the shaft with the Great Lamp, seen from its top gallery
@@ -205,6 +211,14 @@ ROOMS.gap = { room: firstGap, part: "firstgap", under: "well" };
 ROOMS.rings = { room: twoRings, part: "tworings", under: "gap" };
 ROOMS.slab = { room: turnSlab, part: "turnslab", under: "rings" };
 ROOMS.mid = { room: lampWell.mid, part: "lampwell", under: "slab" };   // the well's lower gallery: the same part as the top one, seen from a gallery's height further down
+const wallArch = part("wallarch", "The Lamp Well", makeWallArch, () => ({ door: lampWell.west, lantern }));    // the west wing's first room: an arch whose shadow is a doorway on the wall, and the cell behind that wall
+const wallFigure = part("wallfigure", "The Lamp Well", makeWallFigure, () => ({ door: wallArch.cell.on, lantern }));   // its second room: the figure cut in the wall, which the wanderer's own shadow opens
+const longWall = part("longwall", "The Lamp Well", makeLongWall, () => ({ door: wallFigure.on, lantern }));   // its last room: the arch on a rail, three frames on a long wall, and the stair down to the well's low gallery
+ROOMS.arch = { room: wallArch, part: "wallarch", under: "mid" };
+ROOMS.cell = { room: wallArch.cell, part: "wallarch", under: "arch" };   // the cell behind the arch's wall: the same part as the room before it
+ROOMS.figure = { room: wallFigure, part: "wallfigure", under: "cell" };
+ROOMS.frames = { room: longWall, part: "longwall", under: "figure" };
+ROOMS.low = { room: lampWell.low, part: "lampwell", under: "frames" };   // the well's low gallery: the same part again, seen from two galleries' height further down
 const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, and the cold bowl under it
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -256,7 +270,7 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gap lie off the plain, in their rooms
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("ajal")) inTheWay.push(dryTree, ajal);
@@ -322,9 +336,11 @@ const pick = (e) => {
   // in a room there is only the room: its dial (in the rock), the way out, a runestone that lies there, its floor
   if (inside) {
     const { room: r, part: name } = ROOMS[inside];
-    const h = ray.intersectObjects([...r.meshes, ...runes.meshes, lantern.mesh], false).find(h => !h.object.userData.off && (r.meshes.includes(h.object) || h.object === lantern.mesh || partOf(h.object) === name));
+    const hits = ray.intersectObjects([...r.meshes, ...runes.meshes, lantern.mesh], false).filter(h => !h.object.userData.off && h.point.y > -0.01 && (r.meshes.includes(h.object) || h.object === lantern.mesh || partOf(h.object) === name));   // (nothing is clicked through the floor: a shadow on a wall goes on under it, out of sight)
+    // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
+    const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -373,7 +389,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -595,9 +611,13 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.turn) { const v = ROOMS[inside].room.pivot; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near) { v.push(); store(); } }); return; }
   if (hit.ring !== undefined) {
     const ring = ROOMS[inside].room.rings[hit.ring], room = inside;
-    if (lantern.held()) reach(ring.at, RING.near, () => { if (lantern.held() && inside === room) { lantern.plant(room, ring.at, ring.north); store(); } });
+    if (lantern.held()) reach(ring.at, RING.near, () => { if (lantern.held() && inside === room) { lantern.plant(room, ring.at, ring.north, ring.deep || 0); store(); } });
     return;
   }
+  // the west wing: the bar across the real door, in the cell behind the arch's wall (go and stand before it, then lift it);
+  // and the arch on its rail in the wing's last room (go and stand beside it, then push it one stop along)
+  if (hit.bar) { const v = ROOMS[inside].room.bar; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near) { v.lift(); store(); } }); return; }
+  if (hit.push) { const v = ROOMS[inside].room.rail, plan = v.plan(walker.position); walkTo(plan.stand, () => { if (walker.position.distanceTo(plan.stand) < v.near) { v.push(plan.dir); store(); } }); return; }
   // the cottage's stairs: go to their foot, then up into the attic
   // a window in the room behind the stone door: go and stand under it; the one that glows opens ("the stone room" below)
   if (hit.pane !== undefined) { const i = hit.pane, at = stoneRoom.standAt(i); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6 && stoneRoom.next(i)) openPane(i); }); return; }
@@ -802,8 +822,28 @@ const LAMP_WAYS = {
   mid: { from: "slab", step: () => turnSlab.stair.head, at: () => turnSlab.stair.end, half: () => turnSlab.stair.half, open: () => true, rise: (at) => turnSlab.stair.rise(at) },
   // the ladder between the well's two galleries, once it has been let down: up it from the lower one, and down through the
   // hatch from the top one. These lead to no room of their own: go() says what happens
-  up: { from: "mid", step: () => lampWell.ladder.foot, at: () => lampWell.ladder.head, half: () => lampWell.ladder.half, open: () => lampWell.ladder.isDown(), go: () => climb(true) },
-  down: { from: "well", step: () => lampWell.ladder.off, at: () => lampWell.ladder.hatch, half: () => lampWell.ladder.half, open: () => lampWell.ladder.isDown(), go: () => climb(false) },
+  // (into: the place such a way leads to, where that is not its own name)
+  up: { from: "mid", into: "well", step: () => lampWell.ladder.foot, at: () => lampWell.ladder.head, half: () => lampWell.ladder.half, open: () => lampWell.ladder.isDown(), go: () => climb(true) },
+  down: { from: "well", into: "mid", step: () => lampWell.ladder.off, at: () => lampWell.ladder.hatch, half: () => lampWell.ladder.half, open: () => lampWell.ladder.isDown(), go: () => climb(false) },
+  // on through the west wing, from the lower gallery's west end: the room with the arch. Two ways lead from it into the
+  // cell behind its wall: the doorway that the arch's shadow is while the lantern stands in its ring (shade, and back out
+  // of the cell again; lit: the cell has a light of its own, so the lantern may stay behind), and the real door beside it,
+  // once its bar has been lifted in the cell (cell)
+  arch: { from: "mid", step: () => lampWell.west.step, at: () => lampWell.west.at, half: () => lampWell.west.half, open: () => true },
+  shade: { from: "arch", into: "cell", lit: true, step: () => wallArch.shade.step(), at: () => wallArch.shade.at(), half: () => wallArch.shade.half(), open: () => wallArch.shade.isOpen(), go: () => throughShadow(true) },
+  back: { from: "cell", into: "arch", step: () => wallArch.cell.shade.step, at: () => wallArch.cell.shade.wings, half: () => wallArch.cell.shade.half, open: () => wallArch.cell.shade.isOpen(), go: () => throughShadow(false) },
+  cell: { from: "arch", step: () => wallArch.real.step, at: () => wallArch.real.at, half: () => wallArch.real.half, open: () => wallArch.real.isOpen(), go: () => throughReal(true) },
+  room: { from: "cell", into: "arch", step: () => wallArch.cell.real.step, at: () => wallArch.cell.real.at, half: () => wallArch.cell.real.half, open: () => wallArch.real.isOpen(), go: () => throughReal(false) },
+  // the figure in the wall, once the wanderer's shadow has opened it; the long wall behind it, where the doorway of shadow
+  // opens onto black in two of the three frames (black: it leads nowhere, and nobody walks into it with the lantern left
+  // standing), and the stair down behind the third frame, which ends on the well's low gallery
+  figure: { from: "cell", step: () => wallArch.cell.on.step, at: () => wallArch.cell.on.at, half: () => wallArch.cell.on.half, open: () => true },
+  frames: { from: "figure", step: () => wallFigure.on.step, at: () => wallFigure.on.at, half: () => wallFigure.on.half, open: () => wallFigure.on.isOpen() },
+  black: { from: "frames", step: () => longWall.black.step(), at: () => longWall.black.at(), half: () => longWall.black.half(), open: () => longWall.black.isOpen(), go: () => swoon() },
+  low: { from: "frames", step: () => longWall.stair.head, at: () => longWall.stair.end, half: () => longWall.stair.half, open: () => longWall.stair.isOpen(), rise: (at) => longWall.stair.rise(at) },
+  // the lift between the well's low gallery and its top one: up from below, and (once it has been up) down from above
+  lift: { from: "low", into: "well", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => true, go: () => ride(true) },
+  drop: { from: "well", into: "low", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => lampWell.lift.known(), go: () => ride(false) },
 };
 // the ways through each door: in from the plain to where the picture is dark (in), and out from there back onto the plain (out)
 const doorWays = (which) => {
@@ -897,6 +937,75 @@ const climb = (up) => {
   passing = up ? { into: "well", path: [L.foot.clone(), L.head.clone()], then: L.hatch.clone(), next: [L.off.clone()], rise: L.rise, riseAfter: L.sink, pace: L.pace, dim: CLIMB_DARK }
     : { into: "mid", path: [L.off.clone(), L.hatch.clone()], then: L.head.clone(), next: [L.foot.clone()], rise: L.sink, riseAfter: L.rise, pace: L.pace, dim: CLIMB_DARK };
   passing.far = wayLong(walker.position, passing.path);
+};
+// through the doorway that the arch's shadow is on the wall, into the cell behind it (north), and back out of the cell
+// through it. It is a second way between the two, beside the real door, so it is laid out here by hand
+const throughShadow = (north) => {
+  const at = wallArch.shade.at(), step = wallArch.shade.step(), c = wallArch.cell.shade;
+  held = null;
+  hideTag();
+  passing = north ? { into: "cell", path: [step, new THREE.Vector3(at.x, 0, at.z - PASS.deep)], then: c.wings.clone(), next: [c.entry.clone()] }
+    : { into: "arch", path: [c.wings.clone()], then: new THREE.Vector3(at.x, 0, at.z - PASS.deep), next: [new THREE.Vector3(step.x, 0, step.z + PASS.out)] };
+  passing.far = wayLong(walker.position, passing.path);
+};
+// …and so is the real door beside it: north through it from the room, and into the cell out of the doorway in its east wall
+// (and back the same way)
+const throughReal = (north) => {
+  const r = wallArch.real, c = wallArch.cell.real;
+  held = null;
+  hideTag();
+  passing = north ? { into: "cell", path: [r.step.clone(), new THREE.Vector3(r.at.x, 0, r.at.z - PASS.deep)], then: c.in.clone(), next: [new THREE.Vector3(c.step.x - PASS.out, 0, c.step.z)] }
+    : { into: "arch", path: [c.step.clone(), new THREE.Vector3(c.at.x + PASS.out, 0, c.at.z)], then: new THREE.Vector3(r.at.x, 0, r.at.z - PASS.deep), next: [new THREE.Vector3(r.step.x, 0, r.step.z + PASS.out)] };
+  passing.far = wayLong(walker.position, passing.path);
+};
+// the lift in the well: into the basket, up (or down) with it until the picture is dark, and at the other gallery out of
+// the dark the last of the way and out of the basket. If the basket hangs at the other end, it comes first. With reduced
+// motion the picture does not fade and the basket does not travel: it changes at once
+const LIFT = { call: 3, show: 2.4, time: 1.5 };   // the seconds the basket takes to come from the other end; how far it is seen to rise or sink before the dark and after it (units); the seconds that takes each time
+let riding = null;          // { up, stage, t, path } while the wanderer takes the lift
+const ride = (up) => {
+  held = null;
+  hideTag();
+  walkTo(walker.position.clone());
+  riding = { up, stage: "call", t: 0, path: [lampWell.lift.at.clone()], from: lampWell.lift.level() };
+};
+const rideFrame = (dt) => {
+  const r = riding, L = lampWell.lift, at = walker.position, home = r.up ? 0 : 1, span = LIFT.show / (L.rise("low") - L.rise("well")) * (r.up ? 1 : -1);
+  const fade = (k) => { if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3); };
+  r.t += dt;
+  if (r.stage === "call") {
+    // the basket comes to this gallery, if it is not here
+    const k = reduceMotion || r.from === home ? 1 : Math.min(1, r.t / LIFT.call);
+    L.hang(r.from + (home - r.from) * smooth(k));
+    if (k >= 1) { r.stage = "in"; r.t = 0; if (r.from !== home) sounds.grind(); }
+    lastMove.moved = 0;
+    return false;
+  }
+  if (r.stage === "in" || r.stage === "out") {
+    alongWay(dt, r.path);
+    if (r.path.length) return true;
+    if (r.stage === "in") { r.stage = "go"; r.t = 0; sounds.grind(); return true; }
+    riding = null;
+    arrived = true;   // the lift does not take it straight back
+    store();
+    return false;
+  }
+  const k = reduceMotion ? 1 : Math.min(1, r.t / LIFT.time);
+  if (r.stage === "go") {
+    // it rises (or sinks) with the wanderer in it, and the picture goes dark
+    L.hang(home + span * smooth(k));
+    at.y = L.rise(inside);
+    fade(k);
+    if (k >= 1) { progress.well = { ...progress.well, lift: r.up ? "top" : "low" }; setInside(r.up ? "well" : "low"); r.stage = "come"; r.t = 0; L.hang(1 - home - span); at.y = L.rise(inside); }
+  } else {
+    // at the other gallery it comes the last of the way out of the dark
+    L.hang(1 - home - span * (1 - smooth(k)));
+    at.y = L.rise(inside);
+    fade(1 - k);
+    if (k >= 1) { at.y = 0; r.stage = "out"; r.path = [L.step.clone()]; }
+  }
+  lastMove.moved = 0;
+  return false;
 };
 const passFrame = (dt) => {
   const p = passing, at = walker.position;
@@ -1033,8 +1142,8 @@ const faintFrame = (dt) => {
   if (!f.woke) {
     if (shade) shade.style.opacity = "1";
     if (f.t < (reduceMotion ? FAINT.still[0] : FAINT.black)) return;
-    // in the Lamp Well it wakes where it left its lantern, and no hour has passed
-    if (f.beside) walker.position.copy(f.beside);
+    // in the Lamp Well it wakes where it left its lantern (in that room, if it had gone on from it), and no hour has passed
+    if (f.beside) { if (f.beside.room !== inside) setInside(f.beside.room); walker.position.copy(f.beside.at); }
     else {
       // in the passage it has lain there a while: the hour has turned, and it wakes before the torch, out on the plain
       nightAim = nightNow = nightAim ? 0 : 1;
@@ -1063,15 +1172,19 @@ const faintFrame = (dt) => {
 const LEFT = { clear: 12, faint: 16 };   // with the lantern set down: up to how far from it the wanderer sees clearly, and how far from it the dark has closed (units)
 // where the lantern stands, if it stands in a ring in the room the wanderer is in
 const lampLeft = () => { const s = lantern.planted(); return s && s.in === inside ? s : null; };
-// where the wanderer wakes then: beside the ring the lantern stands in (null: the lantern is not set down here)
+// where the wanderer wakes when it has passed out in the Lamp Well: beside the ring the lantern stands in, in the room that
+// is in ({ at, room }; null: the lantern is not set down anywhere)
 const wakeBeside = () => {
-  const s = lampLeft(), rings = s ? ROOMS[inside].room.rings || [] : [];
+  const s = lantern.planted(), rings = s && ROOMS[s.in] ? ROOMS[s.in].room.rings || [] : [];
   const ring = rings.find(r => Math.hypot(r.at.x - s.x, r.at.z - s.z) < 0.1);
-  return ring ? ring.wake.clone() : s ? new THREE.Vector3(s.x - 1, 0, s.z + 0.6) : null;
+  return s ? { at: ring ? ring.wake.clone() : new THREE.Vector3(s.x - 1, 0, s.z + 0.6), room: s.in } : null;
 };
+// With the lantern set down somewhere, the only ways open are those that lead to the room it stands in, and those into a
+// place with a light of its own (lit). into: the place a way leads to
+const mayGo = (into, lit) => { const s = lantern.planted(); return !s || lit || s.in === into; };
 // out of a room, back the way it came; and on through a doorway into the next (to). Not without the lantern
-const leave = () => (lampLeft() ? swoon() : pass(false));
-const goOn = (to) => (lampLeft() ? swoon() : LAMP_WAYS[to].go ? LAMP_WAYS[to].go() : pass(true, to));
+const leave = () => (mayGo(ROOMS[inside].under) ? pass(false) : swoon());
+const goOn = (to) => { const w = LAMP_WAYS[to]; return !mayGo(w.into || to, w.lit) ? swoon() : w.go ? w.go() : pass(true, to); };
 // the lantern's light on the floor: in a room whose floors lie apart, only on the one the lantern is on (litAt, tworings.js)
 let litNow = null;
 const floorLight = () => {
@@ -1417,7 +1530,7 @@ let frozen = false;   // the debug window (further down) has rewritten the saved
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
-  if (!passing && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
+  if (!passing && !riding && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -1491,8 +1604,9 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   island.frame();
   lampDoor.frame(t);
   lampWell.frame(dt, t, inside, walker.position);
-  // the east wing's rooms: the lantern is in a room if it is carried there or stands in one of its rings
-  for (const [name, r] of [["gap", firstGap], ["rings", twoRings], ["slab", turnSlab]]) { const s = lantern.planted(), set = !!s && s.in === name; r.frame(dt, t, lantern.held() || set, set, walker.position); }
+  wallArch.frame(dt, t, inside);
+  // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
+  for (const [name, r] of [["gap", firstGap], ["rings", twoRings], ["slab", turnSlab], ["figure", wallFigure], ["frames", longWall]]) { const s = lantern.planted(), set = !!s && s.in === name; r.frame(dt, t, lantern.held() || set, set, walker.position); }
   floorLight();
   south.frame(dt);
   cloak.frame(dt);
@@ -1560,6 +1674,11 @@ export const debugTools = {
       { name: "Lamp Well: the two rings", ...south(twoRings.entry, 0), inside: "rings" },
       { name: "Lamp Well: the turning slab", ...south(turnSlab.entry, 0), inside: "slab" },
       { name: "Lamp Well: the lower gallery", ...south(lampWell.mid.entry, 0), inside: "mid" },
+      { name: "Lamp Well: the arch", ...south(wallArch.entry, 0), inside: "arch" },
+      { name: "Lamp Well: the cell behind the arch's wall", ...south(wallArch.cell.shade.entry, 0), inside: "cell" },
+      { name: "Lamp Well: the figure in the wall", ...south(wallFigure.entry, 0), inside: "figure" },
+      { name: "Lamp Well: the long wall", ...south(longWall.entry, 0), inside: "frames" },
+      { name: "Lamp Well: the low gallery", ...south(lampWell.low.entry, 0), inside: "low" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -1587,8 +1706,8 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
-  if (!passing && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
+  if (!passing && !riding && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
@@ -1688,6 +1807,11 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "rings", name: "Lamp Well, east wing: the two rings", time: "now", inside: "rings" },
   { id: "slab", name: "Lamp Well, east wing: the turning slab", time: "now", inside: "slab" },
   { id: "mid", name: "Lamp Well: the lower gallery", time: "now", inside: "mid" },
+  { id: "arch", name: "Lamp Well, west wing: the arch", time: "now", inside: "arch" },
+  { id: "cell", name: "Lamp Well, west wing: the cell behind the arch's wall", time: "now", inside: "cell" },
+  { id: "figure", name: "Lamp Well, west wing: the figure in the wall", time: "now", inside: "figure" },
+  { id: "frames", name: "Lamp Well, west wing: the long wall", time: "now", inside: "frames" },
+  { id: "low", name: "Lamp Well: the low gallery", time: "now", inside: "low" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),

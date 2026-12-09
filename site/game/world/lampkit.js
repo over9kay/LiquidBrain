@@ -13,9 +13,14 @@
    carries); the blocks that stand for a gap in the walker's way; and
    the slab in the floor that sends a bridge of stone out for good.
 
+   And what the rooms of the west wing do alike: the arch that stands
+   free in a room, and the shadow it throws on the room's back wall,
+   which is a doorway while the lantern stands still.
+
    It draws nothing by itself. The rooms are parts of their own
-   (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js);
-   each asks here for its pieces. The rules of the place are in
+   (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js,
+   wallarch.js, wallfigure.js, longwall.js); each asks here for its
+   pieces. The rules of the place are in
    scene.js, "the Lamp Well".
 ------------------------------------------------------------------- */
 import * as THREE from "three";
@@ -39,6 +44,7 @@ export const DOORWAY = { wide: 2.3, tall: 3.3, peak: 0.95 };   // a doorway: its
 // click on it has, how close the wanderer comes to set the lantern in it, how strongly its line shows, and how much and how
 // fast it swells while the lantern is carried (so that it reads as something to use; with reduced motion it only shows more strongly)
 export const RING = { size: 0.42, socket: 0.13, marks: 8, hit: 0.95, near: 0.95, ink: 0.55, pulse: [0.3, 2.4] };
+export const NEAR_VEIL = 0.5;   // how strong the veil over what lies on your side of a room's near wall is here (nearWall in kit.js): these rooms are dark already, so it takes more to show
 export const WAY = { color: "light-dark(#5f6a98, #4c5888)", wide: 2.5, spread: 1.1, long: 3.4, strength: 0.4 };   // the way back out of a room: the paler patch on its floor (exitLight in kit.js)
 
 // a shadow thrown by the lantern: how far from the flame it is drawn at most (units), how wide the part over a gap must be to
@@ -47,6 +53,14 @@ export const WAY = { color: "light-dark(#5f6a98, #4c5888)", wide: 2.5, spread: 1
 export const SHADOW = { reach: 12, carries: 1.4, floor: 0.5, firm: 0.95, loose: 0.3 };
 export const PRESS = { size: 1.4, rise: 0.07, near: 0.8 };   // a slab in the floor that gives under a step: its size, how far it stands out of the floor until then, and how near its middle a step counts
 export const BRIDGE = { wide: 2.1, thick: 0.4, over: 0.3, time: 2.8 };   // a bridge of stone that such a slab sends out: its width, its thickness, how far it rests on the near side, and the seconds it takes to slide out
+// an arch that stands free in a room: the width of its opening, the height of the opening's sides and how much higher its
+// pointed head reaches (it is taller than the lantern's flame hangs, so that its shadow on a wall is taller still), the width
+// of each of its two piers, how thick it is, and how much stone lies over its head
+export const ARCH = { wide: 1.44, tall: 3.04, peak: 0.6, pier: 0.42, deep: 0.5, over: 0.5 };
+// the shadow it throws on a wall: how strongly it shows while the lantern is carried (the stone's shadow and the opening in
+// it), how strongly the stone's shadow shows once the lantern stands still (the opening is then a doorway, quite dark), its
+// outline's pen, and how much wider or narrower than a doorway (DOORWAY) the opening's shadow may be and still be one
+export const ARCH_SHADE = { loose: [0.22, 0.12], firm: 0.5, pen: 2, fits: [0.7, 1.5] };
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 // the part of a flat shape ([x, z] corners, in order) that lies on one side of a straight line across the floor. axis: 0 for a
@@ -254,5 +268,72 @@ export const makeLampKit = (kit) => {
     };
   };
 
-  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge };
+
+  /* ---------- the arch that stands free in a room, and the doorway its shadow is on the wall behind it ---------- */
+  // the arch's two outlines, seen from the south with the middle of its foot at 0, 0: the stone, and the opening in it
+  const archOuter = () => { const w = ARCH.wide / 2 + ARCH.pier, A = ARCH; return [[-w, 0], [-w, A.tall + 0.1], [0, A.tall + A.peak + A.over], [w, A.tall + 0.1], [w, 0]]; };
+  const archInner = () => { const w = ARCH.wide / 2, A = ARCH; return [[-w, 0], [-w, A.tall], [0, A.tall + A.peak], [w, A.tall], [w, 0]]; };
+  const outlineSegs = (pts, z = 0) => { const segs = []; for (let i = 1; i < pts.length; i++) segs.push(pts[i - 1][0], pts[i - 1][1], z, pts[i][0], pts[i][1], z); return segs; };
+  const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  // the arch itself: cut stone, its opening toward you. Returns its group (the middle of its foot at the group's own 0, 0, 0)
+  // and what a click on it hits
+  const standingArch = () => {
+    const group = new THREE.Group(), stone = shapeOf(archOuter());
+    stone.holes.push(new THREE.Path(archInner().map(([x, y]) => new THREE.Vector2(x, y))));
+    const body = new THREE.Mesh(new THREE.ExtrudeGeometry(stone, { depth: ARCH.deep, bevelEnabled: false }), [flat(STONE.block), flat(STONE.side)]);
+    body.position.z = -ARCH.deep / 2;
+    const front = ARCH.deep / 2 + 0.02;
+    group.add(body, lines([...outlineSegs(archOuter(), front), ...outlineSegs(archInner(), front)], inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
+    return { group, body };
+  };
+  // where the arch is in the walker's way: its two piers (the opening between them can be walked through). at: [x, z]
+  const archPiers = () => {
+    const piers = [{ box: {} }, { box: {} }];
+    const stand = (x, z) => piers.forEach((p, i) => { const s = i ? 1 : -1, x0 = x + s * ARCH.wide / 2, x1 = x0 + s * ARCH.pier; Object.assign(p.box, { minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: z - ARCH.deep / 2, maxZ: z + ARCH.deep / 2 }); });
+    return { piers, stand };
+  };
+  // The shadow the arch throws from the lantern's flame on a wall that faces south (at z = wall, from x = from to x = to),
+  // put into a room's group g. It is the arch's own shape, grown about the flame: the stone's shadow, and in it the opening.
+  // cast(F, set, x, z): F the flame (null: no lantern here), set: the lantern stands in a ring, x, z: where the arch stands.
+  // While the lantern stands still and the opening's shadow is about as big as a doorway and lies on the wall whole, it is a
+  // doorway: door() then says where ({ x: its middle, half: half its width }), otherwise null
+  const archShadow = (g, { wall, from, to }) => {
+    const keep = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Plane(new THREE.Vector3(1, 0, 0), -from), new THREE.Plane(new THREE.Vector3(-1, 0, 0), to)];   // nothing of it under the floor or past the wall's ends
+    const onWall = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: keep };
+    const stoneMat = flat(STONE.dark, { ...onWall, opacity: 0 }), holeMat = flat(STONE.dark, { ...onWall, opacity: 0 });
+    const stone = shapeOf(archOuter());
+    stone.holes.push(new THREE.Path(archInner().map(([x, y]) => new THREE.Vector2(x, y))));
+    const group = new THREE.Group(), hole = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(archInner())), holeMat);
+    const ink = inkLine(STONE.drawn, ARCH_SHADE.pen, { over: 0, wob: 0.4, opacity: 0 });
+    ink.clippingPlanes = keep;
+    const rim = lines(outlineSegs(archInner(), 0.01), ink);
+    hole.userData.past = true;   // clicked even where the lantern stands before it ("pick" in scene.js)
+    group.add(new THREE.Mesh(new THREE.ShapeGeometry(stone), stoneMat), hole, rim);
+    group.visible = false;
+    g.add(group);
+    let door = null, last = "";
+    const cast = (F, set, x, z) => {
+      const key = F ? `${F.x.toFixed(2)} ${F.y.toFixed(2)} ${F.z.toFixed(2)} ${set} ${x.toFixed(2)} ${z.toFixed(2)}` : "";
+      if (key === last) return;
+      last = key;
+      door = null;
+      group.visible = !!F && F.y > 0.3 && F.z > z + 0.6;   // the flame is before the arch, on your side of it
+      if (!group.visible) return;
+      // everything of the arch is carried along the flame's ray to the wall: it grows by m about the flame
+      const m = (F.z - wall) / (F.z - z), mid = F.x + (x - F.x) * m, half = ARCH.wide / 2 * m, fit = half / (DOORWAY.wide / 2);
+      group.position.set(mid, F.y * (1 - m), wall + 0.03);
+      group.scale.set(m, m, 1);
+      if (set && fit >= ARCH_SHADE.fits[0] && fit <= ARCH_SHADE.fits[1] && mid - half * 1.4 > from && mid + half * 1.4 < to) door = { x: mid, half };
+      stoneMat.opacity = door ? ARCH_SHADE.firm : ARCH_SHADE.loose[0];
+      holeMat.opacity = door ? 1 : ARCH_SHADE.loose[1];
+      ink.opacity = door ? 0.95 : 0;
+    };
+    return { cast, door: () => door, hole };
+  };
+
+  // the wall on your side of a room, shown cut through (nearWall in kit.js), in this stone: from x0 to x1 at z, its doorways
+  // at the given places across (or { x, wide } for one of another width), the side walls `tall` high (these rooms have no ceiling), the floor running on by `apron`
+  const nearWall = ({ x0, x1, z, doors, tall, apron }) => kit.nearWall({ x0, x1, z, doors: doors.map(d => typeof d === "number" ? { x: d, wide: WAY.wide } : d), sides: [[[x0, 0], [x0, tall]], [[x1, 0], [x1, tall]]], apron, cut: STONE.dark, ink: STONE.carve, strength: NEAR_VEIL });
+
+  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge, standingArch, archPiers, archShadow, nearWall };
 };

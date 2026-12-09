@@ -9,8 +9,8 @@
    night     true while it is night (the planet in the sky switches it). A new game begins at night
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
    lantern   { held, blue, planted }  held: true once the lantern on its staff has been picked up; blue: it holds the torch's
-             blue flame; planted: { in, x, z, north } while it stands in a floor ring of the Lamp Well (in: the room, as
-             `inside` names it), and held is false then
+             blue flame; planted: { in, x, z, north, deep } while it stands in a floor ring of the Lamp Well (in: the
+             room, as `inside` names it; deep: how far its staff has gone down into the ring), and held is false then
    key       true once the key south of the start has been found
    door      true once the cottage's door has been unlocked
    elder     { d, done, lantern, watch, runes, flies }  the wanderer's copy that comes out of the cottage (the name is from when he
@@ -23,7 +23,8 @@
              had a room keeps true for it), "house" (inside the cottage), "attic" (up its stairs), "passage" (the dark way
              behind the blue torch), "far" (the quarry on the far side), "foot", "well", "gap", "rings", "slab" or "mid" (the Lamp
              Well under it: the foot of its stair, its top gallery, the east wing's three rooms, the well's lower gallery),
-             or false out on the plain
+             "arch", "cell", "figure", "frames" or "low" (its west wing: the room with the arch, the cell behind its wall,
+             the figure in the wall, the long wall; and the well's low gallery), or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
              (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)
@@ -38,11 +39,16 @@
              window has answered (its light went to the second stone), 2 the second has, 3 the door in the third is open
    panes     how many of the four windows in the room behind that door are open (world/stoneroom.js), 0 to 4; at 4 the
              way out of it is open again
-   well      { gap, rings, bars, slab, turned, ladder }  the Lamp Well under the quarry: what has been opened there for good.
+   well      { gap, rings, bars, slab, turned, ladder, bar, figure, rail, frame, lift }  the Lamp Well under the quarry:
+             what has been opened there for good.
              gap: true once the stone bridge over the first gap is out (world/firstgap.js); rings: the same in the room of
              the two rings, and bars: its door's bars are down (world/tworings.js); slab: the stone bridge in the last
              room is out, and turned: the slab on its pivot stands broadside just now (world/turnslab.js); ladder: the
-             ladder between the well's two galleries has been let down (world/lampwell.js)
+             ladder between the well's two galleries has been let down (world/lampwell.js); bar: the bar of the real
+             door behind the arch has been lifted (world/wallarch.js); figure: the figure in the wall is a doorway
+             (world/wallfigure.js); rail: the stop the arch on its rail stands at just now (0 to 2), and frame: the
+             third frame on the long wall is a doorway (world/longwall.js); lift: where the well's lift basket hangs
+             ("low" or "top") once it has been ridden; until then it hangs at the low gallery (world/lampwell.js)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it

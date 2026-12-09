@@ -34,6 +34,7 @@ const VOID = "rock-dark";                        // the dark around the room: th
 const FLOOR = "light-dark(#3a3f5a, #2b3152)";
 const BACK = "light-dark(#343a57, #262c4d)";
 const SIDE = "light-dark(#2a2f49, #1e2342)";
+const NEAR_VEIL = 0.5;           // how strong the veil over what lies on your side of the near wall is (nearWall in kit.js): the rock is dark already, so it takes more to show
 const CARVE = "light-dark(#c9cde0, #b9bfdc)";   // the pale line of everything cut into the rock, as lamplight catches it
 const SEAMS = { pen: 1.6, dark: 0.16, lit: 0.6 };   // the lines where floor and walls meet and the beds of the rock: their pen, how much shows in the dark, how much more by the lantern
 const BEDS = [2.9, 5.6, 8.4];                   // heights of the lines between the beds of rock on the walls
@@ -52,7 +53,7 @@ const MARKS = 12;                               // the marks on the dial: each h
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeRoom = (kit) => {
-  const { scene, flat, inkLine, lines, circleSegs, exitLight, reduceMotion, progress, editable, editing, door, lantern, TIMES } = kit;
+  const { scene, flat, inkLine, lines, circleSegs, exitLight, nearWall, reduceMotion, progress, editable, editing, door, lantern, TIMES } = kit;
   const g = new THREE.Group();
   scene.add(g);
   // the room lies north of the mountain's face, its open side toward the door
@@ -158,6 +159,7 @@ export const makeRoom = (kit) => {
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   const way = exit.mesh;   // click it to go out
   g.add(exit.group);
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [{ x: cx, wide: WAY.wide }], sides: [[[cx - hw, 0], [cx - hw, ROOM.tall]], [[cx + hw, 0], [cx + hw, ROOM.tall]]], apron: near - south, cut: "rock-dark", ink: CARVE, strength: NEAR_VEIL }));   // where the wall the door is in stands
 
   /* ---------- what the pointer hits ---------- */
   const dialHit = new THREE.Mesh(new THREE.CircleGeometry(DIAL.rim + 0.3, 16));

@@ -35,7 +35,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 
 export const makeLampDoor = (kit) => {
   const { scene, flat, inkLine, lines, exitLight, editable, editing, pen, stair, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, nearWall } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = stair.end.x, south = stair.end.z - BEHIND, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall;
@@ -67,6 +67,7 @@ export const makeLampDoor = (kit) => {
   // the way back: the day falling down the stair. Click it, or walk into it, to go back up into the quarry
   const exit = exitLight({ cx, z: south - 0.3, wide: UP.wide, long: UP.long, spread: UP.spread, color: UP.color, strength: UP.strength });
   g.add(exit.group);
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [{ x: cx, wide: UP.wide }], tall: H, apron: near - south }));   // where the wall on your side stands
 
   return {
     group: g,

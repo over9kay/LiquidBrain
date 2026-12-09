@@ -47,7 +47,7 @@ const SHADOW = "light-dark(#1d1a17, #0c0f1f)";              // the figure in the
 const MIRRORED = { front: 2 };  // the attic in the mirror is closed at the front by a gable like the back one, this far in front of the open side
 
 export const makeAttic = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, circleSegs, editable, editing, house, walker, WORLD, SHADE_INK, FINE } = kit;
+  const { scene, flat, shaded, inkLine, lines, boxEdges, circleSegs, nearWall, editable, editing, house, walker, WORLD, SHADE_INK, FINE } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = house.stairs.top.x, south = -WORLD - AWAY, north = south - ROOM.deep, hw = ROOM.wide / 2, K = ROOM.knee, R = ROOM.ridge;
@@ -119,6 +119,8 @@ export const makeAttic = (kit) => {
       const x = cx + s * (ow + 0.05);
       edges.push(x, 0, o0, x, OPENING.rail, o0, x, OPENING.rail, o0, x, OPENING.rail, o1, x, 0, o0 + OPENING.long / 2, x, OPENING.rail, o0 + OPENING.long / 2);
     }
+    // where the gable on your side stands (the one the mirror shows), behind the opening of the stairs
+    if (!mirrored) add(nearWall({ x0: cx - hw, x1: cx + hw, z: south + MIRRORED.front, sides: [[[cx - hw, 0], [cx - hw, K], [cx, R], [cx + hw, K], [cx + hw, 0]]], apron: near - south - MIRRORED.front }));
     // in the mirror the attic is closed at the front by a second gable: the side the lens looks from
     if (mirrored) {
       const fz = south + MIRRORED.front, shape = new THREE.Shape(gable.map(([x, y]) => new THREE.Vector2(cx + x, y)));
