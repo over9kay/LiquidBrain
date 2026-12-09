@@ -61,6 +61,11 @@ const FLAGS = [
   { label: "Lantern holds the blue flame", get: p => !!(p.lantern && p.lantern.blue), set: (p, on) => { p.lantern = on ? { held: true, blue: true } : p.lantern ? { held: true } : null; } },
   // the Lamp Well under the quarry: what has been opened there for good (a lantern set down in one of its rings is picked up again by "Lantern picked up")
   { label: "Lamp Well: stone bridge over the first gap is out", get: p => !!(p.well && p.well.gap), set: (p, on) => { p.well = { ...p.well, gap: on }; } },
+  { label: "Lamp Well: stone bridge in the room of the two rings is out", get: p => !!(p.well && p.well.rings), set: (p, on) => { p.well = { ...p.well, rings: on }; } },
+  { label: "Lamp Well: the bars of the door behind the two rings are down", get: p => !!(p.well && p.well.bars), set: (p, on) => { p.well = { ...p.well, bars: on }; } },
+  { label: "Lamp Well: the turning slab stands broadside", get: p => !!(p.well && p.well.turned), set: (p, on) => { p.well = { ...p.well, turned: on }; } },
+  { label: "Lamp Well: stone bridge behind the turning slab is out", get: p => !!(p.well && p.well.slab), set: (p, on) => { p.well = { ...p.well, slab: on }; } },
+  { label: "Lamp Well: the ladder between the galleries is down", get: p => !!(p.well && p.well.ladder), set: (p, on) => { p.well = { ...p.well, ladder: on }; } },
   { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; outOfHouse(p); } } },
   { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else { p.elder = null; outOfHouse(p); } } },
   { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; else outOfHouse(p); } },

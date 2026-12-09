@@ -94,8 +94,16 @@ const VIEWS = [
   { name: "5l23-lamp-well-from-the-rail", size: DESKTOP, save: { walker: { x: -3, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
   { name: "5l24-lamp-well-phone", size: PHONE, save: { walker: { x: 0, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
   { name: "5l25-first-gap-lantern-carried", size: DESKTOP, save: { walker: { x: 62, z: -2251.5 }, inside: "gap", lantern: { held: true, blue: true } } },
-  { name: "5l26-first-gap-shadow-carries", size: DESKTOP, save: { walker: { x: 61.5, z: -2252 }, inside: "gap", lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2253.1, north: true } } } },
-  { name: "5l27-first-gap-stone-bridge-phone", size: PHONE, save: { walker: { x: 60.3, z: -2262.3 }, inside: "gap", well: { gap: true }, lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2253.1, north: true } } } },
+  { name: "5l26-first-gap-shadow-carries", size: DESKTOP, save: { walker: { x: 61.5, z: -2252 }, inside: "gap", lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2252.5, north: true } } } },
+  { name: "5l27-first-gap-stone-bridge-phone", size: PHONE, save: { walker: { x: 60.3, z: -2262.3 }, inside: "gap", well: { gap: true }, lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2252.5, north: true } } } },
+  // the rest of its east wing: the two rings with the lantern in the west one (world/tworings.js), the turning slab broadside
+  // (world/turnslab.js), and the well's lower gallery with the ladder drawn up, and let down (world/lampwell.js)
+  { name: "5l28-two-rings-shadow-east", size: DESKTOP, save: { walker: { x: 62, z: -2305 }, inside: "rings", lantern: { held: false, blue: true, planted: { in: "rings", x: 63.4, z: -2308, north: false } } } },
+  { name: "5l29-two-rings-bridge-and-open-door-phone", size: PHONE, save: { walker: { x: 68, z: -2316 }, inside: "rings", well: { rings: true, bars: true }, lantern: { held: true, blue: true } } },
+  { name: "5l30-turning-slab-broadside", size: DESKTOP, save: { walker: { x: 68, z: -2357.5 }, inside: "slab", well: { turned: true }, lantern: { held: false, blue: true, planted: { in: "slab", x: 70.2, z: -2358.1, north: true } } } },
+  { name: "5l31-lower-gallery-ladder-drawn-up", size: DESKTOP, save: { walker: { x: 0, z: -2240 }, inside: "mid", lantern: { held: true, blue: true } } },
+  { name: "5l32-lower-gallery-ladder-down-phone", size: PHONE, save: { walker: { x: 6, z: -2239.5 }, inside: "mid", well: { ladder: true }, lantern: { held: true, blue: true } } },
+  { name: "5l33-top-gallery-hatch-open", size: DESKTOP, save: { walker: { x: 5, z: -2240 }, inside: "well", well: { ladder: true }, lantern: { held: true, blue: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

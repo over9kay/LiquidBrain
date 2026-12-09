@@ -21,8 +21,9 @@
    watch     true once the pocket watch has been taken out of the hollow trunk (it hangs on the bedroll)
    inside    the room the walker is in: "rock" (the room behind the door in the mountain; a game saved before the cottage
              had a room keeps true for it), "house" (inside the cottage), "attic" (up its stairs), "passage" (the dark way
-             behind the blue torch), "far" (the quarry on the far side), "foot", "well" or "gap" (the Lamp Well under it:
-             the foot of its stair, its top gallery, the first gap), or false out on the plain
+             behind the blue torch), "far" (the quarry on the far side), "foot", "well", "gap", "rings", "slab" or "mid" (the Lamp
+             Well under it: the foot of its stair, its top gallery, the east wing's three rooms, the well's lower gallery),
+             or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
              (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)
@@ -37,8 +38,11 @@
              window has answered (its light went to the second stone), 2 the second has, 3 the door in the third is open
    panes     how many of the four windows in the room behind that door are open (world/stoneroom.js), 0 to 4; at 4 the
              way out of it is open again
-   well      { gap }  the Lamp Well under the quarry: what has been opened there for good. gap: true once the stone bridge
-             over the first gap is out (world/firstgap.js)
+   well      { gap, rings, bars, slab, turned, ladder }  the Lamp Well under the quarry: what has been opened there for good.
+             gap: true once the stone bridge over the first gap is out (world/firstgap.js); rings: the same in the room of
+             the two rings, and bars: its door's bars are down (world/tworings.js); slab: the stone bridge in the last
+             room is out, and turned: the slab on its pivot stands broadside just now (world/turnslab.js); ladder: the
+             ladder between the well's two galleries has been let down (world/lampwell.js)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it

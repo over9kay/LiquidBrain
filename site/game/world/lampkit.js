@@ -7,9 +7,16 @@
    stone, the pale line of their seams, the doorway with its pointed
    head, and the ring in the floor that takes the lantern's staff.
 
+   It also holds what the rooms of the east wing do alike: the shadow
+   a standing stone throws from the lantern's flame, cut into what
+   lies on a floor and what lies over a gap (and whether that part
+   carries); the blocks that stand for a gap in the walker's way; and
+   the slab in the floor that sends a bridge of stone out for good.
+
    It draws nothing by itself. The rooms are parts of their own
-   (lampdoor.js, lampwell.js, firstgap.js); each asks here for its
-   pieces. The rules of the place are in scene.js, "the Lamp Well".
+   (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js);
+   each asks here for its pieces. The rules of the place are in
+   scene.js, "the Lamp Well".
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -24,6 +31,7 @@ export const STONE = {
   dark: "light-dark(#171a2c, #101427)",     // the dark in a doorway
   carve: "light-dark(#c9cde0, #b9bfdc)",    // the pale line of the seams, as light catches them
   drawn: "light-dark(#a9bdf2, #a9c0ff)",    // what the lantern's light draws: the blue flame's own pale blue
+  shadow: "light-dark(#9aa6d4, #8e9dd6)",   // a shadow that lies over a gap: pale, the plain's dark shadow turned over
 };
 export const SEAMS = { pen: 1.5, dark: 0.1, lit: 0.17 };   // the seams: their pen, how much shows in the dark, how much more when the lantern is in the room
 export const DOORWAY = { wide: 2.3, tall: 3.3, peak: 0.95 };   // a doorway: its width, the height of its sides, and how much higher its pointed head reaches
@@ -33,8 +41,31 @@ export const DOORWAY = { wide: 2.3, tall: 3.3, peak: 0.95 };   // a doorway: its
 export const RING = { size: 0.42, socket: 0.13, marks: 8, hit: 0.95, near: 0.95, ink: 0.55, pulse: [0.3, 2.4] };
 export const WAY = { color: "light-dark(#5f6a98, #4c5888)", wide: 2.5, spread: 1.1, long: 3.4, strength: 0.4 };   // the way back out of a room: the paler patch on its floor (exitLight in kit.js)
 
+// a shadow thrown by the lantern: how far from the flame it is drawn at most (units), how wide the part over a gap must be to
+// carry (units), how strongly it lies on a floor, how strongly the slab over a gap shows while it carries, and while it does not
+// (the lantern is carried, or the shadow is too thin or too short)
+export const SHADOW = { reach: 12, carries: 1.4, floor: 0.5, firm: 0.95, loose: 0.3 };
+export const PRESS = { size: 1.4, rise: 0.07, near: 0.8 };   // a slab in the floor that gives under a step: its size, how far it stands out of the floor until then, and how near its middle a step counts
+export const BRIDGE = { wide: 2.1, thick: 0.4, over: 0.3, time: 2.8 };   // a bridge of stone that such a slab sends out: its width, its thickness, how far it rests on the near side, and the seconds it takes to slide out
+
+const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+// the part of a flat shape ([x, z] corners, in order) that lies on one side of a straight line across the floor. axis: 0 for a
+// line that runs north and south (at this x), 1 for one that runs east and west (at this z); keep: 1 for the side of the greater
+// numbers, -1 for the other
+const cutFlat = (poly, axis, at, keep) => {
+  const out = [], inside = (p) => (keep > 0 ? p[axis] >= at : p[axis] <= at);
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    if (inside(a)) out.push(a);
+    if (inside(a) !== inside(b)) { const k = (at - a[axis]) / (b[axis] - a[axis]), p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; p[axis] = at; out.push(p); }
+  }
+  return out;
+};
+// …and the part of it that lies inside a box on the ground
+const inBox = (poly, b) => cutFlat(cutFlat(cutFlat(cutFlat(poly, 0, b.minX, 1), 0, b.maxX, -1), 1, b.minZ, 1), 1, b.maxZ, -1);
+
 export const makeLampKit = (kit) => {
-  const { flat, inkLine, lines, circleSegs, reduceMotion } = kit;
+  const { flat, shaded, inkLine, lines, boxEdges, circleSegs, hull, pen, sounds, reduceMotion } = kit;
 
   // a flat piece from its four corners, each [x, y, z]
   const quad = (pts, mat, order) => {
@@ -105,5 +136,123 @@ export const makeLampKit = (kit) => {
     };
   };
 
-  return { quad, seamInk, courses, doorFill, doorSegs, ring };
+  /* ---------- the shadow of a standing stone, the gap it lies over, and the bridge of stone that follows it ---------- */
+  // The shadow a stone throws from the lantern's flame, drawn as flat pieces that are made anew whenever something has moved:
+  // dark where it lies on a floor, pale and hatched where it lies over a gap. floors: the boxes of the room's floors; gaps:
+  // the room's gaps, each { box, across }: across "z" if it is crossed going north or south, "x" if going east or west.
+  // cast(F, set, corners, tall) works it out: F the flame (null: no lantern here), set: the lantern stands in a ring,
+  // corners: the stone's corners on the floor ([x, z] each), tall: its height. carries[i] then says where the shadow carries
+  // over gap i: [from, to] along the gap, or null. It carries only while the lantern stands still, and only if it reaches
+  // all the way over and is wide enough
+  const shadows = (g, { floors, gaps }) => {
+    const piece = (mat, y) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.position.y = y; m.renderOrder = -0.7; m.visible = false; g.add(m); return m; };
+    const onFloor = { transparent: true, opacity: SHADOW.floor, depthWrite: false, side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+    const lying = floors.map(() => piece(flat(STONE.dark, onFloor), 0.024));
+    const over = gaps.map(() => {
+      const mat = shaded(STONE.shadow, { transparent: true, opacity: SHADOW.loose, depthWrite: false, side: THREE.DoubleSide, polygonOffset: false });
+      const ink = inkLine(STONE.drawn, 2.2, { over: 0, wob: 0.4, opacity: 0 }), rim = lines([0, 0, 0, 0.1, 0, 0], ink, { sub: 0 });
+      rim.position.y = 0.02;
+      g.add(rim);
+      return { mesh: piece(mat, 0.004), mat, ink, rim };
+    });
+    const fill = (m, poly) => {
+      m.visible = poly.length >= 3;
+      if (!m.visible) return;
+      const pos = [], index = [];
+      for (const [x, z] of poly) pos.push(x, 0, z);
+      for (let i = 1; i < poly.length - 1; i++) index.push(0, i + 1, i);
+      m.geometry.dispose();
+      m.geometry = new THREE.BufferGeometry();
+      m.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      m.geometry.setIndex(index);
+    };
+    const carries = gaps.map(() => null);
+    let last = "";           // what the shadow was last worked out for: the flame's place, and the stone's
+    const cast = (F, set, corners, tall) => {
+      const key = F ? `${F.x.toFixed(2)} ${F.y.toFixed(2)} ${F.z.toFixed(2)} ${set} ${corners.map(c => `${c[0].toFixed(2)} ${c[1].toFixed(2)}`).join(" ")}` : "";
+      if (key === last) return;
+      last = key;
+      carries.fill(null);
+      if (!F || F.y < 0.3) { for (const m of lying) m.visible = false; for (const o of over) { o.mesh.visible = false; o.ink.opacity = 0; } return; }
+      // every corner of the stone's top, carried along the flame's ray down to the floor (never further than the shadow reaches)
+      const pts = [], k = F.y / Math.max(0.08, F.y - tall);
+      for (const [x, z] of corners) {
+        let dx = (x - F.x) * k, dz = (z - F.z) * k;
+        const d = Math.hypot(dx, dz);
+        if (d > SHADOW.reach) { dx *= SHADOW.reach / d; dz *= SHADOW.reach / d; }
+        pts.push([x, z], [F.x + dx, F.z + dz]);
+      }
+      const whole = hull(pts);
+      floors.forEach((b, i) => fill(lying[i], inBox(whole, b)));
+      gaps.forEach((gap, i) => {
+        const o = over[i], b = gap.box, poly = inBox(whole, b), a = gap.across === "x" ? 0 : 1;   // a: the way across (0: along x, 1: along z)
+        fill(o.mesh, poly);
+        // where the shadow touches each of the gap's two edges; what both have in common is a straight way over
+        const at = (edge) => { const v = poly.filter(p => Math.abs(p[a] - edge) < 1e-6).map(p => p[1 - a]); return v.length >= 2 ? [Math.min(...v), Math.max(...v)] : null; };
+        const p = a ? at(b.minZ) : at(b.minX), q = a ? at(b.maxZ) : at(b.maxX);
+        if (set && p && q && Math.min(p[1], q[1]) - Math.max(p[0], q[0]) >= SHADOW.carries) carries[i] = [Math.max(p[0], q[0]), Math.min(p[1], q[1])];
+        o.mat.opacity = carries[i] ? SHADOW.firm : SHADOW.loose;
+        o.ink.opacity = carries[i] ? 0.95 : 0;
+        if (carries[i]) { const segs = []; poly.forEach((c, j) => { const d = poly[(j + 1) % poly.length]; segs.push(c[0], 0, c[1], d[0], 0, d[1]); }); pen.setSegs(o.rim, segs); }
+      });
+    };
+    return { cast, carries };
+  };
+  // A gap is blocks in the walker's way (walking.js): what is left of it beside the ways over it. gap: { box, across } as
+  // above; most: how many ways over it there can be at once. lay(ways) sets the blocks, each way [from, to] along the gap
+  const gapBlocks = (gap, most = 2) => {
+    const blocks = Array.from({ length: most + 1 }, () => ({ box: {} })), b = gap.box, x = gap.across === "x";
+    const lay = (ways) => {
+      let from = (x ? b.minZ : b.minX) - 1, i = 0;
+      for (const [w0, w1] of [...ways].sort((p, q) => p[0] - q[0]).concat([[(x ? b.maxZ : b.maxX) + 1, 0]])) {
+        if (w0 > from && i < blocks.length) Object.assign(blocks[i++].box, x ? { minX: b.minX, maxX: b.maxX, minZ: from, maxZ: w0 } : { minX: from, maxX: w0, minZ: b.minZ, maxZ: b.maxZ });
+        from = Math.max(from, w1);
+      }
+      for (; i < blocks.length; i++) Object.assign(blocks[i].box, { minX: b.minX, maxX: b.minX, minZ: b.maxZ + 900, maxZ: b.maxZ + 900 });   // not needed: set aside, far from every way
+    };
+    lay([]);
+    return { blocks, lay };
+  };
+  // a slab in the floor that gives under a step. at: where ([x, z]). set(down): how far it has gone down (0..1); under(p): a
+  // step at p is on it
+  const pressSlab = (at, S = PRESS) => {
+    const group = new THREE.Group(), h = S.size / 2;
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(S.size, S.rise, S.size), flat(STONE.block)), lines(boxEdges(-h, h, -S.rise / 2, S.rise / 2, -h, h), inkLine(STONE.drawn, 1.6, { over: 0, wob: 0.4, opacity: 0.7 })));
+    const set = (down) => group.position.set(at[0], S.rise / 2 * (1 - THREE.MathUtils.clamp(down, 0, 1)) + 0.012, at[1]);
+    set(0);
+    return { group, set, under: (p) => !!p && Math.hypot(p.x - at[0], p.z - at[1]) < S.near };
+  };
+  // a bridge of stone over a gap that is crossed going north: across from x, it comes out of the gap's far wall (at z = far),
+  // just under the floor, until it rests on the near edge (z = near). set(out): how far it is out (0..1); way: where it
+  // can be walked, [from, to] along the gap
+  const stoneBridge = (x, near, far, B = BRIDGE) => {
+    const long = near - far + B.over, group = new THREE.Group();
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(B.wide, B.thick, long), [flat(STONE.side), flat(STONE.side), flat(STONE.block), flat(STONE.side), flat(STONE.back), flat(STONE.back)]));
+    group.add(lines(boxEdges(-B.wide / 2, B.wide / 2, -B.thick / 2, B.thick / 2, -long / 2, long / 2), inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.7 })));
+    // what of it is still in the far wall is not drawn: only what has come out over the gap
+    const outOnly = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -far)];
+    group.traverse(o => { for (const m of [].concat(o.material || [])) m.clippingPlanes = outOnly; });
+    const set = (out) => group.position.set(x, -B.thick / 2 - 0.012, far - long / 2 + smooth(out) * long - 0.02);
+    set(0);
+    return { group, set, way: [x - B.wide / 2, x + B.wide / 2] };
+  };
+  // the two together, put into a room's group g: step on the slab (at slab: [x, z]) and the bridge slides out, for good.
+  // isOut: it is out already (the saved game says so); done(): called once, as the slab is stepped on (to save it).
+  // way(): where the bridge can be walked once it is out (null before); frame(dt, walker) every frame
+  const slabBridge = (g, { slab: at, x, near, far, isOut, done }) => {
+    const slab = pressSlab(at), bridge = stoneBridge(x, near, far);
+    g.add(slab.group, bridge.group);
+    let out = isOut ? 1 : 0, sliding = false;   // how far the bridge is out (0..1), and whether it is on its way
+    const show = () => { bridge.set(out); slab.set(out * 6); };   // the slab goes down under the foot
+    show();
+    return {
+      way: () => (out >= 1 ? bridge.way : null),
+      frame: (dt, walker) => {
+        if (!sliding && out < 1 && slab.under(walker)) { sliding = true; done(); sounds.grind(); }
+        if (sliding) { out = reduceMotion ? 1 : Math.min(1, out + dt / BRIDGE.time); if (out >= 1) sliding = false; show(); }
+      },
+    };
+  };
+
+  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge };
 };
