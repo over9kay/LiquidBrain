@@ -111,13 +111,15 @@ site/                     The website: only this folder is published
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, and the cold bowl under it
       lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall
       lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
-      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries, the ladder between the upper two, and the lift from the lowest to the top
+      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, and the stair in its wall from the floor to the lowest
       firstgap.js         The east wing's first room: the gap, and the lantern's shadow that carries over it
       tworings.js         Its second room: two rings, and a shadow that falls where the lantern is set down
       turnslab.js         Its last room: a slab that is turned to widen its shadow, and the stair down to the well's lower gallery
       wallarch.js         The west wing's first room: an arch whose shadow on the wall is a doorway, and the cell behind that wall
       wallfigure.js       Its second room: the figure in the wall, opened by the wanderer's own shadow
       longwall.js         Its last room: an arch on a rail, three frames on a long wall, and the stair down to the lowest gallery
+      turnbeam.js         The north wing's first room: an arm that carries the lantern round a pillar, whose shadow bridges the pit on the other side
+      twohands.js         Its last room: a stone in two pieces that turn at two paces, a gap crossed when both shadows lie right, and the stair down to the well's floor
       flameclue.js        The plate by the torch whose picture shows the lantern lit at the blue flame
       runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
       obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies

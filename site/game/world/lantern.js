@@ -243,7 +243,8 @@ export const makeLantern = (kit) => {
   const lamp = { at: new THREE.Vector3(home.x, FLAME_HIGH, home.z), reach: LAMP_REACH, color: drawn.color, power: () => burns(), trueShadows: true };
   const spot = new THREE.Vector3();
   // set down in a ring in the Lamp Well: { in: the room, x, z, north: the lantern hangs on the staff's north side, deep: how far the staff has gone down into the ring }, or null
-  const sound = (s) => (s && typeof s.in === "string" && Number.isFinite(s.x) && Number.isFinite(s.z) ? { in: s.in, x: s.x, z: s.z, north: !!s.north, deep: Number.isFinite(s.deep) ? s.deep : 0 } : null);
+  // (turn: where something that carries the standing lantern has turned its arm to, in place of north; see carry)
+  const sound = (s) => (s && typeof s.in === "string" && Number.isFinite(s.x) && Number.isFinite(s.z) ? { in: s.in, x: s.x, z: s.z, north: !!s.north, deep: Number.isFinite(s.deep) ? s.deep : 0, ...(Number.isFinite(s.turn) ? { turn: s.turn } : {}) } : null);
   let planted = sound(progress.lantern && progress.lantern.planted);
   let held = !!(progress.lantern && progress.lantern.held) && !planted, carrier = null, nightK = 0, indoors = false;
   let blue = !!(progress.lantern && progress.lantern.blue);   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
@@ -252,7 +253,7 @@ export const makeLantern = (kit) => {
   const standThere = () => {
     if (g.parent !== scene) scene.add(g);
     g.position.set(planted.x, -planted.deep, planted.z);   // in a deep ring the staff goes down into the floor, and the lantern hangs low
-    g.rotation.set(0, planted.north ? ARM_TURN : 0, 0);
+    g.rotation.set(0, Number.isFinite(planted.turn) ? planted.turn : planted.north ? ARM_TURN : 0, 0);
     g.visible = planted.in === seenIn;   // a lantern left in a room is not seen from anywhere else
     stand.set(planted.x, 0, planted.z);
     mesh.userData.off = !g.visible;      // it can be clicked again, where it is seen
@@ -289,6 +290,9 @@ export const makeLantern = (kit) => {
     // the staff's north side; deep: how far the staff goes down into the ring), and where it stands then, if it does
     plant: (room, at, north = false, deep = 0) => { if (!held) return; held = false; planted = { in: room, x: at.x, z: at.z, north, deep }; standThere(); },
     planted: () => planted,
+    // what the lantern stands in carries it along (the beam in the north wing, world/turnbeam.js): to this place, its arm
+    // turned this far round (0: the lantern hangs to the east, a quarter turn: to the north)
+    carry: (at, turn) => { if (!planted) return; planted.x = at.x; planted.z = at.z; planted.turn = turn; standThere(); },
     // the room that is drawn just now: a lantern that stands in another one is not drawn
     seenIn: (room) => { seenIn = room || false; if (planted) { g.visible = planted.in === seenIn; mesh.userData.off = !g.visible; } },
     cut: drawn.cut,   // where a room has no floor, its light does not lie (makeLamp, above)

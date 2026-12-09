@@ -19,7 +19,8 @@
 
    It draws nothing by itself. The rooms are parts of their own
    (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js,
-   wallarch.js, wallfigure.js, longwall.js); each asks here for its
+   wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js);
+   each asks here for its
    pieces. The rules of the place are in
    scene.js, "the Lamp Well".
 ------------------------------------------------------------------- */
@@ -154,10 +155,11 @@ export const makeLampKit = (kit) => {
   // The shadow a stone throws from the lantern's flame, drawn as flat pieces that are made anew whenever something has moved:
   // dark where it lies on a floor, pale and hatched where it lies over a gap. floors: the boxes of the room's floors; gaps:
   // the room's gaps, each { box, across }: across "z" if it is crossed going north or south, "x" if going east or west.
-  // cast(F, set, corners, tall) works it out: F the flame (null: no lantern here), set: the lantern stands in a ring,
-  // corners: the stone's corners on the floor ([x, z] each), tall: its height. carries[i] then says where the shadow carries
-  // over gap i: [from, to] along the gap, or null. It carries only while the lantern stands still, and only if it reaches
-  // all the way over and is wide enough
+  // cast(F, set, corners, tall, base) works it out: F the flame (null: no lantern here), set: the lantern stands in a ring,
+  // corners: the stone's corners on the floor ([x, z] each), tall: its height, base: how high over the floor its underside
+  // is (a piece that hangs in the air throws a shadow that begins further out). carries[i] then says where the shadow
+  // carries over gap i: [from, to] along the gap, or null. It carries only while the lantern stands still, and only if it
+  // reaches all the way over and is wide enough
   const shadows = (g, { floors, gaps }) => {
     const piece = (mat, y) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.position.y = y; m.renderOrder = -0.7; m.visible = false; g.add(m); return m; };
     const onFloor = { transparent: true, opacity: SHADOW.floor, depthWrite: false, side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
@@ -182,19 +184,22 @@ export const makeLampKit = (kit) => {
     };
     const carries = gaps.map(() => null);
     let last = "";           // what the shadow was last worked out for: the flame's place, and the stone's
-    const cast = (F, set, corners, tall) => {
+    const cast = (F, set, corners, tall, base = 0) => {
       const key = F ? `${F.x.toFixed(2)} ${F.y.toFixed(2)} ${F.z.toFixed(2)} ${set} ${corners.map(c => `${c[0].toFixed(2)} ${c[1].toFixed(2)}`).join(" ")}` : "";
       if (key === last) return;
       last = key;
       carries.fill(null);
       if (!F || F.y < 0.3) { for (const m of lying) m.visible = false; for (const o of over) { o.mesh.visible = false; o.ink.opacity = 0; } return; }
-      // every corner of the stone's top, carried along the flame's ray down to the floor (never further than the shadow reaches)
-      const pts = [], k = F.y / Math.max(0.08, F.y - tall);
-      for (const [x, z] of corners) {
-        let dx = (x - F.x) * k, dz = (z - F.z) * k;
-        const d = Math.hypot(dx, dz);
-        if (d > SHADOW.reach) { dx *= SHADOW.reach / d; dz *= SHADOW.reach / d; }
-        pts.push([x, z], [F.x + dx, F.z + dz]);
+      // every corner of the stone's top, and of its underside, carried along the flame's ray down to the floor (never further
+      // than the shadow reaches)
+      const pts = [];
+      for (const k of [F.y / Math.max(0.08, F.y - tall), F.y / Math.max(0.08, F.y - base)]) {
+        for (const [x, z] of corners) {
+          let dx = (x - F.x) * k, dz = (z - F.z) * k;
+          const d = Math.hypot(dx, dz);
+          if (d > SHADOW.reach) { dx *= SHADOW.reach / d; dz *= SHADOW.reach / d; }
+          pts.push([F.x + dx, F.z + dz]);
+        }
       }
       const whole = hull(pts);
       floors.forEach((b, i) => fill(lying[i], inBox(whole, b)));
