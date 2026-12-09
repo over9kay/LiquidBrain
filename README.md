@@ -109,6 +109,10 @@ site/                     The website: only this folder is published
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
       farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, and the cold bowl under it
+      lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern
+      lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
+      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its top gallery
+      firstgap.js         The east wing's first room: the gap, and the lantern's shadow that carries over it
       flameclue.js        The plate by the torch whose picture shows the lantern lit at the blue flame
       runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
       obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies

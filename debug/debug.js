@@ -59,6 +59,8 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 const FLAGS = [
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
   { label: "Lantern holds the blue flame", get: p => !!(p.lantern && p.lantern.blue), set: (p, on) => { p.lantern = on ? { held: true, blue: true } : p.lantern ? { held: true } : null; } },
+  // the Lamp Well under the quarry: what has been opened there for good (a lantern set down in one of its rings is picked up again by "Lantern picked up")
+  { label: "Lamp Well: stone bridge over the first gap is out", get: p => !!(p.well && p.well.gap), set: (p, on) => { p.well = { ...p.well, gap: on }; } },
   { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; outOfHouse(p); } } },
   { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else { p.elder = null; outOfHouse(p); } } },
   { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; else outOfHouse(p); } },

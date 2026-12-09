@@ -8,6 +8,8 @@
    Scrolling, or two fingers on a phone, brings it a little closer
    or takes it a little further off (zoomBy). It can also leave the
    walker for a while and come close to one thing (comeClose).
+   Where the floor ends at a depth (the Lamp Well) it rises and looks
+   down into it, still without tilting (lookDown).
    When the wanderer flies fast the lens tells of the speed (RUSH).
 ------------------------------------------------------------------- */
 import { THREE, stage, reduceMotion, renderer, pen, camera, nearClip, smooth } from "./kit.js";
@@ -55,6 +57,18 @@ const close = { at: null, aim: 0, k: 0, wide: 1 };   // what the lens comes clos
 // Asked for another spot while it is still close to one, it first goes all the way back to the walker: it never hops from thing to thing
 const comeClose = (at) => { if (at && close.k > 0 && close.at !== at) at = null; close.aim = at ? 1 : 0; if (at) close.at = at; };
 
+/* looking down into a depth (the Lamp Well's shaft): the lens rises, and its picture is shifted the other way, so that the walker
+   keeps its place on the screen while what lies below its floor comes into view. The lens still does not tilt: upright things stay
+   upright. horizon: where the horizon sits then, from the top of the screen (the lens's own `horizon` is its place otherwise);
+   ease: how quickly the lens rises and sinks (per second) */
+const DOWN = { horizon: 0.24, ease: 1.4 };
+const down = { aim: 0, now: 0, set: -1 };   // how far it should look down (0..1), how far it does, and what the picture was last shifted for
+// lookDown(k): look down this far (0: not at all, 1: all the way); at once: without the glide (the picture is dark just then)
+const lookDown = (k, atOnce = false) => { down.aim = k; if (atOnce) down.now = k; };
+const horizonNow = () => lens.horizon + (DOWN.horizon - lens.horizon) * smooth(down.now);
+// shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
+const shift = () => { const w = stage.clientWidth, h = stage.clientHeight; camera.setViewOffset(w, h, 0, -(horizonNow() - 0.5) * h, w, h); down.set = down.now; };
+
 /* fit the lens to the screen. walker: the figure it follows. settle(first): called once the lens knows where a game starts on
    this screen and before it takes its distance (first: true the very first time); backdrop(horizon): where the sky's horizon sits */
 const resize = ({ walker, settle, backdrop }) => {
@@ -70,8 +84,7 @@ const resize = ({ walker, settle, backdrop }) => {
   // the flower stands a few steps from where the game began, wherever that was on this screen; from then on it keeps its place
   settle(!cam.back);
   cam.back = cam.back ? lens.near + back * (lens.far - lens.near) : walker.position.z > lens.start + 60 ? lens.far : lens.near;
-  // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
-  camera.setViewOffset(w, h, 0, -(lens.horizon - 0.5) * h, w, h);
+  shift();
   openLens();
   // and the sky's lines follow the size of the planet on screen (117 px across half of it is full weight)
   pen.shared.uSky.value = THREE.MathUtils.clamp(Math.sqrt(Math.min(1, aspect) * (aspect < 1 ? 0.3 : 0.26) * h / 234), 0.6, 1);
@@ -92,7 +105,12 @@ const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush
   zoom.now = reduceMotion ? zoom.aim : zoom.now + (zoom.aim - zoom.now) * (1 - Math.exp(-dt * ZOOM.ease));
   // the lens goes with the walker step for step, so the walker stays in the middle of the picture
   const dist = cam.back * zoom.now;
-  camera.position.set(walker.position.x, lens.y * zoom.now, walker.position.z + dist);
+  // looking down (DOWN): as much higher as the picture is shifted, so that the walker's feet stay where they were on the screen
+  down.now = reduceMotion ? down.aim : down.now + (down.aim - down.now) * (1 - Math.exp(-dt * DOWN.ease));
+  if (Math.abs(down.aim - down.now) < 0.002) down.now = down.aim;
+  if (down.now !== down.set) shift();
+  const lift = (lens.horizon - horizonNow()) * 2 * Math.tan(THREE.MathUtils.degToRad(lens.fov / 2)) * dist;
+  camera.position.set(walker.position.x, lens.y * zoom.now + lift, walker.position.z + dist);
   // flying fast: the lens opens wider, and a flier that picks up speed pulls ahead of it for a moment (RUSH)
   if (!reduceMotion && dt > 0) {
     const R = RUSH, open = flying * (R.opens[0] * swift + (R.opens[1] - R.opens[0]) * rush);
@@ -118,4 +136,4 @@ const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush
   }
 };
 
-export { LENS, lens, cam, look, resize, follow, zoomBy, comeClose };
+export { LENS, lens, cam, look, resize, follow, zoomBy, comeClose, lookDown };
