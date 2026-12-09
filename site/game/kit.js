@@ -340,10 +340,14 @@ const copiesOf = (id) => Object.keys(layout).filter(k => layout[k] && layout[k].
    The light that falls in through the door, lying on the floor, so that it reads as the way out: a threshold of a lighter tone
    across the doorway, the light itself, which swells and sinks a little, a rim of short strokes where it ends, rays that fan
    in from the door, and motes of dust that drift out through it toward the door (with reduced motion all of it holds still).
-   cx, z: the middle of the doorway (z: the doorway's line); wide: the doorway's width; long: how far in the light reaches;
+   The threshold lies in the wall itself: exactly in the opening that the wall's foot leaves for the doorway (nearWall, below),
+   as deep as the wall is thick and as wide as that opening, so that the two read as one line (the owner asked for this,
+   December 2026).
+   cx, z: the middle of the doorway (z: the doorway's line, the wall's inner face); wide: the doorway's width; long: how far in the light reaches;
    spread: how much wider it gets on either side; color: its colour (a day and a night pair); strength: how strong it lies.
    Returns its group, the patch of light (what a click on it hits) and what it does each frame */
-const EXIT = { sill: 0.14, deep: 0.45, out: 0.3, rays: 6, rim: 9, pulse: [0.15, 0.9], motes: 10, mote: 0.05, drift: 0.55, high: 0.9 };   // the threshold: its height, its depth and how far it reaches past the doorway on either side; how many rays and rim strokes; how much and how fast the light swells; the motes: how many, their size, how fast they drift out (units a second), how high they float
+const EXIT = { sill: 0.14, rays: 6, rim: 9, pulse: [0.15, 0.9], motes: 10, mote: 0.05, drift: 0.55, high: 0.9 };   // the threshold's height (its depth and width are the wall's: NEAR, below); how many rays and rim strokes; how much and how fast the light swells; the motes: how many, their size, how fast they drift out (units a second), how high they float
+const NEAR = { thick: 0.5, jamb: 0.25, pen: 1.9, show: 0.85, foot: 0.9, veil: 0.34 };   // the wall on your side of a room (nearWall, below): its thickness, how far its foot stays clear of a doorway's sides, the pen of its lines, how strongly they show, how strongly the foot lies on the floor, and how strong the veil is where a room does not say
 const exitLight = ({ cx, z, wide, long, spread, color, strength }) => {
   const g = new THREE.Group(), d = wide / 2, far = z - long, y = 0.015;
   const quad = (pts, mat) => {
@@ -357,14 +361,14 @@ const exitLight = ({ cx, z, wide, long, spread, color, strength }) => {
   patch.renderOrder = -0.76;   // under every line
   patch.userData.way = true;   // click it to go out
   // the threshold: a low step of a lighter tone across the doorway, with its edges inked
-  const sx = d + EXIT.out, sill = new THREE.Mesh(new THREE.BoxGeometry(sx * 2, EXIT.sill, EXIT.deep), flat(color));
-  sill.position.set(cx, EXIT.sill / 2, z - EXIT.deep / 2);
+  const sx = d + NEAR.jamb, sill = new THREE.Mesh(new THREE.BoxGeometry(sx * 2, EXIT.sill, NEAR.thick), flat(color));
+  sill.position.set(cx, EXIT.sill / 2, z + NEAR.thick / 2);
   // the rim where the light ends, and rays that fan in from the door
   const rim = [], rays = [];
   for (let i = 0; i < EXIT.rim; i++) { const u = (i + 0.3) / EXIT.rim, x0 = cx - d - spread + (2 * d + 2 * spread) * u; rim.push(x0, y, far - 0.15 - (i % 2) * 0.12, x0 + 0.28, y, far - 0.18 - (i % 3) * 0.08); }
-  for (let i = 0; i < EXIT.rays; i++) { const u = (i + 0.5) / EXIT.rays - 0.5; rays.push(cx + u * wide * 0.8, y, z - EXIT.deep - 0.2, cx + u * (wide + 2 * spread) * 0.85, y, far + 0.6 + (i % 2) * 0.5); }
+  for (let i = 0; i < EXIT.rays; i++) { const u = (i + 0.5) / EXIT.rays - 0.5; rays.push(cx + u * wide * 0.8, y, z - 0.2, cx + u * (wide + 2 * spread) * 0.85, y, far + 0.6 + (i % 2) * 0.5); }
   const rayInk = inkLine(color, 1.6, { over: 0, wob: 0.4, opacity: 0.8 });
-  g.add(patch, sill, lines(boxEdges(cx - sx, cx + sx, 0, EXIT.sill, z - EXIT.deep, z), inkLine("ink", 1.4, { over: 0.03, wob: 0.6 })), lines(rim, rayInk), lines(rays, rayInk));
+  g.add(patch, sill, lines(boxEdges(cx - sx, cx + sx, 0, EXIT.sill, z, z + NEAR.thick), inkLine("ink", 1.4, { over: 0.03, wob: 0.6 })), lines(rim, rayInk), lines(rays, rayInk));
   // the motes: small diamonds of the light's colour, each on a line of its own from deep in the light out to the doorway
   const moteMat = flat(color, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const motes = [];
@@ -396,10 +400,9 @@ const exitLight = ({ cx, z, wide, long, spread, color, strength }) => {
    runs where the wall met the side walls and the ceiling; and everything on your side of it lies under a veil, a step
    darker, so that it reads as outside the room.
    x0, x1: where the wall's foot begins and ends; z: its inner face (the doorways' line); doors: the doorways in it
-   ({ x, wide }); sides: where it met the room's walls and ceiling, as runs of points in the wall's own plane ([x, y], from
+   ({ x, wide }; the threshold of the way out fills such an opening, exitLight above); sides: where it met the room's walls and ceiling, as runs of points in the wall's own plane ([x, y], from
    the floor up); apron: how far the floor runs on toward you; cut: the colour of the wall's foot and of the veil; ink: the
    colour of its lines (each a day and a night pair); strength: how strong the veil is. Returns the group */
-const NEAR = { thick: 0.5, jamb: 0.25, pen: 1.9, show: 0.85, foot: 0.9, veil: 0.34 };   // the wall's thickness, how far its foot stays clear of a doorway's sides, the pen of its lines, how strongly they show, how strongly the foot lies on the floor, and how strong the veil is where a room does not say
 const nearWall = ({ x0, x1, z, doors = [], sides = [], apron = 0, cut = SHADE_INK, ink = "ink", strength = NEAR.veil }) => {
   const g = new THREE.Group(), y = 0.024, zo = z + NEAR.thick, far = z + apron;
   const quad = (pts, mat) => {
