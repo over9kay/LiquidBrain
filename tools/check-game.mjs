@@ -101,6 +101,12 @@ const VIEWS = [
   // running and no picture, so that what only moves then is worked out too: the cape's cloth, the scarf's tail, the sand it kicks up
   { name: "5s-flying", size: DESKTOP, fly: true, save: { walker: { x: 0, z: 40 }, lantern: { held: true }, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5t-flying-in-motion", size: DESKTOP, fly: true, motion: true, shot: false, save: { walker: { x: 0, z: 40 }, lantern: { held: true }, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
+  // the promises of the temples to come: the island in the sky (it is in every view that looks up the avenue), its shadow and the
+  // cold bowl under it, the island's underside from the avenue, and the shut slab west of the torch (world/island.js, world/mountain.js)
+  { name: "5s2-bowl-under-the-island", size: DESKTOP, save: { walker: { x: -27, z: -276 } } },
+  { name: "5s3-bowl-at-night-phone", size: PHONE, save: { walker: { x: -28, z: -272 }, night: true, lantern: { held: true } } },
+  { name: "5s4-under-the-island", size: DESKTOP, save: { walker: { x: 0, z: -150 } } },
+  { name: "5s5-shut-slab-west-of-the-torch", size: DESKTOP, save: { walker: { x: -33, z: -1742 } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
