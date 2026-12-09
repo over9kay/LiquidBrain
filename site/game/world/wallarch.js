@@ -62,7 +62,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 
 export const makeWallArch = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow, nearWall } = makeLampKit(kit);
   const g = new THREE.Group(), room = new THREE.Group(), cell = new THREE.Group();   // the whole part; the room with the arch; the cell behind its wall
   g.add(room, cell);
   scene.add(g);
@@ -114,6 +114,7 @@ export const makeWallArch = (kit) => {
   shadow.hole.userData.to = "shade";   // click it to go through the wall
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   room.add(exit.group);
+  room.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: editing ? 0 : ROOM.apron }));   // where the wall on your side stands
   room.add(lines(joints, seams.ink));
 
   /* ---------- the cell behind the wall: its shell, its slits of light, the two ways back, the bar, and the doorway on ---------- */
@@ -152,6 +153,10 @@ export const makeWallArch = (kit) => {
   const shadeWay = exitLight({ cx: ax, z: cs - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: STONE.drawn, strength: SHADE_WAY.strength });
   shadeWay.mesh.userData.to = "back";   // click it to go back through the wall
   cell.add(shadeWay.group);
+  // where the wall on your side stands: whole, and with a doorway only while the arch's shadow is one
+  const cellFront = (doors) => nearWall({ x0: cx - cw, x1: cx + cw, z: cs - 0.3, doors, tall: C.tall, apron: editing ? 0 : ROOM.apron });
+  const frontShut = cellFront([]), frontOpen = cellFront([ax]);
+  cell.add(frontShut, frontOpen);
   // the doorway on, in the back wall
   const onX = cx + DOOR.x, on = doorway(cell, onX, cn, dark);
   on.fill.userData.to = "figure";   // click it to go on
@@ -227,7 +232,8 @@ export const makeWallArch = (kit) => {
       shadow.cast(here ? lantern.lamps[0].at : null, set, ax, az);
       shadow.hole.userData.off = !shadow.door();   // a shadow that swings about is no door
       // the way back through the shadow is there while the lantern stands in its ring
-      shadeWay.group.visible = set;
+      shadeWay.group.visible = frontOpen.visible = set;
+      frontShut.visible = !set;
       shadeWay.mesh.userData.off = !set;
       // the bar swings up (at once, for those who asked for less motion)
       if (lifting) { lifted = reduceMotion ? 1 : Math.min(1, lifted + dt / B.time); if (lifted >= 1) lifting = false; showBar(); }

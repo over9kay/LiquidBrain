@@ -51,7 +51,7 @@ const over = (b) => [new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.minX), new T
 
 export const makeTwoRings = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, pressSlab, slabBridge } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, pressSlab, slabBridge, nearWall } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, D = GAP_N.deep, f = 0.02;
@@ -129,6 +129,7 @@ export const makeTwoRings = (kit) => {
 
   const ex = cx + ENTRY, exit = exitLight({ cx: ex, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [ex], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
 
   // the lantern's light lies only on the floor it stands on: none of it over the gaps, or beyond them

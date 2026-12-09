@@ -62,11 +62,12 @@ const PIT = "light-dark(#cbb48c, #3a365a)";
 const PIT_WALL = { deep: 0.7 };   // how much of a pit's far wall is seen from the south, as a band along its north edge
 const WOOD = "light-dark(#b08b63, #5c4b55)";
 const GROOVE = "light-dark(#bba67f, #47436a)";
+const FACE_VEIL = 0.22;          // how strong the veil over what lies on your side of the mountain's face is (nearWall in kit.js): lighter than indoors, it is open air
 const WAY_DARK = "light-dark(#46527c, #262b4c)";   // the dark of the opening, falling out onto the floor: the way back
 const WAY = { wide: 3.4, spread: 1.2, long: 3.4, strength: 0.55 };   // that dark patch (exitLight in kit.js): its width, how much wider it gets, how far it reaches out, how strong it is
 
 export const makeFarSide = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, hash, exitLight, editable, editing, hall } = kit;
+  const { scene, flat, shaded, inkLine, lines, boxEdges, hash, exitLight, nearWall, editable, editing, hall } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = hall.x, south = hall.z - AWAY, north = south - QUARRY.deep, hw = QUARRY.half;
@@ -218,6 +219,9 @@ export const makeFarSide = (kit) => {
   // the way back: the dark of the opening falling out onto the floor. Click it, or walk into it, to go back into the hall
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY_DARK, strength: WAY.strength });
   g.add(exit.group);
+  // where the mountain's face stands, with the opening in it: across the floor and up the benches on either side
+  const benchRun = (s) => { const run = [[cx + s * hw, 0]]; for (let i = 0; i < B.count; i++) run.push([cx + s * (hw + B.wide * i), B.tall * (i + 1)], [cx + s * (hw + B.wide * (i + 1)), B.tall * (i + 1)]); return run; };
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [{ x: cx, wide: WAY.wide }], sides: [benchRun(-1), benchRun(1)], apron: near - south, strength: FACE_VEIL }));
 
   return {
     group: g,

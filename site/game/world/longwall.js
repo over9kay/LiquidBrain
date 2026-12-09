@@ -51,7 +51,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 
 export const makeLongWall = (kit) => {
   const { scene, flat, inkLine, lines, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow, nearWall } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, f = 0.02;
@@ -123,6 +123,7 @@ export const makeLongWall = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, firmInk));
 
   return {

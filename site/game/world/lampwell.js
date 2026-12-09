@@ -102,7 +102,7 @@ const LIFT = { bay: 2, wide: 1.5, deep: 1.5, out: 0.95, tall: 2.2, floor: 0.14, 
 
 export const makeLampWell = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern, pen } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, pressSlab } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, pressSlab, nearWall } = makeLampKit(kit);
   const g = new THREE.Group(), top = new THREE.Group(), mid = new THREE.Group(), low = new THREE.Group();   // the whole well; what is drawn only from the top gallery; what only from the lower one; what only from the low one
   g.add(top, mid, low);
   scene.add(g);
@@ -236,6 +236,7 @@ export const makeLampWell = (kit) => {
   top.add(way);
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   top.add(exit.group);
+  top.add(nearWall({ x0: cx - half, x1: east, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
 
   top.add(lines(topJoints, seams.ink), lines(topFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
 
@@ -288,6 +289,7 @@ export const makeLampWell = (kit) => {
   const walledUp = () => lines([...doorSegs(1), -1.15, 1.1, 0, 1.15, 1.1, 0, -1.15, 2.2, 0, 1.15, 2.2, 0, -1.15, 3.3, 0, 1.15, 3.3, 0, 0.3, 0, 0, 0.3, 1.1, 0, -0.4, 1.1, 0, -0.4, 2.2, 0, 0.2, 2.2, 0, 0.2, 3.3, 0], inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: 0.4 }));
   const mx = cx + MID.entry, midExit = exitLight({ cx: mx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   mid.add(midExit.group);
+  mid.add(nearWall({ x0: west, x1: cx + half, z: south - 0.3, doors: [mx], tall: MH, apron: near - south }));
   // the frame of the hatch above: all that is drawn of the top gallery from down here (the lens is under it)
   const T = HATCH.thick, F = HATCH.frame, frameMat = [flat(STONE.side), flat(STONE.side), flat(STONE.floor), flat(STONE.deep), flat(STONE.back), flat(STONE.back)];
   for (const [x0, x1, z0, z1] of [[lx - hh - F, lx + hh + F, hz - hh - F, hz - hh], [lx - hh - F, lx + hh + F, hz + hh, hz + hh + F], [lx - hh - F, lx - hh, hz - hh, hz + hh], [lx + hh, lx + hh + F, hz - hh, hz + hh]]) {
@@ -324,6 +326,7 @@ export const makeLampWell = (kit) => {
   low.add(north);
   const wx = cx + LOW.entry, lowExit = exitLight({ cx: wx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   low.add(lowExit.group);
+  low.add(nearWall({ x0: cx - half, x1: lowEast, z: south - 0.3, doors: [wx], tall: LH, apron: near - south }));
   low.add(lines(lowJoints, seams.ink), lines(lowFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
 
   /* ---------- the lift: a basket on a chain in the gap of the rail, and its counterweight ---------- */

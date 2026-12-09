@@ -58,7 +58,7 @@ const DOOR_LIGHT = "light-dark(#fdfcfa, #5a6aa0)";          // the light that fa
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export const makeHouse = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, exitLight, editable, editing, cottage, WORLD, SHADE_INK, FINE } = kit;
+  const { scene, flat, shaded, inkLine, lines, boxEdges, exitLight, nearWall, editable, editing, cottage, WORLD, SHADE_INK, FINE } = kit;
   const g = new THREE.Group();
   scene.add(g);
   // the room lies north of the plain, as far east as the cottage's door; its open side faces you
@@ -194,6 +194,7 @@ export const makeHouse = (kit) => {
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: DOOR_LIGHT, strength: WAY.strength });
   const way = exit.mesh;
   g.add(exit.group);
+  g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [{ x: cx, wide: WAY.wide }], sides: [[[cx - hw, 0], [cx - hw, T], [cx + hw, T], [cx + hw, 0]]], apron: near - south }));   // where the wall the door is in stands
 
   g.add(lines(edges, inkLine("ink", 1.6, { over: 0.03, wob: 0.7 })), lines(grain, inkLine("ink", 0.9, { ...FINE, opacity: GRAIN })), lines(bars, inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));
 

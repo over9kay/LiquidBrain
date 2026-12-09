@@ -44,6 +44,7 @@ export const DOORWAY = { wide: 2.3, tall: 3.3, peak: 0.95 };   // a doorway: its
 // click on it has, how close the wanderer comes to set the lantern in it, how strongly its line shows, and how much and how
 // fast it swells while the lantern is carried (so that it reads as something to use; with reduced motion it only shows more strongly)
 export const RING = { size: 0.42, socket: 0.13, marks: 8, hit: 0.95, near: 0.95, ink: 0.55, pulse: [0.3, 2.4] };
+export const NEAR_VEIL = 0.5;   // how strong the veil over what lies on your side of a room's near wall is here (nearWall in kit.js): these rooms are dark already, so it takes more to show
 export const WAY = { color: "light-dark(#5f6a98, #4c5888)", wide: 2.5, spread: 1.1, long: 3.4, strength: 0.4 };   // the way back out of a room: the paler patch on its floor (exitLight in kit.js)
 
 // a shadow thrown by the lantern: how far from the flame it is drawn at most (units), how wide the part over a gap must be to
@@ -330,5 +331,9 @@ export const makeLampKit = (kit) => {
     return { cast, door: () => door, hole };
   };
 
-  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge, standingArch, archPiers, archShadow };
+  // the wall on your side of a room, shown cut through (nearWall in kit.js), in this stone: from x0 to x1 at z, its doorways
+  // at the given places across (or { x, wide } for one of another width), the side walls `tall` high (these rooms have no ceiling), the floor running on by `apron`
+  const nearWall = ({ x0, x1, z, doors, tall, apron }) => kit.nearWall({ x0, x1, z, doors: doors.map(d => typeof d === "number" ? { x: d, wide: WAY.wide } : d), sides: [[[x0, 0], [x0, tall]], [[x1, 0], [x1, tall]]], apron, cut: STONE.dark, ink: STONE.carve, strength: NEAR_VEIL });
+
+  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge, standingArch, archPiers, archShadow, nearWall };
 };

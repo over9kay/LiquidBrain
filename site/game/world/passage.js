@@ -39,6 +39,7 @@ const FLOOR = "light-dark(#363b56, #282e4e)";
 const WALL = "light-dark(#2a2f49, #1e2342)";
 const CEILING = "light-dark(#22263e, #191d38)";
 const PILLAR = ["light-dark(#3a3f5a, #2b3152)", "light-dark(#2a2f49, #1e2342)"];   // the pillars' lit and shaded faces
+const NEAR_VEIL = 0.5;           // how strong the veil over what lies on your side of the near wall is (nearWall in kit.js): the rock is dark already, so it takes more to show
 const CARVE = "light-dark(#c9cde0, #b9bfdc)";   // the pale line of the seams, as light catches them
 const SEAMS = { pen: 1.6, dark: 0.14, lit: 0.55 };   // the seams: their pen, how much shows in the dark, how much more by the lantern
 const BEDS = [2.2, 4.6, 6.8];   // heights of the lines between the beds of rock along the passage's walls
@@ -47,7 +48,7 @@ const FAR_INK = "light-dark(#8fa7c2, #5a6aa0)";    // the hills drawn in it
 const MOUTH = { color: "light-dark(#e4edff, #5a6aa0)", wide: 2.6, spread: 1, long: 4, strength: 0.4 };   // the torch's light falling in at the mouth: the way out (exitLight in kit.js)
 
 export const makePassage = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, hash, exitLight, editable, editing, gate, lantern } = kit;
+  const { scene, flat, inkLine, lines, boxEdges, hash, exitLight, nearWall, editable, editing, gate, lantern } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = gate.x, south = gate.z - BEHIND, end = south - WAY.long, open = end - HALL.flare, north = open - HALL.deep, hw = HALL.wide / 2;
@@ -134,6 +135,8 @@ export const makePassage = (kit) => {
   const M = MOUTH, exit = exitLight({ cx, z: south - 0.3, wide: M.wide, long: M.long, spread: M.spread, color: M.color, strength: M.strength });
   const way = exit.mesh;
   g.add(exit.group);
+  // where the mountain's face stands: the mouth is all but as wide as the way itself
+  g.add(nearWall({ x0: cx - WAY.half, x1: cx + WAY.half, z: south - 0.3, doors: [{ x: cx, wide: M.wide }], sides: [[[cx - WAY.half, 0], [cx - WAY.half, WAY.tall], [cx + WAY.half, WAY.tall], [cx + WAY.half, 0]]], apron: near - south, cut: "rock-dark", ink: CARVE, strength: NEAR_VEIL }));
 
   // what can't be walked through: the rock on either side of the passage (the walker's ground is one box, as wide as the hall), and the pillars.
   // The rock ends at the passage's mouth: the floor drawn on toward you lies over the plain before the torch, and walls there would stand on it unseen

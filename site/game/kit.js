@@ -388,8 +388,55 @@ const exitLight = ({ cx, z, wide, long, spread, color, strength }) => {
   return { group: g, mesh: patch, frame };
 };
 
+/* ---------- the near wall of a room ----------
+   A room is drawn with the wall on your side taken away, and its floor, side walls and ceiling run on toward you past it so
+   that the picture is full. That floor looks like more room, but nobody can walk there (the owner asked for this to be
+   plain to see, December 2026). nearWall shows where the wall stands, the way a builder's drawing shows a wall that is cut
+   through: its foot lies on the floor as a dark band with a firm line on either side, open where a doorway is; a firm line
+   runs where the wall met the side walls and the ceiling; and everything on your side of it lies under a veil, a step
+   darker, so that it reads as outside the room.
+   x0, x1: where the wall's foot begins and ends; z: its inner face (the doorways' line); doors: the doorways in it
+   ({ x, wide }); sides: where it met the room's walls and ceiling, as runs of points in the wall's own plane ([x, y], from
+   the floor up); apron: how far the floor runs on toward you; cut: the colour of the wall's foot and of the veil; ink: the
+   colour of its lines (each a day and a night pair); strength: how strong the veil is. Returns the group */
+const NEAR = { thick: 0.5, jamb: 0.25, pen: 1.9, show: 0.85, foot: 0.9, veil: 0.34 };   // the wall's thickness, how far its foot stays clear of a doorway's sides, the pen of its lines, how strongly they show, how strongly the foot lies on the floor, and how strong the veil is where a room does not say
+const nearWall = ({ x0, x1, z, doors = [], sides = [], apron = 0, cut = SHADE_INK, ink = "ink", strength = NEAR.veil }) => {
+  const g = new THREE.Group(), y = 0.024, zo = z + NEAR.thick, far = z + apron;
+  const quad = (pts, mat) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts.flat()), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = -0.72;   // over the light and the shadows on the floor (-0.75, -0.74), under every line
+    return m;
+  };
+  const over = { side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  // the wall's foot, in pieces between the doorways
+  const gaps = doors.map(d => [d.x - d.wide / 2 - NEAR.jamb, d.x + d.wide / 2 + NEAR.jamb]).sort((a, b) => a[0] - b[0]), firm = [], footMat = flat(cut, { ...over, opacity: NEAR.foot });
+  let from = x0;
+  const piece = (a, b) => {
+    if (b - a < 0.05) return;
+    g.add(quad([[a, y, z], [b, y, z], [b, y, zo], [a, y, zo]], footMat));
+    firm.push(a, y, z, b, y, z, a, y, zo, b, y, zo);
+    if (a > x0) firm.push(a, y, z, a, y, zo);   // its end at a doorway
+    if (b < x1) firm.push(b, y, z, b, y, zo);
+  };
+  for (const [a, b] of gaps) { piece(from, Math.min(a, x1)); from = Math.max(from, b); }
+  piece(from, x1);
+  // where the wall met the side walls and the ceiling, and the veil over everything on your side of it
+  const veil = apron > NEAR.thick ? flat(cut, { ...over, opacity: strength }) : null;
+  if (veil) g.add(quad([[x0, y, zo], [x1, y, zo], [x1, y, far], [x0, y, far]], veil));
+  for (const run of sides) for (let i = 0; i < run.length - 1; i++) {
+    const [ax, ay] = run[i], [bx, by] = run[i + 1];
+    firm.push(ax, ay, z, bx, by, z);
+    if (veil) g.add(quad([[ax, ay, z], [bx, by, z], [bx, by, far], [ax, ay, far]], veil));
+  }
+  g.add(lines(firm, inkLine(ink, NEAR.pen, { over: 0.02, wob: 0.5, opacity: NEAR.show })));
+  return g;
+};
+
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight, nearWall,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed, copiesOf,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
