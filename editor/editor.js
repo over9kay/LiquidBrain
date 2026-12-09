@@ -104,7 +104,7 @@ function syncProxies() {
     p.e = e; p.part = name;
     p.mesh.visible = P[name].group.visible;   // a thing that is not there in the scene shown can't be clicked
     if (drag && drag.id === e.id) continue;   // the one being dragged follows the mouse, not the other way round
-    p.mesh.position.set(e.x, 0, e.z);
+    p.mesh.position.set(e.x, e.y || 0, e.z);   // (a thing that hangs in the air has its handle up there)
     p.mesh.rotation.set(0, e.rot, 0);
     p.mesh.scale.set(...e.size);
   }
@@ -126,14 +126,15 @@ const setMode = (m) => {
   tc.setSpace(m === "translate" ? "world" : "local");
   const flatThing = selected && proxies.get(selected).e.flat;
   const slides = selected && proxies.get(selected).e.slide;   // a thing fixed to a wall: east and west only
-  tc.showX = m !== "rotate"; tc.showY = m !== "translate"; tc.showZ = (m === "translate" && !slides) || (m === "scale" && !flatThing);
+  const lifts = selected && proxies.get(selected).e.lift;     // a thing that hangs in the air: up and down too
+  tc.showX = m !== "rotate"; tc.showY = m !== "translate" || !!lifts; tc.showZ = (m === "translate" && !slides) || (m === "scale" && !flatThing);
   for (const b of $("ed-modes").children) { b.classList.toggle("on", b.dataset.mode === m); b.disabled = !!selected && !can(selected, WHAT[b.dataset.mode]); }
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 tc.addEventListener("dragging-changed", (ev) => {
   if (ev.value && selected) {
     const m = proxies.get(selected).mesh;
-    drag = { id: selected, from: entry(selected), x: m.position.x, z: m.position.z, rot: m.rotation.y, s: m.scale.clone() };
+    drag = { id: selected, from: entry(selected), x: m.position.x, y: m.position.y, z: m.position.z, rot: m.rotation.y, s: m.scale.clone() };
   } else if (drag) {
     const moved = proxies.get(drag.id).part;
     drag = null;
@@ -146,16 +147,16 @@ tc.addEventListener("dragging-changed", (ev) => {
 tc.addEventListener("objectChange", () => {
   if (!drag) return;
   const p = proxies.get(drag.id), m = p.mesh, f = drag.from, lim = (v) => Math.max(0.05, v);
-  m.position.y = 0;
+  m.position.y = p.e.lift ? Math.max(0, m.position.y) : drag.y;   // only a thing that hangs in the air is raised or lowered, and never into the ground
   m.scale.set(Math.max(0.02, Math.abs(m.scale.x)), Math.max(0.02, Math.abs(m.scale.y)), Math.max(0.02, Math.abs(m.scale.z)));
-  setEntry(drag.id, { dx: f.dx + m.position.x - drag.x, dz: p.e.slide ? f.dz : f.dz + m.position.z - drag.z, rot: f.rot + wrap(m.rotation.y - drag.rot),
+  setEntry(drag.id, { dx: f.dx + m.position.x - drag.x, dy: f.dy + m.position.y - drag.y, dz: p.e.slide ? f.dz : f.dz + m.position.z - drag.z, rot: f.rot + wrap(m.rotation.y - drag.rot),
     sx: lim(f.sx * m.scale.x / drag.s.x), sy: lim(f.sy * m.scale.y / drag.s.y), sz: p.e.flat ? 1 : lim(f.sz * m.scale.z / drag.s.z) });
   stale.add(p.part);
 });
 const stale = new Set();   // parts to build again before the next picture
 
 /* ---------- selecting ---------- */
-const fields = { x: $("f-x"), z: $("f-z"), rot: $("f-rot"), w: $("f-w"), h: $("f-h"), d: $("f-d") };
+const fields = { x: $("f-x"), z: $("f-z"), rot: $("f-rot"), w: $("f-w"), h: $("f-h"), d: $("f-d"), y: $("f-y") };
 function select(id, look = false) {
   selected = id && proxies.has(id) ? id : null;
   if (selected) tc.attach(proxies.get(selected).mesh); else tc.detach();
@@ -169,8 +170,8 @@ const showSelected = () => {
   $("ed-name").textContent = p ? p.e.label : "Nothing selected";
   const changed = clean(layout);
   for (const b of $("ed-list").querySelectorAll("button")) { b.classList.toggle("sel", b.dataset.id === selected); b.classList.toggle("changed", b.dataset.id in changed); }
-  const on = { x: p, z: p && !p.e.slide, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat };
-  const val = p ? { x: p.e.x, z: p.e.z, rot: p.e.rot * 180 / Math.PI, w: p.e.size[0], h: p.e.size[1], d: p.e.size[2] } : {};
+  const on = { x: p, z: p && !p.e.slide, rot: p && can(selected, "turn"), w: p && can(selected, "size"), h: p && can(selected, "size"), d: p && can(selected, "size") && !p.e.flat, y: p && p.e.lift };
+  const val = p ? { x: p.e.x, z: p.e.z, rot: p.e.rot * 180 / Math.PI, w: p.e.size[0], h: p.e.size[1], d: p.e.size[2], y: p.e.y || 0 } : {};
   for (const k in fields) { fields[k].disabled = !on[k]; if (document.activeElement !== fields[k]) fields[k].value = p ? +val[k].toFixed(2) : ""; }
   const copy = !!p && isCopy(selected);
   $("ed-reset").textContent = copy ? "Remove copy" : "Back to original";
@@ -203,6 +204,7 @@ for (const k in fields) fields[k].addEventListener("change", () => {
   const e = entry(selected), size = (now, was) => Math.max(0.05, now) / was;
   if (k === "x") e.dx += v - p.e.x;
   if (k === "z") e.dz += v - p.e.z;
+  if (k === "y") e.dy += Math.max(0, v) - (p.e.y || 0);
   if (k === "rot") e.rot += v * Math.PI / 180 - p.e.rot;
   if (k === "w") e.sx *= size(v, p.e.size[0]);
   if (k === "h") e.sy *= size(v, p.e.size[1]);
@@ -311,9 +313,14 @@ $("ed-copy").addEventListener("click", copySelected);
 for (const b of $("ed-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 
 /* ---------- the view: a camera that circles a spot on the ground ---------- */
+const HIGH_BACK = 2;   // looking at a thing that hangs in the air: this many times its height away, so that it is in the picture
 const view = { x: 0, z: 6, dist: 46, az: 0, pol: 1.5 }, POL = [0.02, 1.5], LEVEL = 1.47;   // LEVEL: from here up the view is the game's own, looking along the plain
 let topBack = null;
-const lookAt = (id) => { const e = proxies.get(id).e; view.x = e.x; view.z = e.z; view.dist = THREE.MathUtils.clamp(Math.max(...e.size) * 4.5, 14, Math.max(view.dist, 14)); };
+const lookAt = (id) => {
+  const e = proxies.get(id).e;
+  view.x = e.x; view.z = e.z; view.dist = THREE.MathUtils.clamp(Math.max(...e.size) * 4.5, 14, Math.max(view.dist, 14));
+  if (e.y) view.dist = Math.max(view.dist, e.size[2] / 2 + (e.y + e.size[1]) * HIGH_BACK);   // a thing that hangs in the air: far enough back to have it in the picture
+};
 $("ed-focus").addEventListener("click", () => selected && lookAt(selected));
 $("ed-top").addEventListener("click", () => {
   if (topBack) { Object.assign(view, topBack); topBack = null; } else { topBack = { pol: view.pol, dist: view.dist, az: view.az }; view.pol = POL[0]; view.az = 0; view.dist = Math.max(view.dist, 120); }
@@ -435,8 +442,9 @@ S.frame = (dt) => {
   S.look.x = view.x; S.look.z = view.z;
   // the sky's drawing (planet, clouds, stars) is laid out for a lens that looks along the plain: looking down, it would lie across the map
   for (const o of camera.children) o.visible = view.pol > LEVEL;
-  // the ceiling of the plain underneath: seen from above it would cover the whole map
+  // the ceiling of the plain underneath, and the island in the sky: seen from above they would cover the map (the island is
+  // shown from above too while it is the thing selected, so that it is seen where it is being moved to)
   const ceiling = S.overhead && S.overhead();
-  if (ceiling) for (const o of ceiling.objects) o.visible = camera.position.y < ceiling.y;
+  if (ceiling) for (const o of ceiling.objects) o.visible = camera.position.y < ceiling.y || (!!ceiling.id && ceiling.id === selected);
   if (stale.size) { for (const n of stale) rebuild(n); stale.clear(); showSelected(); }
 };

@@ -216,7 +216,8 @@ const gameReady = () => document.body.classList.contains("gl-ready") && !documen
 for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
 await visit({ name: "impressum", url: `${site.url}/impressum.html`, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows
-await visit({ name: "8-map-editor", url: `${local.url}/editor/`, ready: () => document.querySelector("#ed-list")?.children.length > 0 && !document.querySelector("#ed-fail")?.textContent.trim() && !!document.querySelector("canvas") });
+// (and it must have the field that raises and lowers a thing in the air, the island: the owner moves it there)
+await visit({ name: "8-map-editor", url: `${local.url}/editor/`, ready: () => document.querySelector("#ed-list")?.children.length > 0 && !document.querySelector("#ed-fail")?.textContent.trim() && !!document.querySelector("canvas") && !!document.querySelector("#f-y") });
 
 await browser.close();
 await site.close();
