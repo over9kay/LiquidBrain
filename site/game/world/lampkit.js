@@ -17,14 +17,21 @@
    free in a room, and the shadow it throws on the room's back wall,
    which is a doorway while the lantern stands still.
 
+   And what burns warm in the temple: the shape of a flame (in the
+   hearth's niche, in the bowl on the well's floor), the spark that
+   carries a flame from one thing to another, and the word of whether
+   the Great Lamp has been lit. Once it has, its light lies in every
+   room: the seams show as in the lantern's light, and the shadows
+   the rooms' stones throw from it are warm, and stay.
+
    It draws nothing by itself. The rooms are parts of their own
    (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js,
-   wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js);
-   each asks here for its
-   pieces. The rules of the place are in
-   scene.js, "the Lamp Well".
+   wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js,
+   hearth.js); each asks here for its pieces. The rules of the place
+   are in scene.js, "the Lamp Well".
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { FLAME_OUT, FLAME_HIGH } from "./lantern.js";
 
 /* tweak freely */
 // the temple's own colours. It is as dark by day as by night, so the two values of each pair are close (as in the passage)
@@ -63,6 +70,14 @@ export const ARCH = { wide: 1.44, tall: 3.04, peak: 0.6, pier: 0.42, deep: 0.5, 
 // outline's pen, and how much wider or narrower than a doorway (DOORWAY) the opening's shadow may be and still be one
 export const ARCH_SHADE = { loose: [0.22, 0.12], firm: 0.5, pen: 2, fits: [0.7, 1.5] };
 
+// what burns warm in the temple (the hearth's flame, the bowl on the well's floor, the Great Lamp): the flame itself, its
+// pale heart, the light it lays on stone, and the shadow that lies over a gap in that light (as SHADOW's pale one in the lantern's)
+export const WARM = { flame: "light-dark(#f2b84a, #ffc24d)", heart: "light-dark(#fff0c4, #fff3cf)", light: "light-dark(#f2c14e, #ffc24d)", shadow: "light-dark(#d9b56c, #dcb970)" };
+// a flame: how much it sways and stretches as it burns (shares of its size), how fast, and how many short rays stand round it
+export const FLAME = { sway: 0.07, stretch: 0.1, pace: 5.3, rays: 5 };
+// the spark that carries a flame over: the seconds it takes, how far it bows upward on the way (units), and its size
+export const SPARK = { time: 0.8, bow: 0.5, size: 0.3 };
+
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 // the part of a flat shape ([x, z] corners, in order) that lies on one side of a straight line across the floor. axis: 0 for a
 // line that runs north and south (at this x), 1 for one that runs east and west (at this z); keep: 1 for the side of the greater
@@ -80,7 +95,9 @@ const cutFlat = (poly, axis, at, keep) => {
 const inBox = (poly, b) => cutFlat(cutFlat(cutFlat(cutFlat(poly, 0, b.minX, 1), 0, b.maxX, -1), 1, b.minZ, 1), 1, b.maxZ, -1);
 
 export const makeLampKit = (kit) => {
-  const { flat, shaded, inkLine, lines, boxEdges, circleSegs, hull, pen, sounds, reduceMotion } = kit;
+  const { flat, shaded, inkLine, lines, boxEdges, circleSegs, hull, pen, sounds, reduceMotion, progress } = kit;
+  // the Great Lamp has been lit (the saved game says so): from then on its light lies in every room of the temple
+  const lampLit = () => !!(progress.well && progress.well.lamp);
 
   // a flat piece from its four corners, each [x, y, z]
   const quad = (pts, mat, order) => {
@@ -94,7 +111,7 @@ export const makeLampKit = (kit) => {
   // the ink of a room's seams: it shows more while the lantern is in the room (lit)
   const seamInk = () => {
     const ink = inkLine(STONE.carve, SEAMS.pen, { over: 0.02, wob: 0.8, breaks: 0.25, opacity: SEAMS.dark });
-    return { ink, lit: (k) => { ink.opacity = SEAMS.dark + SEAMS.lit * k; } };
+    return { ink, lit: (k) => { ink.opacity = SEAMS.dark + SEAMS.lit * (lampLit() ? 1 : k); } };   // (under the Great Lamp's light they show everywhere)
   };
   // the courses of cut blocks on a wall that runs from a to b along the ground ([x, z] each) and stands `tall`: the joints
   // between the courses, and the joints between the blocks, each course set off against the one below. out: [x, z], a hair
@@ -160,13 +177,14 @@ export const makeLampKit = (kit) => {
   // is (a piece that hangs in the air throws a shadow that begins further out). carries[i] then says where the shadow
   // carries over gap i: [from, to] along the gap, or null. It carries only while the lantern stands still, and only if it
   // reaches all the way over and is wide enough
-  const shadows = (g, { floors, gaps }) => {
+  // warm: it is the Great Lamp's light that throws it, not the lantern's: the part over a gap is drawn in that light's colour
+  const shadows = (g, { floors, gaps, warm = false }) => {
     const piece = (mat, y) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.position.y = y; m.renderOrder = -0.7; m.visible = false; g.add(m); return m; };
     const onFloor = { transparent: true, opacity: SHADOW.floor, depthWrite: false, side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const lying = floors.map(() => piece(flat(STONE.dark, onFloor), 0.024));
     const over = gaps.map(() => {
-      const mat = shaded(STONE.shadow, { transparent: true, opacity: SHADOW.loose, depthWrite: false, side: THREE.DoubleSide, polygonOffset: false });
-      const ink = inkLine(STONE.drawn, 2.2, { over: 0, wob: 0.4, opacity: 0 }), rim = lines([0, 0, 0, 0.1, 0, 0], ink, { sub: 0 });
+      const mat = shaded(warm ? WARM.shadow : STONE.shadow, { transparent: true, opacity: SHADOW.loose, depthWrite: false, side: THREE.DoubleSide, polygonOffset: false });
+      const ink = inkLine(warm ? WARM.light : STONE.drawn, 2.2, { over: 0, wob: 0.4, opacity: 0 }), rim = lines([0, 0, 0, 0.1, 0, 0], ink, { sub: 0 });
       rim.position.y = 0.02;
       g.add(rim);
       return { mesh: piece(mat, 0.004), mat, ink, rim };
@@ -216,6 +234,17 @@ export const makeLampKit = (kit) => {
       });
     };
     return { cast, carries };
+  };
+  // where the lantern's flame hangs when its staff stands in a ring (at: the ring; north: it hangs on the staff's north
+  // side, otherwise on its east side; deep: how far the staff has gone down into the ring)
+  const ringFlame = (at, north = true, deep = 0) => new THREE.Vector3(at.x + (north ? 0 : FLAME_OUT), FLAME_HIGH - deep, at.z - (north ? FLAME_OUT : 0));
+  // The shadows the Great Lamp's light throws in a room, once it burns: the very shadows the lantern throws from a ring
+  // of that room, but for good and in warm light (the lamp does not move, so they stay). floors, gaps: as for shadows(),
+  // above. cast(flame, corners, tall, base): flame: where the lantern's flame hangs in that ring (ringFlame); the rest
+  // as above. carries: as above. Until the lamp is lit there is nothing of it
+  const lampShadows = (g, { floors, gaps }) => {
+    const s = shadows(g, { floors, gaps, warm: true });
+    return { carries: s.carries, cast: (flame, corners, tall, base = 0) => s.cast(lampLit() ? flame : null, true, corners, tall, base) };
   };
   // A gap is blocks in the walker's way (walking.js): what is left of it beside the ways over it. gap: { box, across } as
   // above; most: how many ways over it there can be at once. lay(ways) sets the blocks, each way [from, to] along the gap
@@ -302,14 +331,15 @@ export const makeLampKit = (kit) => {
   // cast(F, set, x, z): F the flame (null: no lantern here), set: the lantern stands in a ring, x, z: where the arch stands.
   // While the lantern stands still and the opening's shadow is about as big as a doorway and lies on the wall whole, it is a
   // doorway: door() then says where ({ x: its middle, half: half its width }), otherwise null
-  const archShadow = (g, { wall, from, to }) => {
+  // warm: it is the Great Lamp's light that throws it (lampShadows, above): its line is drawn in that light's colour
+  const archShadow = (g, { wall, from, to, warm = false }) => {
     const keep = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Plane(new THREE.Vector3(1, 0, 0), -from), new THREE.Plane(new THREE.Vector3(-1, 0, 0), to)];   // nothing of it under the floor or past the wall's ends
     const onWall = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: keep };
     const stoneMat = flat(STONE.dark, { ...onWall, opacity: 0 }), holeMat = flat(STONE.dark, { ...onWall, opacity: 0 });
     const stone = shapeOf(archOuter());
     stone.holes.push(new THREE.Path(archInner().map(([x, y]) => new THREE.Vector2(x, y))));
     const group = new THREE.Group(), hole = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(archInner())), holeMat);
-    const ink = inkLine(STONE.drawn, ARCH_SHADE.pen, { over: 0, wob: 0.4, opacity: 0 });
+    const ink = inkLine(warm ? WARM.light : STONE.drawn, ARCH_SHADE.pen, { over: 0, wob: 0.4, opacity: 0 });
     ink.clippingPlanes = keep;
     const rim = lines(outlineSegs(archInner(), 0.01), ink);
     hole.userData.past = true;   // clicked even where the lantern stands before it ("pick" in scene.js)
@@ -336,9 +366,64 @@ export const makeLampKit = (kit) => {
     return { cast, door: () => door, hole };
   };
 
+  /* ---------- what burns warm: a flame, and the spark that carries one over ---------- */
+  // a flame, `tall` high, standing on its foot at the group's own 0, 0, 0 and facing south (the lens always looks north):
+  // the flame, its pale heart, and a few short rays round it. frame(t, k): k says how much it burns (0: out .. 1). It
+  // sways and stretches as it burns; for those who asked for less motion it stands still
+  const flame = (tall, seed = 0) => {
+    const group = new THREE.Group(), w = tall * 0.3;
+    const drop = (h, half) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(half * 1.7, h * 0.12, half * 0.9, h * 0.6, 0, h); s.bezierCurveTo(-half * 0.9, h * 0.6, -half * 1.7, h * 0.12, 0, 0); return new THREE.ShapeGeometry(s, 8); };
+    const side = { side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: false };
+    const outerMat = flat(WARM.flame, side), heartMat = flat(WARM.heart, side), rayInk = inkLine(WARM.light, 1.5, { over: 0, wob: 0.4, opacity: 0 });
+    const outer = new THREE.Mesh(drop(tall, w), outerMat), heart = new THREE.Mesh(drop(tall * 0.55, w * 0.5), heartMat), rays = [];
+    heart.position.set(0, tall * 0.04, 0.01);
+    for (let i = 0; i < FLAME.rays; i++) { const a = -0.5 + (i / (FLAME.rays - 1)) * (Math.PI + 1), r0 = tall * (0.75 + (i % 2) * 0.08), r1 = r0 + tall * (i % 2 ? 0.2 : 0.34); rays.push(Math.cos(a) * r0, tall * 0.4 + Math.sin(a) * r0, 0, Math.cos(a) * r1, tall * 0.4 + Math.sin(a) * r1, 0); }
+    group.add(outer, heart, lines(rays, rayInk));
+    outer.renderOrder = heart.renderOrder = 2;   // over what stands behind it, as light is
+    return {
+      group,
+      frame: (t, k = 1) => {
+        group.visible = k > 0.01;
+        outerMat.opacity = heartMat.opacity = Math.min(1, k * 1.4);
+        rayInk.opacity = 0.8 * k;
+        const a = t * FLAME.pace + seed, live = reduceMotion ? 0 : 1;
+        outer.scale.set(k * (1 - FLAME.stretch * 0.5 * live * Math.sin(a * 1.3)), k * (1 + FLAME.stretch * live * Math.sin(a * 1.3)), 1);
+        outer.rotation.z = FLAME.sway * live * Math.sin(a * 0.7) + FLAME.sway * 0.5 * live * Math.sin(a * 1.9 + 1);
+        heart.scale.copy(outer.scale);
+        heart.rotation.z = outer.rotation.z * 0.6;
+      },
+    };
+  };
+  // the spark that carries a flame over: a small warm star that flies in a low bow from one place to another. It is put
+  // into `into` (a group that may itself be moved about: the places are given as they lie in the world). fly(from, to,
+  // done): send it; done is called as it arrives (at once, for those who asked for less motion). frame(dt) every frame
+  const spark = (into) => {
+    const S = SPARK.size, star = lines([-S, 0, 0, S, 0, 0, 0, -S, 0, 0, S, 0, -S * 0.5, -S * 0.5, 0, S * 0.5, S * 0.5, 0, -S * 0.5, S * 0.5, 0, S * 0.5, -S * 0.5, 0], inkLine(WARM.light, 1.8, { over: 0, wob: 0.2 }));
+    star.add(new THREE.Mesh(new THREE.CircleGeometry(S * 0.4, 10), flat(WARM.heart, { polygonOffset: false })));
+    star.visible = false;
+    star.renderOrder = 3;
+    into.add(star);
+    let flying = null;   // { t, from, to, done } while it is on its way
+    return {
+      busy: () => !!flying,
+      fly: (from, to, done) => { if (flying) return; if (reduceMotion) { done(); return; } flying = { t: 0, from: from.clone(), to: to.clone(), done }; },
+      frame: (dt) => {
+        if (!flying) return;
+        const k = Math.min(1, (flying.t += dt) / SPARK.time), e = smooth(k);
+        star.visible = true;
+        star.position.lerpVectors(flying.from, flying.to, e);
+        star.position.y += Math.sin(k * Math.PI) * SPARK.bow;
+        into.worldToLocal(star.position);
+        star.rotation.z += dt * 5;
+        star.scale.setScalar(1 - 0.4 * e);
+        if (k >= 1) { const done = flying.done; flying = null; star.visible = false; done(); }
+      },
+    };
+  };
+
   // the wall on your side of a room, shown cut through (nearWall in kit.js), in this stone: from x0 to x1 at z, its doorways
   // at the given places across (or { x, wide } for one of another width), the side walls `tall` high (these rooms have no ceiling), the floor running on by `apron`
   const nearWall = ({ x0, x1, z, doors, tall, apron }) => kit.nearWall({ x0, x1, z, doors: doors.map(d => typeof d === "number" ? { x: d, wide: WAY.wide } : d), sides: [[[x0, 0], [x0, tall]], [[x1, 0], [x1, tall]]], apron, cut: STONE.dark, ink: STONE.carve, strength: NEAR_VEIL });
 
-  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge, standingArch, archPiers, archShadow, nearWall };
+  return { quad, seamInk, courses, doorFill, doorSegs, ring, shadows, gapBlocks, pressSlab, stoneBridge, slabBridge, standingArch, archPiers, archShadow, nearWall, lampLit, ringFlame, lampShadows, flame, spark };
 };

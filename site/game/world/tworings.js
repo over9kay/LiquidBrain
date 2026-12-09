@@ -20,6 +20,9 @@
    (firstgap.js). This file draws the room and says where its gaps can
    be crossed.
 
+   Once the Great Lamp burns (world/lampwell.js) both shadows lie
+   over their gaps for good, in the lamp's warm light.
+
    The pale patch on the floor is the way back to the first gap. It
    is bare: plain shapes and the joints of the stone, to judge the
    room by. It follows the first gap.
@@ -51,7 +54,7 @@ const over = (b) => [new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.minX), new T
 
 export const makeTwoRings = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, pressSlab, slabBridge, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, pressSlab, slabBridge, nearWall, ringFlame, lampShadows } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, D = GAP_N.deep, f = 0.02;
@@ -120,10 +123,12 @@ export const makeTwoRings = (kit) => {
   const stone = slabBridge(g, { slab: [cx + SLAB_N.x, south - SLAB_N.far], x: cx + BRIDGE_X, near: zs, far: zn, isOut: !!(progress.well && progress.well.rings), done: () => { progress.well = { ...progress.well, rings: true }; } });
   const gapN = { box: { minX: cx - hw, maxX: cx + hw, minZ: zn, maxZ: zs }, across: "z" }, gapE = { box: { minX: xw, maxX: xe, minZ: zs, maxZ: near }, across: "x" };
   const shadow = shadows(g, { floors: [home, ledge, far], gaps: [gapN, gapE] });
-  const blocksN = gapBlocks(gapN), blocksE = gapBlocks(gapE, 1);
+  const blocksN = gapBlocks(gapN, 3), blocksE = gapBlocks(gapE, 2);
+  // once the Great Lamp burns, both shadows lie there for good, in its warm light: as if a lantern stood in either ring
+  const lampShades = rings.map(r => ({ shade: lampShadows(g, { floors: [home, ledge, far], gaps: [gapN, gapE] }), at: ringFlame(r.at, r.north) }));
   const lay = () => {
-    blocksN.lay([shadow.carries[0], stone.way()].filter(Boolean));   // north: over the shadow, while it carries, and over the stone bridge, once it is out
-    blocksE.lay([shadow.carries[1]].filter(Boolean));                // east: over the shadow only
+    blocksN.lay([shadow.carries[0], ...lampShades.map(l => l.shade.carries[0]), stone.way()].filter(Boolean));   // north: over the shadow, while it carries, over the Great Lamp's, and over the stone bridge, once it is out
+    blocksE.lay([shadow.carries[1], ...lampShades.map(l => l.shade.carries[1])].filter(Boolean));                // east: over the shadows only
   };
   lay();
 
@@ -162,6 +167,7 @@ export const makeTwoRings = (kit) => {
       seams.lit(here ? lantern.light().power : 0);
       for (const r of rings) r.drawn.frame(t, here && !set);
       shadow.cast(here ? lantern.lamps[0].at : null, set, corners, P.tall);
+      for (const l of lampShades) l.shade.cast(l.at, corners, P.tall);
       stone.frame(dt, walker);   // a step on the far floor's slab sends the stone bridge out, for good
       // a step on the ledge's slab lets the bars down, for good
       if (!lowering && down < 1 && slabE.under(walker)) { lowering = true; progress.well = { ...progress.well, bars: true }; sounds.grind(); }

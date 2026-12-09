@@ -27,6 +27,9 @@
    which are two places of one part (as the well's galleries are), and
    lifts the bar.
 
+   Once the Great Lamp burns (world/lampwell.js) the doorway of
+   shadow is on the wall for good, in the lamp's warm light.
+
    The pale patch on the room's floor is the way back to the well's
    lower gallery. It is bare: plain shapes and the joints of the
    stone, to judge the room by. It follows the well.
@@ -62,7 +65,7 @@ const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 
 
 export const makeWallArch = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, standingArch, archPiers, archShadow, nearWall, lampLit, ringFlame } = makeLampKit(kit);
   const g = new THREE.Group(), room = new THREE.Group(), cell = new THREE.Group();   // the whole part; the room with the arch; the cell behind its wall
   g.add(room, cell);
   scene.add(g);
@@ -112,6 +115,10 @@ export const makeWallArch = (kit) => {
   // the shadow of the arch on the back wall: a doorway while the lantern stands in the ring
   const shadow = archShadow(room, { wall: north, from: cx - hw, to: cx + hw });
   shadow.hole.userData.to = "shade";   // click it to go through the wall
+  // once the Great Lamp burns, that doorway of shadow is there for good, in its warm light: as if the lantern stood in the ring
+  const lampShade = archShadow(room, { wall: north, from: cx - hw, to: cx + hw, warm: true }), lampAt = ringFlame(new THREE.Vector3(ringX, 0, ringZ));
+  lampShade.hole.userData.to = "shade";
+  const doorNow = () => shadow.door() || lampShade.door();   // the doorway of shadow that is there just now, the lantern's or the Great Lamp's
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   room.add(exit.group);
   room.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: editing ? 0 : ROOM.apron }));   // where the wall on your side stands
@@ -171,7 +178,7 @@ export const makeWallArch = (kit) => {
 
   return {
     group: g,
-    meshes: [exit.mesh, ring.hit, shadow.hole, real.fill],   // what can be clicked here: the way back, the ring, the doorway of shadow, and the real door
+    meshes: [exit.mesh, ring.hit, shadow.hole, lampShade.hole, real.fill],   // what can be clicked here: the way back, the ring, the doorway of shadow (the lantern's, and the Great Lamp's), and the real door
     obstacles: piers.piers,
     dark: true,                      // in the rock: dark whatever the hour (scene.js)
     box: { minX: cx - hw + KEEP.side, maxX: cx + hw - KEEP.side, minZ: north + KEEP.back, maxZ: south - KEEP.front },
@@ -184,10 +191,10 @@ export const makeWallArch = (kit) => {
     // the doorway of shadow on the back wall, while there is one: the middle of its foot, where the wanderer stands before
     // it, and half its width
     shade: {
-      isOpen: () => !!shadow.door(),
-      at: () => new THREE.Vector3(shadow.door() ? shadow.door().x : ax, 0, north),
-      step: () => new THREE.Vector3(shadow.door() ? shadow.door().x : ax, 0, north + REAL.step),
-      half: () => (shadow.door() ? shadow.door().half : w),
+      isOpen: () => !!doorNow(),
+      at: () => new THREE.Vector3(doorNow() ? doorNow().x : ax, 0, north),
+      step: () => new THREE.Vector3(doorNow() ? doorNow().x : ax, 0, north + REAL.step),
+      half: () => (doorNow() ? doorNow().half : w),
     },
     // the real door beside it: open once its bar has been lifted
     real: { at: new THREE.Vector3(realX, 0, north), step: new THREE.Vector3(realX, 0, north + REAL.step), half: w, isOpen: () => unbarred && lifted >= 1 },
@@ -208,8 +215,8 @@ export const makeWallArch = (kit) => {
       real: { at: new THREE.Vector3(xe, 0, zd), step: new THREE.Vector3(xe - INSIDE.step, 0, zd), in: new THREE.Vector3(xe - INSIDE.in, 0, zd), half: w },
       // where the wanderer comes in through the shadow (and goes back out through it): where it stops in the cell, where it
       // stands to go back, and the spot out of sight it comes from and goes to
-      // (it is there for as long as the lantern stands in the room's ring)
-      shade: { entry: new THREE.Vector3(ax, 0, cs - 2), step: new THREE.Vector3(ax, 0, cs - KEEP.front), wings: new THREE.Vector3(ax, 0, cs + 1.5), half: WAY.wide / 2, isOpen: () => standing },
+      // (it is there for as long as the lantern stands in the room's ring, and for good once the Great Lamp burns)
+      shade: { entry: new THREE.Vector3(ax, 0, cs - 2), step: new THREE.Vector3(ax, 0, cs - KEEP.front), wings: new THREE.Vector3(ax, 0, cs + 1.5), half: WAY.wide / 2, isOpen: () => standing || lampLit() },
       // the bar: where the wanderer stands to lift it, how near that spot it must have come, and the lifting itself
       bar: {
         stand: new THREE.Vector3(xe - B.stand, 0, zd), near: B.near,
@@ -231,10 +238,13 @@ export const makeWallArch = (kit) => {
       ring.frame(t, here && !set);
       shadow.cast(here ? lantern.lamps[0].at : null, set, ax, az);
       shadow.hole.userData.off = !shadow.door();   // a shadow that swings about is no door
-      // the way back through the shadow is there while the lantern stands in its ring
-      shadeWay.group.visible = frontOpen.visible = set;
-      frontShut.visible = !set;
-      shadeWay.mesh.userData.off = !set;
+      lampShade.cast(lampLit() ? lampAt : null, true, ax, az);
+      lampShade.hole.userData.off = !lampShade.door();
+      // the way back through the shadow is there while the lantern stands in its ring, and for good once the Great Lamp burns
+      const through = set || lampLit();
+      shadeWay.group.visible = frontOpen.visible = through;
+      frontShut.visible = !through;
+      shadeWay.mesh.userData.off = !through;
       // the bar swings up (at once, for those who asked for less motion)
       if (lifting) { lifted = reduceMotion ? 1 : Math.min(1, lifted + dt / B.time); if (lifted >= 1) lifting = false; showBar(); }
     },

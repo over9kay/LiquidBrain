@@ -8,8 +8,8 @@
    bunny     { x, z, state }  "sit" or "gone" (it went into the trunk)
    night     true while it is night (the planet in the sky switches it). A new game begins at night
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
-   lantern   { held, blue, planted }  held: true once the lantern on its staff has been picked up; blue: it holds the torch's
-             blue flame; planted: { in, x, z, north, deep } while it stands in a floor ring of the Lamp Well (in: the
+   lantern   { held, blue, warm, planted }  held: true once the lantern on its staff has been picked up; blue: it holds the torch's
+             blue flame; warm: it holds the warm flame of the Lamp Well's hearth too (world/hearth.js); planted: { in, x, z, north, deep } while it stands in a floor ring of the Lamp Well (in: the
              room, as `inside` names it; deep: how far its staff has gone down into the ring), and held is false then
    key       true once the key south of the start has been found
    door      true once the cottage's door has been unlocked
@@ -39,7 +39,7 @@
              window has answered (its light went to the second stone), 2 the second has, 3 the door in the third is open
    panes     how many of the four windows in the room behind that door are open (world/stoneroom.js), 0 to 4; at 4 the
              way out of it is open again
-   well      { gap, rings, bars, slab, turned, ladder, bar, figure, rail, frame, lift }  the Lamp Well under the quarry:
+   well      { gap, rings, bars, slab, turned, ladder, bar, figure, rail, frame, lift, beam, hands, stair, bowl, lamp }  the Lamp Well under the quarry:
              what has been opened there for good.
              gap: true once the stone bridge over the first gap is out (world/firstgap.js); rings: the same in the room of
              the two rings, and bars: its door's bars are down (world/tworings.js); slab: the stone bridge in the last
@@ -48,7 +48,11 @@
              door behind the arch has been lifted (world/wallarch.js); figure: the figure in the wall is a doorway
              (world/wallfigure.js); rail: the stop the arch on its rail stands at just now (0 to 2), and frame: the
              third frame on the long wall is a doorway (world/longwall.js); lift: where the well's lift basket hangs
-             ("low" or "top") once it has been ridden; until then it hangs at the low gallery (world/lampwell.js)
+             ("low" or "top") once it has been ridden; until then it hangs at the low gallery (world/lampwell.js);
+             beam: on which side the arm in the beam room holds its plate ("s" or "n"; world/turnbeam.js); hands: the
+             stone bridge in the room of the two hands is out (world/twohands.js); stair: the stair in the well's
+             wall has been climbed; bowl: the bowl on the well's floor burns; lamp: the Great Lamp burns, and with it
+             every way in the temple is open for good (world/lampwell.js)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it

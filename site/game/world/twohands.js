@@ -26,6 +26,10 @@
    and the bridge are made by lampkit.js. This file draws the room,
    turns the two pieces, and says where the gap can be crossed.
 
+   Once the Great Lamp burns (world/lampwell.js) the clockwork stands
+   still, both pieces broadside, and their two shadows lie in one
+   line for good, in the lamp's warm light.
+
    The pale patch on the floor is the way back to the turning beam.
    It is bare: plain shapes and the joints of the stone, to judge the
    room by. It follows the room of the turning beam.
@@ -66,7 +70,7 @@ const LOST = { rim: 0.6, side: 0.12 };   // the wanderer has lost its footing on
 
 export const makeTwoHands = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall, lampLit, ringFlame, lampShadows } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, f = 0.02;
@@ -150,9 +154,12 @@ export const makeTwoHands = (kit) => {
   const halves = [{ box: { minX: cx - hw, maxX: cx + hw, minZ: zm, maxZ: zs }, across: "z" }, { box: { minX: cx - hw, maxX: cx + hw, minZ: zn, maxZ: zm }, across: "z" }];
   const floors = [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }];
   const shades = [shadows(g, { floors, gaps: halves }), shadows(g, { floors, gaps: halves })];   // the slab's, and the plate's
-  const blocks = halves.map(h => gapBlocks(h));
-  // the ways over each half: the shadow that belongs to it, while it carries, and the stone bridge, once it is out
-  const ways = (i) => [shades[i].carries[i], bridge.way()].filter(Boolean);
+  const blocks = halves.map(h => gapBlocks(h, 3));
+  // once the Great Lamp burns, the clockwork stands still with both pieces broadside, and their two shadows lie in one
+  // line for good, in its warm light: as if the lantern stood in the ring
+  const lampShades = [lampShadows(g, { floors, gaps: halves }), lampShadows(g, { floors, gaps: halves })], lampAt = ringFlame(new THREE.Vector3(cx + RING_AT.x, 0, ringZ));
+  // the ways over each half: the shadow that belongs to it, while it carries, the Great Lamp's, and the stone bridge, once it is out
+  const ways = (i) => [shades[i].carries[i], lampShades[i].carries[i], bridge.way()].filter(Boolean);
   const lay = () => blocks.forEach((b, i) => b.lay(ways(i)));
   lay();
   // the wanderer stands in the gap, and on nothing: the shadow it stood on has turned away
@@ -191,13 +198,15 @@ export const makeTwoHands = (kit) => {
       exit.frame(t);
       seams.lit(here ? lantern.light().power : 0);
       ring.frame(t, here && !set);
-      // the clockwork: each piece goes round at its own pace
-      turnedLow += dt / LOW.time * Math.PI;
-      turnedHigh += dt / HIGH.time * Math.PI;
+      // the clockwork: each piece goes round at its own pace (until the Great Lamp burns: then both stand broadside, for good)
+      if (lampLit()) turnedLow = turnedHigh = 0;
+      else { turnedLow += dt / LOW.time * Math.PI; turnedHigh += dt / HIGH.time * Math.PI; }
       stand();
       const F = here ? lantern.lamps[0].at : null;
       shades[0].cast(F, set, low.corners, LOW.tall);
       shades[1].cast(F, set, high.corners, HIGH.to, HIGH.from);
+      lampShades[0].cast(lampAt, low.corners, LOW.tall);
+      lampShades[1].cast(lampAt, high.corners, HIGH.to, HIGH.from);
       bridge.frame(dt, walker);   // a step on the slab in the floor sends the stone bridge out, for good
       lay();
       return set && lost(walker);

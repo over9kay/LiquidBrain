@@ -51,6 +51,17 @@
    the lens comes round behind the wall, so down there the wall and
    the stair are drawn from within only, and the lens looks through.
 
+   At the foot of the floor's back wall a short stair goes down to the
+   hearth (world/hearth.js): what glints at the bottom is its flame,
+   seen through the stair's mouth. In the middle of the floor stands a
+   wide stone bowl, cold. The lantern that has caught the hearth's
+   flame lights it: a spark goes over, the bowl burns, and the warm
+   air over it fills the wanderer's cloak and carries it up the shaft
+   (scene.js, "the rise"). Under the Great Lamp it holds the lantern
+   up high, as it did at the blue torch, and the Great Lamp burns
+   again, for good. From then on the bowl is a way up to the top
+   gallery for whoever steps to it.
+
    All three galleries are drawn by this one part. On the lower ones
    the whole well is simply lifted by one or two galleries' height, so
    that the wanderer's floor is the ground there as everywhere
@@ -60,7 +71,7 @@
    place by. It lies north of the foot of the stair and follows it.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
-import { STONE, DOORWAY, WAY, makeLampKit } from "./lampkit.js";
+import { STONE, DOORWAY, WAY, WARM, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
 const BEHIND = 34;              // how far north of the door in the chamber's back wall the gallery begins (the rock between is not drawn)
@@ -119,10 +130,29 @@ const FLOOR = { reach: 15.6, entry: -4, look: 0, apron: 34, rings: 5, spokes: 12
 // the wanderer steps onto it (radians), where on the way up the picture changes from the one place to the other (0..1),
 // over how many units of the way it goes dark for that, and how far before the gap in the rail the wanderer stands above
 const WALL_STAIR = { from: 1.3, wide: 1.9, steps: 14, lead: 0.07, change: 0.93, dim: 0.8, step: 0.95 };
+// the stair down to the hearth, at the foot of the floor's back wall: how long it is (toward you, from the wall), how many
+// steps are drawn, how far the wanderer sinks on it, how dark its last step is, and how far it keeps from its sides
+const HEARTH_STAIR = { long: 3.4, steps: 5, deep: 1.7, dark: 0.9, keep: 0.5 };
+// the bowl in the middle of the floor (the cold bowl out on the plain is its like, world/island.js): its square foot
+// (width, height), half the width of its neck, its radius, the height of its lip, how many flat pieces its round is made
+// of, how far outside its lip the wanderer stands before it, and how far to the side of its middle (less than 0: west,
+// so that the lantern on its right hand comes over the lip)
+const BOWL = { foot: [1.9, 1.1], neck: 1, wide: 3.2, lip: 1.9, sides: 24, step: 0.5, aside: -0.5 };
+// its fire: the heights of its flames and where across the bowl each stands, the seconds it takes to grow once the spark
+// has fallen in, the size of the light it lays on the floor and how strong that is
+const BOWL_FIRE = { flames: [[2.5, 0], [1.7, -1.15], [1.5, 1.2]], grows: 1.6, glow: 8, strength: 0.13 };
+// the warm air over the burning bowl, drawn as short strokes that rise: how many, how long each is, how far from the
+// bowl's middle they rise, how high they rise before they are gone, how fast (units a second), and how strongly they show.
+// For those who asked for less motion they hang still
+const AIR = { count: 7, long: 0.7, reach: 2.2, high: 7, pace: 1.5, ink: 0.5 };
+// the Great Lamp alight: the seconds its light takes to grow, how strongly its frame shows then, its rays (how many, from
+// how far to how far from its middle), and the warm light it sends down the shaft (half its width at the lamp and at the
+// floor, how strong it is)
+const LAMP_LIT = { grows: 2.4, ink: 0.95, rays: [12, 3.6, 4.7], shine: [2.6, 8.5, 0.085] };
 
 export const makeLampWell = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern, pen } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, pressSlab, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, pressSlab, nearWall, lampLit, flame: makeFlame, spark: makeSpark } = makeLampKit(kit);
   const g = new THREE.Group(), top = new THREE.Group(), mid = new THREE.Group(), low = new THREE.Group();   // the whole well; what is drawn only from the top gallery; what only from the lower one; what only from the low one
   g.add(top, mid, low);
   scene.add(g);
@@ -237,14 +267,27 @@ export const makeLampWell = (kit) => {
     lampLines.push(...corner(i, A.wide[1] * 1.1, 0), ...corner(i + 1, A.wide[1] * 1.1, 0), ...corner(i, A.wide[1] * 1.1, 0), 0, -A.point, 0);
   }
   for (let y = A.tall + A.cap + A.link[0] / 2; y < H - A.y; y += A.link[0]) lampLines.push(...circleSegs(A.link[1], A.link[2], 10, 0, y));   // its chain, link by link
-  lamp.add(lines(lampLines, inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: LAMP_INK })));
+  const lampInk = inkLine(STONE.carve, 1.6, { over: 0, wob: 0.5, opacity: LAMP_INK });
+  lamp.add(lines(lampLines, lampInk));
+  // alight: its panes warm, rays round it, and its light going down the shaft
+  const paneMat = flat(WARM.flame, { transparent: true, opacity: 0, depthWrite: false }), panes = new THREE.Mesh(new THREE.CylinderGeometry(A.wide[0] * 1.003, A.wide[1] * 1.003, A.tall, A.sides), paneMat);
+  panes.position.y = A.tall / 2;
+  const U = LAMP_LIT, lampRays = [], rayInk = inkLine(WARM.light, 1.7, { over: 0, wob: 0.4, opacity: 0 });
+  for (let i = 0; i < U.rays[0]; i++) { const a = (i / U.rays[0]) * Math.PI * 2, r1 = U.rays[1] + (i % 2 ? 0 : (U.rays[2] - U.rays[1]) * 0.35), r2 = i % 2 ? U.rays[2] - (U.rays[2] - U.rays[1]) * 0.3 : U.rays[2]; lampRays.push(Math.cos(a) * r1, A.tall / 2 + Math.sin(a) * r1 * 1.25, 0, Math.cos(a) * r2, A.tall / 2 + Math.sin(a) * r2 * 1.25, 0); }
+  lamp.add(panes, lines(lampRays, rayInk));
   g.add(lamp);
+  const shineMat = flat(WARM.light, { ...both, transparent: true, opacity: 0, depthWrite: false });
+  const shine = quad([[cx - U.shine[0], A.y, cz], [cx + U.shine[0], A.y, cz], [cx + U.shine[1], -SHAFT.deep, cz], [cx - U.shine[1], -SHAFT.deep, cz]], shineMat);
+  shine.renderOrder = 1;   // over the wall behind it, as light is
+  g.add(shine);
+  let alight = lampLit() ? 1 : 0;   // how much of its light is there (0..1)
+  const lampHeart = new THREE.Vector3(cx, A.y + A.tall * 0.5, cz + A.wide[1]);   // the middle of its pane toward the gallery: there a flame held up to it goes in
   const K = SKY_LIGHT, sky = quad([[cx - K.wide[0], H, cz], [cx + K.wide[0], H, cz], [cx + K.wide[1], floorDeep, cz], [cx - K.wide[1], floorDeep, cz]], flat(K.color, { ...both, transparent: true, opacity: K.strength, depthWrite: false }));
   sky.renderOrder = 1;   // over the wall behind it, as light is
   g.add(sky);
   const G = GLINT, glintInk = inkLine(G.color, G.width, { over: 0, wob: 0.2 }), s = G.size;
   const glint = lines([-s, 0, 0, s, 0, 0, 0, -s, 0, 0, s, 0, -s * 0.5, -s * 0.5, 0, s * 0.5, s * 0.5, 0, -s * 0.5, s * 0.5, 0, s * 0.5, -s * 0.5, 0], glintInk);
-  glint.position.set(cx, floorDeep + G.up, cz - R + 1.4);
+  glint.position.set(cx, floorDeep + G.up, cz - R + 0.35);   // in the mouth of the stair down to the hearth: it is that flame's light
   g.add(glint);
 
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
@@ -388,7 +431,7 @@ export const makeLampWell = (kit) => {
   // what a click on the basket (or on its gap in the rail) hits, on the low gallery and on the top one: not drawn
   const liftHit = (into, to) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bay, V.tall, V.deep + V.out)); m.position.set(liftX, V.tall / 2, edge - (V.deep + V.out) / 2 + 0.4); m.visible = false; m.userData.to = to; into.add(m); return m; };
   const rideUp = liftHit(low, "lift"), rideDown = liftHit(top, "drop");
-  const liftKnown = () => !!(progress.well && progress.well.lift);   // the basket has been up at the top gallery: its gap there is open
+  const liftKnown = () => lampLit() || !!(progress.well && progress.well.lift);   // the basket has been up at the top gallery: its gap there is open (and so it is once the Great Lamp burns: then every way in the temple is open)
 
   /* ---------- the stair in the shaft's wall, from the floor up to the east end of the low gallery's rail ---------- */
   // It is part of the whole well, and so is seen from every gallery. Each step is a piece of a ring along the wall; under
@@ -424,7 +467,7 @@ export const makeLampWell = (kit) => {
   const stairFoot = S.from - S.lead, stairMid = S.from + (open - S.from) * S.change, stairTop = new THREE.Vector3(cx + half - bay / 2, 0, edge + S.step);
   // how high over the well's floor the wanderer stands at a spot on it
   const onStair = (at) => climbs * THREE.MathUtils.clamp((Math.atan2(at.x - cx, cz - at.z) - S.from) / (open - S.from), 0, 1);
-  const stairKnown = () => !!(progress.well && progress.well.stair);   // it has been climbed: the bar across its head is gone
+  const stairKnown = () => lampLit() || !!(progress.well && progress.well.stair);   // it has been climbed: the bar across its head is gone (and so it is once the Great Lamp burns)
   // what a click on its head hits, on the low gallery: not drawn
   const sinkHit = new THREE.Mesh(new THREE.BoxGeometry(bay, LIFT.tall, 2.4));
   sinkHit.position.set(cx + half - bay / 2, LIFT.tall / 2, edge - 0.8);
@@ -463,6 +506,67 @@ export const makeLampWell = (kit) => {
   riseHit.visible = false;
   riseHit.userData.to = "rise";   // click it to go up to the low gallery
   floorG.add(riseHit);
+  // the stair down to the hearth, through a doorway at the foot of the back wall: drawn flat on the floor, as the other
+  // stairs of the temple are (each step a band, darker than the one before, down to the dark of the doorway)
+  const E = HEARTH_STAIR, hw2 = DOORWAY.wide / 2, wallZ = cz - R, stairHead = wallZ + E.long, run = E.long / E.steps;
+  for (let i = 0; i < E.steps; i++) {
+    const z0 = stairHead - i * run, z1 = z0 - run;
+    floorG.add(quad([[cx - hw2, 0.026, z0], [cx + hw2, 0.026, z0], [cx + hw2, 0.026, z1], [cx - hw2, 0.026, z1]], flat(STONE.dark, { ...both, transparent: true, opacity: E.dark * (i + 1) / E.steps, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), -0.78));
+    floorFirm.push(cx - hw2, 0.03, z0, cx + hw2, 0.03, z0);
+  }
+  floorFirm.push(cx - hw2, 0.03, stairHead, cx - hw2, 0.03, wallZ, cx + hw2, 0.03, stairHead, cx + hw2, 0.03, wallZ);
+  const hearthWay = new THREE.Group(), hearthMouth = doorFill(dark);
+  hearthWay.position.set(cx, 0, wallZ + 0.14);   // a little before the wall: its flat pieces meet in a corner just here
+  const hearthLine = lines(doorSegs(1), inkLine(STONE.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 }));
+  hearthLine.position.z = f;
+  hearthWay.add(hearthMouth, hearthLine);
+  floorG.add(hearthWay);
+  // what a click on the stair hits: its steps and the doorway lead down to the hearth
+  const hearthSteps = quad([[cx - hw2, 0.02, stairHead], [cx + hw2, 0.02, stairHead], [cx + hw2, 0.02, wallZ], [cx - hw2, 0.02, wallZ]], flat(STONE.floor, both), -0.79);
+  floorG.add(hearthSteps);
+  hearthSteps.userData.to = hearthMouth.userData.to = "hearth";
+
+  /* ---------- the bowl in the middle of the floor, its fire, and the warm air over it ---------- */
+  // It stands on the shaft's floor and is seen from every gallery. A square foot, and on it a wide shallow bowl with
+  // soot in it; once it has been lit, flames stand in it, their light lies on the floor, and the air over it rises
+  const O = BOWL, bowl = new THREE.Group(), bowlFirm = [], fw = O.foot[0] / 2, deepIn = O.foot[1] + (O.lip - O.foot[1]) * 0.45;
+  bowl.position.set(cx, floorDeep, cz);
+  g.add(bowl);
+  const footStone = new THREE.Mesh(new THREE.BoxGeometry(O.foot[0], O.foot[1], O.foot[0]), [flat(STONE.side), flat(STONE.side), flat(STONE.block), flat(STONE.deep), flat(STONE.block), flat(STONE.back)]);
+  footStone.position.y = O.foot[1] / 2;
+  // the dish: its outside, and (a step darker) its inside
+  const dishGeo = new THREE.CylinderGeometry(O.wide, O.neck, O.lip - O.foot[1], O.sides, 1, true), dish = new THREE.Group();
+  dish.add(new THREE.Mesh(dishGeo, flat(STONE.back)), new THREE.Mesh(dishGeo, flat(STONE.deep, { side: THREE.BackSide })));
+  dish.position.y = (O.lip + O.foot[1]) / 2;
+  const sootR = O.neck + (O.wide - O.neck) * 0.45, soot = new THREE.Mesh(new THREE.CircleGeometry(sootR, O.sides), flat(STONE.dark, both));
+  soot.rotation.x = -Math.PI / 2;
+  soot.position.y = deepIn;
+  bowl.add(footStone, dish, soot);
+  bowlFirm.push(...boxEdges(-fw, fw, 0, O.foot[1], -fw, fw), -O.neck, O.foot[1], 0, -O.wide, O.lip, 0, O.neck, O.foot[1], 0, O.wide, O.lip, 0);   // its foot, and its two sides as the lens sees them
+  for (let i = 0; i < O.sides * 2; i++) {
+    const a = (i / (O.sides * 2)) * Math.PI * 2, b = ((i + 1) / (O.sides * 2)) * Math.PI * 2;
+    bowlFirm.push(Math.cos(a) * O.wide, O.lip, Math.sin(a) * O.wide, Math.cos(b) * O.wide, O.lip, Math.sin(b) * O.wide);
+    if (Math.sin(a) < 0 && Math.sin(b) < 0) bowlFirm.push(Math.cos(a) * sootR, deepIn + 0.02, Math.sin(a) * sootR, Math.cos(b) * sootR, deepIn + 0.02, Math.sin(b) * sootR);   // the soot's far edge: the near one is hidden by the lip
+  }
+  bowl.add(lines(bowlFirm, inkLine(STONE.carve, 1.7, { over: 0.02, wob: 0.5, opacity: 0.7 })));
+  const Q = BOWL_FIRE, flames = Q.flames.map(([tall, x], i) => { const fl = makeFlame(tall, i * 2.1); fl.group.position.set(x, deepIn, 0.02 * i); bowl.add(fl.group); return fl; });
+  const glowMat = flat(WARM.light, { ...both, transparent: true, opacity: 0, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), glow = new THREE.Mesh(new THREE.CircleGeometry(Q.glow, 40), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.017;
+  glow.renderOrder = -0.76;   // under every line
+  bowl.add(glow);
+  const I = AIR, airInk = inkLine(WARM.light, 1.5, { over: 0, wob: 0.5, opacity: 0 });
+  const wisps = Array.from({ length: I.count }, (_, i) => { const a = (i / I.count) * Math.PI * 2 + 0.4, r = I.reach * (0.35 + 0.65 * ((i * 7) % I.count) / I.count), w = lines([0, 0, 0, 0.09, I.long * 0.5, 0, 0.09, I.long * 0.5, 0, 0, I.long, 0], airInk); w.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.5); bowl.add(w); return w; });
+  let bowlLit = !!(progress.well && progress.well.bowl), burning = bowlLit ? 1 : 0;   // it has been lit; how far its fire has grown (0..1)
+  const sparks = makeSpark(g);   // the spark that carries the flame from the lantern into the bowl, and into the Great Lamp
+  const bowlAt = new THREE.Vector3(cx, 0, cz), bowlStep = new THREE.Vector3(cx + O.aside, 0, cz + O.wide + O.step);
+  // what a click on the bowl hits, from the floor: something as big as the bowl, not drawn
+  const bowlHit = new THREE.Mesh(new THREE.CylinderGeometry(O.wide, O.wide * 0.6, O.lip + 0.4, 12));
+  bowlHit.position.set(cx, (O.lip + 0.4) / 2, cz);
+  bowlHit.visible = false;
+  bowlHit.userData.bowl = true;   // click it to go to it: to light it, or (once it burns) to rise on its warm air
+  floorG.add(bowlHit);
+
   // in the walker's way down there: what the round wall cuts off the square that can be walked (boxes, as walking.js wants
   // them: three at either corner beyond the middle, one at either corner on your side), and the stair along the east wall.
   // Each: from where across, from where to where toward you, all from the shaft's middle; it reaches from there to the wall
@@ -470,6 +574,7 @@ export const makeLampWell = (kit) => {
   const floorBlocks = [-1, 1].flatMap(sx => cornerAt.map(([x, z0, z1]) => ({ sx, x: x * FR, z0: z0 < -1 ? z0 : z0 * FR, z1: z1 * FR })));
   for (const [x, z0, z1] of [[14.4, -4, 2.6], [13.6, 2.6, 6.3], [12.6, 6.3, 8.3], [landX - cx, 8.3, far]]) floorBlocks.push({ sx: 1, x, z0, z1 });
   const floorInWay = floorBlocks.map(b => ({ box: { minX: b.sx > 0 ? cx + b.x : cx - far, maxX: b.sx > 0 ? cx + far : cx - b.x, minZ: cz + b.z0, maxZ: Math.min(cz + b.z1, edge) } }));   // (never past the shaft's edge: there the galleries are walked)
+  floorInWay.push({ box: { minX: cx - O.wide, maxX: cx + O.wide, minZ: cz - O.wide, maxZ: cz + O.wide } });   // …and the bowl: the walker goes round it
 
   /* ---------- the ladder: drawn up in the hatch until the slab under it is stepped on, then down for good ---------- */
   // it leans: its foot stands toward you from under the hatch. Its rails and rungs are laid out along its own length (from
@@ -556,7 +661,7 @@ export const makeLampWell = (kit) => {
     // the floor of the well, as a place of its own like the galleries: the wanderer comes onto it from the north wing's stair
     floor: {
       group: g,
-      meshes: [floorExit.mesh, riseHit],   // what can be clicked there: the way back, and the stair up to the low gallery
+      meshes: [floorExit.mesh, riseHit, hearthSteps, hearthMouth, bowlHit],   // what can be clicked there: the way back, the stair up to the low gallery, the stair down to the hearth, and the bowl
       obstacles: [],
       dark: true,
       box: { minX: cx - FR, maxX: cx + FR, minZ: cz - FR, maxZ: edge - KEEP.front },
@@ -579,6 +684,25 @@ export const makeLampWell = (kit) => {
       known: stairKnown,
       climbed: () => { progress.well = { ...progress.well, stair: true }; },
     },
+    // the stair down to the hearth, at the foot of the floor's back wall: its head (where the wanderer steps onto it), its
+    // far end in the doorway, half the width that can be walked, and how far down the wanderer is at a spot on it
+    hearthStair: { head: new THREE.Vector3(cx, 0, stairHead), end: new THREE.Vector3(cx, 0, wallZ + 0.3), half: hw2 - E.keep, rise: (at) => -E.deep * THREE.MathUtils.clamp((stairHead - at.z) / E.long, 0, 1) },
+    // the bowl in the middle of the floor. at: its middle; step: where the wanderer stands before it; half: half the
+    // width of the way to it; lip: how high its lip is; isLit(): it burns; light(from, done): a spark goes from there
+    // (the lantern's flame, as it lies in the world) into the bowl, and it burns from then on; done is called as it catches
+    bowl: {
+      at: bowlAt, step: bowlStep, half: O.wide * 0.6, lip: O.lip,
+      isLit: () => bowlLit,
+      light: (from, done) => { if (bowlLit) return done(); return sparks.fly(from, new THREE.Vector3(cx, g.position.y + floorDeep + O.lip, cz), () => { bowlLit = true; progress.well = { ...progress.well, bowl: true }; done(); }); },
+    },
+    // the Great Lamp. isLit(): it burns; light(from, done): a spark goes from there (the lantern, held up before it)
+    // into the lamp, and it burns from then on, for good
+    lamp: {
+      isLit: lampLit,
+      light: (from, done) => { if (lampLit()) return done(); return sparks.fly(from, new THREE.Vector3(lampHeart.x, g.position.y + lampHeart.y, lampHeart.z), () => { progress.well = { ...progress.well, lamp: true }; done(); }); },
+    },
+    // where the top gallery's floor ends at the shaft (z), and how deep the shaft goes from there: the rise needs both
+    edge, deep: SHAFT.deep,
     // the lift between the low gallery and the top one. step: where the wanderer stands before its gap in the rail (on
     // either gallery), at: the middle of the basket, half: half the width of the way in. level(): where the basket hangs
     // (0: at the low gallery .. 1: at the top one); hang(k): hang it there; rise: how high above the gallery it is on the
@@ -623,12 +747,31 @@ export const makeLampWell = (kit) => {
       // a step on the slab lets the ladder down, for good
       if (lower && !coming && out < 1 && press.under(walker)) { coming = true; progress.well = { ...progress.well, ladder: true }; sounds.grind(); }
       if (coming) { out = reduceMotion ? 1 : Math.min(1, out + dt / D.time); if (out >= 1) coming = false; setLadder(); }
+      if (out < 1 && !coming && lampLit()) { out = 1; setLadder(); }   // once the Great Lamp burns the ladder is down, whoever let it down
       // in the walker's way: the open hatch above, the ladder's foot below
       if (out < 1 || lowest) aside();
       else if (lower) Object.assign(inWay.box, { minX: lx - lw, maxX: lx + lw, minZ: hz, maxZ: footZ });
       else Object.assign(inWay.box, { minX: lx - hh, maxX: lx + hh, minZ: hz - hh, maxZ: hz + hh });
       exit.frame(t);
       seams.lit(lantern.held() ? lantern.light().power : 0);
+      // the bowl: its fire grows once it has been lit, its light lies on the floor, and the warm air rises over it
+      burning = bowlLit ? (reduceMotion ? 1 : Math.min(1, burning + dt / Q.grows)) : 0;
+      flames.forEach(fl => fl.frame(t, burning));
+      glowMat.opacity = Q.strength * burning * (reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 2.7) * Math.sin(t * 1.3));
+      airInk.opacity = I.ink * burning;
+      wisps.forEach((w, i) => {
+        const k = reduceMotion ? (i + 0.5) / I.count : (t * I.pace / I.high + i / I.count) % 1;
+        w.visible = burning > 0.01;
+        w.position.y = O.lip + 1.2 + k * I.high;
+        w.scale.setScalar(Math.sin(k * Math.PI));   // it comes out of nothing and goes back into it
+      });
+      sparks.frame(dt);
+      // the Great Lamp: once it has been lit its light grows, and stays
+      alight = lampLit() ? (reduceMotion ? 1 : Math.min(1, alight + dt / U.grows)) : 0;
+      paneMat.opacity = alight;
+      rayInk.opacity = 0.85 * alight * (reduceMotion ? 1 : 0.88 + 0.12 * Math.sin(t * 2.1));
+      lampInk.opacity = LAMP_INK + (U.ink - LAMP_INK) * alight;
+      shineMat.opacity = U.shine[2] * alight;
       // the glint twinkles (it holds still for those who asked for less motion)
       glintInk.opacity = reduceMotion ? 0.8 : 0.5 + 0.45 * Math.sin(t * G.pace);
       if (!reduceMotion) glint.rotation.z = t * 0.4;

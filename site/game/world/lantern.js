@@ -105,6 +105,7 @@ export const makeLamp = (kit) => {
   // the light on the ground: two rounds, one inside the other, drawn by an unsteady hand, a rim of dashes and a few rays.
   // It is not part of the lantern's own group: it lies flat on the ground under it, however the staff is held
   const pool = new THREE.Group(), bluePool = new THREE.Group();   // its warm light, and its blue light once it holds the torch's flame
+  const apart = [];   // the warm light's inner round and the blue light's outer one: put away once it holds the hearth's flame too, which leaves a blue heart with a warm rim
   const poolMat = flat(POOL_COLOR, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
   const bluePoolMat = flat(BLUE.light, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
   const edge = (a, r) => { const k = pen.round(a); return [Math.cos(a) * r * k, Math.sin(a) * r * k]; };   // not quite round (the pen ends the lantern's shadows at this same edge)
@@ -114,6 +115,7 @@ export const makeLamp = (kit) => {
     const shape = new THREE.ShapeGeometry(new THREE.Shape(pts));
     for (const [into, mat] of [[pool, poolMat], [bluePool, bluePoolMat]]) {
       const round = new THREE.Mesh(shape, mat);
+      if (into === pool ? i === 1 : i === 0) apart.push(round);
       round.rotation.x = -Math.PI / 2;
       round.position.y = 0.021 + i * 0.004;   // the inner one a hair higher: two flat things at the same height would flicker
       round.renderOrder = -0.75;              // the light fills the shadows it falls in; it lies under every line
@@ -166,7 +168,8 @@ export const makeLamp = (kit) => {
     // its step it is; flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its
     // max speed it flies; blue: 0..1, how much its flame is the torch's blue one. Returns where its flame is
     // raised: 0..1, how far it is held up high; hand: where the hand is then, on the carrier
-    frame: (dt, t, carrier, on, indoors = false, walking = 0, stride = 0, flying = 0, swift = 0, blue = 0, raised = 0, hand = null) => {
+    // rim: it holds the hearth's warm flame round the blue one (0 or 1)
+    frame: (dt, t, carrier, on, indoors = false, walking = 0, stride = 0, flying = 0, swift = 0, blue = 0, raised = 0, hand = null, rim = 0) => {
       const held = !!carrier;
       // the lantern swings on its hook with each step and in the wind; it hangs still for those who asked for less motion
       const aim = reduceMotion ? 0 : (held ? Math.sin(stride) * SWING.walk * walking : 0) + Math.sin(t * 1.9) * SWING.wind * wind.force;
@@ -201,7 +204,8 @@ export const makeLamp = (kit) => {
       base.set(0, 0, 0).applyMatrix4(g.matrixWorld);
       // it burns at night: the panes, the rays, the light on the ground
       glassMat.color.lerpColors(dark, nightDark, pen.shared.uPenQuick.value).lerp(blue > 0 ? blueLit : lit, on);
-      const warm = on * (1 - blue), cold = on * blue;   // the warm light, and the blue one
+      const warm = Math.max(on * (1 - blue), on * rim), cold = on * blue;   // the warm light, and the blue one
+      for (const round of apart) round.visible = !rim;
       rayMat.opacity = 0.85 * warm;
       blueRayMat.opacity = 0.85 * cold;
       rays.visible = pool.visible = g.visible && warm > 0.01;
@@ -212,7 +216,7 @@ export const makeLamp = (kit) => {
       poolMat.opacity = POOL.strength * warm;
       rimMat.opacity = POOL.rim * warm;
       bluePoolMat.opacity = POOL.strength * cold;
-      blueRimMat.opacity = POOL.rim * cold;
+      blueRimMat.opacity = POOL.rim * cold * (1 - rim);
       // the shadows: each point carried along the ground by the sun as far as it stands high
       const down = (p, into) => into.set(p.x + p.y * SUN[0], SHADE_Y, p.z + p.y * SUN[1]);
       down(base, a); down(tip, b);
@@ -248,6 +252,7 @@ export const makeLantern = (kit) => {
   let planted = sound(progress.lantern && progress.lantern.planted);
   let held = !!(progress.lantern && progress.lantern.held) && !planted, carrier = null, nightK = 0, indoors = false;
   let blue = !!(progress.lantern && progress.lantern.blue);   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
+  let warm = !!(progress.lantern && progress.lantern.warm);   // it holds the hearth's warm flame too (the Lamp Well): a blue heart with a warm rim
   const stand = home.clone();   // where it stands just now, while nobody carries it
   let seenIn = false;           // the room that is drawn just now (false: the plain)
   const standThere = () => {
@@ -270,7 +275,13 @@ export const makeLantern = (kit) => {
   spark.add(sparkCore);
   spark.visible = false;
   scene.add(spark);
-  let kindling = null;   // { t, from, done } while the spark is on its way
+  // and the one that carries the hearth's flame over (the Lamp Well): the same star, warm
+  const warmSpark = lines([-S, 0, 0, S, 0, 0, 0, -S, 0, 0, S, 0, -S * 0.5, -S * 0.5, 0, S * 0.5, S * 0.5, 0, -S * 0.5, S * 0.5, 0, S * 0.5, -S * 0.5, 0], inkLine(POOL_COLOR, 1.8, { over: 0, wob: 0.2 }));
+  warmSpark.add(new THREE.Mesh(new THREE.CircleGeometry(S * 0.4, 10), flat(POOL_COLOR, { polygonOffset: false })));
+  warmSpark.visible = false;
+  scene.add(warmSpark);
+  let kindling = null;   // { t, from, done, warm } while the spark is on its way
+  let aloft = false;     // it is carried through the air over a depth (the rise in the Lamp Well): there is no ground for its shadows to lie on
   let raised = 0;        // how far it is held up high (0..1), and where the hand that holds it is then
   const hand = new THREE.Vector3();
   const hold = () => {
@@ -303,6 +314,10 @@ export const makeLantern = (kit) => {
     // catch the blue flame: a spark leaves the torch (from: the underside of its bowl) and goes into the lantern; then it burns blue.
     // done: called once it does. With reduced motion it simply burns blue
     kindle: (from, done) => { if (blue || kindling) return; if (reduceMotion) { blue = true; done(); return; } kindling = { t: 0, from: from.clone(), done }; },
+    // catch the hearth's warm flame the same way (from: the flame in its niche). From then on it can light a fire bowl
+    warm: () => warm,
+    warmUp: (from, done) => { if (warm || kindling) return; if (reduceMotion) { warm = true; done(); return; } kindling = { t: 0, from: from.clone(), done, warm: true }; },
+    aloft: (yes) => { aloft = yes; },   // carried through the air over a depth, it throws no shadows
     key: (shown) => { drawn.keyring.visible = shown; },   // the found key hangs on the staff
     hide: drawn.hide,   // the walker is gone (the game's end)
     // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here
@@ -312,23 +327,23 @@ export const makeLantern = (kit) => {
     night: (k) => { nightK = k; },
     // every frame: what the one who carries it does just now is handed on to the drawing (frame() in makeLamp, above)
     frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
-      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand));
+      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand, warm ? 1 : 0));
       lamp.at.copy(spot);
       lamp.color.copy(blue ? blueColor : warmColor);
       if (kindling) {
         // the blue flame drips over from the bowl, bowing out a little, and goes into the lantern
-        const k = Math.min(1, (kindling.t += dt) / KINDLE.time), e = k * k * (3 - 2 * k);
-        spark.position.lerpVectors(kindling.from, spot, e);
-        spark.position.y += Math.sin(Math.PI * e) * KINDLE.rise;
-        spark.rotation.z = t * 3;
-        spark.scale.setScalar(1 + 0.3 * Math.sin(t * 17));
-        spark.visible = true;
-        if (k >= 1) { spark.visible = false; blue = true; const then = kindling.done; kindling = null; then(); }
+        const k = Math.min(1, (kindling.t += dt) / KINDLE.time), e = k * k * (3 - 2 * k), star = kindling.warm ? warmSpark : spark;
+        star.position.lerpVectors(kindling.from, spot, e);
+        star.position.y += Math.sin(Math.PI * e) * KINDLE.rise;
+        star.rotation.z = t * 3;
+        star.scale.setScalar(1 + 0.3 * Math.sin(t * 17));
+        star.visible = true;
+        if (k >= 1) { star.visible = false; if (kindling.warm) warm = true; else blue = true; const then = kindling.done; kindling = null; then(); }
       }
       // the shadows its light throws: none inside the rock (the floor in there is darker than any shadow) and none once it is gone
-      lanternLight(spot, g.visible && !indoors ? burns() : 0, POOL.reach);
+      lanternLight(spot, g.visible && !indoors && !aloft ? burns() : 0, POOL.reach);
     },
     // only the map editor builds a part a second time: the lantern stands at home again
-    dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); g.visible = true; mesh.scale.set(1, 1, 1); scene.remove(spark); },
+    dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); g.visible = true; mesh.scale.set(1, 1, 1); scene.remove(spark, warmSpark); },
   };
 };

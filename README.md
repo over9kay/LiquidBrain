@@ -109,9 +109,9 @@ site/                     The website: only this folder is published
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
       farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, and the cold bowl under it
-      lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall
+      lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall, the warm flame and its spark, and the lasting shadows of the Great Lamp once it burns
       lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
-      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, and the stair in its wall from the floor to the lowest
+      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, the stair in its wall from the floor to the lowest, and the bowl on its floor whose warm air lifts the wanderer up to light the Great Lamp
       firstgap.js         The east wing's first room: the gap, and the lantern's shadow that carries over it
       tworings.js         Its second room: two rings, and a shadow that falls where the lantern is set down
       turnslab.js         Its last room: a slab that is turned to widen its shadow, and the stair down to the well's lower gallery
@@ -120,6 +120,7 @@ site/                     The website: only this folder is published
       longwall.js         Its last room: an arch on a rail, three frames on a long wall, and the stair down to the lowest gallery
       turnbeam.js         The north wing's first room: an arm that carries the lantern round a pillar, whose shadow bridges the pit on the other side
       twohands.js         Its last room: a stone in two pieces that turn at two paces, a gap crossed when both shadows lie right, and the stair down to the well's floor
+      hearth.js           The hearth under the well's floor: a low round room with the one warm flame that never went out
       flameclue.js        The plate by the torch whose picture shows the lantern lit at the blue flame
       runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
       obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies

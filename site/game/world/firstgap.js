@@ -22,6 +22,9 @@
    lantern stands. This file draws the room, works out the shadow from
    where the flame is, and says where the gap can be crossed.
 
+   Once the Great Lamp burns (world/lampwell.js) the stone's shadow
+   lies over the gap for good, in the lamp's warm light.
+
    The doorway in the back wall leads on into the wing's next room
    (world/tworings.js). The pale patch on the floor is the way back
    to the well. It is bare: plain shapes and the joints of the stone,
@@ -47,7 +50,7 @@ const DOOR = { x: 0, step: 0.9 };
 
 export const makeFirstGap = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, progress, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall, ringFlame, lampShadows } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, f = 0.02;
@@ -104,9 +107,11 @@ export const makeFirstGap = (kit) => {
   const gap = { box: { minX: cx - hw, maxX: cx + hw, minZ: zn, maxZ: zs }, across: "z" };
   const shadow = shadows(g, { floors: [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }], gaps: [gap] });
   const corners = [-1, 1].flatMap(sx => [-1, 1].map(sz => [px + sx * P.wide / 2, pz + sz * P.thick / 2]));   // the short stone's corners on the floor
-  const blocks = gapBlocks(gap);
-  // the ways over: the shadow, while it carries, and the stone bridge, once it is out
-  const lay = () => blocks.lay([shadow.carries[0], stone.way()].filter(Boolean));
+  const blocks = gapBlocks(gap, 3);
+  // once the Great Lamp burns, the same shadow lies there for good, in its warm light: as if the lantern stood in the ring
+  const lampShade = lampShadows(g, { floors: [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }], gaps: [gap] }), lampAt = ringFlame(new THREE.Vector3(cx + RING_AT.x, 0, ringZ));
+  // the ways over: the shadow, while it carries, the Great Lamp's, and the stone bridge, once it is out
+  const lay = () => blocks.lay([shadow.carries[0], lampShade.carries[0], stone.way()].filter(Boolean));
   lay();
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
@@ -138,6 +143,7 @@ export const makeFirstGap = (kit) => {
       seams.lit(here ? lantern.light().power : 0);
       ring.frame(t, here && !set);
       shadow.cast(here ? lantern.lamps[0].at : null, set, corners, P.tall);
+      lampShade.cast(lampAt, corners, P.tall);
       stone.frame(dt, walker);   // a step on the slab sends the stone bridge out, for good
       lay();
     },
