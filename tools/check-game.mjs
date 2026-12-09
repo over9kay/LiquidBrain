@@ -87,6 +87,15 @@ const VIEWS = [
   // the far side of the mountain, out through the hall's far opening (world/farside.js)
   { name: "5l19-far-side-quarry", size: DESKTOP, save: { walker: { x: 0, z: -2090 }, inside: "far" } },
   { name: "5l20-far-side-quarry-night-phone", size: PHONE, save: { walker: { x: 0, z: -2100 }, inside: "far", night: true } },
+  // the Lamp Well under the quarry: the stair down to it, the door the lantern draws (world/lampdoor.js), the shaft from its
+  // top gallery (world/lampwell.js), and the first gap with the lantern carried, and set down in its ring (world/firstgap.js)
+  { name: "5l21-quarry-stair-and-lamp-posts", size: DESKTOP, save: { walker: { x: 0, z: -2126 }, inside: "far", lantern: { held: true, blue: true } } },
+  { name: "5l22-lamp-door-drawn", size: DESKTOP, save: { walker: { x: 1.5, z: -2200 }, inside: "foot", lantern: { held: true, blue: true } } },
+  { name: "5l23-lamp-well-from-the-rail", size: DESKTOP, save: { walker: { x: -3, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
+  { name: "5l24-lamp-well-phone", size: PHONE, save: { walker: { x: 0, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
+  { name: "5l25-first-gap-lantern-carried", size: DESKTOP, save: { walker: { x: 62, z: -2251.5 }, inside: "gap", lantern: { held: true, blue: true } } },
+  { name: "5l26-first-gap-shadow-carries", size: DESKTOP, save: { walker: { x: 61.5, z: -2252 }, inside: "gap", lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2253.1, north: true } } } },
+  { name: "5l27-first-gap-stone-bridge-phone", size: PHONE, save: { walker: { x: 60.3, z: -2262.3 }, inside: "gap", well: { gap: true }, lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2253.1, north: true } } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees

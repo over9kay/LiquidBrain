@@ -16,6 +16,11 @@
    Only that light keeps back the dark in the passage behind the torch
    (scene.js, "the dark passage").
 
+   In the Lamp Well it can be set down: rings in the floor there take
+   its staff (plant), and it stands and burns where it was left until
+   it is taken again. Its light then stays in that place, and so do
+   the shadows it throws (scene.js, "the Lamp Well").
+
    Drawn like everything else: flat colours and pen lines. The light is
    a flat paler shape with a rim of dashes and a few short rays, like
    the light of the stones.
@@ -45,6 +50,8 @@ const KINDLE = { time: 0.7, rise: 0.15, size: 0.3 };  // the blue flame going ov
 const RAISE = { grip: 0.05, lean: 0.06 };   // held up high (to the torch's flame): how far up its staff the hand holds it then, and how far it leans forward (radians)
 const LAMP_REACH = 7;            // from how far the lantern lights whoever comes up to it while it stands
 const SHADE_Y = 0.025;           // how far above the ground the staff's shadow is drawn
+const SET_HIT = 0.45;            // set down in a ring, what a click on it hits is this much narrower: it stands among things that are clicked too
+const ARM_TURN = Math.PI / 2;    // set down in a ring, the staff is turned by this much for a ring that asks for the lantern to hang on its north side (its arm points east as built)
 
 /* one lantern on its staff: the drawing, the light on the ground under it, its shadows, and how it is carried and swings.
    Returns its group `g` (it stands at the middle of the part it is built in until it is put somewhere), and frame(), which
@@ -149,6 +156,8 @@ export const makeLamp = (kit) => {
     // into the hand of whoever carries it: `carrier` is the turning part of that figure
     hold: (carrier) => { carrier.add(g); g.position.set(CARRY.x, CARRY.y, CARRY.z); g.rotation.set(CARRY.lean, 0, 0); },
     hide: () => { g.visible = pool.visible = bluePool.visible = staffShadow.visible = cageShadow.visible = false; },   // its carrier is gone
+    // where there is no floor there is no light on it: planes: what is cut away lies behind all of them (null: nothing is)
+    cut: (planes) => { for (const m of [poolMat, bluePoolMat, rimMat, blueRimMat]) { m.clippingPlanes = planes; m.clipIntersection = true; m.needsUpdate = true; } },
     // every frame. carrier: the turning part of the figure that carries it (null while it stands); on: how much it burns
     // (0..1); indoors: it is inside the rock; walking: 0..1, how much the one who carries it is walking; stride: how far along
     // its step it is; flying: 0..1, how much that one flies instead (the wind's runes, scene.js); swift: 0..1, how near its
@@ -230,8 +239,23 @@ export const makeLantern = (kit) => {
 
   const lamp = { at: new THREE.Vector3(home.x, STAFF.tall - 0.5, home.z), reach: LAMP_REACH, color: drawn.color, power: () => burns(), trueShadows: true };
   const spot = new THREE.Vector3();
-  let held = !!(progress.lantern && progress.lantern.held), carrier = null, nightK = 0, indoors = false;
-  let blue = held && !!progress.lantern.blue;   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
+  // set down in a ring in the Lamp Well: { in: the room, x, z, north: the lantern hangs on the staff's north side }, or null
+  const sound = (s) => (s && typeof s.in === "string" && Number.isFinite(s.x) && Number.isFinite(s.z) ? { in: s.in, x: s.x, z: s.z, north: !!s.north } : null);
+  let planted = sound(progress.lantern && progress.lantern.planted);
+  let held = !!(progress.lantern && progress.lantern.held) && !planted, carrier = null, nightK = 0, indoors = false;
+  let blue = !!(progress.lantern && progress.lantern.blue);   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
+  const stand = home.clone();   // where it stands just now, while nobody carries it
+  let seenIn = false;           // the room that is drawn just now (false: the plain)
+  const standThere = () => {
+    if (g.parent !== scene) scene.add(g);
+    g.position.set(planted.x, 0, planted.z);
+    g.rotation.set(0, planted.north ? ARM_TURN : 0, 0);
+    g.visible = planted.in === seenIn;   // a lantern left in a room is not seen from anywhere else
+    stand.set(planted.x, 0, planted.z);
+    mesh.userData.off = !g.visible;      // it can be clicked again, where it is seen
+    mesh.scale.set(SET_HIT, 1, SET_HIT);
+  };
+  if (planted) standThere();
   const burns = () => (indoors || blue ? 1 : nightK);   // how much it burns just now: at night, inside the rock whatever the hour, and always once it holds the blue flame
   const warmColor = lamp.color.clone(), blueColor = new THREE.Color(token(BLUE.light, "dark"));
 
@@ -253,11 +277,18 @@ export const makeLantern = (kit) => {
 
   return {
     mesh, lamps: [lamp],
-    at: home,                      // where it stands while nobody has taken it
+    at: stand,                     // where it stands while nobody carries it
     held: () => held,
     // who can carry it: the turning part of the walker's figure. A game in which it was taken before picks it up again at once
     carriedBy: (model) => { carrier = model; if (held) hold(); },
-    take: () => { held = true; hold(); },
+    take: () => { held = true; planted = null; g.visible = true; mesh.scale.set(1, 1, 1); hold(); },
+    // set down in a floor ring of the Lamp Well (room: the name of the room it is in; at: the ring; north: the lantern hangs on
+    // the staff's north side), and where it stands then, if it does
+    plant: (room, at, north = false) => { if (!held) return; held = false; planted = { in: room, x: at.x, z: at.z, north }; standThere(); },
+    planted: () => planted,
+    // the room that is drawn just now: a lantern that stands in another one is not drawn
+    seenIn: (room) => { seenIn = room || false; if (planted) { g.visible = planted.in === seenIn; mesh.userData.off = !g.visible; } },
+    cut: drawn.cut,   // where a room has no floor, its light does not lie (makeLamp, above)
     blue: () => blue,
     kindling: () => !!kindling,
     // held up high: k 0..1, and the hand on the carrier that holds it (characters.js, hand())
@@ -291,6 +322,6 @@ export const makeLantern = (kit) => {
       lanternLight(spot, g.visible && !indoors ? burns() : 0, POOL.reach);
     },
     // only the map editor builds a part a second time: the lantern stands at home again
-    dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); scene.remove(spark); },
+    dispose: () => { if (g.parent) g.parent.remove(g); g.position.copy(home); g.rotation.set(0, homeTurn, 0); g.visible = true; mesh.scale.set(1, 1, 1); scene.remove(spark); },
   };
 };

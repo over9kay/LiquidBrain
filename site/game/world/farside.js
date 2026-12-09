@@ -13,6 +13,13 @@
    worn grooves run south to the opening it came from: the stones of
    the avenue went through the mountain, by the passage.
 
+   At the north end a broad stair is cut down into the floor and goes
+   on under the bench, into the dark. Two giant lamp posts stand on
+   either side of it, taller than the benches, never finished and
+   still one with the rock: one has its pointed cap, the other is a
+   block with the marks of the wedges on it. Down that stair lies the
+   Lamp Well (world/lampdoor.js): click the stair, or walk onto it.
+
    Over the benches lies the land beyond, with its far ranges (the
    plain's own ground and sky, ground.js and sky.js, are drawn here
    too; the mountain is behind you). Day and night go on as outside.
@@ -39,6 +46,14 @@ const LYING = { x: 3.5, d: 15, long: 5.4, wide: 1.6, thick: 1, lift: 0.36, rolle
 const GROOVES = { apart: 1.7, wob: 0.25 };   // the two grooves the stones wore on their way to the opening: how far apart, how much they wander
 const MARKS = { rows: 5, per: 26, long: 0.32 };   // the tools' marks on each bench face: how many rows, how many in a row, how long each stroke is
 const WEDGES = { count: 9, size: 0.22, gap: 1.1 };   // a row of wedge holes along the edge of the first west bench, where a block was going to be split off
+// the stair cut down into the floor at the north end, under the bench: its width and its length, how many steps are drawn, how
+// deep the wanderer has sunk at its far end, the height of the opening it goes into, and how far the walker keeps from its head
+const STAIR = { wide: 7, long: 9, steps: 9, deep: 2.4, tall: 3.6, keep: 0.7 };
+const STAIR_DARK = 0.92;        // how dark the last step is (the first is the floor's own colour; each one between is a little darker)
+// the two lamp posts beside it: how far from the middle each stands, the width and height of its shaft, the width and height of
+// its head (where the lamp would have hung), the height of the pointed cap (only the west one has it), and the wedge marks on
+// the east one's head: how many, and how big
+const POSTS = { aside: 5.7, wide: 1.7, tall: 9.5, head: [2.5, 2.6], cap: 1.6, wedges: 5, wedge: 0.16 };
 // its own colours, by day and by night: cut stone, paler than the rock of the mountain's south face
 const FLOOR = "light-dark(#efe3cf, #5f5a84)";
 const TOP = "light-dark(#f6ecdb, #6f6a96)";
@@ -155,6 +170,47 @@ export const makeFarSide = (kit) => {
     }
   }
 
+  /* ---------- the stair into the ground, and the two lamp posts that were never finished ---------- */
+  // the stair is drawn flat on the floor, as the pits are: each step a band, darker than the one before, down to the dark of
+  // the opening under the bench. Whoever walks down it sinks into the floor as it goes (scene.js, "the Lamp Well")
+  const S = STAIR, sw = S.wide / 2, head = north + S.long, run = S.long / S.steps, dark = (k) => flat(WAY_DARK, { ...both, transparent: true, opacity: k, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  for (let i = 0; i < S.steps; i++) {
+    const z0 = head - i * run, z1 = z0 - run;
+    quad([[cx - sw, 0.026, z0], [cx + sw, 0.026, z0], [cx + sw, 0.026, z1], [cx - sw, 0.026, z1]], dark(STAIR_DARK * (i + 1) / S.steps), -0.78);
+    edges.push(cx - sw, 0.03, z0, cx + sw, 0.03, z0);
+  }
+  edges.push(cx - sw, 0.03, head, cx - sw, 0.03, north, cx + sw, 0.03, head, cx + sw, 0.03, north);
+  // the opening it goes into, in the face of the north bench
+  const mouth = quad([[cx - sw, 0, north + f], [cx + sw, 0, north + f], [cx + sw, S.tall, north + f], [cx - sw, S.tall, north + f]], flat(WAY_DARK, { polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  edges.push(cx - sw, 0, north + f * 2, cx - sw, S.tall, north + f * 2, cx - sw, S.tall, north + f * 2, cx + sw, S.tall, north + f * 2, cx + sw, S.tall, north + f * 2, cx + sw, 0, north + f * 2);
+  // what a click on the stair hits: its steps and its opening lead down to the foot of the stair
+  const steps = quad([[cx - sw, 0.02, head], [cx + sw, 0.02, head], [cx + sw, 0.02, north], [cx - sw, 0.02, north]], flat(FLOOR, both), -0.79);
+  steps.userData.to = mouth.userData.to = "foot";
+  // the posts: a shaft against the bench, a wider head, and on the west one the pointed cap; the east one's head is still a block
+  const P = POSTS, pw = P.wide / 2, hw2 = P.head[0] / 2, headTop = P.tall + P.head[1];
+  for (const s of [-1, 1]) {
+    const px = cx + s * P.aside, pz = north + pw;
+    block(px - pw, px + pw, 0, P.tall, pz - pw, pz + pw, [lit, shade, top, top, lit, lit]);
+    block(px - hw2, px + hw2, P.tall, headTop, pz - hw2, pz + hw2, [lit, shade, top, top, lit, lit]);
+    obstacles.push({ box: { minX: px - pw, maxX: px + pw, minZ: pz - pw, maxZ: pz + pw } });
+    if (s < 0) {
+      // the cap: four faces up to a point, the west one in the shade
+      const tip = [px, headTop + P.cap, pz], c = [[px - hw2, headTop, pz + hw2], [px + hw2, headTop, pz + hw2], [px + hw2, headTop, pz - hw2], [px - hw2, headTop, pz - hw2]];
+      for (let i = 0; i < 4; i++) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute([...c[i], ...c[(i + 1) % 4], ...tip], 3));
+        g.add(new THREE.Mesh(geo, i === 3 ? shade : lit));
+        edges.push(...c[i], ...tip);
+      }
+    } else {
+      // the marks of the wedges along the top edge of the block that was going to be its cap
+      for (let i = 0; i < P.wedges; i++) { const x = px - hw2 + (i + 0.5) * P.head[0] / P.wedges, y = headTop - 0.35, w = P.wedge; edges.push(x - w, y, pz + hw2 + f, x + w, y, pz + hw2 + f, x - w, y, pz + hw2 + f, x, y - w * 2, pz + hw2 + f, x + w, y, pz + hw2 + f, x, y - w * 2, pz + hw2 + f); }
+    }
+    marks(px - pw, pz + pw, px + pw, pz + pw, P.tall, 40 + s, [0, f]);
+  }
+  // nobody walks across the drawn steps: the way onto them is from their head, and down
+  obstacles.push({ box: { minX: cx - sw, maxX: cx + sw, minZ: north - 1, maxZ: head - S.keep } });
+
   g.add(lines(edges, inkLine("ink", 1.4, { over: 0.03, wob: 0.6 })));
   g.add(lines(fine, inkLine("ink", 1, { over: 0.02, wob: 0.8, breaks: 0.3, opacity: 0.3 })));
   g.add(lines(grooves, inkLine(GROOVE, 2.4, { over: 0.02, wob: 0.5 })));
@@ -165,7 +221,7 @@ export const makeFarSide = (kit) => {
 
   return {
     group: g,
-    meshes: [exit.mesh],   // what can be clicked here
+    meshes: [exit.mesh, steps, mouth],   // what can be clicked here: the way back, and the stair into the ground
     obstacles,
     open: true,            // under the open sky: the plain's ground, sky and air are drawn here too, and day and night go on (scene.js)
     // the ground the walker may stand on, where it comes in, and where it steps in from and out to
@@ -173,6 +229,9 @@ export const makeFarSide = (kit) => {
     entry: new THREE.Vector3(cx, 0, south - 2),
     wings: new THREE.Vector3(cx, 0, south + 1.5),
     wide: WAY.wide / 2,
+    // the stair into the ground: its head (where the wanderer steps onto it), its far end under the bench, half the width of
+    // its head, and how high the wanderer stands at a spot on it (below the floor: it sinks as it goes down)
+    stair: { head: new THREE.Vector3(cx, 0, head), end: new THREE.Vector3(cx, 0, north + 0.4), half: sw - 0.6, rise: (at) => -S.deep * THREE.MathUtils.clamp((head - at.z) / S.long, 0, 1) },
     frame: (t) => { if (g.visible) exit.frame(t); },
   };
 };
