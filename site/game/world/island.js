@@ -200,7 +200,8 @@ export const makeIsland = (kit) => {
   scene.add(g);
   const high = new THREE.Group();   // all of it that hangs in the sky (the map editor, looking down, puts it away: it would cover the map)
   g.add(high);
-  put(g, "island", { label: "Flying island (the Wind Ruins, seen from the plain)", size: [132, 30, 142] });
+  // (in the map editor its handle hangs where the rock does, from the keel's lowest point to the top of the dome, and it can be raised and lowered there)
+  const where = put(g, "island", { label: "Flying island (the Wind Ruins, seen from the plain)", size: [132, RIM + KEEL + DOME.drum + DOME.r, 142], y: TOP - RIM - KEEL, lift: true });
 
   const body = makeBody();
   const deep = (z) => DEEPEST.least + (1 - DEEPEST.least) * Math.max(0, 1 - ((z - DEEPEST.z) / DEEPEST.over) ** 2);
@@ -326,6 +327,6 @@ export const makeIsland = (kit) => {
     frame, night,
     box,          // the bowl: the walker goes round it
     bowl: bowlAt, // where the bowl stands
-    overhead: { y: TOP - RIM - KEEL, objects: [high] },   // for the map editor: what hangs over the map, and how low it reaches
+    overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };

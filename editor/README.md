@@ -17,6 +17,7 @@ It needs Node.js. If the black window says Node.js is missing, install the LTS v
 - Click a thing in the picture, or pick it from the list on the right (the view jumps to it).
 - **Move / Turn / Size** (keys 1, 2, 3) choose what the coloured handles do. Drag a handle. Hold Shift while dragging to snap to whole steps.
 - Or type exact numbers into the fields: X and Z are the place on the map, Turn is in degrees, Width / Height / Depth are the size.
+- **The island in the sky** is clicked where you see it, up in the air. It has a third arrow (green, up and down) and the field **Up**: how high above the ground its underside hangs. From the top view it is hidden so that it does not cover the map, and shown while it is the thing selected.
 - **Drag the ground** to move the view, **right-drag** to look around, **mouse wheel** to zoom, arrow keys or WASD to slide. **Top view** looks straight down. F looks at the selected thing.
 - **Undo / Redo**: Ctrl+Z / Ctrl+Y. **Back to original** (or Delete) puts the selected thing back where the code places it.
 - A dot in the list marks everything you have changed, a ✎ everything that has a note.

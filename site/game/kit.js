@@ -330,7 +330,7 @@ const isHisHour = (short, long) => {
 };
 
 // where a thing stands: layout.js (written by the local map editor in editor/) may move, turn or resize it
-const placed = (id) => ({ dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
+const placed = (id) => ({ dx: 0, dy: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1, ...layout[id] });
 // the copies of a thing that were made in the map editor: each is named "<id>~<number>" and its entry in layout.js says what it
 // copies (of). A part that can build a thing more than once asks for them, builds each where placed(copy.id) puts it, measured
 // from the place the code gives the thing, and lists it with editable({ ..., copies: true }) like the thing itself
@@ -450,6 +450,9 @@ const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figu
 
      put(obj, "name", { label, size })   sets obj (already standing at its coded place) where layout.js wants it
                                          (moved, turned, resized) and lists it in the editor. Returns the layout entry.
+                                         For a thing that hangs in the air (the island): y says how high its underside
+                                         is, so the editor's handle sits there and not on the ground, and lift: true
+                                         lets the editor raise and lower it (dy in layout.js).
      editable({ id, label, x, z, rot, size, can })   lists a thing in the editor that reads placed(id) by itself
                                          (the stones do: they are one merged shape, not objects).
                                          slide: true means it only moves east and west (the door in the rock).
@@ -468,11 +471,12 @@ const build = (name) => {
   const editable = (e) => { p.editables.push(Object.defineProperties({ label: e.id, group: p.title, rot: 0, can: "move turn size" }, Object.getOwnPropertyDescriptors(e))); };
   const put = (obj, id, e = {}) => {
     const at = placed(id);
-    obj.position.x += at.dx; obj.position.z += at.dz;
+    obj.position.x += at.dx; obj.position.y += at.dy; obj.position.z += at.dz;
     obj.rotation.y += at.rot;
     obj.scale.set(obj.scale.x * at.sx, obj.scale.y * at.sy, obj.scale.z * at.sz);
     obj.updateMatrixWorld(true);
     const entry = { id, x: obj.position.x, z: obj.position.z, rot: obj.rotation.y, ...e };
+    if (e.y) entry.y = e.y * at.sy + at.dy;   // a thing that hangs in the air: how high its underside is now
     if (e.size) entry.size = [e.size[0] * at.sx, e.size[1] * at.sy, e.size[2] * at.sz];
     // no size given: the room the thing takes up, measured when the editor first asks (by then it is built)
     else { let size = null; Object.defineProperty(entry, "size", { enumerable: true, get: () => size || (size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()).toArray().map(v => Math.max(0.6, v))) }); }

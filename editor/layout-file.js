@@ -1,5 +1,5 @@
 /* What layout.js and the notes file hold and how they are written. Shared by the editor page (browser) and the local server (Node). */
-export const FIELDS = { dx: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1 };
+export const FIELDS = { dx: 0, dy: 0, dz: 0, rot: 0, sx: 1, sy: 1, sz: 1 };   // moved east, raised (only a thing that hangs in the air), moved south, turned, resized
 // a copy is named after the thing it copies: "old:3~1" is the first copy of "old:3"
 export const COPY_MARK = "~";
 export const isCopy = (id) => id.includes(COPY_MARK);
