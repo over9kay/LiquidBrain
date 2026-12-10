@@ -153,6 +153,13 @@ const VIEWS = [
   { name: "5s5-shut-slab-west-of-the-torch", size: DESKTOP, save: { walker: { x: -33, z: -1742 } } },
   { name: "5s6-open-slab-and-the-bowl-outside", size: DESKTOP, save: { walker: { x: -36, z: -1741 }, well: { bowl: true, lamp: true, out: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5s7-light-on-the-peak-night-phone", size: PHONE, save: { night: true, well: { lamp: true } } },
+  // the Wind Ruins, as far as they are built (world/island.js, "the Wind Ruins" in scene.js): the bowl under the island burning,
+  // the wanderer on the stair that hangs from the island's tip, up on the island by the tall obelisk that holds the wind's name,
+  // and among the ruins at night
+  { name: "5w1-bowl-under-the-island-burning", size: DESKTOP, save: { walker: { x: -24, z: -277 }, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w2-on-the-hanging-stair", size: DESKTOP, save: { walker: { x: -30, z: -293 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w3-on-the-island-phone", size: PHONE, save: { walker: { x: -30, z: -322 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w4-among-the-ruins-at-night", size: DESKTOP, save: { walker: { x: -8, z: -346 }, inside: "ruins", night: true, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

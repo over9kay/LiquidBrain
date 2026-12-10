@@ -24,7 +24,8 @@
              behind the blue torch), "far" (the quarry on the far side), "foot", "well", "gap", "rings", "slab" or "mid" (the Lamp
              Well under it: the foot of its stair, its top gallery, the east wing's three rooms, the well's lower gallery),
              "arch", "cell", "figure", "frames" or "low" (its west wing: the room with the arch, the cell behind its wall,
-             the figure in the wall, the long wall; and the well's low gallery), or false out on the plain
+             the figure in the wall, the long wall; and the well's low gallery), "ruins" (up on the island in the sky),
+             or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
              (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)
@@ -54,6 +55,8 @@
              wall has been climbed; bowl: the bowl on the well's floor burns; lamp: the Great Lamp burns, and with it
              every way in the temple is open for good (world/lampwell.js); out: the slab west of the blue torch has been
              opened from inside, at the head of the long stair (world/longstair.js): the way out, and from then on a way in
+   ruins     { bowl }  the Wind Ruins, the island in the sky. bowl: the bowl under the island burns, and its warm air
+             carries whoever steps to it up to the island (world/island.js)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
@@ -66,7 +69,7 @@
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
