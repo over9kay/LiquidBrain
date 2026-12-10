@@ -186,6 +186,7 @@ const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: th
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
 if (progress.watch && !progress.dial) wanderer.watch(true);   // found in a game before: it hangs on the bedroll, unless it is in the dial by now
+if (progress.pointer) wanderer.pointer(true);   // …and so does the sundial's pointer from the Wind Ruins
 
 /* ---------- the lantern on its staff, the key it shows with the plate beside it, and the wanderer's copy the key lets out (lantern.js, key.js, keyplate.js, copy.js) ---------- */
 const lantern = part("lantern", "Places", makeLantern);
@@ -384,7 +385,7 @@ const pick = (e) => {
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.windring ? { windring: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -433,7 +434,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || carried || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -680,6 +681,9 @@ renderer.domElement.addEventListener("click", e => {
   // the stairwell's doorway under the island, or the open trapdoor in the court: go to it (stepping there is what takes the wanderer through)
   // (and the well on the high terrace, the head of the shaft inside the drum)
   if (hit.shaft) { const e = hit.shaft === "up" ? island.shaft.below : hit.shaft === "well" ? island.flue.above : island.shaft.above; if (Math.abs(high - e.top) < 0.5) walkTo(e.step.clone()); return; }
+  // the bronze ring under the dome (or the pointer high on the rib, which only the ring reaches): go to its low side
+  // (stepping there is what lets it take the wanderer along)
+  if (hit.windring) { const r = island.ring; if (Math.abs(high - r.top) < 0.5) walkTo(r.step.clone()); return; }
   // the bowl in the court of winds, once its lid is off: go and stand before it, to light it with the warm flame (once it
   // burns, stepping there is what lets its warm air carry the wanderer into the gate and up)
   if (hit.courtbowl) { const b = island.court; if (Math.abs(high - b.top) < 0.5) walkTo(b.step.clone(), () => { if (walker.position.distanceTo(b.step) < DOOR_NEAR.door && island.gate.isOpen() && !b.isLit() && lantern.held() && lantern.warm() && !busy()) lightCourtBowl(); }); return; }
@@ -1563,6 +1567,11 @@ let carried = null;         // { t, from, to, h0, h1, time, arch, waits, up, the
 // open, once both vanes are turned; time, arch: the seconds the court's burning bowl takes to carry the wanderer into
 // the gate, and how high over the court's floor that way rises
 const DOME = { sees: 24, time: 5, arch: 4.5 };
+// the bronze ring under the dome (world/windring.js). near: how near its low side the wanderer steps to be taken along;
+// on, off: over how much of the turn (radians) it comes onto the band from where it stood, and off it again to where
+// it is set down; rides: how far over the band's middle its feet are
+const WHEEL = { near: 1, on: 0.3, off: 0.3, rides: 0.25 };
+let wheeling = null;        // { from, at, h } while the bronze ring carries the wanderer round: how far the ring had turned when it stepped on, and where it stood then
 // the way down. sink: how fast it comes down (units a second); time: the seconds that takes at the least and at the
 // most; wide: how far out its turn swings; by: where it lands, measured from where it stands to light the bowl (east,
 // south); eases: how gently it is set down (1: at one even pace, more: fast first and ever slower); lands: over how
@@ -1637,7 +1646,7 @@ const gustNow = () => (reduceMotion ? GUST.even : felt);
 const gustFrame = (dt) => { felt = Math.max(smooth((wind.force - GUST.from) / (GUST.full - GUST.from)), felt - dt / GUST.fades); };
 // every frame up there: the floor under the flier, a wall of rock in its way, or the empty air
 const ruinsFrame = (dt) => {
-  if (inside !== "ruins" || lifting || gliding || shafting || carried) return;
+  if (inside !== "ruins" || lifting || gliding || shafting || carried || wheeling) return;
   const U = RUIN, p = walker.position, floorAt = island.ruins.floorAt;
   island.ruins.level(high);   // what stands on another level is not in the way (whoever is on the chain walk passes far under the court)
   let f = floorAt(p.x, p.z, high);
@@ -1706,6 +1715,8 @@ const ruinsFrame = (dt) => {
   if (C.isLit() && Math.abs(high - C.top) < 0.5 && Math.hypot(p.x - C.step.x, p.z - C.step.z) < WEATHER.near) domeLift();
   else if (C.isLit() && by(F.below)) shaftGo(true, F);
   else if (by(F.above)) shaftGo(false, F);
+  // the bronze ring under the dome: whoever steps to its low side is taken along, once round
+  else if (Math.abs(high - island.ring.top) < 0.5 && Math.hypot(p.x - island.ring.step.x, p.z - island.ring.step.z) < WHEEL.near) wheelGo();
 };
 // carried through the air up there: by the wind, from the weather side back into the court (sweep), or by the warm air
 // of a bowl on the weather stairs, up to the next stone (warmLift). Nothing can go wrong on the way, and the game does
@@ -1751,6 +1762,39 @@ const carryFrame = (dt) => {
     if (s.then) s.then(); else store();   // (a way that goes on at once is not saved in between)
     return false;
   }
+  return lastMove.moved > 1e-4;
+};
+// the bronze ring carries the wanderer once round: up its near side to the crown of the last standing rib, where the
+// pointer sits (riding past, the wanderer takes it), and down the far side, back to the floor. The ring turns as it
+// always does; the wanderer only stands on it. Nothing can go wrong on the way, and the game does not save meanwhile.
+// With reduced motion the ring stands still: the turn is not shown, and the pointer is taken at once
+const wheelGo = () => {
+  held = null;
+  hideTag();
+  walkTo(walker.position.clone());
+  lantern.aloft(true);
+  lantern.floor(false);
+  wheeling = { from: island.ring.angle(), at: walker.position.clone(), h: high };
+};
+const onRing = new THREE.Vector3();
+const wheelFrame = () => {
+  const s = wheeling, R = island.ring, at = walker.position, x0 = at.x, z0 = at.z, whole = Math.PI * 2;
+  const ago = reduceMotion ? whole : R.angle() - s.from;
+  if (ago >= Math.PI && !R.taken()) { R.take(); wanderer.pointer(true); }
+  if (ago >= whole) {
+    at.copy(R.out);
+    high = stood = R.top; aired = 0; wheeling = null; rested = RUIN.rest; stays = true; arrived = true;
+    walkTo(at.clone());
+    store();
+    return false;
+  }
+  // on the band; at the start it comes onto it from where it stood, at the end it leaves it for where it is set down
+  R.rim(ago, onRing);
+  const on = smooth(ago / WHEEL.on), off = smooth((ago - (whole - WHEEL.off)) / WHEEL.off);
+  const mix = (a, b, k) => a + (b - a) * k;
+  at.set(mix(mix(s.at.x, onRing.x, on), R.out.x, off), 0, mix(mix(s.at.z, onRing.z, on), R.out.z, off));
+  high = mix(mix(s.h, onRing.y + WHEEL.rides, on), R.top, off);
+  lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
   return lastMove.moved > 1e-4;
 };
 // after a crossing the flier stays where it landed, for a moment and for as long as the steering is still held
@@ -2099,7 +2143,7 @@ const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
   // (up on the island also how high it is, h: a floor may lie under another there)
-  if (!passing && !riding && !soaring && !lifting && !gliding && !shafting && !carried && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
+  if (!passing && !riding && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -2292,7 +2336,7 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
   if (!passing && !riding && !soaring && !shafting && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)

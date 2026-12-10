@@ -50,6 +50,7 @@ import { makeVanes } from "./windvane.js";
 import { layChainWalk, makeShaft } from "./chainwalk.js";
 import { layWeather, makeWeather } from "./weatherstairs.js";
 import { layDome, makeDome } from "./winddome.js";
+import { layRing, makeRing } from "./windring.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -290,6 +291,7 @@ export const makeIsland = (kit) => {
   // what is left of the dome (winddome.js)
   body.add(new THREE.CylinderGeometry(DOME.r, DOME.r * 1.04, DOME.drum, 14), at(DOME.x, TOP + DOME.drum / 2, DOME.z, Math.PI / 14));
   const terrace = layDome({ body, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum } });
+  const wheel = layRing({ body, at, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum } });   // the bronze ring's stone foot (windring.js)
   // the columns, eight-sided, a little narrower at the top; a beam lies across the first two
   for (const [x, z, tall] of COLUMNS) body.add(new THREE.CylinderGeometry(COLUMN * 0.82, COLUMN, tall, 8), at(x, TOP + tall / 2, z));
   {
@@ -338,6 +340,7 @@ export const makeIsland = (kit) => {
   high.add(fineLines, firmLines);
   const shaft = makeShaft({ kit, high, mats, fineInk, top: TOP, walk, open: !!(progress.ruins && progress.ruins.trap) });
   const crown = makeDome({ kit, high, top: TOP + DOME.drum, well: terrace.well });
+  const ring = makeRing({ kit, high, fineInk, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum }, taken: !!progress.pointer });
   const gate = makeCourt({ kit, high, makeBody, mats, fineInk, firmInk, flame: makeFlame, spark: makeSpark, top: TOP, court, open: !!(progress.ruins && progress.ruins.gate), lit: !!(progress.ruins && progress.ruins.court) });
   const lifts = makeWeather({ kit, high, flame: makeFlame, spark: makeSpark, fineInk, bowls: weather.bowls, lit: (i) => !!(progress.ruins && progress.ruins[`lift${i + 1}`]) });
   // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
@@ -437,7 +440,7 @@ export const makeIsland = (kit) => {
      top and an underside (low): between the two it is rock. Everything is asked for as it lies in the world (the map editor
      may have moved, turned, raised or stretched the island) */
   g.updateMatrix();
-  const toLocal = g.matrix.clone().invert(), spot = new THREE.Vector3();
+  const placed = g.matrix.clone(), toLocal = placed.clone().invert(), spot = new THREE.Vector3();
   const within = (plan, x, z) => { let inside = false; for (let i = 0, j = plan.length - 1; i < plan.length; j = i++) { const [xi, zi] = plan[i], [xj, zj] = plan[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
   const across = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
   const floors = [
@@ -501,6 +504,7 @@ export const makeIsland = (kit) => {
     ...[-1, 1].map(s => boxOf(ARCH.x + s * ARCH.half, ARCH.z, ARCH.thick, ARCH.thick)),
     boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
     ...[...court.blocks, ...winds.blocks, ...weather.blocks].map(b => boxOf(...b)),
+    ...wheel.blocks.map(b => boxOf(...b, TOP + DOME.drum)),
   ];
   // …of which only those on the flier's own level are in its way: `own` is that list, kept up to date by level(high)
   const own = [];
@@ -553,6 +557,17 @@ export const makeIsland = (kit) => {
     above: { step: toWorld(terrace.well.step), out: toWorld(terrace.well.out), top: up(TOP + DOME.drum), mesh: crown.meshes.well },
     isOpen: () => true,   // (it has no lid: the gate at its foot is what is shut or open)
   };
+  // the bronze ring under the dome, for scene.js: where the wanderer steps to be taken along (step) and is set down
+  // again (out), how high the terrace lies (top), what a click hits, how far it has turned (angle()), where on it
+  // whoever stepped on `ago` radians of turning ago is now (rim(ago, into): a place in the world, its y the height
+  // above the plain), and the pointer on the rib: taken(), and take(), which is remembered
+  const windRing = {
+    step: toWorld(wheel.step), out: toWorld(wheel.out), top: up(TOP + DOME.drum), mesh: ring.mesh, pointer: ring.pointer,
+    angle: ring.angle,
+    rim: (ago, into) => { ring.rim(ago, into); const y = up(into.y); return into.applyMatrix4(placed).setY(y); },
+    taken: () => !!progress.pointer,
+    take: () => { progress.pointer = true; ring.take(); },
+  };
   // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
   // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
   // wanderer down) and the lowest floor there is
@@ -561,7 +576,7 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh), courtBowl.mesh, flue.above.mesh], obstacles: [], own, level,
+    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh), courtBowl.mesh, flue.above.mesh, windRing.mesh, windRing.pointer], obstacles: [], own, level,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge
@@ -595,6 +610,7 @@ export const makeIsland = (kit) => {
     winds.frame(dt, t, gust, camera.position);
     lifts.frame(dt, t);
     gate.frame(dt, t, camera.position);
+    ring.frame(dt);
     g.worldToLocal(eye.copy(camera.position));
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
@@ -635,6 +651,7 @@ export const makeIsland = (kit) => {
     gate: courtGate,    // the gate in the court of winds, which the two vanes open
     court: courtBowl,   // the court's bowl, whose warm air carries up the shaft to the high terrace
     flue,               // that shaft, inside the drum: from the gate up to the well on the terrace, and back down
+    ring: windRing,     // the bronze ring under the dome, which carries round whoever steps onto it, and the pointer
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };

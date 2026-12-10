@@ -94,6 +94,7 @@ const FLAGS = [
   { label: "Copy gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
   { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on && (p.inside === "rock" || p.inside === true)) p.inside = false; } },
   { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
+  { label: "Wind Ruins: the sundial's pointer is taken from the rib (it lies on the bedroll)", get: p => !!p.pointer, set: (p, on) => { p.pointer = on; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },

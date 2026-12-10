@@ -215,6 +215,10 @@ const WATCH = {
 };
 const WATCH_CASE = "light-dark(#d9a93f, #e0b455)";   // brass, like the key in the sand
 const WATCH_FACE = "light-dark(#fdfcfa, #f1ecdf)";   // its pale face
+// the pointer of a sundial, carried on the bedroll once it is found (the Wind Ruins): a three-cornered fin of the same
+// bronze as the watch. at: where on the figure its foot lies (on top of the bedroll, toward the side the watch does not
+// hang on); long, tall, thick: its size
+const POINTER = { at: [0.04, 1.31, -0.43], long: 0.3, tall: 0.2, thick: 0.02 };
 
 const turnToward = (from, to, k) => {
   let d = (to - from) % (Math.PI * 2);
@@ -228,6 +232,7 @@ const turnToward = (from, to, k) => {
    on the back. The model faces +z (toward the camera) when heading is 0.
    Returned besides the usual: kneel(k, reach, lift, side) poses the figure kneeling with an arm out,
    faceTo(heading, k) turns it, watch(shown, stowed) shows the pocket watch in its hand or on its back,
+   pointer(shown) shows the sundial's pointer on the bedroll,
    fly(k, swift) makes it leave the ground and fly instead of walking (FLIGHT), and cape is what the pen needs
    to outline the cloak once it is open (walker.js). */
 export const makeWanderer = ({ flat, reduceMotion = false }) => {
@@ -400,6 +405,15 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   });
   // the pocket watch: a brass case with a pale face and two hands, on a short chain. It always turns its face to you
   const brass = flat(WATCH_CASE), dial = flat(WATCH_FACE);
+  // the pointer of a sundial, tucked under the straps on top of the bedroll (it bobs with the roll, so it hangs on it; the
+  // roll lies on its side, and the group turns that back so that the fin stands as the figure does)
+  const tucked = new THREE.Group();
+  tucked.rotation.z = -Math.PI / 2;
+  tucked.position.set(POINTER.at[1] - BEDROLL.at[1], -(POINTER.at[0] - BEDROLL.at[0]), POINTER.at[2] - BEDROLL.at[2]);
+  tucked.visible = false;
+  bed.add(tucked);
+  const fin = add(new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(POINTER.long, 0), new THREE.Vector2(0, POINTER.tall)]), { depth: POINTER.thick, bevelEnabled: false }), brass), tucked);
+  fin.userData.unlined = true;   // too thin for an ink shell
   const fob = new THREE.Group(), W = WATCH.size, low = -(WATCH.chain + W);
   fob.visible = false;
   model.add(fob);
@@ -1067,7 +1081,9 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     // the cloak, for the pen (walker.js): the cloak itself, the shape to outline once it is open, and the two holders, one for each outline
     cape: { mesh: cloak, lined, closed: closedLine, open: openLine },
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
-    watch: (shown, away = 1) => { fob.visible = shown; stowed = away; } };
+    watch: (shown, away = 1) => { fob.visible = shown; stowed = away; },
+    // the pointer of a sundial on the bedroll: shown or not
+    pointer: (shown) => { tucked.visible = shown; } };
 };
 
 /* ---------- the white rabbit ----------
