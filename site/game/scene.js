@@ -2066,8 +2066,8 @@ const newGame = (how) => {
    shadow rests on a stone, the place turns to that stone's time: a ring of light swells round the drum, stone grinds, the
    picture goes pale as paper for a moment, and behind the pale the other look takes the place of the one before. The stone
    of the time it is in stays lit. With reduced motion the picture simply changes.
-   The ground of the place is not flat everywhere: on the orchard's terrace, on its stair and on the dune that lies against
-   its wall the wanderer stands higher (hourRing.heightAt()), and the world is lowered by as much, as up on the island
+   The ground of the place is not flat everywhere: on the orchard's terrace, on its stair, on the dune that lies against
+   its wall, and on the giant's root and bough and the tower's middle floor the wanderer stands higher (hourRing.heightAt()), and the world is lowered by as much, as up on the island
    (sinkWorld(), "the Wind Ruins"). A sundial is used only by whoever stands on its floor.
    The orchard (world/hourorchard.js) is the walled yard in the east of the round, with a second sundial on its terrace.
    Now a dune leads over its south wall onto that terrace. Whoever turns the dial there to long ago stands inside the
@@ -2076,6 +2076,10 @@ const newGame = (how) => {
    empty bed at the pool's east rim sets the pod into it (setSeed(); world/hourseed.js): from then on a sapling stands
    there long ago, a dead trunk now, and far ahead a giant whose bough reaches the tower. What is done long ago is so in
    the later times; nothing done later changes an earlier one.
+   Far ahead that giant is the way into the tower (world/hourtower.js): up its root that is worn into steps, over the
+   bough and in at the window, onto the tower's middle floor, where the third sundial stands. Whoever turns it stays on
+   that floor in the other time; long ago the tower is whole, and is drawn cut open while the wanderer is inside it
+   (inTower(), the `within` of the place's state).
    Saved as `hours` (dial: the name of the sundial the pointer stands in, time, grille, pod, seed) */
 // near: how close to its standing place the wanderer must have come to set the pointer in (or to take a pod, or to set
 // the seed); time: the seconds the picture takes to go pale and to clear again; pale: how pale it gets (1: nothing but
@@ -2087,7 +2091,10 @@ let hourArmed = false;   // the wanderer has taken a step since the game was loa
 // how high the ground of the Ring of Hours lies under the wanderer: on the orchard's terrace, its stair and the dune (0 anywhere else on the plain)
 const hourGround = () => !inside && !below ? hourRing.heightAt(walker.position.x, walker.position.z) : 0;
 const atDial = (d) => Math.abs(hourGround() - d.top) < HOURS.level;   // the wanderer stands on the floor that sundial stands on
-const showHours = () => { hourRing.show({ look: hour, grille: grilleOpen, seed: seedSet }); applyTime(); };   // the place as it is just now, and what stands in the way in it
+// the wanderer stands inside the hour tower (on its middle floor): long ago the tower is drawn cut open then (world/hourtower.js)
+const inTower = () => !inside && !below && hourRing.tower.within(walker.position.x, walker.position.z);
+let towered = false;   // whether the place is shown that way just now
+const showHours = () => { towered = inTower(); hourRing.show({ look: hour, grille: grilleOpen, seed: seedSet, within: towered }); applyTime(); };   // the place as it is just now, and what stands in the way in it
 const setHour = (look) => { hour = look; showHours(); store(); };
 const setPointer = (d) => { d.set(true); d.lit(hour); wanderer.pointer(false); hourArmed = false; sounds.grind(); store(); };   // (nothing turns before the wanderer has taken a step with the pointer in)
 const takePointer = (d) => { d.set(false); d.lit(hour); wanderer.pointer(true); store(); };
@@ -2104,6 +2111,7 @@ const turnHour = (look, d) => {
 const hoursFrame = (dt, moving) => {
   const out = !inside && !below && !ending;
   if (moving) hourArmed = true;
+  if (inTower() !== towered) showHours();
   const light = out && lantern.held() ? lantern.light() : null;
   const over = hourRing.frame(dt, (d) => light && atDial(d) ? light : null, !moving, hourGround());
   if (paling) {
@@ -2416,6 +2424,8 @@ export const debugTools = {
       { name: "Ring of Hours: on the orchard's terrace, at its sundial", x: hourRing.orchard.terrace.x, z: hourRing.orchard.terrace.z },
       { name: "Ring of Hours: in the orchard's yard, by the tall tree", x: hourRing.orchard.yard.x, z: hourRing.orchard.yard.z },
       { name: "Ring of Hours: at the bed by the pool's east rim", x: hourRing.seed.stand.x, z: hourRing.seed.stand.z },
+      { name: "Ring of Hours: at the foot of the giant's root that is climbed (far ahead, the seed set)", x: hourRing.seed.foot.x, z: hourRing.seed.foot.z },
+      { name: "Ring of Hours: on the tower's middle floor, at its sundial", x: hourRing.tower.floor.x, z: hourRing.tower.floor.z },
       { name: "Wind Ruins: the head of the hanging stair", x: island.ruins.entry.x, z: island.ruins.entry.z, inside: "ruins" },
       { name: "Wind Ruins: the foot of the hanging stair", x: island.ruins.foot.at.x, z: island.ruins.foot.at.z, inside: "ruins" },
       ...Object.entries(island.ruins.spots).map(([name, s]) => ({ name: `Wind Ruins: ${name}`, x: s.at.x, z: s.at.z, inside: "ruins", ...(s.h === undefined ? {} : { h: s.h }) })),

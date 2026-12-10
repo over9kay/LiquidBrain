@@ -16,8 +16,10 @@
    it, the shadow the lantern throws of that pointer is a hand
    (scene.js, "the Ring of Hours"). A second one stands on the
    terrace of the orchard, the walled yard in the east of the round
-   (world/hourorchard.js). By the pool's east rim lies the bed a seed
-   is set into long ago, and what grows from it (world/hourseed.js).
+   (world/hourorchard.js), and a third on the middle floor of the
+   tower (world/hourtower.js). By the pool's east rim lies the bed a
+   seed is set into long ago, and what grows from it
+   (world/hourseed.js).
 
    The three times hold only in this round. The plain outside keeps
    its own time.
@@ -39,6 +41,7 @@ import { layGrove } from "./hourgrove.js";
 import { makeHourDial } from "./hourdial.js";
 import { layOrchard } from "./hourorchard.js";
 import { laySeed } from "./hourseed.js";
+import { layTower } from "./hourtower.js";
 
 /* tweak freely */
 const PLACE = { id: "hour-ring", label: "The Ring of Hours (the round in the sand)", at: [760, -1050] };   // where its middle lies on the plain
@@ -188,14 +191,6 @@ export const makeHourRing = (kit) => {
       }
       return strokes;
     };
-    // the tower's stump, cut off on a slant, higher toward the north-west: how tall on its higher and on its broken side
-    const stump = (tall, mats, sides = 12) => {
-      const geo = new THREE.CylinderGeometry(P.tower, P.tower * 1.06, tall[0], sides, 1), at = geo.attributes.position;
-      geo.translate(0, tall[0] / 2, 0);
-      for (let i = 0; i < at.count; i++) if (at.getY(i) > tall[0] - 0.01) at.setY(i, tall[1] + (tall[0] - tall[1]) * THREE.MathUtils.clamp(0.5 - (at.getX(i) + at.getZ(i)) / (P.tower * 2.4), 0, 1));
-      geo.computeVertexNormals();
-      return stand(0, 0, 0, [[geo, mats]], Array.from({ length: sides }, (_, i) => [Math.cos(i / sides * Math.PI * 2) * P.tower, Math.sin(i / sides * Math.PI * 2) * P.tower]), tall[1]);
-    };
     // a straight-sided stretch that cannot be walked though nothing is drawn for it here: from where to where (x, z)
     const shut = (x0, z0, x1, z1) => { mine.obstacles.push({ box: boxOf([world(x0, 0, z0).toArray(), world(x1, 0, z1).toArray()]) }); };
     // where the ground lies higher than the plain: how high at a spot (x east, z south of the middle), 0 where it does not
@@ -205,7 +200,7 @@ export const makeHourRing = (kit) => {
     // things that are there only at some times of this look: when(state) says whether (state: see show() below)
     let parts = 0;
     const when = (test) => builder(`${name} ${++parts}`, (state) => on(state) && test(state));
-    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, shut, height, hit, when, floor, ground, draw, round, stump, world };
+    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, shut, height, hit, when, floor, ground, draw, round, world };
   };
 
   /* ---------- what is there in every time, the three looks, and what lies in them ---------- */
@@ -216,18 +211,20 @@ export const makeHourRing = (kit) => {
   layDunes(looks.now);
   layGrove(looks.ahead);
   const orchard = layOrchard(looks, makeHourDial);   // the walled yard in the east, with its terrace and its own sundial
-  const seed = laySeed(looks);                       // the bed by the pool's east rim, and what grows from a seed set into it
-  const dials = [gateDial, orchard.dial];
+  const tower = layTower(looks, makeHourDial);       // the tower's middle floor, open to the lens, with the third sundial
+  const seed = laySeed(looks, tower.top);            // the bed by the pool's east rim, and what grows from a seed set into it: the way up to that floor
+  const dials = [gateDial, orchard.dial, tower.dial];
   clip(g);
 
   // What is shown follows from the place's state: look: the time it is in ("then", "now" or "ahead"); grille: the
-  // orchard's grille has been opened; seed: a seed has been set into the bed by the pool. What does not belong to that
+  // orchard's grille has been opened; seed: a seed has been set into the bed by the pool; within: the wanderer stands
+  // inside the tower (long ago it is drawn cut open then). What does not belong to that
   // state is put away: not drawn, without shadows (the lantern's too), not in the way, not to be clicked
   let state = null;
   const shows = () => Object.values(built).filter(b => b.on(state));
   const show = (to) => {
     const look = to && LOOKS.includes(to.look) ? to.look : "now";
-    state = { look, grille: !!(to && to.grille), seed: !!(to && to.seed) };
+    state = { look, grille: !!(to && to.grille), seed: !!(to && to.seed), within: !!(to && to.within) };
     for (const b of Object.values(built)) {
       const on = b.on(state);
       b.group.visible = b.shadows.visible = on;
@@ -236,8 +233,9 @@ export const makeHourRing = (kit) => {
     }
     for (const d of dials) d.lit(look);
   };
-  const saved = progress.hours || {};
-  show({ look: saved.time, grille: saved.grille, seed: saved.seed });
+  // (a game that is opened again on the tower's middle floor must find the tower open from the first moment)
+  const saved = progress.hours || {}, left = progress.walker, home = !!left && !progress.inside && !progress.below && tower.within(left.x, left.z);
+  show({ look: saved.time, grille: saved.grille, seed: saved.seed, within: home });
 
   const mid = world(0, 0, 0), spot = new THREE.Vector3();
   return {
@@ -245,9 +243,10 @@ export const makeHourRing = (kit) => {
     at: { x: mid.x, z: mid.z },             // its middle, for the stone ring on the island that looks at it
     lands: world(0, 0, P.lands).setY(0),    // where whoever glides here from the island comes down: before the gate and its sundial
     inside: world(0, 0, P.r * 0.6),         // a place inside it, on the way from the gate to the middle (for the debug window)
-    show,                                   // show a state: { look, grille, seed }
+    show,                                   // show a state: { look, grille, seed, within }
     shown: () => state.look,
-    dials,                                  // its sundials (world/hourdial.js): before the gate, and on the orchard's terrace
+    dials,                                  // its sundials (world/hourdial.js): before the gate, on the orchard's terrace, on the tower's middle floor
+    tower,                                  // the tower's middle floor (world/hourtower.js)
     orchard,                                // the orchard: its grille, its tall tree (world/hourorchard.js)
     seed,                                   // the bed by the pool (world/hourseed.js)
     meshes: Object.values(built).flatMap(b => b.hits),   // everything in it that can be clicked

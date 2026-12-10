@@ -121,7 +121,7 @@ export const makeHourDial = (b, [x, z], { name, on = 0, floor = null }) => {
     name,
     top: on,                             // how high the floor lies it stands on
     at: b.world(x, 0, z),                // its middle
-    stand: (look) => b.world(x - Math.cos(rad(S.at[look])) * STAND.out + STAND.east, 0, z - Math.sin(rad(S.at[look])) * STAND.out),   // where the wanderer stands to set the pointer in, in that time
+    stand: (look) => b.world(x - Math.cos(rad(S.at[look])) * STAND.out + STAND.east, 0, z - Math.sin(rad(S.at[look])) * STAND.out).setY(0),   // where the wanderer stands to set the pointer in, in that time (a spot of the plain: the place may just be lowered under whoever stands high in it)
     isSet: () => set,
     set: (yes) => { set = yes; pointer.visible = yes; if (!yes) hand.visible = false; },
     lit: (look) => { for (const name of Object.keys(glows)) glows[name].visible = set && name === look; },   // the stone of the time the place is in stays lit, once the pointer is in

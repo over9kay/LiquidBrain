@@ -8,7 +8,9 @@
    the east, the north and the west. Beds of wet earth lie beside the
    way in, and young trees stand along it in two rows. In the middle
    lies the round pool, full, and in it the tower, whole, under its
-   pointed roof. Its drawbridge is up: nobody walks into it.
+   pointed roof. Its drawbridge is up: nobody walks into it. (Whoever
+   turns the time on the tower's middle floor stands inside it long
+   ago: world/hourtower.js draws the tower cut open then.)
 
    Built bare (world/hourring.js gives the tools): plain shapes, to
    judge the layout by. Water stops the wanderer.
@@ -77,7 +79,8 @@ export const layGarden = (b) => {
   const T = TOWER, turn = Math.PI / T.sides;   // (turned so that one flat side faces south: the door is in it)
   const wall = new THREE.CylinderGeometry(P.tower, P.tower, T.tall, T.sides, 1).rotateY(turn).translate(0, T.tall / 2, 0);
   const roof = new THREE.ConeGeometry(P.tower + T.eave, T.roof, T.sides, 1).rotateY(turn).translate(0, T.tall + T.roof / 2, 0);
-  const tower = b.stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof);
+  // (whoever stands inside the tower sees it cut open instead: world/hourtower.js draws that)
+  const tower = b.when((state) => !state.within).stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof);
   const face = P.tower * Math.cos(turn), door = new THREE.Mesh(new THREE.PlaneGeometry(...T.door), hollow("lav"));
   door.position.set(0, T.door[1] / 2, face + 0.03);
   const [bw, bt, bd] = T.bridge, bridge = new THREE.BoxGeometry(bw, bt, bd).translate(0, bt / 2, face + 0.5 + bd / 2);
