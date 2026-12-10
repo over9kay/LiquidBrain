@@ -194,6 +194,9 @@ const VIEWS = [
   { name: "5h9-ring-of-hours-far-ahead-on-the-giants-root-worn-into-steps", size: DESKTOP, save: { walker: { x: 783, z: -1047.5 }, pointer: true, hours: { dial: null, time: "ahead", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h10-ring-of-hours-far-ahead-on-the-towers-middle-floor-at-its-sundial", size: DESKTOP, save: { walker: { x: 761, z: -1046.9 }, pointer: true, hours: { dial: "tower", time: "ahead", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h11-ring-of-hours-long-ago-inside-the-tower-drawn-cut-open", size: DESKTOP, save: { walker: { x: 761, z: -1046.9 }, pointer: true, hours: { dial: "tower", time: "then", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h12-ring-of-hours-long-ago-on-the-towers-stair-down-to-the-doorway", size: DESKTOP, save: { walker: { x: 755.3, z: -1047.9 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h13-ring-of-hours-long-ago-before-the-towers-top-door", size: DESKTOP, save: { walker: { x: 760, z: -1055.2 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h14-ring-of-hours-long-ago-the-drawbridge-down", size: DESKTOP, save: { walker: { x: 760, z: -1036 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true, bridge: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
