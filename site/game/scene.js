@@ -76,6 +76,9 @@
    only a gust carries a flier from one to the next. On the last
    stands a great vane, which swings into the wind when the wanderer
    comes to it; its mark in the court's floor shines from then on.
+   From that stone a long stair of slabs hangs on chains: the way
+   back, out of the wind, under the stones and under the island to a
+   stairwell, and up through a trapdoor into the court.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -90,7 +93,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js and windvane.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -381,7 +384,7 @@ const pick = (e) => {
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -430,7 +433,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -671,6 +674,8 @@ renderer.domElement.addEventListener("click", e => {
   // the hearth's niche: go and stand before it, then hold the lantern up to the flame (if it is carried, and has not caught it yet)
   // a great vane up on the island: go to it, if it stands on the floor the wanderer is on (coming near is what turns it, "the Wind Ruins" below)
   if (hit.vane) { const v = island.vanes.find(v => v.name === hit.vane); if (v && Math.abs(high - v.top) < 0.5) walkTo(v.at.clone()); return; }
+  // the stairwell's doorway under the island, or the open trapdoor in the court: go to it (stepping there is what takes the wanderer through)
+  if (hit.shaft) { const e = hit.shaft === "up" ? island.shaft.below : island.shaft.above; if (Math.abs(high - e.top) < 0.5) walkTo(e.step.clone()); return; }
   if (hit.hearth) { const v = hearth.flame; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near && lantern.held() && !lantern.warm()) warmLantern(); }); return; }
   // the bowl on the well's floor: go and stand before it. A lantern that holds the hearth's flame lights it; once it
   // burns, its warm air carries the wanderer up the shaft
@@ -1304,8 +1309,8 @@ const floorLight = () => {
 // the lens: how much it looks down just now, by the room and by where the wanderer stands in it
 const lensFrame = () => {
   const r = inside ? ROOMS[inside].room : null;
-  lookDown(r && r.down ? r.down(walker.position) : 0, lensAtOnce);
-  lookAside(r && r.downwind && !lifting && !gliding ? r.downwind(walker.position) : 0, lensAtOnce);   // (the island in the sky, out east: "the Wind Ruins")
+  lookDown(r && r.down ? r.down(walker.position, high) : 0, lensAtOnce);
+  lookAside(r && r.downwind && !lifting && !gliding ? r.downwind(walker.position, high) : 0, lensAtOnce);   // (the island in the sky, out east: "the Wind Ruins")
   lensAtOnce = false;
 };
 
@@ -1480,6 +1485,12 @@ const soarFrame = (dt) => {
    small wind plates on the island's east cape and on the lee stones lift as a gust comes, and the wind's own lines pass.
    Out east the lens draws back and looks down the wind, so that the next stone is in the picture (island.ruins.downwind).
    The great vane on the last lee stone swings round when the wanderer comes to it (saved as ruins.east).
+   The way back (step 2b, second part; world/chainwalk.js). Floors lie under one another up there now: a floor is the
+   flier's floor only if it does not lie above it, and a floor whose underside is over its head is a roof and nothing
+   to it (island.ruins.floorAt(x, z, from)). From the last lee stone a railed stair of slabs leads down west, under the
+   stones and under the island, to a stairwell: its dark doorway takes the wanderer up through a trapdoor into the
+   court (SHAFT, shaftGo()), which then stands open as a way down too (saved as ruins.trap). No gust reaches the walk:
+   a gust carries only over empty air. How high the wanderer stands is saved with its place (walker.h).
    With reduced motion the rise and the way down are not shown: the wanderer is at the stair's foot, or beside the bowl,
    at once; and the wind does not gust: it carries evenly, enough to cross at any time (GUST.even). */
 // the rise. time: the seconds it takes; wide: how far out the turn swings (units); stays: for how much of the way it stays
@@ -1567,8 +1578,9 @@ const liftFrame = (dt) => {
 // up on the island, on the floor that lies where the wanderer is (a game that was left over empty air is picked up at the head of the stair)
 const landOnRuins = () => {
   const p = walker.position, R = island.ruins;
-  if (R.floorAt(p.x, p.z) === -Infinity) p.copy(R.entry);
-  high = stood = R.floorAt(p.x, p.z);
+  const h = progress.walker && typeof progress.walker.h === "number" ? progress.walker.h + 0.5 : Infinity;   // the floor it was left on (a game saved before the chain walk knows no height: the highest floor)
+  if (R.floorAt(p.x, p.z, h) === -Infinity) p.copy(R.entry);
+  high = stood = R.floorAt(p.x, p.z, h);
   aired = 0;
 };
 // how much of a full gust carries just now (0..1), and its frame: a gust comes up with the wind and dies away a little after it
@@ -1576,17 +1588,20 @@ const gustNow = () => (reduceMotion ? GUST.even : felt);
 const gustFrame = (dt) => { felt = Math.max(smooth((wind.force - GUST.from) / (GUST.full - GUST.from)), felt - dt / GUST.fades); };
 // every frame up there: the floor under the flier, a wall of rock in its way, or the empty air
 const ruinsFrame = (dt) => {
-  if (inside !== "ruins" || lifting || gliding) return;
+  if (inside !== "ruins" || lifting || gliding || shafting) return;
   const U = RUIN, p = walker.position, floorAt = island.ruins.floorAt;
-  let f = floorAt(p.x, p.z);
-  if (f > high + U.step) {
-    // a floor that lies too high is a wall: the flier does not get into it. It slides along it where it can
-    const bx = p.x - lastMove.dx, bz = p.z - lastMove.dz;
-    if (floorAt(p.x, bz) <= high + U.step) p.z = bz;
-    else if (floorAt(bx, p.z) <= high + U.step) p.x = bx;
+  island.ruins.level(high);   // what stands on another level is not in the way (whoever is on the chain walk passes far under the court)
+  let f = floorAt(p.x, p.z, high);
+  // a floor that lies too high is a wall: the flier does not get into it. And the chain walk has a chain along both its
+  // sides: whoever is on it does not get out over the air. It slides along either where it can
+  const bx = p.x - lastMove.dx, bz = p.z - lastMove.dz, onRail = f === -Infinity && island.ruins.railed(bx, bz, high) && high - floorAt(bx, bz, high) < U.step;
+  const shut = (x, z) => { const t = floorAt(x, z, high); return t > high + U.step || (onRail && t === -Infinity); };
+  if (f > high + U.step || onRail) {
+    if (!shut(p.x, bz)) p.z = bz;
+    else if (!shut(bx, p.z)) p.x = bx;
     else { p.x = bx; p.z = bz; }
     lastMove.dx = p.x - bx; lastMove.dz = p.z - bz; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
-    f = floorAt(p.x, p.z);
+    f = floorAt(p.x, p.z, high);
   }
   if (f >= high) { high = Math.min(f, high + U.lift * dt); aired = 0; stood = f; }   // on a floor, or being lifted onto one that lies a step higher
   else {
@@ -1608,6 +1623,10 @@ const ruinsFrame = (dt) => {
   lantern.floor(f !== -Infinity && high - f < 0.5);
   // a great vane that still stands across the wind swings round when the wanderer comes to it on its stone
   for (const v of island.vanes) if (!v.isTurned() && Math.abs(high - v.top) < 0.5 && Math.hypot(p.x - v.at.x, p.z - v.at.z) < v.near) { v.turn(); sounds.grind(); store(); }
+  // the stairwell: whoever steps before its doorway on the landing underneath is taken up, and whoever steps onto the open trapdoor, down
+  const S = island.shaft, by = (e) => Math.abs(high - e.top) < 0.5 && Math.hypot(p.x - e.step.x, p.z - e.step.z) < SHAFT.near;
+  if (by(S.below)) shaftGo(true);
+  else if (S.isOpen() && by(S.above)) shaftGo(false);
 };
 // after a crossing the flier stays where it landed, for a moment and for as long as the steering is still held
 // (steerFrame() sees the steering let go, and steers nothing until then)
@@ -1616,6 +1635,35 @@ const resting = (dt) => {
   if (rested <= 0 && !stays) return false;
   walkTo(walker.position.clone());
   return true;
+};
+// the stairwell between the chain walk's landing under the island and the trapdoor in the court of winds: in at one end, the
+// picture goes dark, and out at the other. Coming up it the first time opens the trapdoor, for good (saved as ruins.trap);
+// from then on the trapdoor is a way down too. time: the seconds the picture takes to go dark; clear: and to clear again;
+// near: how close to its doorway, or to the open trapdoor, the wanderer comes to be taken. With reduced motion it changes at once
+const SHAFT = { time: 0.6, clear: 0.6, near: 1.1 };
+let shafting = null;        // { t, up, there } while the wanderer is on that way
+const shaftGo = (up) => { held = null; hideTag(); walkTo(walker.position.clone()); shafting = { t: 0, up, there: false }; };
+const shaftFrame = (dt) => {
+  const s = shafting, S = island.shaft, at = walker.position;
+  s.t += dt;
+  if (!s.there) {
+    const k = reduceMotion ? 1 : Math.min(1, s.t / SHAFT.time);
+    if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3);
+    if (k < 1) return false;
+    // the picture is dark: the other end
+    const to = s.up ? S.above : S.below;
+    if (s.up && !S.isOpen()) { S.open(); sounds.grind(); }
+    at.copy(to.out);
+    high = stood = to.top;
+    aired = 0;
+    lensAtOnce = true;
+    s.there = true; s.t = 0;
+    return false;
+  }
+  const k = reduceMotion ? 1 : Math.min(1, s.t / SHAFT.clear);
+  if (shade) shade.style.opacity = reduceMotion ? "0" : (1 - smooth(k)).toFixed(3);
+  if (k >= 1) { shafting = null; arrived = true; walkTo(at.clone()); store(); }
+  return false;
 };
 // out of the ruin: down to the plain in one long quiet turn, to beside the bowl
 const glide = () => {
@@ -1925,7 +1973,8 @@ let frozen = false;   // the debug window (further down) has rewritten the saved
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
-  if (!passing && !riding && !soaring && !lifting && !gliding && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
+  // (up on the island also how high it is, h: a floor may lie under another there)
+  if (!passing && !riding && !soaring && !lifting && !gliding && !shafting && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -2038,6 +2087,7 @@ export const debugTools = {
   where: () => walker.position,
   height: () => high,   // how high above the plain the wanderer is ("the Wind Ruins")
   gust: () => gustNow(),   // …and how much of a full gust blows up there just now (0..1)
+  floor: (x, z, from) => island.ruins.floorAt(x, z, from),   // …and how high the floor lies at a spot up there, for a flier at the height `from` (-Infinity: only air)
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
   times: () => Object.keys(TIMES),   // the times the dial knows, by name
@@ -2063,7 +2113,7 @@ export const debugTools = {
       { name: "Bowl under the island", ...south(island.bowl, BESIDE * 2) },
       { name: "Wind Ruins: the head of the hanging stair", x: island.ruins.entry.x, z: island.ruins.entry.z, inside: "ruins" },
       { name: "Wind Ruins: the foot of the hanging stair", x: island.ruins.foot.at.x, z: island.ruins.foot.at.z, inside: "ruins" },
-      ...Object.entries(island.ruins.spots).map(([name, at]) => ({ name: `Wind Ruins: ${name}`, x: at.x, z: at.z, inside: "ruins" })),
+      ...Object.entries(island.ruins.spots).map(([name, s]) => ({ name: `Wind Ruins: ${name}`, x: s.at.x, z: s.at.z, inside: "ruins", ...(s.h === undefined ? {} : { h: s.h }) })),
       { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
       { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
       { name: "Inside the third stone", ...south(stoneRoom.entry, 0), inside: "stone" },
@@ -2101,7 +2151,7 @@ let stride = 0, walking = 0;   // how far along its step the walker is, and how 
 const footfalls = (s) => Math.floor(s / Math.PI - 0.5);
 let fallen = footfalls(0);   // how many footfalls there have been (the count goes on from game to game, only a change in it matters)
 const frame = (now) => {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));   // (never less than nothing: the very first frame can be stamped earlier than the moment this file was read)
   last = now;
   t += dt;
   // the local map editor (editor/) takes the game's place: no walking, no clock, its own camera.
@@ -2116,9 +2166,9 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
-  if (!passing && !riding && !soaring && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (!passing && !riding && !soaring && !shafting && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
