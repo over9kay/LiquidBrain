@@ -187,7 +187,7 @@ const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: th
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
 const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
 if (progress.watch && !progress.dial) wanderer.watch(true);   // found in a game before: it hangs on the bedroll, unless it is in the dial by now
-if (progress.pointer) wanderer.pointer(true);   // …and so does the sundial's pointer from the Wind Ruins
+if (progress.pointer && !(progress.hours && progress.hours.dial)) wanderer.pointer(true);   // …and so does the sundial's pointer from the Wind Ruins, until it stands in the sundial before the Ring of Hours
 
 /* ---------- the lantern on its staff, the key it shows with the plate beside it, and the wanderer's copy the key lets out (lantern.js, key.js, keyplate.js, copy.js) ---------- */
 const lantern = part("lantern", "Places", makeLantern);
@@ -261,7 +261,8 @@ ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
 const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
 ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
-const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the great round in the sand far in the north-east, which the stone ring on the island looks at
+const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
+let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
 const island = part("island", "Places", makeIsland, () => ({ far: hourRing }));   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, the bowl under it, and the floors a flier finds up there
 ROOMS.ruins = { get room() { return island.ruins; }, part: "island", outside: true };   // up on the island: a place like a room, but its part is the same rock that is seen from the plain, and the plain is seen from it ("the Wind Ruins" below)
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
@@ -317,7 +318,7 @@ const applyTime = () => {
   inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
-  if (there("hours")) inTheWay.push(...hourRing.obstacles);   // the broken tops and the tower's stump in the round in the sand
+  if (there("hours")) inTheWay.push(...hourRing.obstacles());   // what stands in the Ring of Hours in the time it is in, and the sundial before its gate
   if (there("ajal")) inTheWay.push(dryTree, ajal);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
@@ -372,7 +373,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, island.fire.mesh, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, island.fire.mesh, hourRing.dial.mesh, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -411,7 +412,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -437,7 +438,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy() || !!paling;
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -664,6 +665,8 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.slabway) { if (slabOpen()) { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
   // the bowl under the island: to light it with the warm flame, or (once it burns) to rise on its warm air ("the Wind Ruins" below)
   if (hit.firebowl) { const v = island.fire; walkTo(v.step, () => { if (walker.position.distanceTo(v.step) > DOOR_NEAR.door) return; if (v.isLit()) lift(); else if (lantern.held() && lantern.warm()) lightFireBowl(); }); return; }
+  // the sundial before the gate of the Ring of Hours: go and stand before it. Whoever carries the pointer sets it into the slot ("the Ring of Hours" below)
+  if (hit.hourdial) { const d = hourRing.dial; walkTo(d.stand.clone(), () => { if (walker.position.distanceTo(d.stand) < HOURS.near && progress.pointer && !d.isSet() && !busy()) setPointer(); }); return; }
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
   if (hit.way) { const at = ROOMS[inside].room.entry; walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) leave(); }); return; }
@@ -2041,6 +2044,47 @@ const newGame = (how) => {
   location.reload();
 };
 
+/* ---------- the Ring of Hours ----------
+   The great round far in the north-east (world/hourring.js) is one place in three times: long ago it is a walled garden
+   ("then"), now it lies under sand, far ahead it is a grove of giant plants ("ahead"). Only one of them is there at a time,
+   with its own walls and its own ways through them. The three times hold only in that round: the plain outside keeps its own.
+   Time is turned at a sundial (world/hourdial.js); the first stands before the gate, on the south side. Click it and the
+   wanderer goes to stand before it, and whoever carries the pointer from the Wind Ruins sets it into the dial's slot, where
+   it stays. From then on the carried lantern, wherever its light reaches the dial, throws the pointer's shadow across the
+   drum, away from the lantern: walking round the dial turns it like a hand. Three small stones stand round the drum's north
+   half: long ago in the north-west, now in the north, far ahead in the north-east. When the wanderer stands still and the
+   shadow rests on a stone, the place turns to that stone's time: a ring of light swells round the drum, stone grinds, the
+   picture goes pale as paper for a moment, and behind the pale the other look takes the place of the one before. The stone
+   of the time it is in stays lit. With reduced motion the picture simply changes. Saved as `hours` (dial, time) */
+// near: how close to its standing place the wanderer must have come to set the pointer in; time: the seconds the
+// picture takes to go pale and to clear again; pale: how pale it gets (1: nothing but paper)
+const HOURS = { near: 0.7, time: 1.3, pale: 0.92 };
+let paling = null;   // { t, to, done } while the picture is pale: for how long, the time it turns to, and whether the look has been changed already
+let hourArmed = false;   // the wanderer has taken a step since the game was loaded: a game that is opened again with the shadow lying on another stone does not turn by itself
+const setHour = (look) => { hour = look; hourRing.show(look); applyTime(); store(); };
+const setPointer = () => { hourRing.dial.set(true); hourRing.show(hour); wanderer.pointer(false); sounds.grind(); store(); };
+const turnHour = (look) => {
+  hourRing.dial.answer();
+  sounds.grind();
+  if (reduceMotion || !shade) { setHour(look); return; }
+  shade.classList.add("pale");
+  paling = { t: 0, to: look, done: false };
+};
+const hoursFrame = (dt, moving) => {
+  const out = !inside && !below && !ending;
+  if (moving) hourArmed = true;
+  const over = hourRing.frame(dt, out && lantern.held() ? lantern.light() : null, !moving);
+  if (paling) {
+    paling.t += dt;
+    const k = Math.min(1, paling.t / HOURS.time);
+    shade.style.opacity = (Math.sin(Math.PI * k) * HOURS.pale).toFixed(3);
+    if (k >= 0.5 && !paling.done) { paling.done = true; setHour(paling.to); }   // behind the pale the place changes
+    if (k >= 1) { shade.classList.remove("pale"); shade.style.opacity = "0"; paling = null; }
+    return;
+  }
+  if (out && hourArmed && over && over !== hour && !busy()) turnHour(over);
+};
+
 /* ---------- the empty cloak ----------
    On the plain underneath Ajal's cloak lies under the dry tree's roots (world/cloak.js), most of the time only as a shadow: the
    wanderer kneels at it and its hand goes through. Set the dial in the rock to his hour (TIMES.ajal in kit.js: the hour his
@@ -2205,6 +2249,7 @@ const store = () => {
   progress.cellar = trapdoor.saved();
   progress.windows = windows.saved();
   progress.panes = stoneRoom.saved();
+  progress.hours = hourRing.dial.isSet() || hour !== "now" ? { dial: hourRing.dial.isSet(), time: hour } : null;
   save();
 };
 addEventListener("pagehide", store);
@@ -2298,6 +2343,8 @@ export const debugTools = {
   gust: () => gustNow(),   // …and how much of a full gust blows up there just now (0..1)
   floor: (x, z, from) => island.ruins.floorAt(x, z, from),   // …and how high the floor lies at a spot up there, for a flier at the height `from` (-Infinity: only air)
   exposed: (x, z, from) => island.ruins.exposed(x, z, from),   // …and whether a flier there stands on one of the weather stairs out of every wall's lee
+  hours: () => ({ time: hour, pointer: hourRing.dial.isSet(), hand: hourRing.dial.hand(), light: lantern.held() ? lantern.light() : null }),   // the Ring of Hours: the time it is in, whether the pointer stands in the sundial, and where its shadow points
+  inWay: (x, z, r = 3) => inTheWay.filter(o => o.box.minX - r < x && o.box.maxX + r > x && o.box.minZ - r < z && o.box.maxZ + r > z).map(o => o.box),   // the boxes that stand in the walker's way within r of a spot
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
   times: () => Object.keys(TIMES),   // the times the dial knows, by name
@@ -2321,7 +2368,8 @@ export const debugTools = {
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
       { name: "Slab west of the torch, and the bowl outside it", ...south(mountain.slab, BESIDE * 2) },
       { name: "Bowl under the island", ...south(island.bowl, BESIDE * 2) },
-      { name: "The round in the sand, far in the north-east", x: hourRing.lands.x, z: hourRing.lands.z },
+      { name: "Ring of Hours: before the gate and its sundial, far in the north-east", x: hourRing.lands.x, z: hourRing.lands.z },
+      { name: "Ring of Hours: inside, on the way from the gate to the middle", x: hourRing.inside.x, z: hourRing.inside.z },
       { name: "Wind Ruins: the head of the hanging stair", x: island.ruins.entry.x, z: island.ruins.entry.z, inside: "ruins" },
       { name: "Wind Ruins: the foot of the hanging stair", x: island.ruins.foot.at.x, z: island.ruins.foot.at.z, inside: "ruins" },
       ...Object.entries(island.ruins.spots).map(([name, s]) => ({ name: `Wind Ruins: ${name}`, x: s.at.x, z: s.at.z, inside: "ruins", ...(s.h === undefined ? {} : { h: s.h }) })),
@@ -2379,7 +2427,7 @@ const frame = (now) => {
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
-  if (!passing && !riding && !soaring && !shafting && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (!passing && !riding && !soaring && !shafting && !going && !fainting && !paling && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
@@ -2405,6 +2453,7 @@ const frame = (now) => {
   darkFrame(dt);
   faintFrame(dt);
   studyFrame(dt, moving);
+  hoursFrame(dt, moving);
   watchFrame(dt, moving, now);
   paneFrame();
 
@@ -2469,6 +2518,8 @@ document.body.classList.add("gl-ready");
 const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether it is the plain underneath, whether it is the room behind the door in the rock
   { id: "now", name: "The plain, now", time: "now" },
   { id: "new", name: "The plain when the avenue was new", time: "new" },
+  { id: "hours-then", name: "The plain, with the Ring of Hours long ago (the garden)", time: "now", hours: "then" },
+  { id: "hours-ahead", name: "The plain, with the Ring of Hours far ahead (the grove)", time: "now", hours: "ahead" },
   { id: "below", name: "The plain underneath", time: "now", below: true },
   { id: "below-ajal", name: "Underneath, at Ajal's hour (his cloak is cloth)", time: "ajal", below: true },
   { id: "room", name: "The room behind the door in the rock", time: "now", inside: "rock" },
@@ -2499,6 +2550,8 @@ Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, la
   show: (id) => {
     const p = EDITOR_PLACES.find(e => e.id === id) || EDITOR_PLACES[0];
     time = p.time;
+    hour = p.hours || "now";
+    hourRing.show(hour);
     setInside(false);
     setBelow(!!p.below);   // this also lays out the time and draws only the parts that are there
     if (p.inside) setInside(p.inside);

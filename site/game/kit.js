@@ -208,6 +208,13 @@ const lay = (c) => {
   }
   at.needsUpdate = true;
 };
+// put a shadow made with cast() away, or bring it back: while it is away the sun does not lay it out and the lantern throws none
+const putAway = (shadow, away) => {
+  const c = shadow.userData.cast;
+  c.off = away;
+  if (c.lit) c.lit.off = away;
+  if (!away) lay(c);   // the sun has moved on meanwhile
+};
 const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat = null, lantern = true } = {}) => {
   const max = pts.length * (pad ? 4 : 1) - 2, o = [pts[0][0], pts[0][2]], g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 9), 3));
@@ -218,6 +225,7 @@ const cast = (pts, { mat = shadowMat, y = 0.02, pad = null, still = false, flat 
   mesh.renderOrder = -0.8;      // under every line
   const c = { pts, mesh, pad, still, max, o };
   if (lantern) c.lit = lanternCast(pts, { flat, shows: () => mesh.visible && mesh.material.opacity > 0.05 });
+  mesh.userData.cast = c;   // kept on the shadow for a part that puts some of its things away by itself (the Ring of Hours' three looks): see putAway()
   casters.push(c);
   lay(c);
   return mesh;
@@ -297,7 +305,7 @@ const lanternLight = (at, power, reach) => {
   const pos = lanternShadows.geometry.attributes.position, org = lanternShadows.geometry.attributes.penOrigin, y = pen.shared.uPenSun.value.y + pen.LANTERN_LIFT, drop = at.y - y;
   let v = 0;
   for (const c of lanternCasters) {
-    if (c.away || Math.hypot(c.x - at.x, c.z - at.z) > near + c.far || (c.shows && !c.shows())) continue;   // away: it belongs to another time than the one you are in (scene.js, "the times")
+    if (c.away || c.off || Math.hypot(c.x - at.x, c.z - at.z) > near + c.far || (c.shows && !c.shows())) continue;   // away: it belongs to another time than the one you are in (scene.js, "the times"); off: its own part has put it away (the Ring of Hours' three looks)
     // a thing that sinks away before the lens is lower by that much, and so is its shadow
     const gone = c.front === null ? 0 : smooth((c.front - pen.shared.uPenCut.value) / 2.5 + 1);
     if (gone > 0.9) continue;
@@ -439,7 +447,7 @@ const nearWall = ({ x0, x1, z, doors = [], sides = [], apron = 0, cut = SHADE_IN
 };
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight, nearWall,
+const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, putAway, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight, nearWall,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed, copiesOf,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
@@ -521,7 +529,7 @@ const setSun = (x, z, shade) => {
   pen.setSun(x, z, shade);
   if (Math.abs(x - SUN[0]) + Math.abs(z - SUN[1]) < 2e-4) return;
   SUN[0] = x; SUN[1] = z;
-  for (const c of casters) lay(c);
+  for (const c of casters) if (!c.off) lay(c);
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 

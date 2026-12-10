@@ -183,6 +183,10 @@ const VIEWS = [
   { name: "5w18-north-rim-stone-ring-and-tongue", size: DESKTOP, save: { walker: { x: -8.8, z: -237.65, h: 150 }, inside: "ruins", pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w19-round-in-the-sand-from-the-ground", size: DESKTOP, save: { walker: { x: 760, z: -954 }, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w20-round-in-the-sand-at-night-phone", size: PHONE, save: { walker: { x: 760, z: -940 }, night: true, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h1-ring-of-hours-now-the-sundial-before-the-choked-gate", size: DESKTOP, save: { walker: { x: 758.7, z: -957 }, pointer: true, hours: { dial: true, time: "now" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h2-ring-of-hours-long-ago-the-open-gate", size: DESKTOP, save: { walker: { x: 761.3, z: -957.4 }, pointer: true, hours: { dial: true, time: "then" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h3-ring-of-hours-far-ahead-the-arch-of-root", size: DESKTOP, save: { walker: { x: 756.6, z: -957.6 }, pointer: true, hours: { dial: true, time: "ahead" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h4-ring-of-hours-long-ago-inside-at-night-phone", size: PHONE, save: { walker: { x: 760, z: -1002 }, night: true, pointer: true, hours: { dial: true, time: "then" }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

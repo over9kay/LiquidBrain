@@ -1,0 +1,70 @@
+/* ------------------------------------------------------------------
+   HOUR DUNES — the Ring of Hours as it lies there now: under sand.
+
+   The sand lies to the window sills. Of the round wall the upper
+   part still stands in most places, worn and broken, and where it
+   has fallen the sand has gone over it. A round of darker sand, wide
+   as a road, lies along it. The gate is choked: sand fills it to the
+   top between its two worn posts. Beside it, to the west, a dune has
+   gone over the wall, and that is the way in. In the middle stands
+   the stump of the tower with sand heaped at its foot, in the faint
+   round of the dry pool, and where the young trees stood there are a
+   few dead trunks.
+
+   Built bare (world/hourring.js gives the tools): plain shapes, to
+   judge the layout by. The dune has no height yet; it is drawn on
+   the ground and walked over like any sand.
+------------------------------------------------------------------- */
+import * as THREE from "three";
+
+/* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
+const BAND = 15;   // the width of the darker sand that lies along the wall
+// what still stands of the wall: [from, to, how tall it looks out of the sand]. Where nothing is listed the wall has
+// fallen and the sand lies over it: there the ruin is walked into
+const WALLS = [[-6, 20, 4.2], [20, 30, 2.2], [44, 60, 2.8], [60, 84.6, 4.6], [95.4, 101, 3.6], [101, 104, 1.4], [118, 121, 1.2], [121, 140, 3.4], [140, 150, 5], [163, 190, 2.8], [190, 201, 4.4],
+  [214, 250, 4.6], [250, 262, 3], [262, 290, 3.2], [304, 332, 5.4], [332, 346, 2.6]];
+// the gate: how thick its two posts are and how tall each still stands (east, west), and the sand that chokes it
+// between them: how wide, how deep and how tall that heap is
+const GATE = { post: 3.2, tall: [6, 4.4], heap: [9.4, 5, 3.3] };
+// the dune that has gone over the wall west of the gate: at which direction it lies, how wide and how long it is
+// (across the wall), and how many bowed lines are drawn across it
+const DUNE = { at: 111, wide: 17, long: 30, lines: 5 };
+// the tower's stump: how tall it still stands on its higher side and on its broken side, and how wide the sand is heaped round its foot
+const STUMP = { tall: [15, 9.5], heap: 15 };
+// the dead trunks where the young trees stood: [x, z, how tall, how far it leans (radians)]
+const TRUNKS = [[-8, 28, 3.4, 0.2], [8, 36, 2.6, -0.3], [-8, 44, 3, -0.16], [8, 52, 3.8, 0.24]];
+// the low lines of sand inside the round: [where (east, south of the middle), how long, how much it bows]
+const DRIFTS = [[-34, -22, 26, 3], [22, -38, 20, -2.4], [38, 14, 24, 2.6], [-26, 30, 30, -3], [4, 44, 18, 2], [-46, 4, 14, 1.6]];
+
+export const layDunes = (b) => {
+  const { kit, plan: P, rad } = b, { flat, shaded } = kit;
+  const sand = b.ground("ochre-dk"), stone = [flat("lav-lt"), shaded("lav")], faces = [stone[1], stone[1], stone[0], stone[1], stone[0], stone[1]];
+
+  /* ---------- the sand: the darker round along the wall, the heap round the stump, the dune over the wall, and their lines ---------- */
+  b.floor(new THREE.RingGeometry(P.r - BAND / 2, P.r + BAND / 2, 96), sand);
+  b.floor(new THREE.CircleGeometry(STUMP.heap, 32), sand);
+  const a = rad(DUNE.at), dx = Math.cos(a), dz = Math.sin(a);
+  b.floor(new THREE.CircleGeometry(1, 40).scale(DUNE.long / 2, DUNE.wide / 2, 1), sand, 1, dx * P.r, dz * P.r, -a);
+  const strokes = [...b.round(P.r - BAND / 2, 1), ...b.round(P.r + BAND / 2, 2), ...b.round(STUMP.heap, 3), ...b.round(P.pool, 4).filter((_, i) => i % 2 === 0)];
+  for (const [x, z, long, bow] of DRIFTS) strokes.push(Array.from({ length: 9 }, (_, i) => { const u = i / 8 - 0.5; return [x + u * long, 0.03, z + bow * (1 - 4 * u * u)]; }));
+  // the dune's lines lie across the wall's line, each bowed the way the wind laid it
+  for (let i = 0; i < DUNE.lines; i++) {
+    const along = (i / (DUNE.lines - 1) - 0.5) * DUNE.long * 0.8, half = DUNE.wide * 0.42 * Math.sqrt(1 - (along / (DUNE.long / 2)) ** 2);
+    strokes.push(Array.from({ length: 9 }, (_, j) => { const u = j / 8 * 2 - 1, out = P.r + along + 1.6 * (1 - u * u); return [dx * out - dz * u * half, 0.04, dz * out + dx * u * half]; }));
+  }
+  b.draw(strokes, b.fine);
+
+  /* ---------- the stones: the wall, the gate's posts with the sand between them, the stump, the dead trunks ---------- */
+  for (const [from, to, tall] of WALLS) b.arc(from, to, P.r, P.wall, tall, stone);
+  const G = GATE, half = P.gate / 2 + G.post / 2, square = [[-G.post / 2, -G.post / 2], [G.post / 2, -G.post / 2], [G.post / 2, G.post / 2], [-G.post / 2, G.post / 2]];
+  [1, -1].forEach((side, i) => b.stand(side * half, P.r, side * 0.05, [[new THREE.BoxGeometry(G.post, G.tall[i], G.post).translate(0, G.tall[i] / 2, 0), faces]], square, G.tall[i]));
+  // the sand in the gateway: a low heap, drawn as a flat shape with one line over its back
+  const [hw, hd, ht] = G.heap, heap = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(hw / 2, ht, hd / 2);
+  const choke = b.stand(0, P.r, 0, [[heap, flat("ochre-dk"), false]], [[-hw / 2, -hd / 2], [hw / 2, -hd / 2], [hw / 2, hd / 2], [-hw / 2, hd / 2]], ht * 0.7);
+  choke.add(kit.lines(Array.from({ length: 12 }, (_, i) => { const p = (k) => { const t = Math.PI * k / 12; return [-Math.cos(t) * hw / 2, Math.sin(t) * ht, hd * 0.1]; }; return [...p(i), ...p(i + 1)]; }).flat(), b.firm));
+  b.stump(STUMP.tall, [stone[1], stone[0], stone[1]]);
+  for (const [x, z, tall, lean] of TRUNKS) {
+    const geo = new THREE.CylinderGeometry(0.16, 0.3, tall, 6).translate(0, tall / 2, 0).rotateZ(lean);
+    b.stand(x, z, 0, [[geo, stone[1]]], [[-0.3, -0.3], [0.3, -0.3], [0.3, 0.3], [-0.3, 0.3]], tall, { small: true });
+  }
+};
