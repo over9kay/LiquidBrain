@@ -105,6 +105,7 @@ export const makeLamp = (kit) => {
   // the light on the ground: two rounds, one inside the other, drawn by an unsteady hand, a rim of dashes and a few rays.
   // It is not part of the lantern's own group: it lies flat on the ground under it, however the staff is held
   const pool = new THREE.Group(), bluePool = new THREE.Group();   // its warm light, and its blue light once it holds the torch's flame
+  let floored = true;   // there is a floor under it for that light and for its shadow to lie on (floor(), below)
   const apart = [];   // the warm light's inner round and the blue light's outer one: put away once it holds the hearth's flame too, which leaves a blue heart with a warm rim
   const poolMat = flat(POOL_COLOR, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
   const bluePoolMat = flat(BLUE.light, { side: THREE.DoubleSide, transparent: true, opacity: 0, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
@@ -160,6 +161,7 @@ export const makeLamp = (kit) => {
     // into the hand of whoever carries it: `carrier` is the turning part of that figure
     hold: (carrier) => { carrier.add(g); g.position.set(CARRY.x, CARRY.y, CARRY.z); g.rotation.set(CARRY.lean, 0, 0); },
     hide: () => { g.visible = pool.visible = bluePool.visible = staffShadow.visible = cageShadow.visible = false; },   // its carrier is gone
+    floor: (yes) => { floored = yes; },   // is there a floor under it for its light and its shadow to lie on? (not while it is carried through the air)
     // where there is no floor there is no light on it: planes: what is cut away lies behind all of them (null: nothing is).
     // any: behind any one of them instead, so that only what lies before them all is kept (the one floor the lantern is on)
     cut: (planes, any = false) => { for (const m of [poolMat, bluePoolMat, rimMat, blueRimMat]) { m.clippingPlanes = planes; m.clipIntersection = !any; m.needsUpdate = true; } },
@@ -208,9 +210,11 @@ export const makeLamp = (kit) => {
       for (const round of apart) round.visible = !rim;
       rayMat.opacity = 0.85 * warm;
       blueRayMat.opacity = 0.85 * cold;
-      rays.visible = pool.visible = g.visible && warm > 0.01;
-      blueRays.visible = bluePool.visible = g.visible && cold > 0.01;
-      staffShadow.visible = cageShadow.visible = g.visible && !indoors;
+      rays.visible = g.visible && warm > 0.01;
+      blueRays.visible = g.visible && cold > 0.01;
+      pool.visible = rays.visible && floored;
+      bluePool.visible = blueRays.visible && floored;
+      staffShadow.visible = cageShadow.visible = g.visible && !indoors && floored;
       pool.position.set(spot.x, 0, spot.z);
       bluePool.position.copy(pool.position);
       poolMat.opacity = POOL.strength * warm;
@@ -317,7 +321,8 @@ export const makeLantern = (kit) => {
     // catch the hearth's warm flame the same way (from: the flame in its niche). From then on it can light a fire bowl
     warm: () => warm,
     warmUp: (from, done) => { if (warm || kindling) return; if (reduceMotion) { warm = true; done(); return; } kindling = { t: 0, from: from.clone(), done, warm: true }; },
-    aloft: (yes) => { aloft = yes; },   // carried through the air over a depth, it throws no shadows
+    aloft: (yes) => { aloft = yes; drawn.floor(!yes); },   // carried through the air over a depth, it throws no shadows and lays no light on any floor
+    floor: (yes) => drawn.floor(yes),   // …except where a floor does lie under it after all (up on the island in the sky, scene.js)
     key: (shown) => { drawn.keyring.visible = shown; },   // the found key hangs on the staff
     hide: drawn.hide,   // the walker is gone (the game's end)
     // where its light falls just now, and how strong it is (0 by day .. 1 at night): what only shows in its light asks here

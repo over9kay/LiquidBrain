@@ -108,7 +108,7 @@ site/                     The website: only this folder is published
       attic.js            The attic up the cottage's stairs, and the mirror with the black figure in it
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
       farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
-      island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, and the cold bowl under it
+      island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, the bowl under it whose warm air carries the wanderer up, and the floors a flier finds up there
       lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall, the warm flame and its spark, and the lasting shadows of the Great Lamp once it burns
       lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
       lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, the stair in its wall from the floor to the lowest, the bowl on its floor whose warm air lifts the wanderer up to light the Great Lamp, and the doorway its light then throws on the top gallery

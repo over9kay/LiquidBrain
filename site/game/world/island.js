@@ -8,11 +8,20 @@
    an arch, and a stair of slabs that hangs from its southern tip and
    ends in the air. It is seen from the very first picture, pale as
    things far off, and gains colour as you walk up the avenue until its
-   underside fills the sky overhead. Nobody can get up there yet.
+   underside fills the sky overhead.
 
    By day its shadow lies on the sand east of the road and wanders with
    the sun. Under the stair, beside the road, stands a wide stone bowl
-   with soot in it and a flame cut into its foot: cold and empty.
+   with soot in it and a flame cut into its foot: cold and empty, until
+   a lantern that carries the warm flame of the Lamp Well lights it.
+   Then it burns for good, and its warm air carries the wanderer up to
+   the foot of the hanging stair (scene.js, "the Wind Ruins").
+
+   Up there the same rock is the ground: this file says where one can
+   stand on it and how high (floorAt), and what stands in the way. At
+   the head of the stair stands a tall obelisk with the wind's name cut
+   down its face, the big sister of the small one near the start: all
+   over the ruin the wanderer flies.
 
    The lens only ever looks north, so the island is always seen from
    the south and from below. Its faces are three flat tones (lit,
@@ -20,6 +29,8 @@
    line round all of it as it is seen from where the lens stands.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { runeSegs } from "./runes.js";
+import { makeLampKit, WARM } from "./lampkit.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -46,8 +57,12 @@ const DOME = { x: 2, z: -30, r: 25, drum: 28 };
 const COLUMNS = [[-26, 51, 20], [-38, 43, 20], [-50, 36, 11], [-60, 31, 20], [44, 19, 20], [51, 6, 8]];   // [x, z, height]; the first two carry a beam
 const COLUMN = 1.7;                 // a column's half width at its foot
 const ARCH = { x: 24, z: 42, half: 6, post: 9, thick: 2.2 };   // the arch at the south-east edge: half its opening, the height of its posts, its thickness
-const MARKER = { x: -12, z: 58, wide: 1.8, tall: 9 };         // the small obelisk at the head of the stair
-const STAIR = { slabs: 5, wide: 7, deep: 3, thick: 1, out: 3.4, down: 2.2 };   // the stair that hangs from the tip: each slab lies this far further out and this much lower than the one before
+const MARKER = { x: -12, z: 58, wide: 1.8, tall: 9 };         // the obelisk at the head of the stair
+/* the wind's name cut down the obelisk's south face, w i n d from the top: how high the middle of the first rune is, how far apart
+   the runes are, how big each is and the pen they are cut with; the colour they glow in (the light of a word that stands), and how
+   strongly by day and at night */
+const NAME = { top: 7.4, pitch: 1.75, size: 0.58, pen: 2.2, glow: "light-dark(#fff8e0, #ffe6a8)", lit: [0.55, 1] };
+const STAIR = { slabs: 9, wide: 7, deep: 3, thick: 1, out: 3, down: 1.1 };   // the stair that hangs from the tip: each slab lies this far further out and this much lower than the one before (low enough steps for a flier to take them)
 const VANE = { post: 9, bar: 11, thick: 0.9 };                // the wind vane on the outermost piece of each side
 const ROOTS = [[2, 1, 16], [6, 1, 12], [11, 1, 20], [14, 1, 14], [9, 2, 18], [4, 2, 22], [12, 2, 15]];   // what hangs down under the rock (roots, a chain): from which point of the outline, at which ring, and how long
 /* its colours by day and by night (a palette of its own, like the mountain's): the lit tone, the shade tone, the dark of its
@@ -60,6 +75,16 @@ const INK = { firm: [0.72, 1], fine: [0.3, 0.75] };   // how strong its outline 
 const REDRAW = 0.75;                  // its outline is worked out anew when the lens has moved this far
 const BOWL = { x: -16, z: 92, foot: [1.9, 1.1], neck: 1, wide: 3.2, lip: 1.9, thick: 0.12, soot: 2.85, room: 0.85, redraw: 0.15 };   // the bowl: where it stands, measured from the island's middle; its square foot (width, height); half the width of the bowl where it sits on the foot and at its lip; how high the lip is; how thick; how wide the round of soot in it; how much of its width the walker keeps clear of; and how far the lens moves before its outline is worked out anew
 const FLAME = { tall: 0.66, wide: 0.22, y: 0.22 };   // the flame cut into the front of the bowl's foot: its height, half its width, how high above the ground it begins
+/* the bowl's fire, once it has been lit (the bowl on the Lamp Well's floor burns the same way, world/lampwell.js): the heights of
+   its flames and where across the bowl each stands; the seconds it takes to grow once the spark has fallen in; the size of the
+   light it lays on the sand and how strong that is; how far outside its lip the wanderer stands to light it, and how far to the
+   side of its middle (less than 0: west, so that the lantern on its right hand comes over the lip) */
+const FIRE = { flames: [[2.5, 0], [1.7, -1.15], [1.5, 1.2]], grows: 1.6, glow: 8, strength: 0.13, step: 0.5, aside: -0.5 };
+// the warm air over the burning bowl, drawn as short strokes that rise: how many, how long each is, how far from the bowl's
+// middle they rise, how high they rise before they are gone, how fast (units a second), and how strongly they show.
+// For those who asked for less motion they hang still
+const WARM_AIR = { count: 9, long: 0.8, reach: 2.4, high: 14, pace: 1.7, ink: 0.5 };
+const AROUND = 60;                  // up there the wanderer may fly this far out over empty air on every side of the ruin (it sinks long before)
 
 const LIGHT = new THREE.Vector3(-0.62, 0.62, 0.48).normalize();   // where the light comes from: the left, above, a little toward you (as the pen has it)
 const smooth = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -168,7 +193,8 @@ const makeBody = () => {
 };
 
 export const makeIsland = (kit) => {
-  const { scene, camera, pen, token, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, put, hash, circleSegs, OUTLINE, FINE } = kit;
+  const { scene, camera, pen, token, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, put, hash, circleSegs, reduceMotion, progress, OUTLINE, FINE } = kit;
+  const { flame: makeFlame, spark: makeSpark } = makeLampKit(kit);
   const at = (x, y, z, turn = 0) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
 
   /* ---------- a floating rock: a flat top with a given outline, a low cliff round it, and the rock under it narrowing ring by ring ---------- */
@@ -236,7 +262,8 @@ export const makeIsland = (kit) => {
   // the small obelisk at the head of the stair, and the stair itself: slabs that hang in the air, each lower and further out
   body.add(new THREE.BoxGeometry(MARKER.wide, MARKER.tall, MARKER.wide), at(MARKER.x, TOP + MARKER.tall / 2, MARKER.z));
   body.add(new THREE.ConeGeometry(MARKER.wide * 0.7, MARKER.wide, 4), at(MARKER.x, TOP + MARKER.tall + MARKER.wide / 2, MARKER.z, Math.PI / 4));
-  for (let k = 0; k < STAIR.slabs; k++) body.add(new THREE.BoxGeometry(STAIR.wide, STAIR.thick, STAIR.deep), at(PLAN[TIP][0], TOP - STAIR.thick / 2 - (k + 0.4) * STAIR.down, PLAN[TIP][1] + (k + 0.6) * STAIR.out));
+  const slabs = Array.from({ length: STAIR.slabs }, (_, k) => ({ x: PLAN[TIP][0], z: PLAN[TIP][1] + (k + 0.6) * STAIR.out, top: TOP - (k + 0.4) * STAIR.down }));   // (the first one overlaps the tip)
+  for (const s of slabs) body.add(new THREE.BoxGeometry(STAIR.wide, STAIR.thick, STAIR.deep), at(s.x, s.top - STAIR.thick / 2, s.z));
 
   const { geos, inner, outline } = body.finish();
   // what hangs down under the rock: each a fine line, bowed a little
@@ -253,6 +280,13 @@ export const makeIsland = (kit) => {
   const fineLines = lines(inner, fineInk, { sub: 0.2 });
   const firmLines = lines([], firmInk, { sub: 0.2, byPlace: true });   // set anew as the lens moves: each stroke keeps its own hand
   high.add(fineLines, firmLines);
+  // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
+  const nameSegs = [];
+  [..."wind"].forEach((letter, n) => nameSegs.push(...runeSegs(letter, MARKER.x, TOP + NAME.top - n * NAME.pitch, NAME.size, MARKER.z + MARKER.wide / 2 + 0.03)));
+  const nameLit = inkLine(NAME.glow, NAME.pen, { over: 0, wob: 0.4, opacity: NAME.lit[0] });
+  const litName = lines(nameSegs.map((v, i) => (i % 3 === 2 ? v + 0.01 : v)), nameLit);
+  litName.renderOrder = 0.2;
+  high.add(lines(nameSegs, inkLine("ink", NAME.pen, { over: 0.02, wob: 0.4 })), litName);
 
   /* ---------- its shadow on the sand: the outline of the whole rock, and one for each piece beside it ---------- */
   const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld).toArray();
@@ -300,21 +334,109 @@ export const makeIsland = (kit) => {
   const box = { minX: bowlAt.x - keep, maxX: bowlAt.x + keep, minZ: bowlAt.z - keep, maxZ: bowlAt.z + keep };
   sinks(bowl, bowlAt.z + BOWL.wide, [bowlShadow]);
 
+  /* ---------- the bowl's fire: flames in the bowl, their light on the sand, the warm air that rises over them ---------- */
+  const Q = FIRE, flames = Q.flames.map(([tall, x], i) => { const fl = makeFlame(tall, i * 2.1); fl.group.position.set(x, BOWL.lip, 0.02 * i); bowl.add(fl.group); return fl; });
+  const glowMat = flat(WARM.light, { side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), glow = new THREE.Mesh(new THREE.CircleGeometry(Q.glow, 40), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.017;
+  glow.renderOrder = -0.76;   // under every line
+  bowl.add(glow);
+  const I = WARM_AIR, airInk = inkLine(WARM.light, 1.5, { over: 0, wob: 0.5, opacity: 0 });
+  const wisps = Array.from({ length: I.count }, (_, i) => { const a = (i / I.count) * Math.PI * 2 + 0.4, r = I.reach * (0.35 + 0.65 * ((i * 7) % I.count) / I.count), w = lines([0, 0, 0, 0.09, I.long * 0.5, 0, 0.09, I.long * 0.5, 0, 0, I.long, 0], airInk); w.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.5); bowl.add(w); return w; });
+  let lit = !!(progress.ruins && progress.ruins.bowl), burning = lit ? 1 : 0;   // it has been lit; how far its fire has grown (0..1)
+  const sparks = makeSpark(bowl);   // the spark that carries the flame from the lantern into the bowl
+  // what a click on the bowl hits: something as big as the bowl, not drawn
+  const bowlHit = new THREE.Mesh(new THREE.CylinderGeometry(BOWL.wide, BOWL.wide * 0.6, BOWL.lip + 0.4, 12));
+  bowlHit.position.y = (BOWL.lip + 0.4) / 2;
+  bowlHit.visible = false;
+  bowlHit.userData.firebowl = true;   // click it to go to it: to light it, or (once it burns) to rise on its warm air
+  bowl.add(bowlHit);
+  const fire = {
+    // at: its middle; step: where the wanderer stands before it; half: half the width of that place; mesh: what a click on
+    // it hits; light(from, done): a spark flies from `from` (the lantern's flame, as it lies in the world) into the bowl, and
+    // it burns from then on; done is called as it catches
+    at: bowlAt, step: new THREE.Vector3(bowlAt.x + Q.aside, 0, bowlAt.z + BOWL.wide + Q.step), half: BOWL.wide * 0.6, mesh: bowlHit,
+    isLit: () => lit,
+    light: (from, done) => { if (lit) return done(); return sparks.fly(from, bowl.localToWorld(new THREE.Vector3(0, BOWL.lip, 0)), () => { lit = true; progress.ruins = { ...progress.ruins, bowl: true }; done(); }); },
+  };
+
+  /* ---------- up there: where one can stand, how high, and what stands in the way ----------
+     The island's top, the top of every piece beside it and every slab of the stair are floors. Everything is asked for as it
+     lies in the world (the map editor may have moved, turned, raised or stretched the island) */
+  g.updateMatrix();
+  const toLocal = g.matrix.clone().invert(), spot = new THREE.Vector3();
+  const within = (plan, x, z) => { let inside = false; for (let i = 0, j = plan.length - 1; i < plan.length; j = i++) { const [xi, zi] = plan[i], [xj, zj] = plan[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
+  const across = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
+  const floors = [{ plan: PLAN, top: TOP }, ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top })), ...slabs.map(s => ({ plan: across(s.x, s.z, STAIR.wide, STAIR.deep), top: s.top }))];
+  const up = (y) => y * g.scale.y + g.position.y;   // a height on the island, as it lies in the world
+  // how high the floor lies at a spot (the highest, where a slab lies over the rock); -Infinity: there is none, only air
+  const floorAt = (x, z) => {
+    spot.set(x, 0, z).applyMatrix4(toLocal);
+    let top = -Infinity;
+    for (const f of floors) if (f.top > top && within(f.plan, spot.x, spot.z)) top = f.top;
+    return top === -Infinity ? top : up(top);
+  };
+  // what stands on it, each as a box on the ground the way the walker knows them: the dome's drum (three boxes for its
+  // round), the columns, the arch's posts and the obelisk
+  const boxOf = (x, z, w, d) => {
+    const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const [cx, cz] of across(x, z, w, d)) { spot.set(cx, 0, cz).applyMatrix4(g.matrix); b.minX = Math.min(b.minX, spot.x); b.maxX = Math.max(b.maxX, spot.x); b.minZ = Math.min(b.minZ, spot.z); b.maxZ = Math.max(b.maxZ, spot.z); }
+    return { box: b };
+  };
+  const drum = DOME.r * 1.04;
+  const blocks = [
+    ...[[0.92, 0.38], [0.7, 0.7], [0.38, 0.92]].map(([w, d]) => boxOf(DOME.x, DOME.z, drum * 2 * w, drum * 2 * d)),
+    ...COLUMNS.map(([x, z]) => boxOf(x, z, COLUMN * 2, COLUMN * 2)),
+    ...[-1, 1].map(s => boxOf(ARCH.x + s * ARCH.half, ARCH.z, ARCH.thick, ARCH.thick)),
+    boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
+  ];
+  // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
+  // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
+  // wanderer down) and the lowest floor there is
+  const reach = [...PLAN, ...pieces.flatMap(p => p.plan.map(([x, z]) => [p.x + x, p.z + z])), ...slabs.map(s => [s.x, s.z + STAIR.deep])].map(([x, z]) => spot.set(x, 0, z).applyMatrix4(g.matrix).clone());
+  const head = new THREE.Vector3(PLAN[TIP][0], 0, PLAN[TIP][1] - 4).applyMatrix4(g.matrix), last = slabs[slabs.length - 1];
+  const ruins = {
+    open: true,          // under the open sky
+    over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
+    meshes: [], obstacles: [], own: blocks,
+    box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
+    entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
+    shut: () => true,    // no door leads out of it: the way down is over its edge
+    floorAt,
+    foot: { at: new THREE.Vector3(last.x, 0, last.z).applyMatrix4(g.matrix).setY(0), top: up(last.top) },
+    lowest: up(Math.min(...floors.map(f => f.top))),
+  };
+
   /* ---------- every frame: the air between the lens and the island, and its outline from where the lens stands ---------- */
   const eye = new THREE.Vector3(), drawnFrom = new THREE.Vector3(1e9, 0, 0), bowlFrom = new THREE.Vector3(1e9, 0, 0);
   let quick = 0, painted = "";
-  const frame = () => {
+  const frame = (dt = 0, t = 0) => {
+    // the bowl: its fire grows once it has been lit, its light lies on the sand, and the warm air rises over it
+    burning = lit ? (reduceMotion ? 1 : Math.min(1, burning + dt / Q.grows)) : 0;
+    flames.forEach(fl => fl.frame(t, burning));
+    glowMat.opacity = Q.strength * burning * (reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 2.7) * Math.sin(t * 1.3));
+    airInk.opacity = I.ink * burning;
+    wisps.forEach((w, i) => {
+      const k = reduceMotion ? (i + 0.5) / I.count : (t * I.pace / I.high + i / I.count) % 1;
+      w.visible = burning > 0.01;
+      w.position.y = BOWL.lip + 1.2 + k * I.high;
+      w.scale.setScalar(Math.sin(k * Math.PI));   // it comes out of nothing and goes back into it
+    });
+    sparks.frame(dt);
+    g.updateWorldMatrix(true, false);   // (the whole plain may just have sunk under the wanderer, the island with it)
     g.worldToLocal(eye.copy(camera.position));
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
     if (now !== painted) {
       painted = now;
+      nameLit.opacity = NAME.lit[0] + (NAME.lit[1] - NAME.lit[0]) * quick;
       for (const t of Object.values(tones)) t.now.lerpColors(t.day, t.night, quick);
       mats.forEach((m, i) => m.color.copy(tones[["lit", "shade", "dark"][i]].now).lerp(tones.haze.now, air));
       firmInk.opacity = INK.firm[0] + (INK.firm[1] - INK.firm[0]) * near;
       fineInk.opacity = INK.fine[0] + (INK.fine[1] - INK.fine[0]) * near;
     }
     if (high.visible && eye.distanceTo(drawnFrom) > REDRAW) { pen.setSegs(firmLines, outline(eye)); drawnFrom.copy(eye); }
+    bowl.updateWorldMatrix(true, false);
     bowl.worldToLocal(eye.copy(camera.position));
     if (bowl.visible && eye.distanceTo(bowlFrom) > BOWL.redraw) { pen.setSegs(bowlRound, made.outline(eye)); bowlFrom.copy(eye); }
   };
@@ -327,6 +449,8 @@ export const makeIsland = (kit) => {
     frame, night,
     box,          // the bowl: the walker goes round it
     bowl: bowlAt, // where the bowl stands
+    fire,         // its fire, and how it is lit
+    ruins,        // the place the island is for whoever is up on it
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };

@@ -68,6 +68,7 @@ const flownFor = (pace) => {
 };
 
 const makeWalking = (walker, obstacles) => {
+  let things = obstacles;            // what stands in its way just now: everything on the plain and in the rooms, or (keepIn) only what belongs to the place it is in
   const lastMove = { dx: 0, dz: 0, moved: 0 };   // this frame's step, for the walk animation
   const PLAIN = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD };
   let BOUNDS = PLAIN;   // the ground the walker may stand on: the plain, or a room it has gone into (keepIn)
@@ -77,7 +78,7 @@ const makeWalking = (walker, obstacles) => {
   const vel = new THREE.Vector2();   // flying: how fast it is carried just now, and which way (x, z; units a second)
 
   const pushOut = (p) => {
-    for (const s of obstacles) {
+    for (const s of things) {
       const b = s.box;
       if (p.x > b.minX - R && p.x < b.maxX + R && p.z > b.minZ - R && p.z < b.maxZ + R) {
         const pens = [[p.x - (b.minX - R), "x", b.minX - R], [(b.maxX + R) - p.x, "x", b.maxX + R], [p.z - (b.minZ - R), "z", b.minZ - R], [(b.maxZ + R) - p.z, "z", b.maxZ + R]];
@@ -112,7 +113,7 @@ const makeWalking = (walker, obstacles) => {
   };
   // does the straight way from a to b pass through a box (grown by g)?
   const crosses = (b, g, ax, az, bx, bz) => enters(b, g, ax, az, bx, bz) < Infinity;
-  const blocked = (x, z, but) => obstacles.some(o => o !== but && x > o.box.minX - R && x < o.box.maxX + R && z > o.box.minZ - R && z < o.box.maxZ + R);
+  const blocked = (x, z, but) => things.some(o => o !== but && x > o.box.minX - R && x < o.box.maxX + R && z > o.box.minZ - R && z < o.box.maxZ + R);
   /* the shortest way from a to b that touches nothing: the corners to turn at, one after the other, and b at the end.
      From any place it may go straight to any corner it can see (nothing stands in between), so the way is put together from
      such straight pieces, always thinking on from the corner that promises the shortest way as the crow flies.
@@ -120,7 +121,7 @@ const makeWalking = (walker, obstacles) => {
   const wayTo = (a, b) => {
     const g = R - 0.02;
     const holds = (o, p) => p.x > o.box.minX - g && p.x < o.box.maxX + g && p.z > o.box.minZ - g && p.z < o.box.maxZ + g;
-    const near = obstacles.filter(o => crosses(o.box, WAY.beside, a.x, a.z, b.x, b.z));
+    const near = things.filter(o => crosses(o.box, WAY.beside, a.x, a.z, b.x, b.z));
     // a place that lies in a thing's edge (the walker pressed against it, a goal set against it) can still be left and reached
     const clear = (p, q) => near.every(o => holds(o, p) || holds(o, q) || !crosses(o.box, g, p.x, p.z, q.x, q.z));
     if (clear(a, b)) return [b];
@@ -146,7 +147,7 @@ const makeWalking = (walker, obstacles) => {
     return [b];
   };
   // does nothing at all stand between p and q?
-  const open = (p, q) => !obstacles.some(o => crosses(o.box, R - 0.02, p.x, p.z, q.x, q.z));
+  const open = (p, q) => !things.some(o => crosses(o.box, R - 0.02, p.x, p.z, q.x, q.z));
   const walkTo = (pt, then = null, same = false) => {
     const t = clampBounds(new THREE.Vector3(pt.x, 0, pt.z));
     pushOut(t);
@@ -196,7 +197,7 @@ const makeWalking = (walker, obstacles) => {
     if (dist < 1e-6) return;
     const bx = p.x + dx / dist * far, bz = p.z + dz / dist * far;
     let first = null, when = Infinity;
-    for (const o of obstacles) { const e = enters(o.box, R - 0.02, p.x, p.z, bx, bz); if (e < when) { when = e; first = o; } }
+    for (const o of things) { const e = enters(o.box, R - 0.02, p.x, p.z, bx, bz); if (e < when) { when = e; first = o; } }
     if (first) detour(first, t, true);
   };
 
@@ -270,8 +271,9 @@ const makeWalking = (walker, obstacles) => {
   };
 
   // end: the place the walk is heading for
-  // keepIn(box): from now on the walker stays inside this box (a room); keepIn(null): it has the plain again. A walk under way ends
-  const keepIn = (box) => { BOUNDS = box || PLAIN; path = []; onArrive = null; };
+  // keepIn(box): from now on the walker stays inside this box (a room); keepIn(null): it has the plain again. A walk under way ends.
+  // own: a place that lies over the plain (the island in the sky) has only its own things in the way, not what stands under it
+  const keepIn = (box, own = null) => { BOUNDS = box || PLAIN; things = own || obstacles; path = []; onArrive = null; };
   // flyBy(k): how much the walker flies instead of walking, 0..1
   // letGo(): the pointer that was held down (walkTo with `same`) has been let go
   return { walkTo, step, lastMove, end: () => path[path.length - 1], keepIn, letGo, flyBy: (k) => { fly = k; } };

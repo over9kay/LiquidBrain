@@ -66,6 +66,11 @@
    for good, and its light throws a doorway on the top gallery: a
    long stair leads from there up to the slab west of the torch,
    which opens. From then on a warm light burns on the peak.
+   The warm flame also lights the bowl under the island. Its warm air
+   carries the wanderer up in one wide slow turn, to a stair that
+   hangs from the island's tip. Up there it flies, whatever stands in
+   the slots below: a tall obelisk holds the wind's name whole. Over
+   empty air a flier sinks; sunk too far, it glides down to the bowl.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -246,7 +251,8 @@ ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
 const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
 ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
-const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, and the cold bowl under it
+const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, the bowl under it, and the floors a flier finds up there
+ROOMS.ruins = { get room() { return island.ruins; }, part: "island", outside: true };   // up on the island: a place like a room, but its part is the same rock that is seen from the plain, and the plain is seen from it ("the Wind Ruins" below)
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
@@ -311,16 +317,18 @@ applyTime();
 // lantern that is carried into it. A part that is not there throws no shadow in the lantern's light either. The map editor shows
 // the rooms out on the plain as well (the one in the rock behind its door, the cottage's further north, behind the mountain), so that it can be
 // seen where they lie
-const aRoom = (p) => Object.values(ROOMS).some(r => parts[r.part] === p);
+const aRoom = (p) => Object.values(ROOMS).some(r => !r.outside && parts[r.part] === p);
 // under the open sky: out on the plain, or in a place that is not a room (the far side of the mountain). There the plain's own
 // ground, sky and air are drawn as well: the ground follows the lens, so it lies under any place
 const OPEN_AIR = ["ground", "sky", "air"];
 const outdoors = () => !inside || !!ROOMS[inside].room.open;
+// up on the island in the sky: a place of its own, but the whole plain is still there, far below it
+const overPlain = () => !!inside && !!ROOMS[inside].room.over;
 const showParts = () => {
   for (const p of Object.values(parts)) {
     const away = !there(p.name);
     for (const c of p.lit) c.away = away;
-    p.group.visible = inside ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
+    p.group.visible = inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
 };
 // the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
@@ -345,13 +353,14 @@ const startInside = () => {
   const p = walker.position, r = ROOMS[which].room, b = r.box;
   if (p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ) p.copy(r.entry);   // the room has moved since: come in by the door
   setInside(which);
+  if (r.over) landOnRuins();   // up on the island: on the floor that lies where it was left
 };
 
 /* ---------- picking ---------- */
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, island.fire.mesh, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -390,7 +399,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -416,7 +425,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || soaring || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -478,7 +487,7 @@ let visiting = null;        // the other tall front stone the player clicked to 
 let looking = null;         // that stone, while the lens is close to it
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
-let flightK = !progress.inside && ((progress.runes && runes.word() === "wind") || obelisk.near(walker.position)) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once (but not in a room)
+let flightK = progress.inside === "ruins" || (!progress.inside && ((progress.runes && runes.word() === "wind") || obelisk.near(walker.position))) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once (but not in a room)
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 /* the dial in the rock (world/room.js), once the watch is in it: click it and the wanderer goes to stand beside it, and the lens
@@ -514,9 +523,10 @@ const studyFrame = (dt, moving) => {
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
   // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out. Within the ring
   // round the small obelisk that still holds the w it flies too, and comes down over the ring's edge or once the w is out.
-  // In a room it walks, and on the way through a door, or down or up the stairs, it lands at once and walks through
-  const through = !!(passing || going);
-  const aim = !inside && !through && (runes.word() === "wind" || (there("obelisk") && obelisk.near(walker.position))) ? 1 : 0;
+  // In a room it walks, and on the way through a door, or down or up the stairs, it lands at once and walks through.
+  // Up on the island it always flies: the tall obelisk there holds the wind's name whole ("the Wind Ruins" below)
+  const through = !!(passing || going), up = inside === "ruins";
+  const aim = (up || !inside) && !through && (up || runes.word() === "wind" || (there("obelisk") && obelisk.near(walker.position))) ? 1 : 0;
   flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / (through ? FLIGHT_LAND : FLIGHT_FADE), 0, 1);
   flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
@@ -630,6 +640,8 @@ renderer.domElement.addEventListener("click", e => {
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
   // the slab west of the torch, once it stands open: go to it and in, to the head of the long stair
   if (hit.slabway) { if (slabOpen()) { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
+  // the bowl under the island: to light it with the warm flame, or (once it burns) to rise on its warm air ("the Wind Ruins" below)
+  if (hit.firebowl) { const v = island.fire; walkTo(v.step, () => { if (walker.position.distanceTo(v.step) > DOOR_NEAR.door) return; if (v.isLit()) lift(); else if (lantern.held() && lantern.warm()) lightFireBowl(); }); return; }
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
   if (hit.way) { const at = ROOMS[inside].room.entry; walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) leave(); }); return; }
@@ -821,7 +833,7 @@ const setInside = (which) => {
   inside = which || false;
   showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the rooms are not
   sky.show(outdoors());
-  for (const m of walkerShadow.userData.meshes) m.visible = outdoors();   // the sun does not reach into a room
+  for (const m of walkerShadow.userData.meshes) m.visible = outdoors() && !overPlain();   // the sun does not reach into a room (and up on the island the wanderer flies: its shadow is left out there)
   document.documentElement.classList.toggle("inside", inRock());   // the rock's dark behind the picture: in the rock, in the passage and in the Lamp Well
   document.documentElement.classList.toggle("house", inside === "house" || inside === "attic");   // the cottage's wood behind the picture, downstairs and up
   document.documentElement.dataset.theme = inRock() || nightNow > 0.5 ? "dark" : "light";   // the page's words stand on the dark in the rock
@@ -830,7 +842,7 @@ const setInside = (which) => {
   lantern.cut(inside ? ROOMS[inside].room.cut || null : null);   // nor does its light lie where this room has no floor
   litNow = null;
   lensAtOnce = true;
-  keepIn(inside ? ROOMS[inside].room.box : null);
+  keepIn(inside ? ROOMS[inside].room.box : null, inside ? ROOMS[inside].room.own || null : null);   // (own: on the island only what stands on it is in the way, not what stands on the plain under it)
   if (inside === "attic") attic.enter();   // the one in the mirror is made afresh, carrying what the wanderer carries now
 };
 // where the wanderer stands before the open door in the rock, and whether the cottage can be gone into: its door stands open and
@@ -1135,6 +1147,7 @@ const doorsHere = () => {
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
   if (slabOpen()) doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
   if (!below) doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: it is always open
+  if (there("island") && island.fire.isLit()) doorOf(island.fire.step, island.fire.at, DOOR_NEAR.door, () => lift(), island.fire.half);   // the burning bowl under the island: whoever steps to it rises
   if (there("windows") && windows.door && windows.door.isOpen()) doorOf(stoneStep(), windows.door.foot, DOOR_NEAR.door, () => pass(true, "stone"));
   if (houseOpen()) doorOf(cottage.way[2], cottage.way[1], DOOR_NEAR.door, () => pass(true, "house"));
   if (!below && there("trapdoor") && trapdoor.shown() && trapdoor.isOpen()) doorOf(trapdoor.foot, trapdoor.at, DOOR_NEAR.door, () => go(true));
@@ -1378,6 +1391,7 @@ const warmFrame = () => {
   if (busy() || !lantern.held()) return;
   if (inside === "hearth" && !lantern.warm() && walker.position.distanceTo(hearth.flame.stand) < hearth.flame.draws) warmLantern();
   else if (inside === "floor" && lantern.warm() && !lampWell.bowl.isLit() && walker.position.distanceTo(lampWell.bowl.step) < WARM_HOLD.draws) lightBowl();
+  else if (!inside && !below && there("island") && lantern.warm() && !island.fire.isLit() && walker.position.distanceTo(island.fire.step) < WARM_HOLD.draws) lightFireBowl();   // and to the cold bowl under the island ("the Wind Ruins" below)
 };
 let soaring = null;         // { stage, t, … } while the warm air carries the wanderer up the shaft
 const soarEye = { position: new THREE.Vector3() };   // where the lens looks from meanwhile (it stays back by the rail)
@@ -1429,6 +1443,151 @@ const soarFrame = (dt) => {
   soarEye.position.set(at.x, 0, inside === "well" ? Math.max(at.z, lampWell.edge + SOAR.rail) : at.z);
   lantern.aloft(true);
   lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+  return lastMove.moved > 1e-4;
+};
+
+/* the Wind Ruins (world/island.js): the island in the sky, as far as it is built: the way up, flying up there, and the way down.
+   The cold bowl under the island is lit like the one on the Lamp Well's floor: a lantern that holds the hearth's warm flame
+   is held over its lip (a click on the bowl, or simply carrying it close). Its warm air fills the wanderer's cloak and
+   carries it up in one wide slow turn, to the foot of the stair that hangs from the island's tip. The bowl burns for good:
+   from then on whoever steps to it rises.
+   Nothing in this game is ever lifted: the lens keeps its height, and the ground the wanderer is on is always at height 0
+   (the long stair in the Lamp Well does it the same way). So it is the world that sinks. Every part of it but the sky is
+   lowered by as much as the wanderer has risen (`high`), the island with it, until the island's floor lies where the sand
+   lay. The plain is still all there, far below, as it is that hour.
+   Up there the island is a place like a room (ROOMS.ruins): only what stands on it is in the wanderer's way, and nothing
+   of the plain can be clicked. The wanderer flies there, whatever stands in the slots down below: the tall obelisk at the
+   head of the stair holds the wind's name whole. The rule of the place:
+   over a floor the flier keeps to that floor's height. A floor a little higher it is lifted onto (RUIN.step: a stair's
+   step); a higher one is a wall of rock. Over empty air it sinks, slowly at first and then faster, so a short gap costs
+   little and a long one much; it lands on whatever floor it comes to that does not lie above it. Sunk too far with only
+   air under it (RUIN.lost), it has left the ruin: it comes down to the plain in one long quiet turn and lands beside the
+   bowl. Nothing is lost but the height.
+   With reduced motion the rise and the way down are not shown: the wanderer is at the stair's foot, or beside the bowl,
+   at once. */
+// the rise. time: the seconds it takes; wide: how far out the turn swings (units); stays: for how much of the way it stays
+// over the bowl before it drifts toward the stair's foot (0..1); over: how far above the stair's lowest slab it comes
+// in; down: at how much of the way it is that high, to be set down from there (0..1); spread: how much of a flier's
+// spread cloak it has in the air (0..1)
+const RISE = { time: 20, wide: 13, stays: 0.5, over: 1.6, down: 0.86, spread: 1 };
+// up on the island. step: how much higher than the flier a floor may lie and still be come onto (units); lift: how fast
+// it is lifted onto such a floor (units a second); sink: over empty air, how much faster it sinks with every second
+// (units a second, per second), and how fast at most; lost: how far under the floor it last was over it has left the ruin
+const RUIN = { step: 1.3, lift: 7, sink: [3, 9], lost: 14 };
+// the way down. sink: how fast it comes down (units a second); time: the seconds that takes at the least and at the
+// most; wide: how far out its turn swings; by: where it lands, measured from where it stands to light the bowl (east,
+// south); eases: how gently it is set down (1: at one even pace, more: fast first and ever slower); lands: over how
+// much of the end of the way it folds its cloak again, if no wind's name stands in the slots (0..1)
+const GLIDE = { sink: 8.5, time: [7, 16], wide: 16, by: [-4.5, 5], eases: 1.6, lands: 0.15 };
+let high = 0;               // how high above the plain the wanderer is just now: so far the world has sunk under it
+let sunkBy = 0;             // …and how far it has been lowered for that already
+let lifting = null;         // { t, from, fly } while the bowl's warm air carries the wanderer up to the island
+let gliding = null;         // { t, from, to, high, time, fly } while it comes down from the island to the plain
+let aired = 0, stood = 0;   // up there: for how many seconds it has been sinking, and how high the floor lies that it last was over
+// the world sinks under the wanderer (every part but the sky; a lantern that is carried is with the wanderer, and its
+// light lies on the floor under it)
+// the wanderer's own shadow from the sun lies on the ground it walks on: there is none while it is in the air
+const sunShade = (yes) => { for (const m of walkerShadow.userData.meshes) m.visible = yes; };
+const sinkWorld = () => {
+  if (!lifting && !gliding && !overPlain()) high = 0;   // anywhere else it stands on the ground
+  if (high === sunkBy) return;
+  sunkBy = high;
+  for (const p of Object.values(parts)) p.group.position.y = p.name === "sky" || (p.name === "lantern" && lantern.held()) ? 0 : -high;
+};
+// the wanderer goes and holds the lantern over the lip of the cold bowl under the island: the flame goes over, and the
+// bowl's warm air takes it up
+const lightFireBowl = () => {
+  walkTo(walker.position.clone());
+  held = null;
+  hideTag();
+  lighting = { stage: "up", t: 0, path: [island.fire.step.clone()], high: WARM_HOLD.bowl, catch: (done) => island.fire.light(lantern.lamps[0].at, done), out: () => [], then: () => lift() };
+};
+const lift = () => {
+  held = null;
+  hideTag();
+  walkTo(walker.position.clone());
+  lantern.aloft(true);   // no ground under it for its light and its shadows to lie on
+  sunShade(false);
+  lifting = { t: 0, from: walker.position.clone(), fly: 0 };
+};
+const liftFrame = (dt) => {
+  const s = lifting, at = walker.position, x0 = at.x, z0 = at.z, bowl = island.fire.at, foot = island.ruins.foot, E = RISE;
+  s.t += dt;
+  const k = reduceMotion ? 1 : Math.min(1, s.t / E.time);
+  // in over the bowl's lip to its middle, up over it, and (in the second half) over to the foot of the stair; round all
+  // of that one wide turn, which ends coming in to the stair from the south
+  const in_ = smooth(k / 0.1), on = smooth((k - E.stays) / (1 - E.stays)), turn = Math.min(1, k / 0.97), r = E.wide * Math.sin(Math.PI * turn), a = Math.PI / 2 - Math.PI * 2 * (1 - turn);
+  at.set(s.from.x + (bowl.x - s.from.x) * in_ + (foot.at.x - bowl.x) * on + Math.cos(a) * r, 0, s.from.z + (bowl.z - s.from.z) * in_ + (foot.at.z - bowl.z) * on + Math.sin(a) * r);
+  // up: to a little above the stair's lowest slab, and down onto it at the last
+  high = k < E.down ? (foot.top + E.over) * smooth(k / E.down) : foot.top + E.over * (1 - smooth((k - E.down) / (1 - E.down)));
+  s.fly = E.spread * smooth(k * 8);
+  lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+  if (k >= 1) {
+    // set down on the stair: from here on it is up on the island, and flies
+    lifting = null;
+    at.copy(foot.at);
+    setInside("ruins");
+    landOnRuins();
+    flightK = 1;
+    arrived = true;
+    store();
+    return false;
+  }
+  return lastMove.moved > 1e-4;
+};
+// up on the island, on the floor that lies where the wanderer is (a game that was left over empty air is picked up at the head of the stair)
+const landOnRuins = () => {
+  const p = walker.position, R = island.ruins;
+  if (R.floorAt(p.x, p.z) === -Infinity) p.copy(R.entry);
+  high = stood = R.floorAt(p.x, p.z);
+  aired = 0;
+};
+// every frame up there: the floor under the flier, a wall of rock in its way, or the empty air
+const ruinsFrame = (dt) => {
+  if (inside !== "ruins" || lifting || gliding) return;
+  const U = RUIN, p = walker.position, floorAt = island.ruins.floorAt;
+  let f = floorAt(p.x, p.z);
+  if (f > high + U.step) {
+    // a floor that lies too high is a wall: the flier does not get into it. It slides along it where it can
+    const bx = p.x - lastMove.dx, bz = p.z - lastMove.dz;
+    if (floorAt(p.x, bz) <= high + U.step) p.z = bz;
+    else if (floorAt(bx, p.z) <= high + U.step) p.x = bx;
+    else { p.x = bx; p.z = bz; }
+    lastMove.dx = p.x - bx; lastMove.dz = p.z - bz; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+    f = floorAt(p.x, p.z);
+  }
+  if (f >= high) { high = Math.min(f, high + U.lift * dt); aired = 0; stood = f; }   // on a floor, or being lifted onto one that lies a step higher
+  else {
+    // air under it, or a floor further down: it sinks, faster the longer it has been sinking
+    aired += dt;
+    high -= Math.min(U.sink[1], U.sink[0] * aired) * dt;
+    if (high <= f) { high = f; aired = 0; stood = f; }
+    else if (f === -Infinity && high < stood - U.lost) glide();
+  }
+  // the lantern throws no shadows up here (what could throw one stands far below), and its light lies only where a floor is
+  lantern.aloft(true);
+  lantern.floor(f !== -Infinity && high - f < 0.5);
+};
+// out of the ruin: down to the plain in one long quiet turn, to beside the bowl
+const glide = () => {
+  held = null;
+  hideTag();
+  const from = walker.position.clone(), to = island.fire.step.clone();
+  to.x += GLIDE.by[0]; to.z += GLIDE.by[1];
+  setInside(false);
+  lantern.aloft(true);
+  sunShade(false);
+  gliding = { t: 0, from, to, high, time: THREE.MathUtils.clamp(high / GLIDE.sink, ...GLIDE.time), fly: 1 };
+};
+const glideFrame = (dt) => {
+  const s = gliding, at = walker.position, x0 = at.x, z0 = at.z, G = GLIDE;
+  s.t += dt;
+  const k = reduceMotion ? 1 : Math.min(1, s.t / s.time), e = smooth(k), r = G.wide * Math.sin(Math.PI * k), a = Math.PI / 2 + Math.PI * 2 * k;
+  at.set(s.from.x + (s.to.x - s.from.x) * e + Math.cos(a) * r, 0, s.from.z + (s.to.z - s.from.z) * e + Math.sin(a) * r);
+  high = s.high * (1 - k) ** G.eases;
+  s.fly = Math.max(smooth(flightK), 1 - smooth((k - (1 - G.lands)) / G.lands));   // it folds its cloak as it lands, unless the wind's name stands in the slots
+  lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+  if (k >= 1) { high = 0; gliding = null; lantern.aloft(false); sunShade(true); arrived = true; walkTo(at.clone()); store(); return false; }
   return lastMove.moved > 1e-4;
 };
 
@@ -1717,7 +1876,7 @@ let frozen = false;   // the debug window (further down) has rewritten the saved
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
-  if (!passing && !riding && !soaring && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
+  if (!passing && !riding && !soaring && !lifting && !gliding && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -1788,7 +1947,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   attic.frame();   // the one in the mirror does what the wanderer has just done
   passage.frame(t);
   farSide.frame(t);
-  island.frame();
+  island.frame(dt, t);
   lampDoor.frame(t);
   lampWell.frame(dt, t, inside, walker.position);
   hearth.frame(t);
@@ -1801,7 +1960,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   south.frame(dt);
   cloak.frame(dt);
   air.frame(dt, t, look);
-  wake.frame(dt, flying, swift, rush, !!inside);   // no sand lies in a room
+  wake.frame(dt, flying, swift, rush, !!inside || high > 0);   // no sand lies in a room, nor in the sky
   lantern.frame(dt, t, walking, stride, flying, swift);
   key.frame(t);
   clue.frame();
@@ -1827,6 +1986,7 @@ export const debugTools = {
   current: () => { store(); return progress; },
   freeze: () => { frozen = true; },
   where: () => walker.position,
+  height: () => high,   // how high above the plain the wanderer is ("the Wind Ruins")
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
   times: () => Object.keys(TIMES),   // the times the dial knows, by name
@@ -1849,7 +2009,9 @@ export const debugTools = {
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
       { name: "Slab west of the torch, and the bowl outside it", ...south(mountain.slab, BESIDE * 2) },
-      { name: "Cold bowl under the island", ...south(island.bowl, BESIDE * 2) },
+      { name: "Bowl under the island", ...south(island.bowl, BESIDE * 2) },
+      { name: "Wind Ruins: the head of the hanging stair", x: island.ruins.entry.x, z: island.ruins.entry.z, inside: "ruins" },
+      { name: "Wind Ruins: the foot of the hanging stair", x: island.ruins.foot.at.x, z: island.ruins.foot.at.z, inside: "ruins" },
       { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
       { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
       { name: "Inside the third stone", ...south(stoneRoom.entry, 0), inside: "stone" },
@@ -1902,19 +2064,20 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
+  ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
   if (!passing && !riding && !soaring && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   // (on the bowl's warm air it spreads its cloak as a flier does)
-  const flying = soaring ? soaring.fly : smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
+  const flying = soaring ? soaring.fly : lifting ? lifting.fly : gliding ? gliding.fly : smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
   wanderer.fly(flying, swift, rush);
   climbFrame(dt, moving);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
-  if (inside === "rock") for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in the rock is darker than any shadow
+  if (inside === "rock" || high > 0) for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in the rock is darker than any shadow (and no stone's light reaches up into the sky)
   followHold(now);
   steerFrame(now);
   fetchFrame(dt);
@@ -1933,12 +2096,13 @@ const frame = (now) => {
   paneFrame();
 
   lensFrame();
-  follow(dt, soaring ? soarEye : walker, moving && !soaring, lastMove, noticed, soaring ? 0 : flying, swift, rush);   // (on the bowl's warm air the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
+  follow(dt, soaring ? soarEye : walker, moving && !soaring && !lifting && !gliding, lastMove, noticed, soaring || lifting || gliding ? 0 : flying, swift, rush);   // (on the bowl's warm air, and on the way down from the island, the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
-  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inRock() || inside === "stone" || inside === "far" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock and the passage, the cottage's planks
+  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inRock() || inside === "stone" || inside === "far" || inside === "ruins" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock and the passage, the cottage's planks
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
+  sinkWorld();   // as high as the wanderer has risen, so far the plain lies under it ("the Wind Ruins")
   world(dt, t, now, !!tagStone, walking, stride, flying, swift, rush);   // while a note hangs in the sky, the clouds' pen lines step back
 
   markerAge += dt;
