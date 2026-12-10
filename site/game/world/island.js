@@ -3,7 +3,8 @@
    its shadow on the sand, and the cold bowl that stands under it.
 
    A flat-topped rock, torn loose long ago, with smaller pieces hanging
-   to its west (each higher than the last) and to its east (each lower).
+   to its west (up and down, the last the highest of all) and to its
+   east (each lower than the last).
    What is left of an old observatory stands on it: a dome, columns,
    an arch, and a stair of slabs that hangs from its southern tip and
    ends in the air. It is seen from the very first picture, pale as
@@ -28,7 +29,10 @@
    small wind plates that tell of a gust). From that last stone a long
    stair of slabs hangs on chains, back west under the stones and under
    the island itself, to a stairwell that leads up to a trapdoor in the
-   court's floor (chainwalk.js).
+   court's floor (chainwalk.js). West of the island five stones hang
+   up the wind, the weather stairs: a gust pushes whoever stands on them
+   in the open, low walls give shelter, two bowls lift, and on the
+   highest stands the other great vane (weatherstairs.js).
 
    The lens only ever looks north, so the island is always seen from
    the south and from below. Its faces are three flat tones (lit,
@@ -41,6 +45,7 @@ import { makeLampKit, WARM } from "./lampkit.js";
 import { layCourt } from "./windcourt.js";
 import { makeVanes } from "./windvane.js";
 import { layChainWalk, makeShaft } from "./chainwalk.js";
+import { layWeather, makeWeather } from "./weatherstairs.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -53,11 +58,14 @@ const TIP = 9;                      // which point of the outline is the souther
 const SPINE = [-40, 44];            // the rock narrows toward a keel that runs under its middle from this z to this z
 const RINGS = [[0.74, 0.38], [0.42, 0.74], [0.1, 1]];   // it narrows in rings: how much of its width is left at each, and how much of the keel's depth is reached
 const DEEPEST = { z: 16, over: 80, least: 0.5 };   // where along the island the keel hangs lowest; how far from there it has risen to its least depth (a share of KEEL)
-/* the pieces that hang beside it: [x, z, the height of its top, its size, a great vane on it?]. West: the weather stairs, each
-   higher than the last; east: the lee stones, small, in one line straight down the wind from the island's east cape, each a
-   little lower than the last and so far from it that only a gust carries a flier across (scene.js, GUST); and a few strays */
+/* the pieces that hang beside it: [x, z, the height of its top, its size, a great vane on it?]. West: the weather stairs,
+   five stones in one line straight up the wind from the island's west cape. A flier loses height over every gap, so the
+   first, the second and the fourth each lie lower than the floor they are come to from, and near enough to be reached
+   in the calm; the third and the fifth lie high, and are come to on the warm air of a bowl (weatherstairs.js); east: the
+   lee stones, small, in one line straight down the wind from the island's east cape, each a little lower than the last
+   and so far from it that only a gust carries a flier across (scene.js, GUST); and a few strays */
 const PIECES = [
-  [-86, 8, 117, 9], [-106, -4, 124, 8], [-127, 10, 131, 9], [-147, -2, 138, 8], [-170, 4, 146, 10, true],
+  [-64.5, 2, 117, 9], [-85, 2, 112, 9], [-110.5, 2, 127, 9], [-132.5, 2, 122, 9], [-154.5, 2, 138, 10, true],
   [79, 2, 120, 6.5], [109, 2, 118, 6.5], [139, 2, 116, 6.5], [169, 2, 114, 6.5], [201, 2, 112, 8, true],
   [-84, -62, 128, 5], [98, -52, 121, 4], [-62, 86, 96, 4], [58, 74, 90, 5],
 ];
@@ -75,8 +83,9 @@ const MARKER = { x: -12, z: 58, wide: 1.8, tall: 9 };         // the obelisk at 
 const NAME = { top: 7.4, pitch: 1.75, size: 0.58, pen: 2.2, glow: "light-dark(#fff8e0, #ffe6a8)", lit: [0.55, 1] };
 const STAIR = { slabs: 9, wide: 7, deep: 3, thick: 1, out: 3, down: 1.1 };   // the stair that hangs from the tip: each slab lies this far further out and this much lower than the one before (low enough steps for a flier to take them)
 // the small wind plates that show a gust coming (windvane.js): one at the east cape, and one on each lee stone but the last,
-// at its northern rim, out of a flier's way: [x, z, the height of the ground there]
-const PLATES = [[52, -2.5, TOP], [77.5, -1, 120], [107.5, -1, 118], [137.5, -1, 116], [167.5, -1, 114]];
+// at its northern rim, out of a flier's way; and one at the west cape and on each of the weather stairs but the last:
+// [x, z, the height of the ground there]
+const PLATES = [[52, -2.5, TOP], [77.5, -1, 120], [107.5, -1, 118], [137.5, -1, 116], [167.5, -1, 114], [-47.5, -3, TOP], [-61.5, -1.6, 117], [-82, -3.4, 112], [-107.5, -1.4, 127], [-129.5, -3, 122]];
 const ROOTS = [[2, 1, 16], [6, 1, 12], [11, 1, 20], [14, 1, 14], [9, 2, 18], [4, 2, 22], [12, 2, 15]];   // what hangs down under the rock (roots, a chain): from which point of the outline, at which ring, and how long
 /* its colours by day and by night (a palette of its own, like the mountain's): the lit tone, the shade tone, the dark of its
    underside, and the haze it pales into with distance */
@@ -102,11 +111,17 @@ const WARM_AIR = { count: 9, long: 0.8, reach: 2.4, high: 14, pace: 1.7, ink: 0.
 // far it also looks down then (0..1); back: on the last lee stone nothing lies further east, and the way on is the chain
 // walk at the stone's southern rim: from this far west of that stone's middle the lens begins to come back behind the
 // walker, and from here on it stands there (it still looks down)
-const ASIDE = { from: [28, 52], down: 0.5, back: [-9, -2] };
+// west: on the weather side the way on lies up the wind, to the left: from this far west of the island's middle the lens
+// begins to look that way, from here on it does so as far as it does there, and how far that is (0..1: the stones lie
+// nearer to each other than the lee stones, so it need not draw back as far)
+const ASIDE = { from: [28, 52], down: 0.5, back: [-9, -2], west: [-40, -58], most: 0.62 };
 const SHINE = { pen: 2.6, fill: 0.8, time: 1.5 };   // a vane's mark in the court's floor, once the vane is turned: the pen its light is drawn with, how strongly the light fills it (0..1), and the seconds it takes to come up
 // places the debug window can go to, each [east, south] of the island's middle
 // (a third number: how high, for a place that lies under another floor)
-const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3], "the chain walk, under the lee stones": [120, 13.2, 90], "the landing under the court": [-5.4, 15, 66] };
+const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3], "the chain walk, under the lee stones": [120, 13.2, 90], "the landing under the court": [-5.4, 15, 66], "the west cape": [-47, 2], "the weather stairs, the second stone": [-79.5, 4.5], "the weather stairs, the fourth stone": [-126, 4.5], "the weather stairs, the highest stone": [-150.5, 2] };
+// the weather side (weatherstairs.js; the rule is scene.js's, WEATHER). from: west of this line (x) the air is the weather
+// side, where a gust takes a flier back to the court; home: where in the court it is set down
+const WEATHER = { from: -50, home: [-8, 15] };
 const ROOF = 1.4;                   // a floor is a roof over a flier, and nothing to it, when its underside lies more than this above the flier's feet (it must be more than the step a flier takes, RUIN.step in scene.js, or the next slab of a stair would be a roof)
 const LEVEL = 4;                    // a thing that stands on a floor is in a flier's way only while the flier is within this height of that floor (not for one that passes far under it, on the chain walk)
 const AROUND = 60;                  // up there the wanderer may fly this far out over empty air on every side of the ruin (it sinks long before)
@@ -299,9 +314,13 @@ export const makeIsland = (kit) => {
   // the way back underneath: the chain walk from the last lee stone to the stairwell under the court (chainwalk.js)
   const lastLee = pieces.find(p => p.vane && p.x > 0), lee = pieces.filter(p => p.x > 0 && p.z === lastLee.z).sort((a, b) => a.x - b.x);   // the lee stones: the pieces east of the island that lie in one line with the vane's stone
   const walk = layChainWalk({ body, at, top: TOP, stones: lee.map(p => ({ x: p.x, z: p.z, top: p.top, tip: p.low })) });
+  // the weather stairs: the pieces west of the island that lie in one line with the west vane's stone, the nearest first,
+  // with their walls and bowls (weatherstairs.js)
+  const lastWest = pieces.find(p => p.vane && p.x < 0), stairs = pieces.filter(p => p.x < 0 && p.z === lastWest.z).sort((a, b) => b.x - a.x);
+  const weather = layWeather({ body, at, stones: stairs.map(p => ({ x: p.x, z: p.z, top: p.top, plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]) })) });
 
   const { geos, inner, outline } = body.finish();
-  inner.push(...court.floor, ...walk.chains);
+  inner.push(...court.floor, ...walk.chains, ...weather.drifts);
   // what hangs down under the rock: each a fine line, bowed a little
   for (const [i, ring, long] of ROOTS) {
     const [x, y, z] = main.levels[ring + 1][i], bow = (hash(i, ring, 5) - 0.5) * long * 0.25;
@@ -313,6 +332,7 @@ export const makeIsland = (kit) => {
   const firmLines = lines([], firmInk, { sub: 0.2, byPlace: true });   // set anew as the lens moves: each stroke keeps its own hand
   high.add(fineLines, firmLines);
   const shaft = makeShaft({ kit, high, mats, fineInk, top: TOP, walk, open: !!(progress.ruins && progress.ruins.trap) });
+  const lifts = makeWeather({ kit, high, flame: makeFlame, spark: makeSpark, fineInk, bowls: weather.bowls, lit: (i) => !!(progress.ruins && progress.ruins[`lift${i + 1}`]) });
   // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
   const nameSegs = [];
   [..."wind"].forEach((letter, n) => nameSegs.push(...runeSegs(letter, MARKER.x, TOP + NAME.top - n * NAME.pitch, NAME.size, MARKER.z + MARKER.wide / 2 + 0.03)));
@@ -415,7 +435,7 @@ export const makeIsland = (kit) => {
   const across = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
   const floors = [
     { plan: PLAN, top: TOP, low: TOP - RIM - KEEL },   // (under the island's whole outline the rock counts as hanging as deep as its keel)
-    ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top, low: p.solid })),
+    ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top, low: p.solid, weather: stairs.indexOf(p) })),   // (weather: which of the weather stairs it is, or -1)
     ...slabs.map(s => ({ plan: across(s.x, s.z, STAIR.wide, STAIR.deep), top: s.top, low: s.top - STAIR.thick })),
     ...walk.floors,
   ];
@@ -439,6 +459,18 @@ export const makeIsland = (kit) => {
     for (const f of floors) if ((!best || f.top > best.top) && f.low <= h && within(f.plan, spot.x, spot.z)) best = f;
     return !!(best && best.rail);
   };
+  // the weather stairs: does a flier at the height `from` stand on one of them at that spot, out of every wall's lee?
+  // (a lee lies east of its wall, as wide as the wall is long)
+  const exposed = (x, z, from) => {
+    spot.set(x, 0, z).applyMatrix4(toLocal);
+    const h = local(from) + ROOF;
+    let best = null;
+    for (const f of floors) if ((!best || f.top > best.top) && f.low <= h && within(f.plan, spot.x, spot.z)) best = f;
+    if (!best || !(best.weather >= 0)) return false;
+    return !weather.walls.some(w => w.stone === best.weather && spot.x > w.x && spot.x < w.x + w.lee && Math.abs(spot.z - w.z) < w.half);
+  };
+  // …and is a spot out over the weather side (west of the island's west cape)?
+  const windward = (x, z) => spot.set(x, 0, z).applyMatrix4(toLocal).x < WEATHER.from;
   // what stands on it, each as a box on the ground the way the walker knows them: the dome's drum (three boxes for its
   // round), the columns, the arch's posts and the obelisk; y: the height of the floor it stands on (the island's ground, if not said)
   const boxOf = (x, z, w, d, y = TOP) => {
@@ -452,7 +484,7 @@ export const makeIsland = (kit) => {
     ...COLUMNS.map(([x, z]) => boxOf(x, z, COLUMN * 2, COLUMN * 2)),
     ...[-1, 1].map(s => boxOf(ARCH.x + s * ARCH.half, ARCH.z, ARCH.thick, ARCH.thick)),
     boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
-    ...[...court.blocks, ...winds.blocks].map(b => boxOf(...b)),
+    ...[...court.blocks, ...winds.blocks, ...weather.blocks].map(b => boxOf(...b)),
   ];
   // …of which only those on the flier's own level are in its way: `own` is that list, kept up to date by level(high)
   const own = [];
@@ -478,6 +510,14 @@ export const makeIsland = (kit) => {
     isOpen: () => !!(progress.ruins && progress.ruins.trap),
     open: () => { progress.ruins = { ...progress.ruins, trap: true }; shaft.open(true); },
   };
+  // the bowls on the weather stairs, for scene.js: where each stands and how high (at, top), where the wanderer stands to
+  // light it (step), where its warm air sets the wanderer down and how high that is (to, lands), what a click on it hits,
+  // and light(from, done), which is remembered
+  const liftBowls = weather.bowls.map((b, i) => ({
+    at: toWorld([b.x, b.z]), top: up(b.top), step: toWorld(b.step), to: toWorld([b.to.x, b.to.z]), lands: up(b.to.top), mesh: lifts.bowls[i].mesh,
+    isLit: lifts.bowls[i].isLit,
+    light: (from, done) => lifts.bowls[i].light(from, () => { progress.ruins = { ...progress.ruins, [`lift${i + 1}`]: true }; done(); }),
+  }));
   // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
   // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
   // wanderer down) and the lowest floor there is
@@ -486,14 +526,15 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap], obstacles: [], own, level,
+    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh)], obstacles: [], own, level,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge
-    floorAt, railed,
+    floorAt, railed, exposed, windward,
+    home: { at: toWorld(WEATHER.home), top: up(TOP) },   // where the wind sets down whoever it takes off the weather side: in the court
+    summit: { at: toWorld([lastWest.x, lastWest.z]), top: up(lastWest.top) },   // the highest of the weather stairs: from it the way back is over its eastern rim
     lee: new THREE.Vector3(1, 0, 0).transformDirection(g.matrix).setY(0).normalize(),   // the way a gust carries a flier: straight along the line of the lee stones
-    downwind: (p, from) => { const k = east(p, from); return k * (1 - smooth((spot.x - lastLee.x - ASIDE.back[0]) / (ASIDE.back[1] - ASIDE.back[0]))); },   // out east the lens looks down the wind, but for the last stone…
-    down: (p, from) => ASIDE.down * east(p, from),   // …and a little down, to where the next stone lies
+    downwind: (p, from) => { const k = east(p, from); spot.copy(p).applyMatrix4(toLocal); return k * (1 - smooth((spot.x - lastLee.x - ASIDE.back[0]) / (ASIDE.back[1] - ASIDE.back[0]))) - ASIDE.most * smooth((spot.x - ASIDE.west[0]) / (ASIDE.west[1] - ASIDE.west[0])); },   // out east the lens looks down the wind, but for the last stone; out west, up the wind… east(p, from),   // …and a little down, to where the next stone lies
     foot: { at: new THREE.Vector3(last.x, 0, last.z).applyMatrix4(g.matrix).setY(0), top: up(last.top) },
     spots: Object.fromEntries(Object.entries(SPOTS).map(([name, [x, z, h]]) => [name, { at: toWorld([x, z]), h: h === undefined ? h : up(h) }])),
     lowest: up(Math.min(...floors.map(f => f.top))),
@@ -517,6 +558,7 @@ export const makeIsland = (kit) => {
     sparks.frame(dt);
     g.updateWorldMatrix(true, false);   // (the whole plain may just have sunk under the wanderer, the island with it)
     winds.frame(dt, t, gust, camera.position);
+    lifts.frame(dt, t);
     g.worldToLocal(eye.copy(camera.position));
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
@@ -553,6 +595,7 @@ export const makeIsland = (kit) => {
     ruins,        // the place the island is for whoever is up on it
     vanes,        // the great vanes on its outermost stones
     shaft: shaftEnds,   // the stairwell between the chain walk's landing and the trapdoor in the court
+    lifts: liftBowls,   // the bowls on the weather stairs, whose warm air carries up to the next stone
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };
