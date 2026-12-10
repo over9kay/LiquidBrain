@@ -26,6 +26,10 @@
    turns the arm, carries the lantern on it, and says where the pit
    can be crossed.
 
+   Once the Great Lamp burns (world/lampwell.js) the pillar's shadow
+   lies over both halves of the pit for good, in the lamp's warm
+   light.
+
    The doorway in the back wall leads on into the wing's second room
    (world/twohands.js). The pale patch on the floor is the way back
    to the well's low gallery. It is bare: plain shapes and the joints
@@ -33,6 +37,7 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
+import { FLAME_OUT, FLAME_HIGH } from "./lantern.js";
 
 /* tweak freely */
 const AWAY = { east: 100, north: 6 };   // where the room lies from the doorway that leads to it: this far east (clear of the east wing, which lies that way too), and its open side this far north (the rock between is not drawn)
@@ -62,7 +67,7 @@ const DOOR = { x: 0, step: 0.9 };
 
 export const makeTurnBeam = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, circleSegs, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, nearWall, lampShadows } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, hw = ROOM.wide / 2, pw = PIER.wide / 2, H = ROOM.tall, f = 0.02;
@@ -168,8 +173,13 @@ export const makeTurnBeam = (kit) => {
   // in the walker's way: the pit at either side of the pier, for good; and of each band what the shadow does not carry
   // over (a band is crossed only as wide as the pier is)
   const sides = [{ box: { minX: cx - hw - 1, maxX: cx - pw, minZ: zn, maxZ: zs } }, { box: { minX: cx + pw, maxX: cx + hw + 1, minZ: zn, maxZ: zs } }];
-  const bands = [gapBlocks({ box: { minX: cx - pw, maxX: cx + pw, minZ: ps, maxZ: zs }, across: "z" }, 1), gapBlocks({ box: { minX: cx - pw, maxX: cx + pw, minZ: zn, maxZ: pn }, across: "z" }, 1)];
-  const lay = () => bands.forEach((b, i) => { const c = shadow.carries[i], w = c ? [Math.max(c[0], cx - pw), Math.min(c[1], cx + pw)] : null; b.lay(w && w[1] > w[0] ? [w] : []); });
+  const bands = [gapBlocks({ box: { minX: cx - pw, maxX: cx + pw, minZ: ps, maxZ: zs }, across: "z" }, 3), gapBlocks({ box: { minX: cx - pw, maxX: cx + pw, minZ: zn, maxZ: pn }, across: "z" }, 3)];
+  // once the Great Lamp burns, the pillar's shadow lies over both bands for good, in its warm light: as if a lantern hung
+  // in the plate on your side and another in the plate on the far side (each hangs toward the pillar)
+  const pit = { floors: [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }, { minX: cx - pw, maxX: cx + pw, minZ: pn, maxZ: ps }], gaps: [band(ps, zs), band(zn, pn)] };
+  const lampShades = [-1, 1].map(s => ({ shade: lampShadows(g, pit), at: new THREE.Vector3(cx, FLAME_HIGH, pz + s * (B.long - FLAME_OUT)) }));
+  const within = (c) => { const w = c ? [Math.max(c[0], cx - pw), Math.min(c[1], cx + pw)] : null; return w && w[1] > w[0] ? w : null; };   // a band is crossed only as wide as the pier is
+  const lay = () => bands.forEach((b, i) => b.lay([shadow.carries[i], ...lampShades.map(l => l.shade.carries[i])].map(within).filter(Boolean)));
   lay();
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
@@ -215,6 +225,7 @@ export const makeTurnBeam = (kit) => {
       if (angle < aim) angle = reduceMotion ? aim : Math.min(aim, angle + dt / B.time * Math.PI);
       stand();
       shadow.cast(here ? lantern.lamps[0].at : null, set && angle >= aim, corners, P.tall);   // a shadow that sweeps carries nobody
+      for (const l of lampShades) l.shade.cast(l.at, corners, P.tall);
       lay();
     },
   };

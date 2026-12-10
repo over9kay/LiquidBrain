@@ -59,6 +59,7 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 const FLAGS = [
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
   { label: "Lantern holds the blue flame", get: p => !!(p.lantern && p.lantern.blue), set: (p, on) => { p.lantern = on ? { held: true, blue: true } : p.lantern ? { held: true } : null; } },
+  { label: "Lantern holds the hearth's warm flame too (blue heart, warm rim)", get: p => !!(p.lantern && p.lantern.warm), set: (p, on) => { p.lantern = on ? { held: true, blue: true, warm: true } : p.lantern ? { held: true, blue: !!p.lantern.blue } : null; } },
   // the Lamp Well under the quarry: what has been opened there for good (a lantern set down in one of its rings is picked up again by "Lantern picked up")
   { label: "Lamp Well: stone bridge over the first gap is out", get: p => !!(p.well && p.well.gap), set: (p, on) => { p.well = { ...p.well, gap: on }; } },
   { label: "Lamp Well: stone bridge in the room of the two rings is out", get: p => !!(p.well && p.well.rings), set: (p, on) => { p.well = { ...p.well, rings: on }; } },
@@ -74,6 +75,9 @@ const FLAGS = [
   { label: "Lamp Well: the arm in the beam room holds its plate over the far side", get: p => !!(p.well && p.well.beam === "n"), set: (p, on) => { p.well = { ...p.well, beam: on ? "n" : "s" }; } },
   { label: "Lamp Well: the stone bridge in the room of the two hands is out", get: p => !!(p.well && p.well.hands), set: (p, on) => { p.well = { ...p.well, hands: on }; } },
   { label: "Lamp Well: the stair in the well's wall has been climbed (no bar across its head)", get: p => !!(p.well && p.well.stair), set: (p, on) => { p.well = { ...p.well, stair: on }; } },
+  { label: "Lamp Well: the bowl on the well's floor burns (a way up to the top gallery)", get: p => !!(p.well && p.well.bowl), set: (p, on) => { p.well = { ...p.well, bowl: on }; } },
+  { label: "Lamp Well: the Great Lamp burns (every way in the temple is open for good)", get: p => !!(p.well && p.well.lamp), set: (p, on) => { p.well = { ...p.well, lamp: on }; } },
+  { label: "Lamp Well: the slab west of the torch is open (the way out, and a way in)", get: p => !!(p.well && p.well.out), set: (p, on) => { p.well = { ...p.well, out: on }; } },
   { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; outOfHouse(p); } } },
   { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else { p.elder = null; outOfHouse(p); } } },
   { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; else outOfHouse(p); } },

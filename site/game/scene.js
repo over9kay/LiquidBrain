@@ -42,8 +42,8 @@
    Every door is gone through by clicking it, or by walking into it.
    An island of ruins hangs in the sky over the avenue, in view from
    the first picture; a cold stone bowl stands under it, and west of
-   the torch a slab is set into the rock, shut. Nothing can be done
-   with any of the three yet: they belong to the temples to come.
+   the torch a slab is set into the rock, shut: it is the way out of
+   the first of the temples to come, and opens from inside.
    In the quarry on the far side of the mountain a stair goes down
    into the ground, to the first of them: the Lamp Well. A door there
    shows only in the lantern's light; behind it a great shaft opens,
@@ -59,6 +59,13 @@
    shadow bridges the pit on the other side; then a stone turns by
    itself, and the moment to cross must be caught. The wing ends on
    the well's floor, and a stair in the shaft's wall leads back up.
+   Under that floor burns the one flame that never went out. The
+   lantern takes it and lights the bowl on the floor; the bowl's warm
+   air lifts the wanderer up the shaft, where it lights the Great
+   Lamp. The lamp's shadows stay, so every way in the temple is open
+   for good, and its light throws a doorway on the top gallery: a
+   long stair leads from there up to the slab west of the torch,
+   which opens. From then on a warm light burns on the peak.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -114,6 +121,9 @@ import { makeWallFigure } from "./world/wallfigure.js";
 import { makeLongWall } from "./world/longwall.js";
 import { makeTurnBeam } from "./world/turnbeam.js";
 import { makeTwoHands } from "./world/twohands.js";
+import { makeHearth } from "./world/hearth.js";
+import { makeLongStair } from "./world/longstair.js";
+import { makeClueBowl } from "./world/cluebowl.js";
 import { makeFirstGap } from "./world/firstgap.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
@@ -205,7 +215,7 @@ const stoneRoom = part("stoneroom", "Places", makeStoneRoom, () => ({ door: wind
 ROOMS.stone = { room: stoneRoom, part: "stoneroom" };
 const farSide = part("farside", "Places", makeFarSide, () => ({ hall: passage.opening.at }));   // farside.js: the quarry on the far side of the mountain, out through the hall's far opening
 ROOMS.far = { room: farSide, part: "farside", under: "passage" };   // going back from there is going into the hall
-/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js; what they share is in lampkit.js).
+/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js, hearth.js, longstair.js; what they share is in lampkit.js).
    Each room is a part and a place of its own, entered from the one before it ("the Lamp Well" below) ---------- */
 const lampDoor = part("lampdoor", "The Lamp Well", makeLampDoor, () => ({ stair: farSide.stair, lantern }));   // the foot of the stair in the quarry, and the door the lantern's light draws
 const lampWell = part("lampwell", "The Lamp Well", makeLampWell, () => ({ door: lampDoor.door, lantern }));    // the shaft with the Great Lamp, seen from its top gallery
@@ -231,6 +241,11 @@ const twoHands = part("twohands", "The Lamp Well", makeTwoHands, () => ({ door: 
 ROOMS.beam = { room: turnBeam, part: "turnbeam", under: "low" };
 ROOMS.hands = { room: twoHands, part: "twohands", under: "beam" };
 ROOMS.floor = { room: lampWell.floor, part: "lampwell", under: "hands" };   // the floor of the well: the same part as its galleries, seen from the shaft's bottom
+const hearth = part("hearth", "The Lamp Well", makeHearth, () => ({ door: { at: lampWell.hearthStair.end }, lantern }));   // the low round room under the well's floor, with the one flame that never went out
+ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
+const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
+ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
+const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, and the cold bowl under it
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -282,7 +297,7 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("ajal")) inTheWay.push(dryTree, ajal);
@@ -336,7 +351,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -352,7 +367,7 @@ const pick = (e) => {
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -375,7 +390,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -401,7 +416,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
+const busy = () => leaving || fetching || passing || riding || soaring || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy();
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -613,6 +628,8 @@ renderer.domElement.addEventListener("click", e => {
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
+  // the slab west of the torch, once it stands open: go to it and in, to the head of the long stair
+  if (hit.slabway) { if (slabOpen()) { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
   if (hit.way) { const at = ROOMS[inside].room.entry; walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) leave(); }); return; }
@@ -632,6 +649,11 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.push) { const v = ROOMS[inside].room.rail, plan = v.plan(walker.position); walkTo(plan.stand, () => { if (walker.position.distanceTo(plan.stand) < v.near) { v.push(plan.dir); store(); } }); return; }
   // the north wing: a capstan in the room with the turning beam (go and stand beside it, then push: the beam goes half round)
   if (hit.capstan !== undefined) { const r = ROOMS[inside].room, v = r.capstans[hit.capstan]; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near) { r.push(); store(); } }); return; }
+  // the hearth's niche: go and stand before it, then hold the lantern up to the flame (if it is carried, and has not caught it yet)
+  if (hit.hearth) { const v = hearth.flame; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near && lantern.held() && !lantern.warm()) warmLantern(); }); return; }
+  // the bowl on the well's floor: go and stand before it. A lantern that holds the hearth's flame lights it; once it
+  // burns, its warm air carries the wanderer up the shaft
+  if (hit.bowl) { const v = lampWell.bowl; walkTo(v.step, () => { if (walker.position.distanceTo(v.step) > DOOR_NEAR.door) return; if (v.isLit()) goOn("updraft"); else if (lantern.held() && lantern.warm()) lightBowl(); }); return; }
   // the cottage's stairs: go to their foot, then up into the attic
   // a window in the room behind the stone door: go and stand under it; the one that glows opens ("the stone room" below)
   if (hit.pane !== undefined) { const i = hit.pane, at = stoneRoom.standAt(i); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6 && stoneRoom.next(i)) openPane(i); }); return; }
@@ -814,6 +836,10 @@ const setInside = (which) => {
 // where the wanderer stands before the open door in the rock, and whether the cottage can be gone into: its door stands open and
 // the copy has come out of it (not from the plain underneath, where no door leads anywhere yet)
 const rockStep = () => new THREE.Vector3(mountain.door.at.x, 0, -WORLD);
+// where the wanderer stands before the slab west of the torch, and whether that slab has been opened (from inside, at the
+// head of the long stair: world/longstair.js)
+const slabStep = () => new THREE.Vector3(mountain.slab.x, 0, -WORLD);
+const slabOpen = () => !below && !!(progress.well && progress.well.out);
 const stoneStep = () => windows.door.foot.clone().addScaledVector(windows.door.out, R + 0.6);   // before the door in the third stone
 const houseOpen = () => !below && cottage.unlocked() && cottage.opened() >= 1 && !!copy.saved();
 // the cottage's steps: how high the wanderer stands at a spot on its way up or down them (cottage.way: inside the doorway, the
@@ -863,6 +889,14 @@ const LAMP_WAYS = {
   // the stair in the well's wall, between its floor and the low gallery: up from below, and (once it has been climbed) down from above
   rise: { from: "floor", into: "low", step: () => lampWell.wallStair.foot, at: () => lampWell.wallStair.first, half: () => lampWell.wallStair.half, open: () => true, go: () => wallStair(true) },
   sink: { from: "low", into: "floor", step: () => lampWell.wallStair.top, at: () => lampWell.wallStair.onto, half: () => lampWell.wallStair.half, open: () => lampWell.wallStair.known(), go: () => wallStair(false) },
+  // down the stair at the foot of the floor's back wall, into the hearth; and, once the bowl in the middle of the floor
+  // burns, up the shaft on its warm air to the top gallery (soar, below)
+  hearth: { from: "floor", step: () => lampWell.hearthStair.head, at: () => lampWell.hearthStair.end, half: () => lampWell.hearthStair.half, open: () => true, rise: (at) => lampWell.hearthStair.rise(at) },
+  updraft: { from: "floor", into: "well", step: () => lampWell.bowl.step, at: () => lampWell.bowl.at, half: () => lampWell.bowl.half, open: () => lampWell.bowl.isLit(), go: () => soar() },
+  // once the Great Lamp burns: through the doorway its light throws on the top gallery's near wall, to the foot of the
+  // long stair (ascent), and from there back down through the doorway in the stair's back wall (descent)
+  ascent: { from: "well", step: () => lampWell.out.step, at: () => lampWell.out.at, half: () => lampWell.out.half, open: () => lampWell.out.isOpen(), go: () => longWay(true) },
+  descent: { from: "ascent", into: "well", step: () => longStair.foot.step, at: () => longStair.foot.at, half: () => longStair.foot.half, open: () => true, go: () => longWay(false) },
   // the lift between the well's low gallery and its top one: up from below, and (once it has been up) down from above
   lift: { from: "low", into: "well", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => true, go: () => ride(true) },
   drop: { from: "well", into: "low", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => lampWell.lift.known(), go: () => ride(false) },
@@ -871,6 +905,11 @@ const LAMP_WAYS = {
 const doorWays = (which) => {
   if (which === "rock") {
     const x = mountain.door.at.x, z = mountain.door.at.z;
+    return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
+  }
+  if (which === "ascent") {
+    // in through the open slab west of the torch, to the head of the long stair, and out again to a little before it
+    const { x, z } = mountain.slab;
     return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
   }
   if (which === "attic") {
@@ -969,6 +1008,16 @@ const wallStair = (up) => {
   passing = { into: up ? "low" : "floor", path: w.path, then: w.then, next: w.next, rise: up ? S.rise.floor : S.rise.low, riseAfter: up ? S.rise.low : S.rise.floor, dim: S.dim };
   passing.far = wayLong(walker.position, passing.path);
   if (up) S.climbed();   // from now on its head on the low gallery is open
+};
+// between the well's top gallery and the foot of the long stair. The doorway is in the gallery's near wall, so the
+// wanderer leaves the gallery toward you and comes out of the doorway in the stair's back wall (and the other way round)
+const longWay = (up) => {
+  const G = lampWell.out, F = longStair.foot;
+  held = null;
+  hideTag();
+  passing = up ? { into: "ascent", path: [G.at.clone()], then: new THREE.Vector3(F.at.x, 0, F.at.z - PASS.deep), next: [F.landing.clone()] }
+    : { into: "well", path: [F.step.clone(), new THREE.Vector3(F.at.x, 0, F.at.z - PASS.deep)], then: G.at.clone(), next: [G.back.clone()] };
+  passing.far = wayLong(walker.position, passing.path);
 };
 // through the doorway that the arch's shadow is on the wall, into the cell behind it (north), and back out of the cell
 // through it. It is a second way between the two, beside the real door, so it is laid out here by hand
@@ -1084,6 +1133,7 @@ const doorsHere = () => {
     return list;
   }
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
+  if (slabOpen()) doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
   if (!below) doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: it is always open
   if (there("windows") && windows.door && windows.door.isOpen()) doorOf(stoneStep(), windows.door.foot, DOOR_NEAR.door, () => pass(true, "stone"));
   if (houseOpen()) doorOf(cottage.way[2], cottage.way[1], DOOR_NEAR.door, () => pass(true, "house"));
@@ -1200,10 +1250,14 @@ const faintFrame = (dt) => {
    stand still, and such a shadow carries (each room works out its own, and says where its floor can be walked).
    And nobody stays where no light is: whoever goes too far from the lantern it has set down, or tries to leave the room it
    stands in, is caught by the dark as in the passage, passes out, and wakes kneeling beside the lantern. Nothing is lost;
-   but the lantern cannot be left behind. In the well itself the lens rises and looks down the shaft (lookDown in lens.js). */
+   but the lantern cannot be left behind. In the well itself the lens rises and looks down the shaft (lookDown in lens.js).
+   All this ends when the Great Lamp is lit ("the rise" below): its light is everywhere in the temple, nobody passes out
+   any more, and the lantern may stand wherever it was left. */
 const LEFT = { clear: 12, faint: 16 };   // with the lantern set down: up to how far from it the wanderer sees clearly, and how far from it the dark has closed (units)
 // where the lantern stands, if it stands in a ring in the room the wanderer is in
-const lampLeft = () => { const s = lantern.planted(); return s && s.in === inside ? s : null; };
+// (once the Great Lamp burns there is light everywhere in the temple: the dark has nobody any more)
+const lampLit = () => lampWell.lamp.isLit();
+const lampLeft = () => { const s = lantern.planted(); return !lampLit() && s && s.in === inside ? s : null; };
 // where the wanderer wakes when it has passed out in the Lamp Well: beside the ring the lantern stands in, in the room that
 // is in ({ at, room }; null: the lantern is not set down anywhere)
 const wakeBeside = () => {
@@ -1213,7 +1267,7 @@ const wakeBeside = () => {
 };
 // With the lantern set down somewhere, the only ways open are those that lead to the room it stands in, and those into a
 // place with a light of its own (lit). into: the place a way leads to
-const mayGo = (into, lit) => { const s = lantern.planted(); return !s || lit || s.in === into; };
+const mayGo = (into, lit) => { const s = lantern.planted(); return !s || lit || s.in === into || lampLit(); };
 // out of a room, back the way it came; and on through a doorway into the next (to). Not without the lantern
 const leave = () => (mayGo(ROOMS[inside].under) ? pass(false) : swoon());
 const goOn = (to) => { const w = LAMP_WAYS[to]; return !mayGo(w.into || to, w.lit) ? swoon() : w.go ? w.go() : pass(true, to); };
@@ -1233,48 +1287,149 @@ const lensFrame = () => {
 };
 
 // by day, a cold lantern carried toward the torch: the flame leans toward it, and close by the wanderer goes up to light it
-let lighting = null;        // { stage, t, path } while it goes up the steps, lights the lantern and comes down again
+// (the same holding up is used in the Lamp Well, at the hearth and at the bowl: "the rise" below. path: the way to where it
+// stands for it; rise: how high it stands on that way; high: how far up it holds the lantern, 0..1; catch(done): what
+// happens once it is up, done is called when the flame has gone over; out(): the way it goes afterwards; then(): what follows)
+let lighting = null;        // { stage, t, path, … } while it goes up the steps, lights the lantern and comes down again
 const kindleFrame = () => {
   const cold = lantern.held() && !lantern.blue() && !inside && !below && nightAim === 0 && nightNow === 0;
-  mountain.lean(cold || lighting ? lantern.lamps[0].at : null);
+  mountain.lean(cold || (lighting && lighting.torch) ? lantern.lamps[0].at : null);
   if (!cold || busy() || Math.hypot(walker.position.x - mountain.gate.x, walker.position.z + WORLD) > KINDLE_NEAR) return;
   walkTo(walker.position.clone());   // it stops whatever it was walking to
   held = null;
   hideTag();
-  const t = mountain.torch.foot, x = t.x + HOLD_AT.aside;
-  lighting = { stage: "up", t: 0, path: [new THREE.Vector3(x, 0, -WORLD), new THREE.Vector3(x, 0, t.z + HOLD_AT.before)] };
+  const torch = mountain.torch, x = torch.foot.x + HOLD_AT.aside;
+  lighting = {
+    stage: "up", t: 0, torch: true, path: [new THREE.Vector3(x, 0, -WORLD), new THREE.Vector3(x, 0, torch.foot.z + HOLD_AT.before)], rise: mountain.onSteps, high: 1,
+    // the blue flame spills over the bowl's rim on the lantern's side and goes down into it
+    catch: (done) => { const side = Math.sign(lantern.lamps[0].at.x - torch.foot.x) || 1; lantern.kindle(new THREE.Vector3(torch.foot.x + side * torch.wide, torch.rim, torch.foot.z), done); },
+    out: () => [new THREE.Vector3(walker.position.x, 0, -WORLD + PASS.out)],
+  };
 };
 const handAt = new THREE.Vector3();
 const lightFrame = (dt) => {
-  const l = lighting, H = HOLD_UP, torch = mountain.torch;
+  const l = lighting, H = HOLD_UP;
   l.t += dt;
   const next = (stage) => { l.stage = stage; l.t = 0; };
   if (l.stage === "up" || l.stage === "down") {
-    alongWay(dt, l.path, mountain.onSteps);
+    alongWay(dt, l.path, l.rise);
     if (l.path.length) return true;
-    if (l.stage === "down") { lighting = null; walker.position.y = 0; walkTo(walker.position.clone()); store(); return false; }
+    if (l.stage === "down") { lighting = null; walker.position.y = 0; walkTo(walker.position.clone()); store(); if (l.then) l.then(); return false; }
     next("turn");
     return false;
   }
-  wanderer.faceTo(Math.PI, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));   // it faces the torch
-  // how far the lantern is held up: up while it lifts it, all the way while the flame comes over and a while after, down again
-  const k = l.stage === "turn" ? 0 : l.stage === "lift" ? (reduceMotion ? 1 : smooth(l.t / H.lift)) : l.stage === "lower" ? (reduceMotion ? 0 : 1 - smooth(l.t / H.lower)) : 1;
-  wanderer.holdUp(k);
-  lantern.raise(k, wanderer.hand(handAt));
+  wanderer.faceTo(Math.PI, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));   // it faces the flame (every one of them is to the north of where it stands)
+  holdHigh(heldUp(l.stage, l.t) * l.high);
   if (l.stage === "turn" && l.t >= (reduceMotion ? 0 : H.turn)) next("lift");
-  else if (l.stage === "lift" && l.t >= (reduceMotion ? 0 : H.lift)) {
-    // the blue flame spills over the bowl's rim on the lantern's side and goes down into it
-    const side = Math.sign(lantern.lamps[0].at.x - torch.foot.x) || 1;
-    next("catch");
-    lantern.kindle(new THREE.Vector3(torch.foot.x + side * torch.wide, torch.rim, torch.foot.z), () => { next("hold"); store(); });
-  } else if (l.stage === "hold" && l.t >= (reduceMotion ? H.still : H.hold)) next("lower");
+  else if (l.stage === "lift" && l.t >= (reduceMotion ? 0 : H.lift)) { next("catch"); l.catch(() => { next("hold"); store(); }); }
+  else if (l.stage === "hold" && l.t >= (reduceMotion ? H.still : H.hold)) next("lower");
   else if (l.stage === "lower" && l.t >= (reduceMotion ? 0 : H.lower)) {
-    wanderer.holdUp(0);
-    lantern.raise(0);
+    holdHigh(0);
     l.stage = "down";
-    l.path = [new THREE.Vector3(walker.position.x, 0, -WORLD + PASS.out)];
+    l.path = l.out();
   }
   return false;
+};
+// how far the lantern is held up at a stage of that: not yet while the wanderer turns, up while it lifts it, all the way
+// while the flame goes over and a while after, down again (stage, and the seconds it has lasted)
+const heldUp = (stage, t) => (stage === "turn" ? 0 : stage === "lift" ? (reduceMotion ? 1 : smooth(t / HOLD_UP.lift)) : stage === "lower" ? (reduceMotion ? 0 : 1 - smooth(t / HOLD_UP.lower)) : 1);
+const holdHigh = (k) => { wanderer.holdUp(k); lantern.raise(k, k > 0 ? wanderer.hand(handAt) : undefined); };
+
+/* the rise (world/hearth.js, world/lampwell.js): how the Great Lamp is lit, and the Lamp Well's end.
+   In the hearth under the well's floor burns the one flame that never went out. The wanderer holds the lantern up to it
+   (a click on the niche, or simply carrying the lantern close), and the lantern burns with a blue heart and a warm rim.
+   With that flame the cold bowl in the middle of the well's floor is lit, in the same way. The warm air over the burning
+   bowl fills the wanderer's cloak and carries it up the shaft: nothing can go wrong on the way. Before the Great Lamp it
+   stops, holds the lantern up high as it did at the blue torch, and the Great Lamp burns again. Then the air carries it
+   on, over the rail, and sets it down on the top gallery.
+   The well is drawn as one place from its floor and as another from its top gallery, so the picture goes dark for a
+   moment on the way up and changes from the one to the other (the wanderer has drifted from over the bowl toward the
+   gallery meanwhile, and comes up between the lamp and the rail, where it is seen). While it hangs in the shaft the
+   lens stays back by the rail, where it stands for whoever looks down from there, and the lantern throws no shadows:
+   there is no ground under it for them to lie on. From then on the burning bowl is a way up for whoever steps to it.
+   With reduced motion nothing glides and nothing fades: the wanderer is before the lamp at once, holds the lantern up
+   for a moment, and stands on the gallery. */
+const WARM_HOLD = { hearth: 0.4, bowl: 0.35, draws: 3 };   // how far up the lantern is held to the hearth's flame and over the bowl's lip (0..1; 1 is as high as at the blue torch), and how near the bowl a lantern with the hearth's flame must be carried for the wanderer to go and light it by itself
+// the rise. show: how high over the well's floor the wanderer is seen to rise before the picture goes dark; deep: how far
+// under the place where it stops it comes out of the dark, seen from the top gallery; hang: how high it hangs when it
+// stops before the Great Lamp (its feet, from the top gallery's floor: low enough for the lantern, held up high, to
+// come to the lamp's middle); clear: how far south of the lamp's line it hangs there; time: the seconds of the three
+// ways (off the floor, up to the lamp, on to the gallery); watch: the seconds it stays to see the lamp's light grow;
+// bob: how much it rocks on the air while it hangs there (units, and how fast); over: how high over the gallery's
+// floor it crosses the rail; land: how far from the rail it is set down; rail: how far behind the rail the spot is
+// that the lens stays over meanwhile; spread: how much of a flier's spread cloak it has in the air (0..1)
+const SOAR = { show: 7, deep: 9, hang: -1.2, clear: 4.6, time: [3.4, 3.6, 4], watch: 2.4, bob: [0.14, 1.6], over: 2.1, land: 2.4, rail: 0.75, spread: 1 };
+// the wanderer goes and holds the lantern up to the hearth's flame, which goes over into it
+const warmLantern = () => {
+  walkTo(walker.position.clone());   // it stops whatever it was walking to
+  held = null;
+  hideTag();
+  lighting = { stage: "up", t: 0, path: [hearth.flame.stand.clone()], high: WARM_HOLD.hearth, catch: (done) => lantern.warmUp(hearth.flame.at, done), out: () => [] };
+};
+// …and holds it over the lip of the cold bowl on the well's floor: the flame goes over into the bowl, and its warm air takes the wanderer up
+const lightBowl = () => {
+  walkTo(walker.position.clone());
+  held = null;
+  hideTag();
+  lighting = { stage: "up", t: 0, path: [lampWell.bowl.step.clone()], high: WARM_HOLD.bowl, catch: (done) => lampWell.bowl.light(lantern.lamps[0].at, done), out: () => [], then: () => goOn("updraft") };
+};
+// a lantern that could catch the hearth's flame, carried close to it, and one that holds it, carried close to the cold bowl: the wanderer goes by itself, as at the torch
+const warmFrame = () => {
+  if (busy() || !lantern.held()) return;
+  if (inside === "hearth" && !lantern.warm() && walker.position.distanceTo(hearth.flame.stand) < hearth.flame.draws) warmLantern();
+  else if (inside === "floor" && lantern.warm() && !lampWell.bowl.isLit() && walker.position.distanceTo(lampWell.bowl.step) < WARM_HOLD.draws) lightBowl();
+};
+let soaring = null;         // { stage, t, … } while the warm air carries the wanderer up the shaft
+const soarEye = { position: new THREE.Vector3() };   // where the lens looks from meanwhile (it stays back by the rail)
+const soar = () => {
+  held = null;
+  hideTag();
+  walkTo(walker.position.clone());
+  soaring = { stage: "off", t: 0, from: walker.position.clone(), fly: 0 };
+};
+const soarFrame = (dt) => {
+  const s = soaring, at = walker.position, x0 = at.x, z0 = at.z, bowl = lampWell.bowl.at, hang = SOAR.hang, before = bowl.z + SOAR.clear, H = HOLD_UP;
+  const fade = (k) => { if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3); };
+  const next = (stage) => { s.stage = stage; s.t = 0; };
+  const share = (seconds) => (reduceMotion ? 1 : Math.min(1, s.t / seconds));
+  s.t += dt;
+  if (s.stage === "off") {
+    // off the floor: up, and in over the bowl's lip to its middle; the picture goes dark as it rises out of it
+    const k = share(SOAR.time[0]), in_ = smooth((k - 0.3) / 0.5);
+    at.set(s.from.x + (bowl.x - s.from.x) * in_, SOAR.show * k, s.from.z + (bowl.z - s.from.z) * in_);
+    s.fly = SOAR.spread * smooth(k * 3);
+    fade((k - 0.55) / 0.45);
+    if (k >= 1) { setInside("well"); at.set(bowl.x, hang - SOAR.deep, before); next("come"); }
+  } else if (s.stage === "come") {
+    // seen from the top gallery: up out of the depth, slower and slower, to before the Great Lamp
+    const k = share(SOAR.time[1]);
+    at.y = hang - SOAR.deep * (1 - k) * (1 - k);
+    s.fly = SOAR.spread;
+    fade(1 - k * 3);
+    if (k >= 1) next(!lampLit() && lantern.held() && lantern.warm() ? "turn" : "on");
+  } else if (s.stage === "on") {
+    // on: up, south over the rail, and down onto the gallery
+    const k = share(SOAR.time[2]), land = lampWell.edge + SOAR.land;
+    at.z = before + (land - before) * smooth((k - 0.1) / 0.9);
+    at.y = (hang + (SOAR.over - hang) * smooth(k / 0.6)) * (1 - smooth((k - 0.7) / 0.3));
+    s.fly = SOAR.spread * (1 - smooth((k - 0.82) / 0.18));
+    if (k >= 1) { at.y = 0; soaring = null; lantern.aloft(false); arrived = true; walkTo(at.clone()); store(); return false; }
+  } else {
+    // before the lamp: it turns to it, lifts the lantern up high, the flame goes over, it stays to see the light grow, and lowers it
+    wanderer.faceTo(Math.PI, reduceMotion ? 1 : 1 - Math.exp(-dt * 8));
+    holdHigh(heldUp(s.stage, s.t));
+    if (s.stage === "turn" && s.t >= (reduceMotion ? 0 : H.turn)) next("lift");
+    else if (s.stage === "lift" && s.t >= (reduceMotion ? 0 : H.lift)) { next("catch"); lampWell.lamp.light(lantern.lamps[0].at, () => { next("hold"); store(); }); }
+    else if (s.stage === "hold" && s.t >= (reduceMotion ? H.still : H.hold + SOAR.watch)) next("lower");
+    else if (s.stage === "lower" && s.t >= (reduceMotion ? 0 : H.lower)) { holdHigh(0); next("on"); }
+    s.hung = (s.hung || 0) + dt;
+    at.y = hang + (reduceMotion ? 0 : SOAR.bob[0] * Math.sin(s.hung * SOAR.bob[1]));
+  }
+  // the lens: with the wanderer while it is over the gallery, but no further toward the shaft than the rail
+  soarEye.position.set(at.x, 0, inside === "well" ? Math.max(at.z, lampWell.edge + SOAR.rail) : at.z);
+  lantern.aloft(true);
+  lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+  return lastMove.moved > 1e-4;
 };
 
 /* the plain underneath (world/underside.js). Under the open door in the ground lies a second plain: the same plain turned over.
@@ -1562,7 +1717,7 @@ let frozen = false;   // the debug window (further down) has rewritten the saved
 const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
-  if (!passing && !riding && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
+  if (!passing && !riding && !soaring && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -1571,7 +1726,7 @@ const store = () => {
   progress.night = nightAim === 1;
   progress.flower = { x: flower.at.x, z: flower.at.z, bloomed: flower.bloomed() };
   // the lantern: carried, or set down in a ring of the Lamp Well (planted: the room and the place); null: it still stands where it was found
-  progress.lantern = lantern.held() ? { held: true, blue: lantern.blue() } : lantern.planted() ? { held: false, blue: lantern.blue(), planted: lantern.planted() } : null;
+  progress.lantern = lantern.held() ? { held: true, blue: lantern.blue(), warm: lantern.warm() } : lantern.planted() ? { held: false, blue: lantern.blue(), warm: lantern.warm(), planted: lantern.planted() } : null;
   progress.key = key.taken();
   progress.door = cottage.unlocked();
   progress.elder = copy.saved();
@@ -1636,6 +1791,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   island.frame();
   lampDoor.frame(t);
   lampWell.frame(dt, t, inside, walker.position);
+  hearth.frame(t);
+  longStair.frame(dt, t, walker.position);
   wallArch.frame(dt, t, inside);
   // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
   // (a room answers true while the wanderer has lost its footing in it: the shadow it stood on is gone. Then the dark has it)
@@ -1691,7 +1848,7 @@ export const debugTools = {
       { name: "Cottage", ...south(cottage.way[2], 0) },
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
-      { name: "Shut slab west of the torch", ...south(mountain.slab, BESIDE * 2) },
+      { name: "Slab west of the torch, and the bowl outside it", ...south(mountain.slab, BESIDE * 2) },
       { name: "Cold bowl under the island", ...south(island.bowl, BESIDE * 2) },
       { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
       { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
@@ -1715,6 +1872,9 @@ export const debugTools = {
       { name: "Lamp Well: the turning beam", ...south(turnBeam.entry, 0), inside: "beam" },
       { name: "Lamp Well: the two hands", ...south(twoHands.entry, 0), inside: "hands" },
       { name: "Lamp Well: the floor of the well", ...south(lampWell.floor.entry, 0), inside: "floor" },
+      { name: "Lamp Well: the hearth under the floor", ...south(hearth.entry, 0), inside: "hearth" },
+      { name: "Lamp Well: the foot of the long stair", x: longStair.foot.landing.x, z: longStair.foot.landing.z, inside: "ascent" },
+      { name: "Lamp Well: the head of the long stair", ...south(longStair.entry, 0), inside: "ascent" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -1742,11 +1902,13 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
-  if (!passing && !riding && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
+  if (!passing && !riding && !soaring && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
-  const flying = smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
+  // (on the bowl's warm air it spreads its cloak as a flier does)
+  const flying = soaring ? soaring.fly : smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
   wanderer.fly(flying, swift, rush);
   climbFrame(dt, moving);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
@@ -1763,6 +1925,7 @@ const frame = (now) => {
   cloakFrame(dt);
   doorFrame();
   kindleFrame();
+  warmFrame();
   darkFrame(dt);
   faintFrame(dt);
   studyFrame(dt, moving);
@@ -1770,7 +1933,7 @@ const frame = (now) => {
   paneFrame();
 
   lensFrame();
-  follow(dt, walker, moving, lastMove, noticed, flying, swift, rush);   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
+  follow(dt, soaring ? soarEye : walker, moving && !soaring, lastMove, noticed, soaring ? 0 : flying, swift, rush);   // (on the bowl's warm air the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
@@ -1851,6 +2014,8 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "beam", name: "Lamp Well, north wing: the turning beam", time: "now", inside: "beam" },
   { id: "hands", name: "Lamp Well, north wing: the two hands", time: "now", inside: "hands" },
   { id: "floor", name: "Lamp Well: the floor of the well", time: "now", inside: "floor" },
+  { id: "hearth", name: "Lamp Well: the hearth under the floor", time: "now", inside: "hearth" },
+  { id: "ascent", name: "Lamp Well: the long stair up to the slab", time: "now", inside: "ascent" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),

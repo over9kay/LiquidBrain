@@ -18,6 +18,10 @@
    the bridge are made by lampkit.js. This file draws the room, turns
    the slab, and says where the gap can be crossed.
 
+   Once the Great Lamp burns (world/lampwell.js) the slab's shadow
+   lies there for good, in the lamp's warm light: over the gap while
+   the slab stands broadside.
+
    The pale patch on the floor is the way back to the two rings. It is
    bare: plain shapes and the joints of the stone, to judge the room
    by. It follows the room of the two rings.
@@ -45,7 +49,7 @@ const LOOK = 0.7;                // how much the lens looks down here (0..1; loo
 
 export const makeTurnSlab = (kit) => {
   const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, sounds, door, lantern } = kit;
-  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall } = makeLampKit(kit);
+  const { quad, seamInk, courses, doorFill, doorSegs, ring: floorRing, shadows, gapBlocks, slabBridge, nearWall, ringFlame, lampShadows } = makeLampKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, f = 0.02;
@@ -120,9 +124,12 @@ export const makeTurnSlab = (kit) => {
   const stone = slabBridge(g, { slab: [cx + SLAB.x, south - SLAB.far], x: cx + BRIDGE_X, near: zs, far: zn, isOut: !!(progress.well && progress.well.slab), done: () => { progress.well = { ...progress.well, slab: true }; } });
   const gap = { box: { minX: cx - hw, maxX: cx + hw, minZ: zn, maxZ: zs }, across: "z" };
   const shadow = shadows(g, { floors: [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }], gaps: [gap] });
-  const blocks = gapBlocks(gap);
-  // the ways over: the shadow, while it carries, and the stone bridge, once it is out
-  const lay = () => blocks.lay([shadow.carries[0], stone.way()].filter(Boolean));
+  const blocks = gapBlocks(gap, 3);
+  // once the Great Lamp burns, the slab's shadow lies there for good, in its warm light: as if the lantern stood in the
+  // ring (it is still the slab's shadow: turned edge on, it carries nobody)
+  const lampShade = lampShadows(g, { floors: [{ minX: cx - hw, maxX: cx + hw, minZ: zs, maxZ: near }, { minX: cx - hw, maxX: cx + hw, minZ: north, maxZ: zn }], gaps: [gap] }), lampAt = ringFlame(new THREE.Vector3(cx + RING_AT.x, 0, ringZ));
+  // the ways over: the shadow, while it carries, the Great Lamp's, and the stone bridge, once it is out
+  const lay = () => blocks.lay([shadow.carries[0], lampShade.carries[0], stone.way()].filter(Boolean));
   lay();
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
@@ -164,6 +171,7 @@ export const makeTurnSlab = (kit) => {
       const aim = quarters * Math.PI / 2;
       if (angle < aim) { angle = reduceMotion ? aim : Math.min(aim, angle + dt / P.time * Math.PI / 2); stand(); }
       shadow.cast(here ? lantern.lamps[0].at : null, set, corners, P.tall);
+      lampShade.cast(angle >= aim ? lampAt : null, corners, P.tall);   // (not while the slab turns: a shadow that sweeps carries nobody)
       stone.frame(dt, walker);   // a step on the slab in the floor sends the stone bridge out, for good
       lay();
     },
