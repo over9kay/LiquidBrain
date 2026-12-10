@@ -109,7 +109,8 @@ site/                     The website: only this folder is published
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
       farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, the bowl under it whose warm air carries the wanderer up, and the floors a flier finds up there
-      windcourt.js        The court of winds on that island: a ring of standing stones, a wind rose cut in the floor, a bowl under a lid, and the shut gate at the foot of the dome
+      windcourt.js        The court of winds on that island: a ring of standing stones, a wind rose cut in the floor, a bowl under a lid, and the gate at the foot of the dome, which the two vanes open
+      winddome.js         The high terrace on that island and what is left of the dome on it: the north wall with its breach, the last standing rib, and the well of the shaft that leads up from the gate
       windvane.js         The great vanes on the island's outermost stones (a stone sail on a post, which swings into the wind), and the small wind plates that lift when a gust comes
       chainwalk.js        The way back underneath that island: a stair of slabs on chains from the last lee stone, the stairwell under the court, and the trapdoor it opens
       weatherstairs.js    The weather stairs west of that island: a wall across the wind on each of five stones, and the two bowls whose warm air lifts to the next stone

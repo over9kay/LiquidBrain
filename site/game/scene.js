@@ -384,7 +384,7 @@ const pick = (e) => {
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -678,7 +678,11 @@ renderer.domElement.addEventListener("click", e => {
   // a great vane up on the island: go to it, if it stands on the floor the wanderer is on (coming near is what turns it, "the Wind Ruins" below)
   if (hit.vane) { const v = island.vanes.find(v => v.name === hit.vane); if (v && Math.abs(high - v.top) < 0.5) walkTo(v.at.clone()); return; }
   // the stairwell's doorway under the island, or the open trapdoor in the court: go to it (stepping there is what takes the wanderer through)
-  if (hit.shaft) { const e = hit.shaft === "up" ? island.shaft.below : island.shaft.above; if (Math.abs(high - e.top) < 0.5) walkTo(e.step.clone()); return; }
+  // (and the well on the high terrace, the head of the shaft inside the drum)
+  if (hit.shaft) { const e = hit.shaft === "up" ? island.shaft.below : hit.shaft === "well" ? island.flue.above : island.shaft.above; if (Math.abs(high - e.top) < 0.5) walkTo(e.step.clone()); return; }
+  // the bowl in the court of winds, once its lid is off: go and stand before it, to light it with the warm flame (once it
+  // burns, stepping there is what lets its warm air carry the wanderer into the gate and up)
+  if (hit.courtbowl) { const b = island.court; if (Math.abs(high - b.top) < 0.5) walkTo(b.step.clone(), () => { if (walker.position.distanceTo(b.step) < DOOR_NEAR.door && island.gate.isOpen() && !b.isLit() && lantern.held() && lantern.warm() && !busy()) lightCourtBowl(); }); return; }
   // a bowl on the weather stairs: go and stand before it, if it stands on the stone the wanderer is on: to light it with the
   // warm flame (once it burns, stepping there is what lets its warm air carry the wanderer up)
   if (hit.liftbowl !== undefined) { const b = island.lifts[hit.liftbowl]; if (Math.abs(high - b.top) < 0.5) walkTo(b.step.clone(), () => { if (walker.position.distanceTo(b.step) < DOOR_NEAR.door && !b.isLit() && lantern.held() && lantern.warm() && !busy()) lightLiftBowl(b); }); return; }
@@ -1413,7 +1417,11 @@ const warmFrame = () => {
   if (inside === "hearth" && !lantern.warm() && walker.position.distanceTo(hearth.flame.stand) < hearth.flame.draws) warmLantern();
   else if (inside === "floor" && lantern.warm() && !lampWell.bowl.isLit() && walker.position.distanceTo(lampWell.bowl.step) < WARM_HOLD.draws) lightBowl();
   else if (!inside && !below && there("island") && lantern.warm() && !island.fire.isLit() && walker.position.distanceTo(island.fire.step) < WARM_HOLD.draws) lightFireBowl();   // and to the cold bowl under the island ("the Wind Ruins" below)
-  else if (inside === "ruins" && lantern.warm()) { const b = island.lifts.find(b => !b.isLit() && Math.abs(high - b.top) < 0.5 && walker.position.distanceTo(b.step) < WARM_HOLD.draws); if (b) lightLiftBowl(b); }   // and to a cold bowl on the weather stairs
+  else if (inside === "ruins" && lantern.warm()) {
+    const near = (b) => !b.isLit() && Math.abs(high - b.top) < 0.5 && walker.position.distanceTo(b.step) < WARM_HOLD.draws, b = island.lifts.find(near);
+    if (b) lightLiftBowl(b);
+    else if (island.gate.isOpen() && near(island.court)) lightCourtBowl();   // …and to the court's bowl, once its lid is off
+  }   // and to a cold bowl on the weather stairs
 };
 let soaring = null;         // { stage, t, … } while the warm air carries the wanderer up the shaft
 const soarEye = { position: new THREE.Vector3() };   // where the lens looks from meanwhile (it stays back by the rail)
@@ -1508,6 +1516,13 @@ const soarFrame = (dt) => {
    on its east side is carried by the wind in one long glide down into the court, gust or no gust: the way back.
    A flier glides on a little when the steering is let go, and the stones are small: so up there it leaves a floor only
    where it is steered out over the air (RUIN.out), never by gliding on. Out west the lens looks up the wind.
+   The dome (step 2d, first part; world/windcourt.js, world/winddome.js). Once both vanes are turned and the wanderer is
+   in the court, the gate at the foot of the dome's drum opens and the lid tips off the court's bowl (saved as
+   ruins.gate). The bowl is lit like the others (saved as ruins.court). Its warm air carries the wanderer into the gate
+   (domeLift()), and the shaft inside the drum takes it up to the high terrace (shaftGo() with island.flue, the
+   stairwell's own way of going). A low wall runs round the terrace: nobody leaves it for the ground below
+   (island.ruins.walled). The way down is the well in its floor, which sets the wanderer down before the gate; the gate
+   itself is a way up too, once the bowl burns.
    With reduced motion the rise and the way down are not shown: the wanderer is at the stair's foot, or beside the bowl,
    at once; and the wind does not gust: it carries evenly, enough to cross at any time (GUST.even). On the weather side
    it then neither pushes nor takes anyone: the stones are crossed at any time, and the bowls' lifts and the way back
@@ -1543,7 +1558,11 @@ let felt = 0;               // how much of a full gust blows just now (0..1)
 // takes, for how much of them it only rises before it drifts across (0..1), after how much of them it is as high as
 // the next stone (0..1), and how far over that stone it comes in
 const WEATHER = { push: 14, clear: 0.45, takes: 0.5, pace: 26, time: [3, 8], arch: 0.05, near: 1, lift: { time: 6.5, waits: 0.3, up: 0.7, over: 2.4 } };
-let carried = null;         // { t, from, to, h0, h1, time, arch, waits, up } while the wind, or a bowl's warm air, carries the wanderer through the air up there
+let carried = null;         // { t, from, to, h0, h1, time, arch, waits, up, then } while the wind, or a bowl's warm air, carries the wanderer through the air up there
+// the dome (world/windcourt.js, world/winddome.js). sees: how near the court's middle the wanderer comes for the gate to
+// open, once both vanes are turned; time, arch: the seconds the court's burning bowl takes to carry the wanderer into
+// the gate, and how high over the court's floor that way rises
+const DOME = { sees: 24, time: 5, arch: 4.5 };
 // the way down. sink: how fast it comes down (units a second); time: the seconds that takes at the least and at the
 // most; wide: how far out its turn swings; by: where it lands, measured from where it stands to light the bowl (east,
 // south); eases: how gently it is set down (1: at one even pace, more: fast first and ever slower); lands: over how
@@ -1627,8 +1646,10 @@ const ruinsFrame = (dt) => {
   // …and a flier leaves a floor only where it is steered out over the air: one that only glides on after the keys were
   // let go, or is steered another way while it still drifts, comes to rest at the rim (or the wind takes it over)
   const bx = p.x - lastMove.dx, bz = p.z - lastMove.dz, out = steerWay && floorAt(bx + steerWay.x * U.out, bz + steerWay.z * U.out, high) === -Infinity;
-  const onRail = f === -Infinity && (island.ruins.railed(bx, bz, high) || !out) && high - floorAt(bx, bz, high) < U.step;
-  const shut = (x, z) => { const t = floorAt(x, z, high); return t > high + U.step || (onRail && t === -Infinity); };
+  // …and the high terrace has a low wall round it: nobody leaves it for the ground far below either
+  const walled = f < high - U.step && island.ruins.walled(bx, bz, high);
+  const onRail = (walled || (f === -Infinity && (island.ruins.railed(bx, bz, high) || !out))) && high - floorAt(bx, bz, high) < U.step;
+  const shut = (x, z) => { const t = floorAt(x, z, high); return t > high + U.step || (onRail && (t === -Infinity || (walled && t < high - U.step))); };
   if (f > high + U.step || onRail) {
     if (!shut(p.x, bz)) p.z = bz;
     else if (!shut(bx, p.z)) p.x = bx;
@@ -1676,20 +1697,40 @@ const ruinsFrame = (dt) => {
   else if (S.isOpen() && by(S.above)) shaftGo(false);
   // a burning bowl on the weather stairs: whoever steps before it is carried up to the next stone by its warm air
   if (!lighting) for (const b of island.lifts) if (b.isLit() && Math.abs(high - b.top) < 0.5 && Math.hypot(p.x - b.step.x, p.z - b.step.z) < WEATHER.near) { warmLift(b); break; }
+  // the dome: once both vanes are turned into the wind, the gate opens before whoever comes into the court. Then the
+  // court's bowl can be lit; when it burns, whoever steps before it is carried into the gate, and whoever steps before the
+  // gate is drawn up the shaft; and the well on the terrace is the way back down
+  const C = island.court, F = island.flue;
+  if (!island.gate.isOpen() && island.vanes.every(v => v.isTurned()) && Math.abs(high - island.gate.top) < 0.5 && Math.hypot(p.x - island.gate.at.x, p.z - island.gate.at.z) < DOME.sees) { island.gate.open(); sounds.grind(); store(); }
+  if (carried || shafting || lighting) return;
+  if (C.isLit() && Math.abs(high - C.top) < 0.5 && Math.hypot(p.x - C.step.x, p.z - C.step.z) < WEATHER.near) domeLift();
+  else if (C.isLit() && by(F.below)) shaftGo(true, F);
+  else if (by(F.above)) shaftGo(false, F);
 };
 // carried through the air up there: by the wind, from the weather side back into the court (sweep), or by the warm air
 // of a bowl on the weather stairs, up to the next stone (warmLift). Nothing can go wrong on the way, and the game does
 // not save meanwhile. With reduced motion the wanderer is there at once
-const carry = (to, h1, time, arch, waits = 0, up = 1) => {
+const carry = (to, h1, time, arch, waits = 0, up = 1, then = null) => {
   held = null;
   hideTag();
   walkTo(walker.position.clone());
   lantern.aloft(true);
   lantern.floor(false);
-  carried = { t: 0, from: walker.position.clone(), to: to.clone(), h0: high, h1, time, arch, waits, up };
+  carried = { t: 0, from: walker.position.clone(), to: to.clone(), h0: high, h1, time, arch, waits, up, then };
 };
 const sweep = () => { const H = island.ruins.home, far = walker.position.distanceTo(H.at); carry(H.at, H.top, THREE.MathUtils.clamp(far / WEATHER.pace, ...WEATHER.time), far * WEATHER.arch); };
 const warmLift = (b) => carry(b.to, b.lands, WEATHER.lift.time, WEATHER.lift.over, WEATHER.lift.waits, WEATHER.lift.up);
+// the court's bowl: its warm air takes the wanderer up over the fire, the wind through the court carries it north into
+// the open gate, and there the shaft draws it up to the high terrace
+const domeLift = () => carry(island.flue.below.step, island.flue.below.top, DOME.time, DOME.arch, 0, 1, () => shaftGo(true, island.flue));
+// the wanderer goes and holds the lantern over the lip of the court's cold bowl: the flame goes over, and its warm air
+// takes it
+const lightCourtBowl = () => {
+  walkTo(walker.position.clone());
+  held = null;
+  hideTag();
+  lighting = { stage: "up", t: 0, path: [island.court.step.clone()], high: WARM_HOLD.bowl, catch: (done) => island.court.light(lantern.lamps[0].at, done), out: () => [], then: () => domeLift() };
+};
 // the wanderer goes and holds the lantern over the lip of a cold bowl on the weather stairs: the flame goes over, and the
 // bowl's warm air takes it up
 const lightLiftBowl = (b) => {
@@ -1705,7 +1746,11 @@ const carryFrame = (dt) => {
   at.set(s.from.x + (s.to.x - s.from.x) * e, 0, s.from.z + (s.to.z - s.from.z) * e);
   high = s.h0 + (s.h1 - s.h0) * smooth(k / s.up) + s.arch * Math.sin(Math.PI * k);
   lastMove.dx = at.x - x0; lastMove.dz = at.z - z0; lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
-  if (k >= 1) { high = stood = s.h1; aired = 0; carried = null; rested = RUIN.rest; stays = true; arrived = true; walkTo(at.clone()); store(); return false; }
+  if (k >= 1) {
+    high = stood = s.h1; aired = 0; carried = null; rested = RUIN.rest; stays = true; arrived = true; walkTo(at.clone());
+    if (s.then) s.then(); else store();   // (a way that goes on at once is not saved in between)
+    return false;
+  }
   return lastMove.moved > 1e-4;
 };
 // after a crossing the flier stays where it landed, for a moment and for as long as the steering is still held
@@ -1721,10 +1766,10 @@ const resting = (dt) => {
 // from then on the trapdoor is a way down too. time: the seconds the picture takes to go dark; clear: and to clear again;
 // near: how close to its doorway, or to the open trapdoor, the wanderer comes to be taken. With reduced motion it changes at once
 const SHAFT = { time: 0.6, clear: 0.6, near: 1.1 };
-let shafting = null;        // { t, up, there } while the wanderer is on that way
-const shaftGo = (up) => { held = null; hideTag(); walkTo(walker.position.clone()); shafting = { t: 0, up, there: false }; };
+let shafting = null;        // { t, up, there, S } while the wanderer is on that way (S: which shaft, the stairwell or the one inside the drum)
+const shaftGo = (up, S = island.shaft) => { held = null; hideTag(); walkTo(walker.position.clone()); shafting = { t: 0, up, there: false, S }; };
 const shaftFrame = (dt) => {
-  const s = shafting, S = island.shaft, at = walker.position;
+  const s = shafting, S = s.S, at = walker.position;
   s.t += dt;
   if (!s.there) {
     const k = reduceMotion ? 1 : Math.min(1, s.t / SHAFT.time);
