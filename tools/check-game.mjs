@@ -160,7 +160,9 @@ const VIEWS = [
   // then the way back underneath (world/chainwalk.js): on the chain walk below the lee stones, on its landing under the island
   // before the stairwell's dark doorway, and in the court beside the trapdoor that stands open once the wanderer has come up
   // then the weather stairs west of the island (world/weatherstairs.js): on the first stone in the lee of its wall, on the second
-  // beside its burning bowl at night, and on the highest with the west vane turned into the wind
+  // beside its burning bowl at night, and on the highest with the west vane turned into the wind; then the dome
+  // (world/windcourt.js, world/winddome.js): the court with its gate open and its bowl burning, the high terrace with
+  // what is left of the dome, and the terrace at night on a phone
   { name: "5w1-bowl-under-the-island-burning", size: DESKTOP, save: { walker: { x: -24, z: -85.65 }, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w2-on-the-hanging-stair", size: DESKTOP, save: { walker: { x: -30, z: -101.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w3-on-the-island-phone", size: PHONE, save: { walker: { x: -30, z: -130.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
@@ -175,6 +177,12 @@ const VIEWS = [
   { name: "5w12-weather-stairs-in-the-lee-of-a-wall", size: DESKTOP, save: { walker: { x: -76, z: -186.65, h: 117 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w13-burning-bowl-on-the-second-stone-at-night-phone", size: PHONE, save: { walker: { x: -93.5, z: -184.15, h: 112 }, inside: "ruins", night: true, ruins: { bowl: true, east: true, trap: true, lift1: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w14-west-vane-turned-on-the-highest-stone", size: DESKTOP, save: { walker: { x: -164.5, z: -186.65, h: 138 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w15-court-gate-open-and-bowl-burning", size: DESKTOP, save: { walker: { x: -12, z: -160.65, h: 122 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w16-high-terrace-under-the-dome", size: DESKTOP, save: { walker: { x: -12, z: -206.65, h: 150 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w17-high-terrace-at-night-phone", size: PHONE, save: { walker: { x: -18, z: -212.65, h: 150 }, inside: "ruins", night: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w18-north-rim-stone-ring-and-tongue", size: DESKTOP, save: { walker: { x: -8.8, z: -237.65, h: 150 }, inside: "ruins", pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w19-round-in-the-sand-from-the-ground", size: DESKTOP, save: { walker: { x: 760, z: -954 }, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w20-round-in-the-sand-at-night-phone", size: PHONE, save: { walker: { x: 760, z: -940 }, night: true, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

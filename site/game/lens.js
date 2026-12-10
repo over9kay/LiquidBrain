@@ -7,7 +7,9 @@
    toward it and comes close again when you walk away (follow).
    Scrolling, or two fingers on a phone, brings it a little closer
    or takes it a little further off (zoomBy). It can also leave the
-   walker for a while and come close to one thing (comeClose).
+   walker for a while and come close to one thing (comeClose); for
+   one thing only, the stone ring on the island in the sky, it then
+   turns away from the north, to look where that ring looks.
    Where the floor ends at a depth (the Lamp Well) it rises and looks
    down into it, still without tilting (lookDown).
    When the wanderer flies fast the lens tells of the speed (RUSH).
@@ -45,6 +47,7 @@ const rushing = { open: 0, vx: 0, vz: 0, ax: 0, az: 0, x: 0, z: 0 };   // how ma
 // the lens's opening as it is just now. A wider lens (tall phone screens, great speed) draws everything smaller: the pen goes finer with it, part of the way
 const openLens = () => {
   camera.fov = lens.fov + rushing.open;
+  if (close.at && close.at.fov) camera.fov += (THREE.MathUtils.lerp(close.at.fov[0], close.at.fov[1], close.wide) - camera.fov) * smooth(close.k);   // close to a thing that is looked through (below)
   camera.updateProjectionMatrix();
   pen.shared.uRef.value = 34 * Math.sqrt(Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
 };
@@ -52,9 +55,14 @@ const openLens = () => {
    that thing, low enough for the sand at its foot to be in the picture. back: how far before it, on a tall screen and on a
    wide one; y: how high; time: the seconds the way there and back takes; clip: how far before the lens things are cut away meanwhile */
 const CLOSE = { back: [9.4, 10], y: 2.3, time: 1.1, clip: 1.2 };
-const close = { at: null, aim: 0, k: 0, wide: 1 };   // what the lens comes close to ({ x, z }), whether it should, how far along it is, and how wide the screen is (0 tall .. 1 wide)
+const close = { at: null, aim: 0, k: 0, wide: 1, set: 0 };   // what the lens comes close to ({ x, z }), whether it should, how far along it is, how wide the screen is (0 tall .. 1 wide), and for how far along the lens's opening and turn were last set
 // comeClose({ x, z }): stand before that spot; comeClose(null): go back to the walker.
-// Asked for another spot while it is still close to one, it first goes all the way back to the walker: it never hops from thing to thing
+// Asked for another spot while it is still close to one, it first goes all the way back to the walker: it never hops from thing to thing.
+// A thing that is looked through, at something far away (the stone ring on the island in the sky), says more:
+// { x, z, y, back, turn, fov, dip }. y: how high the lens stands; back: how far behind the thing; turn: how far it turns
+// from the north to the east (radians: the one time the lens does not look north; it still does not tilt); fov: how wide
+// it opens then, on a tall screen and on a wide one; dip: how far under the level line the far thing lies (radians): the
+// picture is shifted, as it is to look down a depth, until the lens looks along that line
 const comeClose = (at) => { if (at && close.k > 0 && close.at !== at) at = null; close.aim = at ? 1 : 0; if (at) close.at = at; };
 
 /* looking down into a depth (the Lamp Well's shaft): the lens rises, and its picture is shifted the other way, so that the walker
@@ -65,7 +73,12 @@ const DOWN = { horizon: 0.24, ease: 1.4 };
 const down = { aim: 0, now: 0, set: -1 };   // how far it should look down (0..1), how far it does, and what the picture was last shifted for
 // lookDown(k): look down this far (0: not at all, 1: all the way); at once: without the glide (the picture is dark just then)
 const lookDown = (k, atOnce = false) => { down.aim = k; if (atOnce) down.now = k; };
-const horizonNow = () => lens.horizon + (DOWN.horizon - lens.horizon) * smooth(down.now);
+const horizonNow = () => {
+  const h = lens.horizon + (DOWN.horizon - lens.horizon) * smooth(down.now);
+  if (!close.at || close.at.dip === undefined || !close.k) return h;
+  // close to a thing that is looked through: the far thing it looks at comes to the middle of the picture
+  return h + (0.5 - Math.tan(close.at.dip) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) - h) * smooth(close.k);
+};
 // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
 const shift = () => { const w = stage.clientWidth, h = stage.clientHeight; camera.setViewOffset(w, h, 0, -(horizonNow() - 0.5) * h, w, h); down.set = down.now; };
 
@@ -144,10 +157,18 @@ const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush
   // coming close to a thing: the lens glides from its place behind the walker to its place before that thing, and back
   close.k = reduceMotion ? close.aim : THREE.MathUtils.clamp(close.k + Math.sign(close.aim - close.k) * dt / CLOSE.time, 0, 1);
   if (close.k > 0 && close.at) {
-    const k = smooth(close.k), back = THREE.MathUtils.lerp(CLOSE.back[0], CLOSE.back[1], close.wide), mix = (a, b) => a + (b - a) * k;
-    camera.position.set(mix(camera.position.x, close.at.x), mix(camera.position.y, CLOSE.y), mix(camera.position.z, close.at.z + back));
-    nearClip.constant = mix(nearClip.constant, close.at.z + back - CLOSE.clip);
-    look.x = camera.position.x; look.z = mix(look.z, close.at.z);
+    const A = close.at, k = smooth(close.k), back = A.back || THREE.MathUtils.lerp(CLOSE.back[0], CLOSE.back[1], close.wide), turn = A.turn || 0, mix = (a, b) => a + (b - a) * k;
+    const south = A.z + Math.cos(turn) * back;   // (a lens that is turned stands behind the thing along its own line)
+    camera.position.set(mix(camera.position.x, A.x - Math.sin(turn) * back), mix(camera.position.y, A.y === undefined ? CLOSE.y : A.y), mix(camera.position.z, south));
+    nearClip.constant = mix(nearClip.constant, south - CLOSE.clip);
+    look.x = camera.position.x; look.z = mix(look.z, A.z);
+  }
+  // a thing that is looked through: the lens turns, narrows and shifts its picture on the way there, and back again
+  if (close.k !== close.set && close.at && (close.at.turn || close.at.fov || close.at.dip !== undefined)) {
+    close.set = close.k;
+    camera.rotation.y = -(close.at.turn || 0) * smooth(close.k);
+    openLens();
+    shift();
   }
 };
 

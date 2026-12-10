@@ -5,7 +5,7 @@
    A flat-topped rock, torn loose long ago, with smaller pieces hanging
    to its west (up and down, the last the highest of all) and to its
    east (each lower than the last).
-   What is left of an old observatory stands on it: a dome, columns,
+   What is left of an old observatory stands on it: a broken dome, columns,
    an arch, and a stair of slabs that hangs from its southern tip and
    ends in the air. It is seen from the very first picture, pale as
    things far off, and gains colour as you walk up the avenue until its
@@ -32,20 +32,32 @@
    court's floor (chainwalk.js). West of the island five stones hang
    up the wind, the weather stairs: a gust pushes whoever stands on them
    in the open, low walls give shelter, two bowls lift, and on the
-   highest stands the other great vane (weatherstairs.js).
+   highest stands the other great vane (weatherstairs.js). With both
+   vanes turned the gate in the court opens, and the court's bowl,
+   once lit, carries up through the drum to the high terrace, where
+   what is left of the dome stands (winddome.js). Under it a great
+   bronze ring turns and carries the wanderer up to the sundial's
+   pointer (windring.js); the floor is that sundial, with three stones
+   and a relief (winddial.js); and on the north rim a stone ring looks
+   at a round in the sand far in the north-east, with a tongue of stone
+   beside it to step off from (sightring.js; the round is hourring.js).
 
-   The lens only ever looks north, so the island is always seen from
-   the south and from below. Its faces are three flat tones (lit,
+   The lens looks north (but for the one look through that stone
+   ring), so the island is always seen from the south and from below. Its faces are three flat tones (lit,
    shade, dark); a fine line runs along its sharp edges, and a firm
    line round all of it as it is seen from where the lens stands.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { runeSegs } from "./runes.js";
 import { makeLampKit, WARM } from "./lampkit.js";
-import { layCourt } from "./windcourt.js";
+import { layCourt, makeCourt } from "./windcourt.js";
 import { makeVanes } from "./windvane.js";
 import { layChainWalk, makeShaft } from "./chainwalk.js";
 import { layWeather, makeWeather } from "./weatherstairs.js";
+import { layDome, makeDome } from "./winddome.js";
+import { layRing, makeRing } from "./windring.js";
+import { layDial, makeDial } from "./winddial.js";
+import { laySight } from "./sightring.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -117,8 +129,8 @@ const WARM_AIR = { count: 9, long: 0.8, reach: 2.4, high: 14, pace: 1.7, ink: 0.
 const ASIDE = { from: [28, 52], down: 0.5, back: [-9, -2], west: [-40, -58], most: 0.62 };
 const SHINE = { pen: 2.6, fill: 0.8, time: 1.5 };   // a vane's mark in the court's floor, once the vane is turned: the pen its light is drawn with, how strongly the light fills it (0..1), and the seconds it takes to come up
 // places the debug window can go to, each [east, south] of the island's middle
-// (a third number: how high, for a place that lies under another floor)
-const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3], "the chain walk, under the lee stones": [120, 13.2, 90], "the landing under the court": [-5.4, 15, 66], "the west cape": [-47, 2], "the weather stairs, the second stone": [-79.5, 4.5], "the weather stairs, the fourth stone": [-126, 4.5], "the weather stairs, the highest stone": [-150.5, 2] };
+// (a third number: how high, for a place that lies under or over another floor)
+const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3], "the chain walk, under the lee stones": [120, 13.2, 90], "the landing under the court": [-5.4, 15, 66], "the west cape": [-47, 2], "the weather stairs, the second stone": [-79.5, 4.5], "the weather stairs, the fourth stone": [-126, 4.5], "the weather stairs, the highest stone": [-150.5, 2], "the high terrace, under the dome": [2, -20, 150], "the north rim, by the stone ring": [5.2, -49, 150] };
 // the weather side (weatherstairs.js; the rule is scene.js's, WEATHER). from: west of this line (x) the air is the weather
 // side, where a gust takes a flier back to the court; home: where in the court it is set down
 const WEATHER = { from: -50, home: [-8, 15] };
@@ -233,7 +245,7 @@ const makeBody = () => {
 };
 
 export const makeIsland = (kit) => {
-  const { scene, camera, pen, token, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, put, hash, circleSegs, reduceMotion, progress, OUTLINE, FINE } = kit;
+  const { scene, camera, pen, token, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, put, hash, circleSegs, reduceMotion, progress, far, OUTLINE, FINE } = kit;   // far: the round in the sand in the north-east (hourring.js): { at: { x, z }, lands }
   const { flame: makeFlame, spark: makeSpark } = makeLampKit(kit);
   const at = (x, y, z, turn = 0) => new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z);
 
@@ -282,9 +294,17 @@ export const makeIsland = (kit) => {
     body.add(piece.geo, at(x, top, z), false);
     return { x, z, top, plan, vane, low: top - size * (PIECE.rim + PIECE.keel), solid: top - size * (PIECE.rim + PIECE.keel * PIECE.solid) };
   });
-  // the dome on its drum
-  body.add(new THREE.CylinderGeometry(DOME.r, DOME.r * 1.04, DOME.drum, 14), at(DOME.x, TOP + DOME.drum / 2, DOME.z));
-  body.add(new THREE.SphereGeometry(DOME.r * 0.94, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2), at(DOME.x, TOP + DOME.drum, DOME.z));
+  // the drum (turned so that one of its flat sides faces south, where the gate is), and on its top, the high terrace,
+  // what is left of the dome (winddome.js)
+  body.add(new THREE.CylinderGeometry(DOME.r, DOME.r * 1.04, DOME.drum, 14), at(DOME.x, TOP + DOME.drum / 2, DOME.z, Math.PI / 14));
+  const terrace = layDome({ body, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum } });
+  const wheel = layRing({ body, at, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum } });   // the bronze ring's stone foot (windring.js)
+  // the stone ring on the north rim, which looks at the round in the sand far in the north-east, and the tongue of
+  // stone beside it (sightring.js)
+  g.updateMatrix();
+  const farAt = new THREE.Vector3(far.at.x, 0, far.at.z).applyMatrix4(g.matrix.clone().invert());
+  const sight = laySight({ body, at, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum }, far: { x: farAt.x, z: farAt.z } });
+  const dial = layDial({ body, at, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum }, wall: terrace.wall });   // the sundial in the terrace's floor, its three stones and the relief (winddial.js)
   // the columns, eight-sided, a little narrower at the top; a beam lies across the first two
   for (const [x, z, tall] of COLUMNS) body.add(new THREE.CylinderGeometry(COLUMN * 0.82, COLUMN, tall, 8), at(x, TOP + tall / 2, z));
   {
@@ -320,7 +340,7 @@ export const makeIsland = (kit) => {
   const weather = layWeather({ body, at, stones: stairs.map(p => ({ x: p.x, z: p.z, top: p.top, plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]) })) });
 
   const { geos, inner, outline } = body.finish();
-  inner.push(...court.floor, ...walk.chains, ...weather.drifts);
+  inner.push(...court.floor, ...walk.chains, ...weather.drifts, ...terrace.lines, ...dial.lines);
   // what hangs down under the rock: each a fine line, bowed a little
   for (const [i, ring, long] of ROOTS) {
     const [x, y, z] = main.levels[ring + 1][i], bow = (hash(i, ring, 5) - 0.5) * long * 0.25;
@@ -332,6 +352,10 @@ export const makeIsland = (kit) => {
   const firmLines = lines([], firmInk, { sub: 0.2, byPlace: true });   // set anew as the lens moves: each stroke keeps its own hand
   high.add(fineLines, firmLines);
   const shaft = makeShaft({ kit, high, mats, fineInk, top: TOP, walk, open: !!(progress.ruins && progress.ruins.trap) });
+  const crown = makeDome({ kit, high, top: TOP + DOME.drum, well: terrace.well });
+  const sundial = makeDial({ kit, high, top: TOP + DOME.drum, dial });
+  const ring = makeRing({ kit, high, fineInk, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum }, taken: !!progress.pointer });
+  const gate = makeCourt({ kit, high, makeBody, mats, fineInk, firmInk, flame: makeFlame, spark: makeSpark, top: TOP, court, open: !!(progress.ruins && progress.ruins.gate), lit: !!(progress.ruins && progress.ruins.court) });
   const lifts = makeWeather({ kit, high, flame: makeFlame, spark: makeSpark, fineInk, bowls: weather.bowls, lit: (i) => !!(progress.ruins && progress.ruins[`lift${i + 1}`]) });
   // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
   const nameSegs = [];
@@ -430,7 +454,7 @@ export const makeIsland = (kit) => {
      top and an underside (low): between the two it is rock. Everything is asked for as it lies in the world (the map editor
      may have moved, turned, raised or stretched the island) */
   g.updateMatrix();
-  const toLocal = g.matrix.clone().invert(), spot = new THREE.Vector3();
+  const placed = g.matrix.clone(), toLocal = placed.clone().invert(), spot = new THREE.Vector3();
   const within = (plan, x, z) => { let inside = false; for (let i = 0, j = plan.length - 1; i < plan.length; j = i++) { const [xi, zi] = plan[i], [xj, zj] = plan[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
   const across = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
   const floors = [
@@ -438,6 +462,8 @@ export const makeIsland = (kit) => {
     ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top, low: p.solid, weather: stairs.indexOf(p) })),   // (weather: which of the weather stairs it is, or -1)
     ...slabs.map(s => ({ plan: across(s.x, s.z, STAIR.wide, STAIR.deep), top: s.top, low: s.top - STAIR.thick })),
     ...walk.floors,
+    { plan: terrace.plan, top: TOP + DOME.drum, low: TOP, wall: true },   // the high terrace: the drum under it is rock all the way down (wall: a low wall runs round it)
+    { plan: sight.plan, top: TOP + DOME.drum, low: TOP + DOME.drum - sight.thick, wall: true },   // the tongue of stone on its north rim: nobody slips off its sides (its end is another matter: `leap` below)
   ];
   const up = (y) => y * g.scale.y + g.position.y;   // a height on the island, as it lies in the world
   const local = (y) => (y - g.position.y) / g.scale.y;   // …and back
@@ -458,6 +484,14 @@ export const makeIsland = (kit) => {
     let best = null;
     for (const f of floors) if ((!best || f.top > best.top) && f.low <= h && within(f.plan, spot.x, spot.z)) best = f;
     return !!(best && best.rail);
+  };
+  // …or one with a low wall round it (the high terrace), which nobody steps off?
+  const walled = (x, z, from) => {
+    spot.set(x, 0, z).applyMatrix4(toLocal);
+    const h = local(from) + ROOF;
+    let best = null;
+    for (const f of floors) if ((!best || f.top > best.top) && f.low <= h && within(f.plan, spot.x, spot.z)) best = f;
+    return !!(best && best.wall);
   };
   // the weather stairs: does a flier at the height `from` stand on one of them at that spot, out of every wall's lee?
   // (a lee lies east of its wall, as wide as the wall is long)
@@ -485,6 +519,7 @@ export const makeIsland = (kit) => {
     ...[-1, 1].map(s => boxOf(ARCH.x + s * ARCH.half, ARCH.z, ARCH.thick, ARCH.thick)),
     boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
     ...[...court.blocks, ...winds.blocks, ...weather.blocks].map(b => boxOf(...b)),
+    ...[...wheel.blocks, ...dial.blocks, ...sight.blocks].map(b => boxOf(...b, TOP + DOME.drum)),
   ];
   // …of which only those on the flier's own level are in its way: `own` is that list, kept up to date by level(high)
   const own = [];
@@ -518,6 +553,54 @@ export const makeIsland = (kit) => {
     isLit: lifts.bowls[i].isLit,
     light: (from, done) => lifts.bowls[i].light(from, () => { progress.ruins = { ...progress.ruins, [`lift${i + 1}`]: true }; done(); }),
   }));
+  // the gate in the court, for scene.js: where the court's middle lies and how high (at, top), and open(), which is
+  // remembered; the court's bowl: where the wanderer stands to light it (step), what a click on it hits, and
+  // light(from, done), which is remembered; and the shaft inside the drum, between the gate (below) and the well on the
+  // high terrace (above): at each end where one steps in, where one comes out, and how high that floor lies
+  const courtGate = {
+    at: toWorld([court.bowl.x, court.bowl.z]), top: up(TOP),
+    isOpen: gate.isOpen,
+    open: () => { progress.ruins = { ...progress.ruins, gate: true }; gate.open(); },
+  };
+  const courtBowl = {
+    at: toWorld([court.bowl.x, court.bowl.z]), top: up(TOP), step: toWorld(court.bowl.step), mesh: gate.mesh,
+    isLit: gate.isLit,
+    light: (from, done) => gate.light(from, () => { progress.ruins = { ...progress.ruins, court: true }; done(); }),
+  };
+  const flue = {
+    below: { step: toWorld(court.gate.step), out: toWorld(court.gate.out), top: up(TOP) },
+    above: { step: toWorld(terrace.well.step), out: toWorld(terrace.well.out), top: up(TOP + DOME.drum), mesh: crown.meshes.well },
+    isOpen: () => true,   // (it has no lid: the gate at its foot is what is shut or open)
+  };
+  // the bronze ring under the dome, for scene.js: where the wanderer steps to be taken along (step) and is set down
+  // again (out), how high the terrace lies (top), what a click hits, the way its upper side looks (face), how far it has
+  // turned (angle()), where on it
+  // whoever stepped on `ago` radians of turning ago is now (rim(ago, into): a place in the world, its y the height
+  // above the plain), and the pointer on the rib: taken(), and take(), which is remembered
+  const windRing = {
+    step: toWorld(wheel.step), out: toWorld(wheel.out), top: up(TOP + DOME.drum), mesh: ring.mesh, pointer: ring.pointer,
+    angle: ring.angle, face: ring.face.clone().transformDirection(placed),
+    rim: (ago, into) => { ring.rim(ago, into); const y = up(into.y); return into.applyMatrix4(placed).setY(y); },
+    taken: () => !!progress.pointer,
+    take: () => { progress.pointer = true; ring.take(); },
+  };
+  // what can be looked at from close up there, for scene.js: for each, where the wanderer stands to look (stand), how
+  // high that floor lies (top), what the lens comes close to (view) and what a click hits (mesh)
+  const sights = dial.sights.map((s, i) => { const v = toWorld([s.view.x, s.view.z]); return { name: s.name, stand: toWorld(s.stand), top: up(TOP + DOME.drum), view: { x: v.x, z: v.z }, mesh: sundial.meshes[i] }; });
+  // …and the stone ring on the north rim: the lens stands behind it, turned the way the ring looks, and so much higher
+  // than its middle that the round in the sand, far below, shows through it (dip: how far under the level line it lies)
+  {
+    const S = sight.sight, v = toWorld([S.view.x, S.view.z]), dip = Math.atan2(up(TOP + DOME.drum + S.view.y), S.away);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(S.hit.r, 8, 6));
+    hit.position.copy(S.hit.at);
+    hit.visible = false;
+    hit.userData.sight = sights.length;   // click it to go and look through it
+    high.add(hit);
+    sights.push({ name: "ring", stand: toWorld(S.stand), top: up(TOP + DOME.drum), view: { x: v.x, z: v.z, y: S.view.y + S.view.back * Math.tan(dip), back: S.view.back, turn: S.view.turn - g.rotation.y, fov: S.view.fov, dip }, mesh: hit });
+  }
+  // the tongue's end, for scene.js: whoever comes to it on the terrace's level (top) steps off the island (off(p): is
+  // this place, in the world, at its end), and glides to where the round in the sand lies (to)
+  const leap = { top: up(TOP + DOME.drum), off: (p) => { spot.copy(p).applyMatrix4(toLocal); return sight.off(spot.x, spot.z); }, to: far.lands };
   // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
   // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
   // wanderer down) and the lowest floor there is
@@ -526,11 +609,11 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh)], obstacles: [], own, level,
+    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh), courtBowl.mesh, flue.above.mesh, windRing.mesh, windRing.pointer, ...sights.map(s => s.mesh)], obstacles: [], own, level,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge
-    floorAt, railed, exposed, windward,
+    floorAt, railed, walled, exposed, windward,
     home: { at: toWorld(WEATHER.home), top: up(TOP) },   // where the wind sets down whoever it takes off the weather side: in the court
     summit: { at: toWorld([lastWest.x, lastWest.z]), top: up(lastWest.top) },   // the highest of the weather stairs: from it the way back is over its eastern rim
     lee: new THREE.Vector3(1, 0, 0).transformDirection(g.matrix).setY(0).normalize(),   // the way a gust carries a flier: straight along the line of the lee stones
@@ -559,6 +642,8 @@ export const makeIsland = (kit) => {
     g.updateWorldMatrix(true, false);   // (the whole plain may just have sunk under the wanderer, the island with it)
     winds.frame(dt, t, gust, camera.position);
     lifts.frame(dt, t);
+    gate.frame(dt, t, camera.position);
+    ring.frame(dt);
     g.worldToLocal(eye.copy(camera.position));
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
@@ -596,6 +681,12 @@ export const makeIsland = (kit) => {
     vanes,        // the great vanes on its outermost stones
     shaft: shaftEnds,   // the stairwell between the chain walk's landing and the trapdoor in the court
     lifts: liftBowls,   // the bowls on the weather stairs, whose warm air carries up to the next stone
+    gate: courtGate,    // the gate in the court of winds, which the two vanes open
+    court: courtBowl,   // the court's bowl, whose warm air carries up the shaft to the high terrace
+    flue,               // that shaft, inside the drum: from the gate up to the well on the terrace, and back down
+    leap,               // the end of the tongue of stone on the north rim: the way on, to the round in the sand
+    sights,             // the three stones and the relief under the dome, and the stone ring on the north rim: what the lens comes close to
+    ring: windRing,     // the bronze ring under the dome, which carries round whoever steps onto it, and the pointer
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };
