@@ -62,6 +62,11 @@
    again, for good. From then on the bowl is a way up to the top
    gallery for whoever steps to it.
 
+   The Great Lamp's light falls across the top gallery onto the wall
+   on your side, and throws one new doorway there, west of the way
+   back: a warm patch on the floor. Through it a long stair leads up
+   to the slab west of the blue torch (world/longstair.js).
+
    All three galleries are drawn by this one part. On the lower ones
    the whole well is simply lifted by one or two galleries' height, so
    that the wanderer's floor is the ground there as everywhere
@@ -148,6 +153,9 @@ const AIR = { count: 7, long: 0.7, reach: 2.2, high: 7, pace: 1.5, ink: 0.5 };
 // the Great Lamp alight: the seconds its light takes to grow, how strongly its frame shows then, its rays (how many, from
 // how far to how far from its middle), and the warm light it sends down the shaft (half its width at the lamp and at the
 // floor, how strong it is)
+// the doorway the Great Lamp's light throws on the top gallery's near wall: how far east of the shaft's middle it lies
+// (less than 0: west), and how strong its warm light lies on the floor
+const OUT = { x: -8, strength: 0.34 };
 const LAMP_LIT = { grows: 2.4, ink: 0.95, rays: [12, 3.6, 4.7], shine: [2.6, 8.5, 0.085] };
 
 export const makeLampWell = (kit) => {
@@ -303,7 +311,13 @@ export const makeLampWell = (kit) => {
   top.add(way);
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   top.add(exit.group);
-  top.add(nearWall({ x0: cx - half, x1: east, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
+  // where the wall on your side stands: whole but for the way back, and (once the Great Lamp burns) with the doorway its
+  // light throws there, the way to the long stair: a warm patch on the floor
+  const outX = cx + OUT.x, wallShut = nearWall({ x0: cx - half, x1: east, z: south - 0.3, doors: [cx], tall: H, apron: near - south });
+  const wallOpen = nearWall({ x0: cx - half, x1: east, z: south - 0.3, doors: [outX, cx], tall: H, apron: near - south });
+  const outWay = exitLight({ cx: outX, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WARM.light, strength: OUT.strength });
+  outWay.mesh.userData.to = "ascent";   // click it to go through, to the long stair
+  top.add(wallShut, wallOpen, outWay.group);
 
   top.add(lines(topJoints, seams.ink), lines(topFirm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.55 })));
 
@@ -614,7 +628,7 @@ export const makeLampWell = (kit) => {
 
   return {
     group: g,
-    meshes: [exit.mesh, fill, pit, rideDown],   // what can be clicked here: the way back, the doorway of the east wing, the hatch (once the ladder is down), and the lift (once it has been up here)
+    meshes: [exit.mesh, fill, pit, rideDown, outWay.mesh],   // what can be clicked here: the way back, the doorway of the east wing, the hatch (once the ladder is down), the lift (once it has been up here), and the doorway to the long stair (once the Great Lamp burns)
     obstacles: [inWay, ...floorInWay],
     dark: true,                  // in the rock: dark whatever the hour (scene.js)
     box: { minX: cx - half + KEEP.side, maxX: east - KEEP.side, minZ: edge + KEEP.rail, maxZ: south - KEEP.front },
@@ -627,6 +641,9 @@ export const makeLampWell = (kit) => {
     down: (p) => 1 - THREE.MathUtils.smoothstep(Math.abs(p.x - cx), LOOK[0], LOOK[1]),
     // the doorway of the east wing: the middle of its foot, where the wanderer stands before it, and half its width
     east: { at: new THREE.Vector3(doorX, 0, edge), step: new THREE.Vector3(doorX, 0, edge + STEP), half: DOORWAY.wide / 2 },
+    // the doorway the Great Lamp's light throws on the wall on your side: where the wanderer stands before it, where it
+    // leads (out of sight, toward you), half its width, and whether it is there
+    out: { step: new THREE.Vector3(outX, 0, south - KEEP.front), at: new THREE.Vector3(outX, 0, south + 1.5), back: new THREE.Vector3(outX, 0, south - 2), half: WAY.wide / 2, isOpen: lampLit },
     // the lower gallery, as a place of its own (scene.js draws this same part for it): where it can be walked, where the
     // wanderer comes onto it from the east wing's stair, and how much the lens looks down there
     mid: {
@@ -744,6 +761,12 @@ export const makeLampWell = (kit) => {
       sinkHit.userData.off = !stairKnown();   // a stair that has never been climbed is not gone down from above
       gate.visible = !liftKnown();
       rideDown.userData.off = !liftKnown();   // a lift that has never come up is not called from above
+      // the doorway to the long stair is there once the Great Lamp burns
+      const lit = lampLit();
+      wallShut.visible = !lit;
+      wallOpen.visible = outWay.group.visible = lit;
+      outWay.mesh.userData.off = !lit;
+      outWay.frame(t);
       // a step on the slab lets the ladder down, for good
       if (lower && !coming && out < 1 && press.under(walker)) { coming = true; progress.well = { ...progress.well, ladder: true }; sounds.grind(); }
       if (coming) { out = reduceMotion ? 1 : Math.min(1, out + dt / D.time); if (out >= 1) coming = false; setLadder(); }

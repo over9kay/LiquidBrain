@@ -42,8 +42,8 @@
    Every door is gone through by clicking it, or by walking into it.
    An island of ruins hangs in the sky over the avenue, in view from
    the first picture; a cold stone bowl stands under it, and west of
-   the torch a slab is set into the rock, shut. Nothing can be done
-   with any of the three yet: they belong to the temples to come.
+   the torch a slab is set into the rock, shut: it is the way out of
+   the first of the temples to come, and opens from inside.
    In the quarry on the far side of the mountain a stair goes down
    into the ground, to the first of them: the Lamp Well. A door there
    shows only in the lantern's light; behind it a great shaft opens,
@@ -59,6 +59,13 @@
    shadow bridges the pit on the other side; then a stone turns by
    itself, and the moment to cross must be caught. The wing ends on
    the well's floor, and a stair in the shaft's wall leads back up.
+   Under that floor burns the one flame that never went out. The
+   lantern takes it and lights the bowl on the floor; the bowl's warm
+   air lifts the wanderer up the shaft, where it lights the Great
+   Lamp. The lamp's shadows stay, so every way in the temple is open
+   for good, and its light throws a doorway on the top gallery: a
+   long stair leads from there up to the slab west of the torch,
+   which opens. From then on a warm light burns on the peak.
 
    This file is the game: it builds the world part by part, and holds
    the rules of play: what a click does, the notes, Ajal's
@@ -115,6 +122,8 @@ import { makeLongWall } from "./world/longwall.js";
 import { makeTurnBeam } from "./world/turnbeam.js";
 import { makeTwoHands } from "./world/twohands.js";
 import { makeHearth } from "./world/hearth.js";
+import { makeLongStair } from "./world/longstair.js";
+import { makeClueBowl } from "./world/cluebowl.js";
 import { makeFirstGap } from "./world/firstgap.js";
 import { makeFlora } from "./world/flora.js";
 import { makeRoom } from "./world/room.js";
@@ -206,7 +215,7 @@ const stoneRoom = part("stoneroom", "Places", makeStoneRoom, () => ({ door: wind
 ROOMS.stone = { room: stoneRoom, part: "stoneroom" };
 const farSide = part("farside", "Places", makeFarSide, () => ({ hall: passage.opening.at }));   // farside.js: the quarry on the far side of the mountain, out through the hall's far opening
 ROOMS.far = { room: farSide, part: "farside", under: "passage" };   // going back from there is going into the hall
-/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js, hearth.js; what they share is in lampkit.js).
+/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js, hearth.js, longstair.js; what they share is in lampkit.js).
    Each room is a part and a place of its own, entered from the one before it ("the Lamp Well" below) ---------- */
 const lampDoor = part("lampdoor", "The Lamp Well", makeLampDoor, () => ({ stair: farSide.stair, lantern }));   // the foot of the stair in the quarry, and the door the lantern's light draws
 const lampWell = part("lampwell", "The Lamp Well", makeLampWell, () => ({ door: lampDoor.door, lantern }));    // the shaft with the Great Lamp, seen from its top gallery
@@ -234,6 +243,9 @@ ROOMS.hands = { room: twoHands, part: "twohands", under: "beam" };
 ROOMS.floor = { room: lampWell.floor, part: "lampwell", under: "hands" };   // the floor of the well: the same part as its galleries, seen from the shaft's bottom
 const hearth = part("hearth", "The Lamp Well", makeHearth, () => ({ door: { at: lampWell.hearthStair.end }, lantern }));   // the low round room under the well's floor, with the one flame that never went out
 ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
+const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
+ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
+const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const island = part("island", "Places", makeIsland);   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, and the cold bowl under it
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
@@ -285,7 +297,7 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("ajal")) inTheWay.push(dryTree, ajal);
@@ -339,7 +351,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -378,7 +390,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -616,6 +628,8 @@ renderer.domElement.addEventListener("click", e => {
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
+  // the slab west of the torch, once it stands open: go to it and in, to the head of the long stair
+  if (hit.slabway) { if (slabOpen()) { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
   if (hit.way) { const at = ROOMS[inside].room.entry; walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) leave(); }); return; }
@@ -822,6 +836,10 @@ const setInside = (which) => {
 // where the wanderer stands before the open door in the rock, and whether the cottage can be gone into: its door stands open and
 // the copy has come out of it (not from the plain underneath, where no door leads anywhere yet)
 const rockStep = () => new THREE.Vector3(mountain.door.at.x, 0, -WORLD);
+// where the wanderer stands before the slab west of the torch, and whether that slab has been opened (from inside, at the
+// head of the long stair: world/longstair.js)
+const slabStep = () => new THREE.Vector3(mountain.slab.x, 0, -WORLD);
+const slabOpen = () => !below && !!(progress.well && progress.well.out);
 const stoneStep = () => windows.door.foot.clone().addScaledVector(windows.door.out, R + 0.6);   // before the door in the third stone
 const houseOpen = () => !below && cottage.unlocked() && cottage.opened() >= 1 && !!copy.saved();
 // the cottage's steps: how high the wanderer stands at a spot on its way up or down them (cottage.way: inside the doorway, the
@@ -875,6 +893,10 @@ const LAMP_WAYS = {
   // burns, up the shaft on its warm air to the top gallery (soar, below)
   hearth: { from: "floor", step: () => lampWell.hearthStair.head, at: () => lampWell.hearthStair.end, half: () => lampWell.hearthStair.half, open: () => true, rise: (at) => lampWell.hearthStair.rise(at) },
   updraft: { from: "floor", into: "well", step: () => lampWell.bowl.step, at: () => lampWell.bowl.at, half: () => lampWell.bowl.half, open: () => lampWell.bowl.isLit(), go: () => soar() },
+  // once the Great Lamp burns: through the doorway its light throws on the top gallery's near wall, to the foot of the
+  // long stair (ascent), and from there back down through the doorway in the stair's back wall (descent)
+  ascent: { from: "well", step: () => lampWell.out.step, at: () => lampWell.out.at, half: () => lampWell.out.half, open: () => lampWell.out.isOpen(), go: () => longWay(true) },
+  descent: { from: "ascent", into: "well", step: () => longStair.foot.step, at: () => longStair.foot.at, half: () => longStair.foot.half, open: () => true, go: () => longWay(false) },
   // the lift between the well's low gallery and its top one: up from below, and (once it has been up) down from above
   lift: { from: "low", into: "well", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => true, go: () => ride(true) },
   drop: { from: "well", into: "low", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => lampWell.lift.known(), go: () => ride(false) },
@@ -883,6 +905,11 @@ const LAMP_WAYS = {
 const doorWays = (which) => {
   if (which === "rock") {
     const x = mountain.door.at.x, z = mountain.door.at.z;
+    return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
+  }
+  if (which === "ascent") {
+    // in through the open slab west of the torch, to the head of the long stair, and out again to a little before it
+    const { x, z } = mountain.slab;
     return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
   }
   if (which === "attic") {
@@ -981,6 +1008,16 @@ const wallStair = (up) => {
   passing = { into: up ? "low" : "floor", path: w.path, then: w.then, next: w.next, rise: up ? S.rise.floor : S.rise.low, riseAfter: up ? S.rise.low : S.rise.floor, dim: S.dim };
   passing.far = wayLong(walker.position, passing.path);
   if (up) S.climbed();   // from now on its head on the low gallery is open
+};
+// between the well's top gallery and the foot of the long stair. The doorway is in the gallery's near wall, so the
+// wanderer leaves the gallery toward you and comes out of the doorway in the stair's back wall (and the other way round)
+const longWay = (up) => {
+  const G = lampWell.out, F = longStair.foot;
+  held = null;
+  hideTag();
+  passing = up ? { into: "ascent", path: [G.at.clone()], then: new THREE.Vector3(F.at.x, 0, F.at.z - PASS.deep), next: [F.landing.clone()] }
+    : { into: "well", path: [F.step.clone(), new THREE.Vector3(F.at.x, 0, F.at.z - PASS.deep)], then: G.at.clone(), next: [G.back.clone()] };
+  passing.far = wayLong(walker.position, passing.path);
 };
 // through the doorway that the arch's shadow is on the wall, into the cell behind it (north), and back out of the cell
 // through it. It is a second way between the two, beside the real door, so it is laid out here by hand
@@ -1096,6 +1133,7 @@ const doorsHere = () => {
     return list;
   }
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
+  if (slabOpen()) doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
   if (!below) doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: it is always open
   if (there("windows") && windows.door && windows.door.isOpen()) doorOf(stoneStep(), windows.door.foot, DOOR_NEAR.door, () => pass(true, "stone"));
   if (houseOpen()) doorOf(cottage.way[2], cottage.way[1], DOOR_NEAR.door, () => pass(true, "house"));
@@ -1754,6 +1792,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   lampDoor.frame(t);
   lampWell.frame(dt, t, inside, walker.position);
   hearth.frame(t);
+  longStair.frame(dt, t, walker.position);
   wallArch.frame(dt, t, inside);
   // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
   // (a room answers true while the wanderer has lost its footing in it: the shadow it stood on is gone. Then the dark has it)
@@ -1809,7 +1848,7 @@ export const debugTools = {
       { name: "Cottage", ...south(cottage.way[2], 0) },
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
-      { name: "Shut slab west of the torch", ...south(mountain.slab, BESIDE * 2) },
+      { name: "Slab west of the torch, and the bowl outside it", ...south(mountain.slab, BESIDE * 2) },
       { name: "Cold bowl under the island", ...south(island.bowl, BESIDE * 2) },
       { name: "Inside the room", ...south(room.entry, 0), inside: "rock" },
       { name: "Inside the cottage", ...south(house.entry, 0), inside: "house" },
@@ -1834,6 +1873,8 @@ export const debugTools = {
       { name: "Lamp Well: the two hands", ...south(twoHands.entry, 0), inside: "hands" },
       { name: "Lamp Well: the floor of the well", ...south(lampWell.floor.entry, 0), inside: "floor" },
       { name: "Lamp Well: the hearth under the floor", ...south(hearth.entry, 0), inside: "hearth" },
+      { name: "Lamp Well: the foot of the long stair", x: longStair.foot.landing.x, z: longStair.foot.landing.z, inside: "ascent" },
+      { name: "Lamp Well: the head of the long stair", ...south(longStair.entry, 0), inside: "ascent" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -1863,6 +1904,7 @@ const frame = (now) => {
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : going ? goFrame(dt) : lighting ? lightFrame(dt) : step(dt);
   if (!passing && !riding && !soaring && !going && !fainting && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   // (on the bowl's warm air it spreads its cloak as a flier does)
@@ -1973,6 +2015,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "hands", name: "Lamp Well, north wing: the two hands", time: "now", inside: "hands" },
   { id: "floor", name: "Lamp Well: the floor of the well", time: "now", inside: "floor" },
   { id: "hearth", name: "Lamp Well: the hearth under the floor", time: "now", inside: "hearth" },
+  { id: "ascent", name: "Lamp Well: the long stair up to the slab", time: "now", inside: "ascent" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),

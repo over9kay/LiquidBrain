@@ -89,7 +89,7 @@ site/                     The website: only this folder is published
       sky.js              The planet, its ring, the clouds, the stars
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
-      mountain.js         The mountain in the north, its gate, the torch, the whispers
+      mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak
       cottage.js          The cottage in the east, its lamp and smoke
       ajal.js             The dry tree in the south (three boughs, one in leaf per embrace) and Ajal under it
       clue.js             An old stone whose carving (Ajal's name and his figure) shows only by lantern light at night
@@ -111,7 +111,7 @@ site/                     The website: only this folder is published
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, and the cold bowl under it
       lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall, the warm flame and its spark, and the lasting shadows of the Great Lamp once it burns
       lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
-      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, the stair in its wall from the floor to the lowest, and the bowl on its floor whose warm air lifts the wanderer up to light the Great Lamp
+      lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, the stair in its wall from the floor to the lowest, the bowl on its floor whose warm air lifts the wanderer up to light the Great Lamp, and the doorway its light then throws on the top gallery
       firstgap.js         The east wing's first room: the gap, and the lantern's shadow that carries over it
       tworings.js         Its second room: two rings, and a shadow that falls where the lantern is set down
       turnslab.js         Its last room: a slab that is turned to widen its shadow, and the stair down to the well's lower gallery
@@ -121,6 +121,8 @@ site/                     The website: only this folder is published
       turnbeam.js         The north wing's first room: an arm that carries the lantern round a pillar, whose shadow bridges the pit on the other side
       twohands.js         Its last room: a stone in two pieces that turn at two paces, a gap crossed when both shadows lie right, and the stair down to the well's floor
       hearth.js           The hearth under the well's floor: a low round room with the one warm flame that never went out
+      longstair.js        The way out: a long stair from the well's top gallery up to the slab west of the blue torch
+      cluebowl.js         The cold bowl outside that slab, with the picture on its foot that points to the island
       flameclue.js        The plate by the torch whose picture shows the lantern lit at the blue flame
       runes.js            The runestones, the five lost ones, and the four slots for them in a front stone
       obelisk.js          The small obelisk that holds the w: its glow, and the ring inside which the wanderer flies

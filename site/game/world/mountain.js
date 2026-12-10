@@ -22,7 +22,14 @@
    Further west along the wall, out of sight from the torch, a slab is
    set into the rock in a plain frame: a door with no handle, shut, with
    a sill before it and an empty niche for a lamp beside it. Nothing on
-   this side opens it.
+   this side opens it. It is the Lamp Well's way out: a slab in the
+   floor at the head of the long stair behind it opens it, for good
+   (world/longstair.js), and from then on it stands open on the dark
+   and is a way in.
+
+   Once the Great Lamp burns in the Lamp Well (world/lampwell.js), a
+   warm light burns on the peak, by day and by night: a small warm star
+   over the blue one of the torch, seen from the start of the avenue.
 
    All the rock is one shape in three flat tones (lit, shade, and the
    dark of the cleft) and the lines are four sets of pen strokes that
@@ -45,7 +52,7 @@ const PEAK = [[-730, 0], [-650, 66], [-606, 92], [-560, 100], [-516, 152], [-468
 const BEHIND = [0, 46, 130];    // how far behind the wall each of the three rows stands
 const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dark cleft (half its width at the foot, its height) and the shaded recess around it
 const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6, ajar: 0.45 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians), the seconds that takes, and how far open the map editor shows it (0..1)
-const SLAB = { x: -34, wide: 3.2, tall: 5.2, frame: 0.55, sill: [0.28, 0.9], niche: { aside: 3.3, y: 2.5, wide: 1, tall: 1.5 }, clear: 1.6 };   // the shut slab west of the torch: its middle, its size, the width of the frame round it, its sill (height, how far out it reaches); the lamp niche beside it (how far east of the slab's middle, how high its floor, its size); and how much room the wall's small marks leave round all of it
+const SLAB = { x: -34, wide: 3.2, tall: 5.2, frame: 0.55, sill: [0.28, 0.9], niche: { aside: 3.3, y: 2.5, wide: 1, tall: 1.5 }, clear: 1.6, leaf: 0.3 };   // the shut slab west of the torch: its middle, its size, the width of the frame round it, its sill (height, how far out it reaches); the lamp niche beside it (how far east of the slab's middle, how high its floor, its size); how much room the wall's small marks leave round all of it; and how wide the edge of the slab shows in the opening once it has swung in
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
 const STEPS = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];   // the three worn steps up to the threshold, lowest first: half the width of each, how far out from the wall it reaches, how high its tread is
 const STEP_UP = 0.5;            // whoever walks up or down them rises or sinks over this much of the way before each edge, so the body is lifted onto the next tread with the stride, not in one jump
@@ -57,6 +64,10 @@ const TORCH_REACH = 30;      // from how far the torch lights whoever walks up t
 const TORCH_BY_DAY = 0.35;   // how much of that light is left by day (1 = as at night)
 const LIGHT = { wall: 12.5, ground: [12.5, 5.2], day: 0.32, night: 0.74, breath: 0.045, seen: 900 };   // the torch's light: its reach on the rock and on the ground, its strength by day and by night, how much it breathes, from how far it is drawn
 const SPARK = { day: 2.4, night: 5.5 };   // from far away the flame is drawn as a spark at least this big (CSS pixels from its middle to a tip)
+// the warm light on the peak once the Great Lamp burns: its colour by day and by night, how big it is drawn by day and by
+// night (CSS pixels from its middle to a tip, like the torch's spark), how strongly it shows by day and by night, and how
+// far over the summit it stands
+const PEAK_LIGHT = { color: "light-dark(#d18a1c,#ffc24d)", day: 3.8, night: 6, shows: [0.9, 1], over: 3 };
 const BEDS = [6.5, 15, 25.5, 38];   // heights of the lines between the beds of rock, low on the wall where you see them from close by
 const NEAR_HALF = 2160;         // the small things of the face are only made this far to either side of the gate: a little further than you can walk and see
 const HEAR = 120;               // the whispers begin this close to the wall
@@ -405,7 +416,19 @@ export const makeMountain = (kit) => {
   };
   setDoor();
   editable({ id: "rock-door", label: "Door in the rock (along the wall)", x: doorX, z: WALL_Z, rot: 0, size: [DOOR.wide, DOOR.tall, DOOR.thick], can: "move", slide: true });   // lists it in the local map editor
-  editable({ id: "lamp-slab", label: "Shut slab with a lamp niche (along the wall)", x: slabX, z: WALL_Z, rot: 0, size: [SLAB.wide + SLAB.frame * 2, SLAB.tall + SLAB.frame, SLAB.sill[1]], can: "move", slide: true });
+  editable({ id: "lamp-slab", label: "Slab west of the torch, with a lamp niche (along the wall)", x: slabX, z: WALL_Z, rot: 0, size: [SLAB.wide + SLAB.frame * 2, SLAB.tall + SLAB.frame, SLAB.sill[1]], can: "move", slide: true });
+  // the slab west of the torch, once it has been opened from inside (world/longstair.js): it has swung in, out of sight,
+  // and what shows is the dark it opens on, with its lower stone's edge standing in the opening's west side
+  const slabGone = new THREE.Group(), slabTall = SLAB.tall - SLAB.sill[0];
+  const slabDark = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.wide, slabTall), paint("dark")), slabEdge = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.leaf, slabTall), paint("shade"));
+  slabDark.position.set(slabX, SLAB.sill[0] + slabTall / 2, WALL_Z + 0.03);
+  slabEdge.position.set(slabX - SLAB.wide / 2 + SLAB.leaf / 2, SLAB.sill[0] + slabTall / 2, WALL_Z + 0.04);
+  slabDark.userData.slabway = true;   // click it to go in
+  slabGone.add(slabDark, slabEdge, lines([slabX - SLAB.wide / 2 + SLAB.leaf, SLAB.sill[0], WALL_Z + 0.05, slabX - SLAB.wide / 2 + SLAB.leaf, SLAB.tall, WALL_Z + 0.05], inkLine("ink", 1.6, { over: 0.03, wob: 0.8 })));
+  scene.add(slabGone);
+  const slabOpen = () => !!(progress.well && progress.well.out);
+  slabGone.visible = slabOpen();
+  slabDark.userData.off = !slabGone.visible;
   const door = {
     at: new THREE.Vector3(doorX, 0, WALL_Z),   // the middle of its threshold
     open: () => { doorAim = 1; },
@@ -506,6 +529,12 @@ export const makeMountain = (kit) => {
   spark.position.set(FLAME.x, FLAME.y, WALL_Z + 4.5);
   spark.renderOrder = -0.3;
   scene.add(spark);
+  // the light on the peak: the same star in a warm colour, over the highest point of the peak's skyline
+  const summit = PEAK.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const peakLight = new THREE.Mesh(new THREE.ShapeGeometry(star), tint(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), PEAK_LIGHT.color));
+  peakLight.position.set(summit[0], summit[1] + PEAK_LIGHT.over, WALL_Z - BEHIND[2] + 1);
+  peakLight.renderOrder = -0.3;
+  scene.add(peakLight);
 
   /* ---------- the whispers: words in strange letters drift out of the flame and fade ---------- */
   const whisperBox = document.createElement("div");
@@ -606,6 +635,15 @@ export const makeMountain = (kit) => {
     spark.visible = far > 0.01;
     spark.scale.setScalar(px * (reduceMotion ? 1 : 0.92 + 0.16 * still));
     spark.material.opacity = far * (0.75 + 0.25 * nightK);
+    // the light on the peak, once the Great Lamp burns: a star of a fixed size on the page too, from wherever it is seen
+    peakLight.visible = !!(progress.well && progress.well.lamp);
+    if (peakLight.visible) {
+      const P = PEAK_LIGHT, size = (P.day + (P.night - P.day) * nightK) * (camDist + BEHIND[2]) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / H;
+      peakLight.scale.setScalar(size * (reduceMotion ? 1 : 0.92 + 0.16 * still));
+      peakLight.material.opacity = P.shows[0] + (P.shows[1] - P.shows[0]) * nightK;
+    }
+    slabGone.visible = slabOpen();   // the slab west of the torch stands open once it has been opened from inside
+    slabDark.userData.off = !slabGone.visible;   // shut, it is not a way in: a click on it means nothing
     // whispers only when you are close enough to hear them, and louder the closer you are; under them the flame's own hush
     const near = hush ? 0 : fade(HEARD, camDist);
     sounds.torch(near);
@@ -646,5 +684,5 @@ export const makeMountain = (kit) => {
   // the torch: where its stand meets the threshold (x, z) and how high that is (y), how high its bowl's rim is, and half its width there
   const torch = { foot: new THREE.Vector3(FLAME.x, STEPS[STEPS.length - 1][2], FLAME.z - 0.05), rim: TORCH_Y, wide: 0.86 };
   const slabAt = new THREE.Vector3(slabX, 0, WALL_Z);   // the middle of the shut slab's sill
-  return { frame, night, lamps, door, gate, slab: slabAt, lean, onSteps, torch, dispose };
+  return { frame, night, lamps, door, gate, slab: slabAt, slabway: slabDark, lean, onSteps, torch, dispose };
 };

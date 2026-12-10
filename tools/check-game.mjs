@@ -128,6 +128,9 @@ const VIEWS = [
   { name: "5l51-well-floor-bowl-burns", size: DESKTOP, save: { walker: { x: -5, z: -2248 }, inside: "floor", well: { lift: "top", beam: "n", hands: true, stair: true, bowl: true, lamp: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5l52-top-gallery-great-lamp-burns", size: DESKTOP, save: { walker: { x: 0, z: -2240.7 }, inside: "well", well: { lift: "top", beam: "n", hands: true, stair: true, bowl: true, lamp: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5l53-first-gap-great-lamps-shadow-phone", size: PHONE, save: { walker: { x: 63.2, z: -2254 }, inside: "gap", well: { bowl: true, lamp: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5l54-top-gallery-doorway-to-the-long-stair", size: DESKTOP, save: { walker: { x: -6, z: -2239.5 }, inside: "well", well: { lift: "top", bowl: true, lamp: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5l55-long-stair-climbing", size: DESKTOP, save: { walker: { x: -62, z: -2238.6 }, inside: "ascent", well: { bowl: true, lamp: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5l56-long-stair-head-open-phone", size: PHONE, save: { walker: { x: -88, z: -2238.6 }, inside: "ascent", well: { bowl: true, lamp: true, out: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5m-rune-stone-wind", size: DESKTOP, save: { walker: { x: -16.5, z: -4.4 }, night: true, runes: { lost: { d: "here", a2: "sand" }, slots: ["w", "i", "n", "d"] } } },
   { name: "5n-rune-stone-phone", size: PHONE, save: { walker: { x: -16.5, z: -4.4 }, runes: { lost: { d: "here", a2: "here" }, slots: [null, null, null, null] } } },
   { name: "5o-lost-runestone", size: DESKTOP, save: { walker: { x: -49.2, z: -78.5 } } },   // by the curl trees
@@ -148,6 +151,8 @@ const VIEWS = [
   { name: "5s3-bowl-at-night-phone", size: PHONE, save: { walker: { x: -28, z: -272 }, night: true, lantern: { held: true } } },
   { name: "5s4-under-the-island", size: DESKTOP, save: { walker: { x: 0, z: -150 } } },
   { name: "5s5-shut-slab-west-of-the-torch", size: DESKTOP, save: { walker: { x: -33, z: -1742 } } },
+  { name: "5s6-open-slab-and-the-bowl-outside", size: DESKTOP, save: { walker: { x: -36, z: -1741 }, well: { bowl: true, lamp: true, out: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5s7-light-on-the-peak-night-phone", size: PHONE, save: { night: true, well: { lamp: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
