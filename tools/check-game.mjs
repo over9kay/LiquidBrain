@@ -180,6 +180,9 @@ const VIEWS = [
   { name: "5w15-court-gate-open-and-bowl-burning", size: DESKTOP, save: { walker: { x: -12, z: -160.65, h: 122 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w16-high-terrace-under-the-dome", size: DESKTOP, save: { walker: { x: -12, z: -206.65, h: 150 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w17-high-terrace-at-night-phone", size: PHONE, save: { walker: { x: -18, z: -212.65, h: 150 }, inside: "ruins", night: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w18-north-rim-stone-ring-and-tongue", size: DESKTOP, save: { walker: { x: -8.8, z: -237.65, h: 150 }, inside: "ruins", pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w19-round-in-the-sand-from-the-ground", size: DESKTOP, save: { walker: { x: 760, z: -954 }, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w20-round-in-the-sand-at-night-phone", size: PHONE, save: { walker: { x: 760, z: -940 }, night: true, pointer: true, ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true, gate: true, court: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

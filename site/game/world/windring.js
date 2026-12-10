@@ -5,20 +5,22 @@
    winddome.js).
 
    The ring is what is left of the observatory's instrument: a wide
-   flat band of bronze on three spokes, on a slanted axle whose foot is
-   a block of stone by the north-west wall. It lies tilted across the
-   floor: its low side almost touches the middle of the terrace, its
-   high side comes up to the crown of the last standing rib. The wind
-   that comes in through the broken west side turns it slowly, like a
-   wheel.
+   flat band of bronze on three spokes, on a short slanted axle that
+   rests on a pier of stone behind it. It stands steeply tilted over
+   the north-west of the floor: its low side almost touches the floor
+   half way to the middle of the terrace, its high side comes up to the
+   crown of the last standing rib. The wind that comes in through the
+   broken west side turns it slowly, like a wheel. (It keeps to the
+   north-west so that it does not stand between the lens and the
+   north rim.)
 
    Whoever steps onto its low side is carried round with it: up one
    side to the rib's crown, and down the other (scene.js, "the Wind
    Ruins"). On that crown sits the pointer of a sundial, a fin of
    bronze. Riding past, the wanderer takes it.
 
-   The axle's foot is part of the island's rock; the ring, the axle and
-   the pointer are drawn here. With less motion the ring stands still.
+   The pier is part of the island's rock; the ring, the axle and the
+   pointer are drawn here. With less motion the ring stands still.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -27,10 +29,10 @@ import * as THREE from "three";
 // the ring: its radius (to the middle of the band), the band's width and thickness; tilt: how steeply it lies (degrees
 // from flat); toward: the direction its high side lies in; out: how far from the dome's middle its own middle lies,
 // that way; clear: how far its low side stays above the floor; turn: the seconds one whole turn takes
-const RING = { r: 10, wide: 1.7, thick: 0.4, tilt: 52, toward: 225, out: 8.24, clear: 0.3, turn: 26 };
-// what carries it: how many spokes, a spoke's width and thickness, the hub's radius and height, the axle's radius, and the
-// stone block its foot stands in (width, height)
-const FRAME = { spokes: 3, spoke: [0.5, 0.22], hub: [1, 0.9], axle: 0.3, foot: [2.6, 1.5] };
+const RING = { r: 9.3, wide: 1.7, thick: 0.4, tilt: 65, toward: 225, out: 10.54, clear: 0.3, turn: 26 };
+// what carries it: how many spokes, a spoke's width and thickness, the hub's radius and height, the axle's radius and
+// how far it reaches back from the hub, and the width of the stone pier its end rests on
+const FRAME = { spokes: 3, spoke: [0.5, 0.22], hub: [1, 0.9], axle: [0.3, 2.8], pier: 1.7 };
 // where the wanderer steps to be taken along, and where it is set down again after the turn: how far from the ring's
 // low point, away from the ring, and how far to the side (the side the ring comes down on)
 const STEP = { on: 1.5, off: [1.9, 1.6] };
@@ -55,21 +57,21 @@ const lie = (dome) => {
     low: new THREE.Vector3(-dx * Math.cos(t), -Math.sin(t), -dz * Math.cos(t)),
     side: new THREE.Vector3(dz, 0, -dx),
     up: new THREE.Vector3(-dx * Math.sin(t), Math.cos(t), -dz * Math.sin(t)),
-    reach: rise / Math.cos(t),   // how long the axle is, from the hub down to the floor
     away: new THREE.Vector3(-dx, 0, -dz),   // level with the floor: from the high side toward the low side
   };
 };
 
 /* lay what never moves. body: the island's rock, to which solids are added; at(x, y, z, turn): a place on the island;
    dome: where the dome's middle lies on the island and how high its terrace is ({ x, z, top }).
-   Gives back: blocks (what stands in a flier's way on the terrace, each [x, z, width, depth]), step and out ([x, z]:
+   Gives back: blocks (what stands in a flier's way on the terrace: the pier and the band's low part, each
+   [x, z, width, depth]), step and out ([x, z]:
    where the wanderer steps to be taken along, and where it is set down afterwards) */
 export const layRing = ({ body, at, dome }) => {
   const L = lie(dome), R = RING, blocks = [];
-  // the axle's foot: a block of stone where the axle meets the floor
-  const foot = L.mid.clone().addScaledVector(L.up, -L.reach), [fw, fh] = FRAME.foot;
-  body.add(new THREE.BoxGeometry(fw, fh, fw), at(foot.x, dome.top + fh / 2, foot.z, Math.PI / 4));
-  blocks.push([foot.x, foot.z, fw * 1.2, fw * 1.2]);
+  // the pier: a post of stone behind the ring, up to where the axle's end rests on it
+  const end = L.mid.clone().addScaledVector(L.up, -FRAME.axle[1]), pw = FRAME.pier, ph = end.y - dome.top + 0.2;
+  body.add(new THREE.BoxGeometry(pw, ph, pw), at(end.x, dome.top + ph / 2, end.z, Math.PI / 4));
+  blocks.push([end.x, end.z, pw * 1.3, pw * 1.3]);
   // the band's low part
   const p = new THREE.Vector3();
   for (let deg = -180 + LOW.every / 2; deg < 180; deg += LOW.every) {
@@ -88,7 +90,8 @@ export const layRing = ({ body, at, dome }) => {
 /* what is drawn apart from the rock: the ring on its spokes and its axle, which turn, and the pointer on the rib's
    crown. kit: the shared helpers; high: the island's group for what hangs in the sky; fineInk: the island's fine pen;
    dome: as for layRing; taken: has the pointer been taken already.
-   Gives back: mesh (what a click on the ring hits), pointer (what a click on the pointer hits), angle() (how far the
+   Gives back: mesh (what a click on the ring hits), pointer (what a click on the pointer hits), face (the way the
+   ring's upper side looks, of length 1), angle() (how far the
    ring has turned, in radians, ever growing), rim(a, into) (the place on the band, on the island, that lay at the low
    point `a` radians of turning ago: where whoever stepped on then is now), take() (the pointer is gone from the rib)
    and frame(dt) for every frame */
@@ -102,8 +105,8 @@ export const makeRing = ({ kit, high, fineInk, dome, taken }) => {
   g.position.copy(L.mid);
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(L.low, L.up, L.side));
   high.add(g);
-  // the axle, which does not turn with it: from above the hub down into the stone foot
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(F.axle, F.axle, L.reach + 1.2, 8).translate(0, -(L.reach - 1.2) / 2, 0), dark);
+  // the axle, which does not turn with it: from a little before the hub back to the pier
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(F.axle[0], F.axle[0], F.axle[1] + 1.2, 8).translate(0, -(F.axle[1] - 1.2) / 2, 0), dark);
   g.add(axle, lines(edges(axle.geometry), fineInk, { sub: 0.2 }));
   // what turns: the band, the hub and the spokes
   const spin = new THREE.Group();
@@ -153,6 +156,7 @@ export const makeRing = ({ kit, high, fineInk, dome, taken }) => {
   let turned = 0;
   return {
     mesh, pointer: hit,
+    face: L.up.clone(),
     angle: () => turned,
     rim: (ago, into) => into.copy(L.mid).addScaledVector(L.low, R.r * Math.cos(ago)).addScaledVector(L.side, R.r * Math.sin(ago)),
     take: () => { fin.visible = false; hit.userData.off = true; },

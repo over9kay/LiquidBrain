@@ -12,7 +12,8 @@
    last standing rib.
 
    Round the open rim runs a low wall, so nobody steps off the terrace
-   by mistake. In the floor near the southern rim is a round well: the
+   by mistake. Only in the breach there is none: there the stone ring
+   stands, and the tongue of stone beside it (sightring.js). In the floor near the southern rim is a round well: the
    head of the shaft that leads down inside the drum to the gate in the
    court of winds (windcourt.js). The warm air of the court's bowl
    comes up it, and whoever steps into it is set down before the gate.
@@ -39,6 +40,7 @@ const RIBS = [[0, 0.2], [51.4, 0.1], [102.9, 0.05], [154.3, 0.14], [205.7, 0.08]
 const RIB = { wide: 1.6, deep: 2.1, pieces: 10 };
 // the low wall round the open rim: its radius outside, its thickness and its height
 const RIM = { r: 24.6, thick: 1.1, tall: 1.2 };
+const OPEN = 10;   // the column of the breach in the north: there no low wall runs along the rim (the stone ring stands there, sightring.js)
 // the floor one can stand on: its radius (inside the shell and the low wall), and with how many corners it is known
 const FLOOR = { r: 22.3, corners: 28 };
 // the well: where it lies, its radius, how far toward the dome's middle the wanderer comes out of it (north of it),
@@ -82,7 +84,7 @@ const grown = (mask, corner) => {
 /* lay what never moves. body: the island's rock, to which solids are added; dome: where the dome's middle lies on the
    island and how high its terrace is ({ x, z, top }).
    Gives back: plan (the outline of the floor one can stand on, [[x, z], …] on the island), lines (drawn lines for the
-   island's fine pen), and well ({ x, z, r, step: [x, z], out: [x, z] }: where the well lies, where one steps into it and
+   island's fine pen), wall(column) (the flat inside of the lowest band of a column of the shell), and well ({ x, z, r, step: [x, z], out: [x, z] }: where the well lies, where one steps into it and
    where one comes out of it) */
 export const layDome = ({ body, dome }) => {
   const S = SHELL, turn = (Math.PI * 2) / S.around, rise = Math.PI / 2 / S.bands;
@@ -90,9 +92,9 @@ export const layDome = ({ body, dome }) => {
   const on = (r, a, up = 0) => new THREE.Vector3(dome.x + r * Math.cos(up) * Math.cos(a), dome.top + r * Math.sin(up), dome.z + r * Math.cos(up) * Math.sin(a));
   // the shell
   body.add(grown(STANDS.map(col => [...col].map(b => b === "1")), (i, l, side) => on(S.r - (side ? 0 : S.thick), i * turn, l * rise)));
-  // the low wall, wherever the shell does not stand on the rim
+  // the low wall, wherever the shell does not stand on the rim (but not in the breach: there the rim is open)
   const R = RIM;
-  body.add(grown(STANDS.map(col => [col[0] !== "1"]), (i, l, side) => on(R.r - (side ? 0 : R.thick), i * turn).setY(dome.top + l * R.tall)));
+  body.add(grown(STANDS.map((col, c) => [col[0] !== "1" && c !== OPEN]), (i, l, side) => on(R.r - (side ? 0 : R.thick), i * turn).setY(dome.top + l * R.tall)));
   // the ribs: each a bar bent along the round, from the floor up to where it broke
   for (const [where, share] of RIBS) {
     const a = THREE.MathUtils.degToRad(where), n = Math.max(1, Math.round(RIB.pieces * share)), mid = S.r - S.thick / 2, pos = [];
@@ -119,7 +121,16 @@ export const layDome = ({ body, dome }) => {
     const a = (i / W.strokes) * Math.PI * 2, b = ((i + 1) / W.strokes) * Math.PI * 2;
     for (const r of [W.r, W.r + 0.45]) lines.push(wx + Math.cos(a) * r, dome.top + CUT, wz + Math.sin(a) * r, wx + Math.cos(b) * r, dome.top + CUT, wz + Math.sin(b) * r);
   }
-  return { plan, lines, well: { x: wx, z: wz, r: W.r, step: [wx, wz], out: [wx, wz - W.out] } };
+  // the inside of the lowest band of a column of the shell, which is flat: the middle of its lower edge (foot), the way
+  // along it (toward the next column), the way up it (it leans in as it rises) and the way out of the stone (into)
+  const wall = (c) => {
+    const rin = S.r - S.thick, a = on(rin, c * turn), b = on(rin, (c + 1) * turn), foot = a.clone().add(b).multiplyScalar(0.5);
+    const along = b.clone().sub(a).normalize(), up = on(rin, c * turn, rise).add(on(rin, (c + 1) * turn, rise)).multiplyScalar(0.5).sub(foot).normalize();
+    const into = new THREE.Vector3().crossVectors(along, up);
+    if (into.x * (dome.x - foot.x) + into.z * (dome.z - foot.z) < 0) into.negate();
+    return { foot, along, up, into };
+  };
+  return { plan, lines, wall, well: { x: wx, z: wz, r: W.r, step: [wx, wz], out: [wx, wz - W.out] } };
 };
 
 /* what is drawn apart from the rock: the well's dark round. kit: the shared helpers; high: the island's group for what

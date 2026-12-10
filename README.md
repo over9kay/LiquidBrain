@@ -111,6 +111,10 @@ site/                     The website: only this folder is published
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, the bowl under it whose warm air carries the wanderer up, and the floors a flier finds up there
       windcourt.js        The court of winds on that island: a ring of standing stones, a wind rose cut in the floor, a bowl under a lid, and the gate at the foot of the dome, which the two vanes open
       winddome.js         The high terrace on that island and what is left of the dome on it: the north wall with its breach, the last standing rib, and the well of the shaft that leads up from the gate
+      windring.js         The great bronze ring under that dome, which turns like a wheel and carries the wanderer up to the last standing rib, and the sundial's pointer on that rib's crown
+      winddial.js         The sundial in the terrace's floor, its three stones with the three pictures of one tower, and the relief on the wall that still stands
+      sightring.js        The stone ring on the terrace's north rim, which looks at the round in the sand far in the north-east, and the tongue of stone beside it, the way on
+      hourring.js         That round in the sand: the Ring of Hours as it lies there now, seen from outside (a round of darker sand, broken tops of a wall, the stump of a tower)
       windvane.js         The great vanes on the island's outermost stones (a stone sail on a post, which swings into the wind), and the small wind plates that lift when a gust comes
       chainwalk.js        The way back underneath that island: a stair of slabs on chains from the last lee stone, the stairwell under the court, and the trapdoor it opens
       weatherstairs.js    The weather stairs west of that island: a wall across the wind on each of five stones, and the two bowls whose warm air lifts to the next stone
