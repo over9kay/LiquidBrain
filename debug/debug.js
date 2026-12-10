@@ -79,6 +79,7 @@ const FLAGS = [
   { label: "Lamp Well: the Great Lamp burns (every way in the temple is open for good)", get: p => !!(p.well && p.well.lamp), set: (p, on) => { p.well = { ...p.well, lamp: on }; } },
   { label: "Lamp Well: the slab west of the torch is open (the way out, and a way in)", get: p => !!(p.well && p.well.out), set: (p, on) => { p.well = { ...p.well, out: on }; } },
   { label: "Wind Ruins: the bowl under the island burns (a way up to the island)", get: p => !!(p.ruins && p.ruins.bowl), set: (p, on) => { p.ruins = { ...p.ruins, bowl: on }; } },
+  { label: "Wind Ruins: the east vane is turned into the wind (its mark in the court shines)", get: p => !!(p.ruins && p.ruins.east), set: (p, on) => { p.ruins = { ...p.ruins, east: on }; } },
   { label: "Key found", get: p => !!p.key, set: (p, on) => { p.key = on; if (!on) { p.door = false; p.elder = null; outOfHouse(p); } } },
   { label: "Cottage door unlocked", get: p => !!p.door, set: (p, on) => { p.door = on; if (on) p.key = true; else { p.elder = null; outOfHouse(p); } } },
   { label: "Copy has come out of the cottage", get: p => !!p.elder, set: (p, on) => { p.elder = on ? p.elder || { d: 0, done: false } : null; if (on) p.key = p.door = true; else outOfHouse(p); } },

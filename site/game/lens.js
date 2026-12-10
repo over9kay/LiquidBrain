@@ -69,6 +69,15 @@ const horizonNow = () => lens.horizon + (DOWN.horizon - lens.horizon) * smooth(d
 // shift the lens instead of tilting the camera, so monoliths stay upright like in the drawing
 const shift = () => { const w = stage.clientWidth, h = stage.clientHeight; camera.setViewOffset(w, h, 0, -(horizonNow() - 0.5) * h, w, h); down.set = down.now; };
 
+/* looking down the wind (the east side of the island in the sky, where the way on lies to the right, out of the picture): the
+   lens draws back and stands to the east of the walker, so that the walker stands in the left of the picture and what lies
+   downwind of it is seen. back: how many times further off it stands then, on a tall screen and on a wide one; east: how far
+   to the side, as a share of half the picture's width where the walker stands; ease: how quickly it gets there (per second) */
+const ASIDE = { back: [2.8, 1.8], east: [0.8, 0.6], ease: 1.2 };
+const aside = { aim: 0, now: 0 };   // how far it should look down the wind (0..1), and how far it does
+// lookAside(k): look down the wind this far (0: not at all, 1: all the way); at once: without the glide
+const lookAside = (k, atOnce = false) => { aside.aim = k; if (atOnce) aside.now = k; };
+
 /* fit the lens to the screen. walker: the figure it follows. settle(first): called once the lens knows where a game starts on
    this screen and before it takes its distance (first: true the very first time); backdrop(horizon): where the sky's horizon sits */
 const resize = ({ walker, settle, backdrop }) => {
@@ -104,13 +113,18 @@ const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush
   // with reduced motion a new zoom is simply there
   zoom.now = reduceMotion ? zoom.aim : zoom.now + (zoom.aim - zoom.now) * (1 - Math.exp(-dt * ZOOM.ease));
   // the lens goes with the walker step for step, so the walker stays in the middle of the picture
-  const dist = cam.back * zoom.now;
+  // looking down the wind (ASIDE): further off, as a zoom is, and to the east of the walker
+  aside.now = reduceMotion ? aside.aim : aside.now + (aside.aim - aside.now) * (1 - Math.exp(-dt * ASIDE.ease));
+  if (Math.abs(aside.aim - aside.now) < 0.002) aside.now = aside.aim;
+  const wind = smooth(aside.now), off = zoom.now * (1 + (THREE.MathUtils.lerp(ASIDE.back[0], ASIDE.back[1], close.wide) - 1) * wind);
+  const dist = cam.back * off;
   // looking down (DOWN): as much higher as the picture is shifted, so that the walker's feet stay where they were on the screen
   down.now = reduceMotion ? down.aim : down.now + (down.aim - down.now) * (1 - Math.exp(-dt * DOWN.ease));
   if (Math.abs(down.aim - down.now) < 0.002) down.now = down.aim;
   if (down.now !== down.set) shift();
   const lift = (lens.horizon - horizonNow()) * 2 * Math.tan(THREE.MathUtils.degToRad(lens.fov / 2)) * dist;
-  camera.position.set(walker.position.x, lens.y * zoom.now + lift, walker.position.z + dist);
+  const east = wind * THREE.MathUtils.lerp(ASIDE.east[0], ASIDE.east[1], close.wide) * Math.tan(THREE.MathUtils.degToRad(lens.fov / 2)) * camera.aspect * dist;
+  camera.position.set(walker.position.x + east, lens.y * off + lift, walker.position.z + dist);
   // flying fast: the lens opens wider, and a flier that picks up speed pulls ahead of it for a moment (RUSH)
   if (!reduceMotion && dt > 0) {
     const R = RUSH, open = flying * (R.opens[0] * swift + (R.opens[1] - R.opens[0]) * rush);
@@ -136,4 +150,4 @@ const follow = (dt, walker, moving, lastMove, asked, flying = 0, swift = 0, rush
   }
 };
 
-export { LENS, lens, cam, look, resize, follow, zoomBy, comeClose, lookDown };
+export { LENS, lens, cam, look, resize, follow, zoomBy, comeClose, lookDown, lookAside };

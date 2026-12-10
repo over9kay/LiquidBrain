@@ -21,7 +21,11 @@
    stand on it and how high (floorAt), and what stands in the way. At
    the head of the stair stands a tall obelisk with the wind's name cut
    down its face, the big sister of the small one near the start: all
-   over the ruin the wanderer flies.
+   over the ruin the wanderer flies. In its middle, before the dome, lies
+   the court of winds (windcourt.js). East of it five small stones step
+   down and away over the air, the lee stones, and on the last of them
+   stands a great vane, a stone sail on a post (windvane.js, with the
+   small wind plates that tell of a gust).
 
    The lens only ever looks north, so the island is always seen from
    the south and from below. Its faces are three flat tones (lit,
@@ -31,6 +35,8 @@
 import * as THREE from "three";
 import { runeSegs } from "./runes.js";
 import { makeLampKit, WARM } from "./lampkit.js";
+import { layCourt } from "./windcourt.js";
+import { makeVanes } from "./windvane.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -43,18 +49,19 @@ const TIP = 9;                      // which point of the outline is the souther
 const SPINE = [-40, 44];            // the rock narrows toward a keel that runs under its middle from this z to this z
 const RINGS = [[0.74, 0.38], [0.42, 0.74], [0.1, 1]];   // it narrows in rings: how much of its width is left at each, and how much of the keel's depth is reached
 const DEEPEST = { z: 16, over: 80, least: 0.5 };   // where along the island the keel hangs lowest; how far from there it has risen to its least depth (a share of KEEL)
-/* the pieces that hang beside it: [x, z, the height of its top, its size, a vane on it?]. West: the weather stairs, each higher
-   than the last; east: the lee stones, each lower; and a few strays */
+/* the pieces that hang beside it: [x, z, the height of its top, its size, a great vane on it?]. West: the weather stairs, each
+   higher than the last; east: the lee stones, small, in one line straight down the wind from the island's east cape, each a
+   little lower than the last and so far from it that only a gust carries a flier across (scene.js, GUST); and a few strays */
 const PIECES = [
   [-86, 8, 117, 9], [-106, -4, 124, 8], [-127, 10, 131, 9], [-147, -2, 138, 8], [-170, 4, 146, 10, true],
-  [84, -6, 105, 10], [105, 8, 96, 9], [126, -8, 87, 8], [145, 8, 78, 9], [168, 2, 69, 10, true],
+  [79, 2, 120, 6.5], [109, 2, 118, 6.5], [139, 2, 116, 6.5], [169, 2, 114, 6.5], [201, 2, 112, 8, true],
   [-84, -62, 128, 5], [98, -52, 121, 4], [-62, 86, 96, 4], [58, 74, 90, 5],
 ];
 const PIECE = { points: 7, rim: 0.25, keel: 1.5, rings: [[0.62, 0.45], [0, 1]] };   // a piece: the corners of its outline, its cliff and its depth (both as shares of its size), and how it narrows to a point
 /* the ruins on the island, measured from its middle and standing on its ground. Seen from below, only what stands near its
    southern edges, or stands tall, rises over the rim: so the columns line the edges and the dome stands on a high drum */
 const DOME = { x: 2, z: -30, r: 25, drum: 28 };
-const COLUMNS = [[-26, 51, 20], [-38, 43, 20], [-50, 36, 11], [-60, 31, 20], [44, 19, 20], [51, 6, 8]];   // [x, z, height]; the first two carry a beam
+const COLUMNS = [[-26, 51, 20], [-38, 43, 20], [-50, 36, 11], [-60, 31, 20], [44, 19, 20], [49, -11, 8]];   // [x, z, height]; the first two carry a beam
 const COLUMN = 1.7;                 // a column's half width at its foot
 const ARCH = { x: 24, z: 42, half: 6, post: 9, thick: 2.2 };   // the arch at the south-east edge: half its opening, the height of its posts, its thickness
 const MARKER = { x: -12, z: 58, wide: 1.8, tall: 9 };         // the obelisk at the head of the stair
@@ -63,7 +70,9 @@ const MARKER = { x: -12, z: 58, wide: 1.8, tall: 9 };         // the obelisk at 
    strongly by day and at night */
 const NAME = { top: 7.4, pitch: 1.75, size: 0.58, pen: 2.2, glow: "light-dark(#fff8e0, #ffe6a8)", lit: [0.55, 1] };
 const STAIR = { slabs: 9, wide: 7, deep: 3, thick: 1, out: 3, down: 1.1 };   // the stair that hangs from the tip: each slab lies this far further out and this much lower than the one before (low enough steps for a flier to take them)
-const VANE = { post: 9, bar: 11, thick: 0.9 };                // the wind vane on the outermost piece of each side
+// the small wind plates that show a gust coming (windvane.js): one at the east cape, and one on each lee stone but the last,
+// at its northern rim, out of a flier's way: [x, z, the height of the ground there]
+const PLATES = [[52, -2.5, TOP], [77.5, -1, 120], [107.5, -1, 118], [137.5, -1, 116], [167.5, -1, 114]];
 const ROOTS = [[2, 1, 16], [6, 1, 12], [11, 1, 20], [14, 1, 14], [9, 2, 18], [4, 2, 22], [12, 2, 15]];   // what hangs down under the rock (roots, a chain): from which point of the outline, at which ring, and how long
 /* its colours by day and by night (a palette of its own, like the mountain's): the lit tone, the shade tone, the dark of its
    underside, and the haze it pales into with distance */
@@ -84,6 +93,13 @@ const FIRE = { flames: [[2.5, 0], [1.7, -1.15], [1.5, 1.2]], grows: 1.6, glow: 8
 // middle they rise, how high they rise before they are gone, how fast (units a second), and how strongly they show.
 // For those who asked for less motion they hang still
 const WARM_AIR = { count: 9, long: 0.8, reach: 2.4, high: 14, pace: 1.7, ink: 0.5 };
+// east of the court the way on lies down the wind, to the right and lower: there the lens looks that way (lens.js, lookAside
+// and lookDown). from: this far east of the island's middle it begins to, and from here on it does so fully; down: how
+// far it also looks down then (0..1)
+const ASIDE = { from: [28, 52], down: 0.5 };
+const SHINE = { pen: 2.6, fill: 0.8, time: 1.5 };   // a vane's mark in the court's floor, once the vane is turned: the pen its light is drawn with, how strongly the light fills it (0..1), and the seconds it takes to come up
+// places the debug window can go to, each [east, south] of the island's middle
+const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3] };
 const AROUND = 60;                  // up there the wanderer may fly this far out over empty air on every side of the ruin (it sinks long before)
 
 const LIGHT = new THREE.Vector3(-0.62, 0.62, 0.48).normalize();   // where the light comes from: the left, above, a little toward you (as the pen has it)
@@ -240,12 +256,7 @@ export const makeIsland = (kit) => {
     });
     const piece = rock(plan, 0, size * PIECE.rim, size * PIECE.keel, PIECE.rings, [0, 0], () => 1, 50 + i);
     body.add(piece.geo, at(x, top, z), false);
-    if (vane) {
-      // a wind vane: a post and a long bar across its top
-      body.add(new THREE.BoxGeometry(VANE.thick, VANE.post, VANE.thick), at(x, top + VANE.post / 2, z));
-      body.add(new THREE.BoxGeometry(VANE.bar, VANE.thick, VANE.thick), at(x, top + VANE.post, z, 0.5));
-    }
-    return { x, z, top, plan, low: top - size * (PIECE.rim + PIECE.keel) };
+    return { x, z, top, plan, vane, low: top - size * (PIECE.rim + PIECE.keel) };
   });
   // the dome on its drum
   body.add(new THREE.CylinderGeometry(DOME.r, DOME.r * 1.04, DOME.drum, 14), at(DOME.x, TOP + DOME.drum / 2, DOME.z));
@@ -265,18 +276,27 @@ export const makeIsland = (kit) => {
   const slabs = Array.from({ length: STAIR.slabs }, (_, k) => ({ x: PLAN[TIP][0], z: PLAN[TIP][1] + (k + 0.6) * STAIR.out, top: TOP - (k + 0.4) * STAIR.down }));   // (the first one overlaps the tip)
   for (const s of slabs) body.add(new THREE.BoxGeometry(STAIR.wide, STAIR.thick, STAIR.deep), at(s.x, s.top - STAIR.thick / 2, s.z));
 
+  // the colours are worked out here, not by the scene's tint(): the island pales with distance, as the mountain does
+  const tones = Object.fromEntries(Object.entries(ROCK).map(([k, c]) => [k, { day: new THREE.Color(token(c, "light")), night: new THREE.Color(token(c, "dark")), now: new THREE.Color() }]));
+  const mats = ["lit", "shade", "dark"].map(() => new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
+  const fineInk = inkLine("ink", 1.4, { over: 0.02, wob: 0.7, breaks: 0.15 }), firmInk = inkLine("ink", 2, { over: 0, wob: 0.8 });
+  // the court of winds before the dome (windcourt.js), and the great vanes on the outermost stones with the wind plates (windvane.js)
+  const court = layCourt({ body, at, top: TOP, dome: { x: DOME.x, z: DOME.z, r: DOME.r * 1.04 } });
+  const winds = makeVanes({
+    kit, high, body, makeBody, mats, fineInk, firmInk, at, plates: PLATES,
+    vanes: pieces.filter(p => p.vane).map(p => ({ name: p.x > 0 ? "east" : "west", x: p.x, z: p.z, top: p.top })),
+    turned: (name) => !!(progress.ruins && progress.ruins[name]),
+  });
+
   const { geos, inner, outline } = body.finish();
+  inner.push(...court.floor);
   // what hangs down under the rock: each a fine line, bowed a little
   for (const [i, ring, long] of ROOTS) {
     const [x, y, z] = main.levels[ring + 1][i], bow = (hash(i, ring, 5) - 0.5) * long * 0.25;
     inner.push(x, y, z, x + bow, y - long * 0.5, z, x + bow, y - long * 0.5, z, x + bow * 0.4, y - long, z);
   }
 
-  // the colours are worked out here, not by the scene's tint(): the island pales with distance, as the mountain does
-  const tones = Object.fromEntries(Object.entries(ROCK).map(([k, c]) => [k, { day: new THREE.Color(token(c, "light")), night: new THREE.Color(token(c, "dark")), now: new THREE.Color() }]));
-  const mats = ["lit", "shade", "dark"].map(() => new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
   geos.forEach((geo, i) => { const m = new THREE.Mesh(geo, mats[i]); m.frustumCulled = false; high.add(m); });
-  const fineInk = inkLine("ink", 1.4, { over: 0.02, wob: 0.7, breaks: 0.15 }), firmInk = inkLine("ink", 2, { over: 0, wob: 0.8 });
   const fineLines = lines(inner, fineInk, { sub: 0.2 });
   const firmLines = lines([], firmInk, { sub: 0.2, byPlace: true });   // set anew as the lens moves: each stroke keeps its own hand
   high.add(fineLines, firmLines);
@@ -287,6 +307,18 @@ export const makeIsland = (kit) => {
   const litName = lines(nameSegs.map((v, i) => (i % 3 === 2 ? v + 0.01 : v)), nameLit);
   litName.renderOrder = 0.2;
   high.add(lines(nameSegs, inkLine("ink", NAME.pen, { over: 0.02, wob: 0.4 })), litName);
+  // the two vanes' marks in the court's floor, each drawn once more in that light: it comes up when its vane has swung round
+  const shine = winds.vanes.map((v) => {
+    const M = court.marks[v.name], ink = inkLine(NAME.glow, SHINE.pen, { over: 0, wob: 0.4, opacity: 0 }), drawn = lines(M.segs.map((n, i) => (i % 3 === 1 ? n + 0.01 : n)), ink);
+    drawn.renderOrder = 0.2;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(M.fill, 3));
+    const filled = new THREE.Mesh(geo, flat(NAME.glow, { side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    filled.renderOrder = -0.76;   // under every line
+    filled.frustumCulled = false;
+    high.add(filled, drawn);
+    return { v, ink, drawn, filled, k: v.isTurned() ? 1 : 0 };
+  });
 
   /* ---------- its shadow on the sand: the outline of the whole rock, and one for each piece beside it ---------- */
   const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld).toArray();
@@ -389,7 +421,16 @@ export const makeIsland = (kit) => {
     ...COLUMNS.map(([x, z]) => boxOf(x, z, COLUMN * 2, COLUMN * 2)),
     ...[-1, 1].map(s => boxOf(ARCH.x + s * ARCH.half, ARCH.z, ARCH.thick, ARCH.thick)),
     boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
+    ...[...court.blocks, ...winds.blocks].map(b => boxOf(...b)),
   ];
+  // the great vanes, for scene.js: where each stands in the world and how high its stone lies, how near the wanderer comes
+  // to set it free, what a click on it hits, and turn(), which is remembered
+  const vanes = winds.vanes.map((v) => ({
+    name: v.name, at: new THREE.Vector3(v.x, 0, v.z).applyMatrix4(g.matrix).setY(0), top: up(v.top), near: v.near, mesh: v.mesh,
+    isTurned: v.isTurned,
+    turn: () => { progress.ruins = { ...progress.ruins, [v.name]: true }; v.turn(); },
+  }));
+  const east = (p) => { spot.copy(p).applyMatrix4(toLocal); return smooth((spot.x - ASIDE.from[0]) / (ASIDE.from[1] - ASIDE.from[0])); };   // how far east of the court a spot lies (0: not, 1: out at the cape and beyond)
   // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
   // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
   // wanderer down) and the lowest floor there is
@@ -398,19 +439,23 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: [], obstacles: [], own: blocks,
+    meshes: vanes.map(v => v.mesh), obstacles: [], own: blocks,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge
     floorAt,
+    lee: new THREE.Vector3(1, 0, 0).transformDirection(g.matrix).setY(0).normalize(),   // the way a gust carries a flier: straight along the line of the lee stones
+    downwind: east,                           // out east the lens looks down the wind…
+    down: (p) => ASIDE.down * east(p),        // …and a little down, to where the next stone lies
     foot: { at: new THREE.Vector3(last.x, 0, last.z).applyMatrix4(g.matrix).setY(0), top: up(last.top) },
+    spots: Object.fromEntries(Object.entries(SPOTS).map(([name, [x, z]]) => [name, new THREE.Vector3(x, 0, z).applyMatrix4(g.matrix).setY(0)])),
     lowest: up(Math.min(...floors.map(f => f.top))),
   };
 
   /* ---------- every frame: the air between the lens and the island, and its outline from where the lens stands ---------- */
   const eye = new THREE.Vector3(), drawnFrom = new THREE.Vector3(1e9, 0, 0), bowlFrom = new THREE.Vector3(1e9, 0, 0);
   let quick = 0, painted = "";
-  const frame = (dt = 0, t = 0) => {
+  const frame = (dt = 0, t = 0, gust = 0) => {
     // the bowl: its fire grows once it has been lit, its light lies on the sand, and the warm air rises over it
     burning = lit ? (reduceMotion ? 1 : Math.min(1, burning + dt / Q.grows)) : 0;
     flames.forEach(fl => fl.frame(t, burning));
@@ -424,6 +469,7 @@ export const makeIsland = (kit) => {
     });
     sparks.frame(dt);
     g.updateWorldMatrix(true, false);   // (the whole plain may just have sunk under the wanderer, the island with it)
+    winds.frame(dt, t, gust, camera.position);
     g.worldToLocal(eye.copy(camera.position));
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
@@ -434,6 +480,13 @@ export const makeIsland = (kit) => {
       mats.forEach((m, i) => m.color.copy(tones[["lit", "shade", "dark"][i]].now).lerp(tones.haze.now, air));
       firmInk.opacity = INK.firm[0] + (INK.firm[1] - INK.firm[0]) * near;
       fineInk.opacity = INK.fine[0] + (INK.fine[1] - INK.fine[0]) * near;
+    }
+    // a vane's mark in the court comes up in light once the vane has swung all the way round
+    for (const s of shine) {
+      s.k = s.v.swung() < 1 ? 0 : reduceMotion ? 1 : Math.min(1, s.k + dt / SHINE.time);
+      s.ink.opacity = s.k * (NAME.lit[0] + (NAME.lit[1] - NAME.lit[0]) * quick);
+      s.filled.material.opacity = SHINE.fill * s.k;
+      s.drawn.visible = s.filled.visible = s.k > 0;
     }
     if (high.visible && eye.distanceTo(drawnFrom) > REDRAW) { pen.setSegs(firmLines, outline(eye)); drawnFrom.copy(eye); }
     bowl.updateWorldMatrix(true, false);
@@ -451,6 +504,7 @@ export const makeIsland = (kit) => {
     bowl: bowlAt, // where the bowl stands
     fire,         // its fire, and how it is lit
     ruins,        // the place the island is for whoever is up on it
+    vanes,        // the great vanes on its outermost stones
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };
