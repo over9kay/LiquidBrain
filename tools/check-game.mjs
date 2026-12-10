@@ -155,11 +155,16 @@ const VIEWS = [
   { name: "5s7-light-on-the-peak-night-phone", size: PHONE, save: { night: true, well: { lamp: true } } },
   // the Wind Ruins, as far as they are built (world/island.js, "the Wind Ruins" in scene.js): the bowl under the island burning,
   // the wanderer on the stair that hangs from the island's tip, up on the island by the tall obelisk that holds the wind's name,
-  // and among the ruins at night
+  // among the ruins at night; then the court of winds before the dome's shut gate, the east cape with the first lee stone down the
+  // wind, and the last lee stone with its great vane turned (the east mark in the court's floor then shines: 5w8, by night)
   { name: "5w1-bowl-under-the-island-burning", size: DESKTOP, save: { walker: { x: -24, z: -277 }, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w2-on-the-hanging-stair", size: DESKTOP, save: { walker: { x: -30, z: -293 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w3-on-the-island-phone", size: PHONE, save: { walker: { x: -30, z: -322 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w4-among-the-ruins-at-night", size: DESKTOP, save: { walker: { x: -8, z: -346 }, inside: "ruins", night: true, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w5-court-of-winds", size: DESKTOP, save: { walker: { x: -12, z: -346 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w6-east-cape-and-first-lee-stone", size: DESKTOP, save: { walker: { x: 34, z: -376 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w7-great-vane-turned-phone", size: PHONE, save: { walker: { x: 190, z: -377 }, inside: "ruins", ruins: { bowl: true, east: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w8-court-east-mark-shines-at-night", size: DESKTOP, save: { walker: { x: -5, z: -362 }, inside: "ruins", night: true, ruins: { bowl: true, east: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
