@@ -159,6 +159,8 @@ const VIEWS = [
   // wind, and the last lee stone with its great vane turned (the east mark in the court's floor then shines: 5w8, by night);
   // then the way back underneath (world/chainwalk.js): on the chain walk below the lee stones, on its landing under the island
   // before the stairwell's dark doorway, and in the court beside the trapdoor that stands open once the wanderer has come up
+  // then the weather stairs west of the island (world/weatherstairs.js): on the first stone in the lee of its wall, on the second
+  // beside its burning bowl at night, and on the highest with the west vane turned into the wind
   { name: "5w1-bowl-under-the-island-burning", size: DESKTOP, save: { walker: { x: -24, z: -85.65 }, ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w2-on-the-hanging-stair", size: DESKTOP, save: { walker: { x: -30, z: -101.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w3-on-the-island-phone", size: PHONE, save: { walker: { x: -30, z: -130.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
@@ -170,6 +172,9 @@ const VIEWS = [
   { name: "5w9-chain-walk-under-the-lee-stones", size: DESKTOP, save: { walker: { x: 106, z: -175.45, h: 90 }, inside: "ruins", ruins: { bowl: true, east: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w10-landing-under-the-island-phone", size: PHONE, save: { walker: { x: -19.4, z: -173.65, h: 66 }, inside: "ruins", ruins: { bowl: true, east: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5w11-open-trapdoor-in-the-court-at-night", size: DESKTOP, save: { walker: { x: -17, z: -175.5, h: 122 }, inside: "ruins", night: true, ruins: { bowl: true, east: true, trap: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w12-weather-stairs-in-the-lee-of-a-wall", size: DESKTOP, save: { walker: { x: -76, z: -186.65, h: 117 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w13-burning-bowl-on-the-second-stone-at-night-phone", size: PHONE, save: { walker: { x: -93.5, z: -184.15, h: 112 }, inside: "ruins", night: true, ruins: { bowl: true, east: true, trap: true, lift1: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5w14-west-vane-turned-on-the-highest-stone", size: DESKTOP, save: { walker: { x: -164.5, z: -186.65, h: 138 }, inside: "ruins", ruins: { bowl: true, east: true, trap: true, lift1: true, lift2: true, west: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
