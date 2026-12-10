@@ -187,6 +187,10 @@ const VIEWS = [
   { name: "5h2-ring-of-hours-long-ago-the-open-gate", size: DESKTOP, save: { walker: { x: 761.3, z: -957.4 }, pointer: true, hours: { dial: true, time: "then" }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h3-ring-of-hours-far-ahead-the-arch-of-root", size: DESKTOP, save: { walker: { x: 756.6, z: -957.6 }, pointer: true, hours: { dial: true, time: "ahead" }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h4-ring-of-hours-long-ago-inside-at-night-phone", size: PHONE, save: { walker: { x: 760, z: -1002 }, night: true, pointer: true, hours: { dial: true, time: "then" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h5-ring-of-hours-now-the-dune-against-the-orchards-wall", size: DESKTOP, save: { walker: { x: 801, z: -1015 }, pointer: true, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h6-ring-of-hours-long-ago-on-the-orchards-terrace-at-its-sundial", size: DESKTOP, save: { walker: { x: 801, z: -1038.6 }, pointer: true, hours: { dial: "orchard", time: "then" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h7-ring-of-hours-long-ago-in-the-orchard-by-the-stair", size: DESKTOP, save: { walker: { x: 799, z: -1048 }, pointer: true, hours: { dial: null, time: "then", pod: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h8-ring-of-hours-far-ahead-the-giant-that-holds-the-towers-top", size: DESKTOP, save: { walker: { x: 760, z: -988 }, pointer: true, hours: { dial: null, time: "ahead", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

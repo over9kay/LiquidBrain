@@ -18,8 +18,8 @@ import * as THREE from "three";
 /* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
 // the garden's own colours, by day and by night
 const WATER = "light-dark(#8fc7cc, #2f3d70)";   // water: the sky's teal
-const GREEN = "light-dark(#a9cf9a, #3c5a5e)";   // leaves, fresh
-const EARTH = "light-dark(#b79a7c, #453d52)";   // a bed of wet earth
+export const GREEN = "light-dark(#a9cf9a, #3c5a5e)";   // leaves, fresh
+export const EARTH = "light-dark(#b79a7c, #453d52)";   // a bed of wet earth
 const WALL = 7;                                 // how tall the round wall stands
 // the gate: how thick its two posts are and how tall, how thick and how tall the beam over the gateway is, and the
 // two leaves that stand open: how thick and how tall
@@ -31,7 +31,8 @@ const KERB = { wide: 1, tall: 0.6 };            // the low rim of stone round th
 // (width, height), and the drawbridge that stands upright before the door (width, height, thickness)
 const TOWER = { tall: 30, eave: 1.2, roof: 8, door: [2.4, 4.2], bridge: [3.4, 12.4, 0.5], sides: 16 };
 // the beds of wet earth: [x, z of the middle, how wide (east to west), how long]
-const BEDS = [[-19, 40, 12, 24], [19, 40, 12, 24], [-40, -8, 22, 12], [40, -8, 22, 12]];
+// (in the east lies the orchard, world/hourorchard.js, and by the pool's east rim the bed a seed is set into, world/hourseed.js)
+const BEDS = [[-19, 40, 12, 24], [19, 40, 12, 24], [-40, -8, 22, 12]];
 // the young trees: in two rows beside the way from the gate to the pool. x: how far each row stands from the way's
 // middle; z: where the trees of a row stand; then a tree's trunk (thickness, height) and its crown (width, height)
 const TREES = { x: 8, z: [28, 36, 44, 52], trunk: [0.2, 1.3], crown: [1.05, 2.5] };

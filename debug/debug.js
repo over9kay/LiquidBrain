@@ -94,11 +94,14 @@ const FLAGS = [
   { label: "Copy gone into the mountain", get: p => !!(p.elder && p.elder.done), set: (p, on) => { p.elder = on ? { d: FAR, done: true } : { d: 0, done: false }; if (on) p.key = p.door = p.gate = true; } },
   { label: "Door in the rock open", get: p => !!p.gate, set: (p, on) => { p.gate = on; if (!on && (p.inside === "rock" || p.inside === true)) p.inside = false; } },
   { label: "Rabbit gone into the trunk", get: p => !!(p.bunny && p.bunny.state === "gone"), set: (p, on) => { p.bunny = on ? { state: "gone" } : null; } },
-  { label: "Wind Ruins: the sundial's pointer is taken from the rib (it lies on the bedroll)", get: p => !!p.pointer, set: (p, on) => { p.pointer = on; if (!on) p.hours = null; } },
-  // the Ring of Hours, far in the north-east: the pointer in the sundial before its gate, and the time the place is in
-  { label: "Ring of Hours: the pointer stands in the sundial before the gate", get: p => !!(p.hours && p.hours.dial), set: (p, on) => { p.hours = on ? { time: "now", ...p.hours, dial: true } : null; if (on) p.pointer = true; } },
-  { label: "Ring of Hours: it is long ago there (the garden)", get: p => !!(p.hours && p.hours.time === "then"), set: (p, on) => { p.hours = { dial: true, time: on ? "then" : "now" }; p.pointer = true; } },
-  { label: "Ring of Hours: it is far ahead there (the grove)", get: p => !!(p.hours && p.hours.time === "ahead"), set: (p, on) => { p.hours = { dial: true, time: on ? "ahead" : "now" }; p.pointer = true; } },
+  { label: "Wind Ruins: the sundial's pointer is taken from the rib (it lies on the bedroll)", get: p => !!p.pointer, set: (p, on) => { p.pointer = on; if (!on && p.hours) p.hours = { ...p.hours, dial: null }; } },
+  // the Ring of Hours, far in the north-east: the time the place is in, and what has been done in its orchard (the
+  // pointer is carried: it stands in a sundial only while the wanderer is at it)
+  { label: "Ring of Hours: it is long ago there (the garden)", get: p => !!(p.hours && p.hours.time === "then"), set: (p, on) => { p.hours = { ...p.hours, dial: null, time: on ? "then" : "now" }; } },
+  { label: "Ring of Hours: it is far ahead there (the grove)", get: p => !!(p.hours && p.hours.time === "ahead"), set: (p, on) => { p.hours = { ...p.hours, dial: null, time: on ? "ahead" : "now" }; } },
+  { label: "Ring of Hours: the orchard's grille has been unlatched (it stands open long ago)", get: p => !!(p.hours && p.hours.grille), set: (p, on) => { p.hours = { time: "now", ...p.hours, grille: on }; } },
+  { label: "Ring of Hours: a seed pod from the orchard's tall tree hangs on the bedroll", get: p => !!(p.hours && p.hours.pod), set: (p, on) => { p.hours = { time: "now", ...p.hours, pod: on }; } },
+  { label: "Ring of Hours: the seed is set into the bed by the pool (sapling, dead trunk, giant tree)", get: p => !!(p.hours && p.hours.seed), set: (p, on) => { p.hours = { time: "now", ...p.hours, seed: on }; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },

@@ -14,7 +14,10 @@
    (world/hourdial.js). It is there in every time, and it is where
    the time is turned: with the pointer from the Wind Ruins set into
    it, the shadow the lantern throws of that pointer is a hand
-   (scene.js, "the Ring of Hours").
+   (scene.js, "the Ring of Hours"). A second one stands on the
+   terrace of the orchard, the walled yard in the east of the round
+   (world/hourorchard.js). By the pool's east rim lies the bed a seed
+   is set into long ago, and what grows from it (world/hourseed.js).
 
    The three times hold only in this round. The plain outside keeps
    its own time.
@@ -22,15 +25,20 @@
    This file lays the ground for the three looks: it gives each of
    them the same few tools to build with (a piece of round wall, a
    thing that stands by itself, a flat shape on the ground, a stretch
-   that cannot be walked), keeps what each of them built apart, and
-   shows one look at a time. It is all built bare so far: plain
-   shapes to walk through and judge the layout by.
+   that cannot be walked, ground that lies higher), keeps what each
+   of them built apart, and shows one look at a time. Some things are
+   there only once something has been done (a grille opened, a seed
+   set): they are built apart too, and shown when it is so. It is all
+   built bare so far: plain shapes to walk through and judge the
+   layout by.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { layGarden } from "./hourgarden.js";
 import { layDunes } from "./hourdunes.js";
 import { layGrove } from "./hourgrove.js";
 import { makeHourDial } from "./hourdial.js";
+import { layOrchard } from "./hourorchard.js";
+import { laySeed } from "./hourseed.js";
 
 /* tweak freely */
 const PLACE = { id: "hour-ring", label: "The Ring of Hours (the round in the sand)", at: [760, -1050] };   // where its middle lies on the plain
@@ -91,9 +99,12 @@ export const makeHourRing = (kit) => {
   const edges = (geo) => [...new THREE.EdgesGeometry(geo, 20).attributes.position.array];
 
   /* ---------- the tools a look is built with. Whatever is built with them belongs to that look alone ---------- */
-  const built = {};   // name → { group, small, shadows, obstacles, casts }: what stands in a look (its small things apart), its shadows, and what of it cannot be walked through
-  const builder = (name) => {
-    const group = new THREE.Group(), small = new THREE.Group(), shadows = new THREE.Group(), mine = built[name] = { group, small, shadows, obstacles: [], casts: [] };
+  // name → { on, group, small, shadows, obstacles, casts, heights, hits }: when it is there (on(state), see show() below), what
+  // stands in it (its small things apart), its shadows, what of it cannot be walked through, where its ground lies higher,
+  // and what of it can be clicked
+  const built = {}, raised = [];   // (raised: what belongs to a floor that lies higher, see finish())
+  const builder = (name, on) => {
+    const group = new THREE.Group(), small = new THREE.Group(), shadows = new THREE.Group(), mine = built[name] = { on, group, small, shadows, obstacles: [], casts: [], heights: [], hits: [] };
     group.add(small);
     g.add(group);
     scene.add(shadows);   // shadows are laid out on the plain itself, not in the place
@@ -101,27 +112,35 @@ export const makeHourRing = (kit) => {
     // a thing is finished: it gets its shadow, it sinks away by itself before the lens would cut it, and it stands in the way.
     // foot: the outline of its foot, as [x, z] in its own group; tall: its height; y: how high over the ground its foot lies;
     // blocks: false for what can be walked under or through; boxes: the pieces of its foot that stand in the way (else all
-    // of it); small: true for a thing that is not drawn from far away (DETAIL)
-    const finish = (s, foot, tall, { y = 0, blocks = true, boxes = null, small: little = false } = {}) => {
+    // of it); small: true for a thing that is not drawn from far away (DETAIL); floor: { south, top } for a floor that
+    // lies higher and for what stands on it: where that floor's south edge lies (z), and how high it is. All of it
+    // sinks away before the lens together, but never lower than the wanderer stands: whoever climbs to it sees it rise
+    // beside the stair, and it stands whole under whoever is on it (frame(), below)
+    const finish = (s, foot, tall, { y = 0, blocks = true, boxes = null, small: little = false, floor = null } = {}) => {
       (little ? small : group).add(s);
       s.updateWorldMatrix(true, false);
       const at = (p, h) => new THREE.Vector3(p[0], h, p[1]).applyMatrix4(s.matrixWorld).toArray();
       const shadow = cast([...foot.map(p => at(p, y)), ...foot.map(p => at(p, y + tall))]);
       shadows.add(shadow);
       mine.casts.push(shadow);
-      sinks(s, boxOf(foot.map(p => at(p, 0))).maxZ, [shadow]);
+      const entry = sinks(s, floor ? world(0, 0, floor.south).z : boxOf(foot.map(p => at(p, 0))).maxZ, [shadow]);
+      if (floor) raised.push({ entry, top: floor.top });
       if (blocks) for (const b of boxes || [foot]) mine.obstacles.push({ box: boxOf(b.map(p => at(p, 0))) });
       return s;
     };
-    // a solid that stands by itself at a spot, turned: its shapes as [shape, material, outlined?], then as for finish()
-    const stand = (x, z, turn, shapes, foot, tall, more) => {
-      const s = new THREE.Group();
+    // a solid that stands by itself at a spot, turned: its shapes as [shape, material, outlined?], then as for finish().
+    // on: how high the floor lies it stands on (a thing on a terrace; what is handed back is then the thing up there, and
+    // it sinks away down to the ground)
+    const stand = (x, z, turn, shapes, foot, tall, more = {}) => {
+      const s = new THREE.Group(), top = more.on ? new THREE.Group() : s;
       s.position.set(x, 0, z);
       s.rotation.y = turn;
+      if (more.on) { top.position.y = more.on; s.add(top); }
       const outline = [];
-      for (const [geo, mat, outlined = true] of shapes) { s.add(new THREE.Mesh(geo, mat)); if (outlined) outline.push(...edges(geo)); }
-      if (outline.length) s.add(lines(outline, firm));
-      return finish(s, foot, tall, more);
+      for (const [geo, mat, outlined = true] of shapes) { top.add(new THREE.Mesh(geo, mat)); if (outlined) outline.push(...edges(geo)); }
+      if (outline.length) top.add(lines(outline, firm));
+      finish(s, foot, tall, more.on ? { ...more, y: more.on } : more);
+      return top;
     };
     // a stretch of round wall, kerb or rim: from one direction to another (degrees), its radius, thickness and height,
     // and its two materials (pale, shaded). y: how high over the ground it hangs; blocks: false if it can be walked
@@ -177,43 +196,80 @@ export const makeHourRing = (kit) => {
       geo.computeVertexNormals();
       return stand(0, 0, 0, [[geo, mats]], Array.from({ length: sides }, (_, i) => [Math.cos(i / sides * Math.PI * 2) * P.tower, Math.sin(i / sides * Math.PI * 2) * P.tower]), tall[1]);
     };
-    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, floor, ground, draw, round, stump, world };
+    // a straight-sided stretch that cannot be walked though nothing is drawn for it here: from where to where (x, z)
+    const shut = (x0, z0, x1, z1) => { mine.obstacles.push({ box: boxOf([world(x0, 0, z0).toArray(), world(x1, 0, z1).toArray()]) }); };
+    // where the ground lies higher than the plain: how high at a spot (x east, z south of the middle), 0 where it does not
+    const height = (at) => { mine.heights.push(at); };
+    // a thing that can be clicked: a shape (drawn or not) that says what it is (scene.js reads that)
+    const hit = (m, what, value = true) => { m.userData[what] = value; mine.hits.push(m); if (!m.parent) small.add(m); return m; };
+    // things that are there only at some times of this look: when(state) says whether (state: see show() below)
+    let parts = 0;
+    const when = (test) => builder(`${name} ${++parts}`, (state) => on(state) && test(state));
+    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, shut, height, hit, when, floor, ground, draw, round, stump, world };
   };
 
-  /* ---------- the sundial before the gate, which is there in every time, and the three looks ---------- */
-  const dial = makeHourDial(builder("always"), [0, P.dial]);
-  layGarden(builder("then"));
-  layDunes(builder("now"));
-  layGrove(builder("ahead"));
+  /* ---------- what is there in every time, the three looks, and what lies in them ---------- */
+  const looks = { always: builder("always", () => true) };
+  for (const name of LOOKS) looks[name] = builder(name, (state) => state.look === name);
+  const gateDial = makeHourDial(looks.always, [0, P.dial], { name: "gate" });   // the sundial before the gate
+  layGarden(looks.then);
+  layDunes(looks.now);
+  layGrove(looks.ahead);
+  const orchard = layOrchard(looks, makeHourDial);   // the walled yard in the east, with its terrace and its own sundial
+  const seed = laySeed(looks);                       // the bed by the pool's east rim, and what grows from a seed set into it
+  const dials = [gateDial, orchard.dial];
   clip(g);
 
-  // one look is shown, the two others are put away: not drawn, without shadows (the lantern's too), not in the way
-  let shown = "now";
-  const show = (look) => {
-    shown = LOOKS.includes(look) ? look : "now";
-    for (const name of LOOKS) {
-      const b = built[name], on = name === shown;
+  // What is shown follows from the place's state: look: the time it is in ("then", "now" or "ahead"); grille: the
+  // orchard's grille has been opened; seed: a seed has been set into the bed by the pool. What does not belong to that
+  // state is put away: not drawn, without shadows (the lantern's too), not in the way, not to be clicked
+  let state = null;
+  const shows = () => Object.values(built).filter(b => b.on(state));
+  const show = (to) => {
+    const look = to && LOOKS.includes(to.look) ? to.look : "now";
+    state = { look, grille: !!(to && to.grille), seed: !!(to && to.seed) };
+    for (const b of Object.values(built)) {
+      const on = b.on(state);
       b.group.visible = b.shadows.visible = on;
       for (const m of b.casts) putAway(m, !on);
+      for (const m of b.hits) m.userData.off = !on;
     }
-    dial.lit(shown);
+    for (const d of dials) d.lit(look);
   };
-  show(progress.hours && progress.hours.time);
+  const saved = progress.hours || {};
+  show({ look: saved.time, grille: saved.grille, seed: saved.seed });
 
-  const mid = world(0, 0, 0);
+  const mid = world(0, 0, 0), spot = new THREE.Vector3();
   return {
-    obstacles: () => [...built.always.obstacles, ...built[shown].obstacles],   // what stands in the way in the time it is in
+    obstacles: () => shows().flatMap(b => b.obstacles),   // what stands in the way in the state it is in
     at: { x: mid.x, z: mid.z },             // its middle, for the stone ring on the island that looks at it
     lands: world(0, 0, P.lands).setY(0),    // where whoever glides here from the island comes down: before the gate and its sundial
     inside: world(0, 0, P.r * 0.6),         // a place inside it, on the way from the gate to the middle (for the debug window)
-    show,                                   // show a time: "then", "now" or "ahead"
-    shown: () => shown,
-    dial,                                   // the sundial before the gate (world/hourdial.js)
-    // every frame: the small things show only from near enough, and the sundial does its work (world/hourdial.js)
-    frame: (dt, light, still) => {
+    show,                                   // show a state: { look, grille, seed }
+    shown: () => state.look,
+    dials,                                  // its sundials (world/hourdial.js): before the gate, and on the orchard's terrace
+    orchard,                                // the orchard: its grille, its tall tree (world/hourorchard.js)
+    seed,                                   // the bed by the pool (world/hourseed.js)
+    meshes: Object.values(built).flatMap(b => b.hits),   // everything in it that can be clicked
+    // how high the ground lies at a spot of the plain in the state it is in: 0 nearly everywhere, more on the orchard's
+    // terrace, on its stair, on the dune that lies against its wall
+    heightAt: (x, z) => {
+      g.worldToLocal(spot.set(x, 0, z));
+      if (Math.hypot(spot.x, spot.z) > P.rim) return 0;
+      let h = 0;
+      for (const b of shows()) for (const at of b.heights) h = Math.max(h, at(spot.x, spot.z));
+      return h;
+    },
+    // every frame: the small things show only from near enough, and each sundial does its work (world/hourdial.js).
+    // light(dial): the carried lantern's light for that dial, or null; high: how high the wanderer stands just now.
+    // Gives back, for the dial the pointer stands in, the time its shadow rests on (or null)
+    frame: (dt, light, still, high) => {
       const near = Math.hypot(camera.position.x - mid.x, camera.position.z - mid.z) < DETAIL;
       for (const name of Object.keys(built)) built[name].small.visible = near;
-      return dial.frame(dt, light, still);
+      for (const r of raised) r.entry.least = THREE.MathUtils.clamp(high / r.top, 0, 1);
+      let over = null;
+      for (const d of dials) over = d.frame(dt, light(d), still) || over;
+      return over;
     },
   };
 };
