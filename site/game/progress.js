@@ -4,7 +4,7 @@
    Saved in the browser (localStorage), so it survives reloads and
    closing the browser, on this device only.
 
-   walker    { x, z }  where the figure stands
+   walker    { x, z, h }  where the figure stands; h: how high, only up on the island in the sky, where one floor lies under another
    bunny     { x, z, state }  "sit" or "gone" (it went into the trunk)
    night     true while it is night (the planet in the sky switches it). A new game begins at night
    flower    { x, z, bloomed }  the flower near the start, and whether it blooms again
@@ -55,9 +55,10 @@
              wall has been climbed; bowl: the bowl on the well's floor burns; lamp: the Great Lamp burns, and with it
              every way in the temple is open for good (world/lampwell.js); out: the slab west of the blue torch has been
              opened from inside, at the head of the long stair (world/longstair.js): the way out, and from then on a way in
-   ruins     { bowl, east, west }  the Wind Ruins, the island in the sky. bowl: the bowl under the island burns, and its
+   ruins     { bowl, east, west, trap }  the Wind Ruins, the island in the sky. bowl: the bowl under the island burns, and its
              warm air carries whoever steps to it up to the island (world/island.js); east, west: the great vane on the
-             outermost stone of that side has been turned into the wind (world/windvane.js)
+             outermost stone of that side has been turned into the wind (world/windvane.js); trap: the trapdoor in the
+             court of winds has been opened from below, and is a way down from then on (world/chainwalk.js)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it

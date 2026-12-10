@@ -37,7 +37,7 @@ const REDRAW = 0.4;   // a vane's outline is worked out anew when the lens has m
    [[x, z, top]] where the wind plates stand; turned(name): is that vane turned already.
    Gives back: vanes ([{ name, x, z, top, near, mesh, isTurned(), swung(), turn() }]), frame(dt, t, gust, eye) for every frame
    (gust: how hard it blows, 0..1; eye: where the lens stands in the world) and blocks (what stands in the
-   walker's way, each [x, z, width, depth]) */
+   walker's way, each [x, z, width, depth, the height of the floor it stands on]) */
 export const makeVanes = ({ kit, high, body, makeBody, mats, fineInk, firmInk, at, vanes: places, plates: spots, turned }) => {
   const { pen, lines, reduceMotion } = kit;
   const V = VANE, S = V.sail, blocks = [];
@@ -64,7 +64,7 @@ export const makeVanes = ({ kit, high, body, makeBody, mats, fineInk, firmInk, a
     mesh.visible = false;
     mesh.userData.vane = name;
     g.add(mesh);
-    blocks.push([x, z, V.thick, V.thick]);
+    blocks.push([x, z, V.thick, V.thick, top]);
     const v = { name, x, z, top, near: V.near, mesh, k: turned(name) ? 1 : 0, done: turned(name), firm, made, swing, from: new THREE.Vector3(1e9, 0, 0), eye: new THREE.Vector3() };
     v.isTurned = () => v.done;
     v.swung = () => v.k;   // how far it has swung round (0..1)

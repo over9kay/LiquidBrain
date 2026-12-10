@@ -25,7 +25,10 @@
    the court of winds (windcourt.js). East of it five small stones step
    down and away over the air, the lee stones, and on the last of them
    stands a great vane, a stone sail on a post (windvane.js, with the
-   small wind plates that tell of a gust).
+   small wind plates that tell of a gust). From that last stone a long
+   stair of slabs hangs on chains, back west under the stones and under
+   the island itself, to a stairwell that leads up to a trapdoor in the
+   court's floor (chainwalk.js).
 
    The lens only ever looks north, so the island is always seen from
    the south and from below. Its faces are three flat tones (lit,
@@ -37,6 +40,7 @@ import { runeSegs } from "./runes.js";
 import { makeLampKit, WARM } from "./lampkit.js";
 import { layCourt } from "./windcourt.js";
 import { makeVanes } from "./windvane.js";
+import { layChainWalk, makeShaft } from "./chainwalk.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -57,7 +61,7 @@ const PIECES = [
   [79, 2, 120, 6.5], [109, 2, 118, 6.5], [139, 2, 116, 6.5], [169, 2, 114, 6.5], [201, 2, 112, 8, true],
   [-84, -62, 128, 5], [98, -52, 121, 4], [-62, 86, 96, 4], [58, 74, 90, 5],
 ];
-const PIECE = { points: 7, rim: 0.25, keel: 1.5, rings: [[0.62, 0.45], [0, 1]] };   // a piece: the corners of its outline, its cliff and its depth (both as shares of its size), and how it narrows to a point
+const PIECE = { points: 7, rim: 0.25, keel: 1.5, rings: [[0.62, 0.45], [0, 1]], solid: 0.45 };   // a piece: the corners of its outline, its cliff and its depth (both as shares of its size), and how it narrows to a point; solid: down to this share of its depth it is rock in a flier's way all across (further down it is so narrow that a flier passes under it)
 /* the ruins on the island, measured from its middle and standing on its ground. Seen from below, only what stands near its
    southern edges, or stands tall, rises over the rim: so the columns line the edges and the dome stands on a high drum */
 const DOME = { x: 2, z: -30, r: 25, drum: 28 };
@@ -95,11 +99,16 @@ const FIRE = { flames: [[2.5, 0], [1.7, -1.15], [1.5, 1.2]], grows: 1.6, glow: 8
 const WARM_AIR = { count: 9, long: 0.8, reach: 2.4, high: 14, pace: 1.7, ink: 0.5 };
 // east of the court the way on lies down the wind, to the right and lower: there the lens looks that way (lens.js, lookAside
 // and lookDown). from: this far east of the island's middle it begins to, and from here on it does so fully; down: how
-// far it also looks down then (0..1)
-const ASIDE = { from: [28, 52], down: 0.5 };
+// far it also looks down then (0..1); back: on the last lee stone nothing lies further east, and the way on is the chain
+// walk at the stone's southern rim: from this far west of that stone's middle the lens begins to come back behind the
+// walker, and from here on it stands there (it still looks down)
+const ASIDE = { from: [28, 52], down: 0.5, back: [-9, -2] };
 const SHINE = { pen: 2.6, fill: 0.8, time: 1.5 };   // a vane's mark in the court's floor, once the vane is turned: the pen its light is drawn with, how strongly the light fills it (0..1), and the seconds it takes to come up
 // places the debug window can go to, each [east, south] of the island's middle
-const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3] };
+// (a third number: how high, for a place that lies under another floor)
+const SPOTS = { "the court of winds": [2, 34], "the east cape": [48, 4], "the last lee stone, before the great vane": [196.5, 3], "the chain walk, under the lee stones": [120, 13.2, 90], "the landing under the court": [-5.4, 15, 66] };
+const ROOF = 1.4;                   // a floor is a roof over a flier, and nothing to it, when its underside lies more than this above the flier's feet (it must be more than the step a flier takes, RUIN.step in scene.js, or the next slab of a stair would be a roof)
+const LEVEL = 4;                    // a thing that stands on a floor is in a flier's way only while the flier is within this height of that floor (not for one that passes far under it, on the chain walk)
 const AROUND = 60;                  // up there the wanderer may fly this far out over empty air on every side of the ruin (it sinks long before)
 
 const LIGHT = new THREE.Vector3(-0.62, 0.62, 0.48).normalize();   // where the light comes from: the left, above, a little toward you (as the pen has it)
@@ -256,7 +265,7 @@ export const makeIsland = (kit) => {
     });
     const piece = rock(plan, 0, size * PIECE.rim, size * PIECE.keel, PIECE.rings, [0, 0], () => 1, 50 + i);
     body.add(piece.geo, at(x, top, z), false);
-    return { x, z, top, plan, vane, low: top - size * (PIECE.rim + PIECE.keel) };
+    return { x, z, top, plan, vane, low: top - size * (PIECE.rim + PIECE.keel), solid: top - size * (PIECE.rim + PIECE.keel * PIECE.solid) };
   });
   // the dome on its drum
   body.add(new THREE.CylinderGeometry(DOME.r, DOME.r * 1.04, DOME.drum, 14), at(DOME.x, TOP + DOME.drum / 2, DOME.z));
@@ -287,9 +296,12 @@ export const makeIsland = (kit) => {
     vanes: pieces.filter(p => p.vane).map(p => ({ name: p.x > 0 ? "east" : "west", x: p.x, z: p.z, top: p.top })),
     turned: (name) => !!(progress.ruins && progress.ruins[name]),
   });
+  // the way back underneath: the chain walk from the last lee stone to the stairwell under the court (chainwalk.js)
+  const lastLee = pieces.find(p => p.vane && p.x > 0), lee = pieces.filter(p => p.x > 0 && p.z === lastLee.z).sort((a, b) => a.x - b.x);   // the lee stones: the pieces east of the island that lie in one line with the vane's stone
+  const walk = layChainWalk({ body, at, top: TOP, stones: lee.map(p => ({ x: p.x, z: p.z, top: p.top, tip: p.low })) });
 
   const { geos, inner, outline } = body.finish();
-  inner.push(...court.floor);
+  inner.push(...court.floor, ...walk.chains);
   // what hangs down under the rock: each a fine line, bowed a little
   for (const [i, ring, long] of ROOTS) {
     const [x, y, z] = main.levels[ring + 1][i], bow = (hash(i, ring, 5) - 0.5) * long * 0.25;
@@ -300,6 +312,7 @@ export const makeIsland = (kit) => {
   const fineLines = lines(inner, fineInk, { sub: 0.2 });
   const firmLines = lines([], firmInk, { sub: 0.2, byPlace: true });   // set anew as the lens moves: each stroke keeps its own hand
   high.add(fineLines, firmLines);
+  const shaft = makeShaft({ kit, high, mats, fineInk, top: TOP, walk, open: !!(progress.ruins && progress.ruins.trap) });
   // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
   const nameSegs = [];
   [..."wind"].forEach((letter, n) => nameSegs.push(...runeSegs(letter, MARKER.x, TOP + NAME.top - n * NAME.pitch, NAME.size, MARKER.z + MARKER.wide / 2 + 0.03)));
@@ -393,27 +406,45 @@ export const makeIsland = (kit) => {
   };
 
   /* ---------- up there: where one can stand, how high, and what stands in the way ----------
-     The island's top, the top of every piece beside it and every slab of the stair are floors. Everything is asked for as it
-     lies in the world (the map editor may have moved, turned, raised or stretched the island) */
+     The island's top, the top of every piece beside it, every slab of the stair and of the chain walk are floors. Each has a
+     top and an underside (low): between the two it is rock. Everything is asked for as it lies in the world (the map editor
+     may have moved, turned, raised or stretched the island) */
   g.updateMatrix();
   const toLocal = g.matrix.clone().invert(), spot = new THREE.Vector3();
   const within = (plan, x, z) => { let inside = false; for (let i = 0, j = plan.length - 1; i < plan.length; j = i++) { const [xi, zi] = plan[i], [xj, zj] = plan[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
   const across = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]];
-  const floors = [{ plan: PLAN, top: TOP }, ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top })), ...slabs.map(s => ({ plan: across(s.x, s.z, STAIR.wide, STAIR.deep), top: s.top }))];
+  const floors = [
+    { plan: PLAN, top: TOP, low: TOP - RIM - KEEL },   // (under the island's whole outline the rock counts as hanging as deep as its keel)
+    ...pieces.map(p => ({ plan: p.plan.map(([x, z]) => [p.x + x, p.z + z]), top: p.top, low: p.solid })),
+    ...slabs.map(s => ({ plan: across(s.x, s.z, STAIR.wide, STAIR.deep), top: s.top, low: s.top - STAIR.thick })),
+    ...walk.floors,
+  ];
   const up = (y) => y * g.scale.y + g.position.y;   // a height on the island, as it lies in the world
-  // how high the floor lies at a spot (the highest, where a slab lies over the rock); -Infinity: there is none, only air
-  const floorAt = (x, z) => {
+  const local = (y) => (y - g.position.y) / g.scale.y;   // …and back
+  // how high the floor lies at a spot: the highest there is (a slab lies over the rock), or, for a flier at the height
+  // `from`, the highest that the flier is not underneath (whoever is under the island has the chain walk for a floor, and
+  // the rock overhead is nothing to it); -Infinity: there is none, only air
+  const floorAt = (x, z, from = Infinity) => {
     spot.set(x, 0, z).applyMatrix4(toLocal);
+    const h = from === Infinity ? from : local(from) + ROOF;
     let top = -Infinity;
-    for (const f of floors) if (f.top > top && within(f.plan, spot.x, spot.z)) top = f.top;
+    for (const f of floors) if (f.top > top && f.low <= h && within(f.plan, spot.x, spot.z)) top = f.top;
     return top === -Infinity ? top : up(top);
   };
+  // is the floor a flier at the height `from` has under it at that spot one with a rail along it (the chain walk)?
+  const railed = (x, z, from) => {
+    spot.set(x, 0, z).applyMatrix4(toLocal);
+    const h = local(from) + ROOF;
+    let best = null;
+    for (const f of floors) if ((!best || f.top > best.top) && f.low <= h && within(f.plan, spot.x, spot.z)) best = f;
+    return !!(best && best.rail);
+  };
   // what stands on it, each as a box on the ground the way the walker knows them: the dome's drum (three boxes for its
-  // round), the columns, the arch's posts and the obelisk
-  const boxOf = (x, z, w, d) => {
+  // round), the columns, the arch's posts and the obelisk; y: the height of the floor it stands on (the island's ground, if not said)
+  const boxOf = (x, z, w, d, y = TOP) => {
     const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const [cx, cz] of across(x, z, w, d)) { spot.set(cx, 0, cz).applyMatrix4(g.matrix); b.minX = Math.min(b.minX, spot.x); b.maxX = Math.max(b.maxX, spot.x); b.minZ = Math.min(b.minZ, spot.z); b.maxZ = Math.max(b.maxZ, spot.z); }
-    return { box: b };
+    return { box: b, y: up(y) };
   };
   const drum = DOME.r * 1.04;
   const blocks = [
@@ -423,6 +454,10 @@ export const makeIsland = (kit) => {
     boxOf(MARKER.x, MARKER.z, MARKER.wide, MARKER.wide),
     ...[...court.blocks, ...winds.blocks].map(b => boxOf(...b)),
   ];
+  // …of which only those on the flier's own level are in its way: `own` is that list, kept up to date by level(high)
+  const own = [];
+  const level = (from) => { own.length = 0; for (const b of blocks) if (Math.abs(from - b.y) < LEVEL * g.scale.y) own.push(b); };
+  level(up(TOP));
   // the great vanes, for scene.js: where each stands in the world and how high its stone lies, how near the wanderer comes
   // to set it free, what a click on it hits, and turn(), which is remembered
   const vanes = winds.vanes.map((v) => ({
@@ -430,7 +465,19 @@ export const makeIsland = (kit) => {
     isTurned: v.isTurned,
     turn: () => { progress.ruins = { ...progress.ruins, [v.name]: true }; v.turn(); },
   }));
-  const east = (p) => { spot.copy(p).applyMatrix4(toLocal); return smooth((spot.x - ASIDE.from[0]) / (ASIDE.from[1] - ASIDE.from[0])); };   // how far east of the court a spot lies (0: not, 1: out at the cape and beyond)
+  // how far east of the court a spot lies (0: not, 1: out at the cape and beyond), for whoever is up on the stones: on
+  // the chain walk underneath (below every lee stone's top) the way on lies west, and the lens stays as it is
+  const lowestStone = Math.min(...lee.map(p => p.top));
+  const east = (p, from = Infinity) => { if (local(from) < lowestStone - 0.3) return 0; spot.copy(p).applyMatrix4(toLocal); return smooth((spot.x - ASIDE.from[0]) / (ASIDE.from[1] - ASIDE.from[0])); };
+  const toWorld = ([x, z]) => new THREE.Vector3(x, 0, z).applyMatrix4(g.matrix).setY(0);
+  // the two ends of the shaft between the chain walk's landing and the court, for scene.js: at each, where the wanderer
+  // steps in (step) and comes out (out), how high that floor lies (top), and what a click on it hits (mesh)
+  const shaftEnds = {
+    below: { step: toWorld(walk.door.step), out: toWorld(walk.door.out), top: up(walk.door.top), mesh: shaft.meshes.door },
+    above: { step: toWorld(walk.trap.step), out: toWorld(walk.trap.out), top: up(TOP), mesh: shaft.meshes.trap },
+    isOpen: () => !!(progress.ruins && progress.ruins.trap),
+    open: () => { progress.ruins = { ...progress.ruins, trap: true }; shaft.open(true); },
+  };
   // the place it is, for scene.js: the air around the whole ruin as the ground the wanderer may be over, the head of the
   // stair (where a game that was left in mid-air is picked up), the foot of the stair (where the bowl's warm air sets the
   // wanderer down) and the lowest floor there is
@@ -439,16 +486,16 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: vanes.map(v => v.mesh), obstacles: [], own: blocks,
+    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap], obstacles: [], own, level,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge
-    floorAt,
+    floorAt, railed,
     lee: new THREE.Vector3(1, 0, 0).transformDirection(g.matrix).setY(0).normalize(),   // the way a gust carries a flier: straight along the line of the lee stones
-    downwind: east,                           // out east the lens looks down the wind…
-    down: (p) => ASIDE.down * east(p),        // …and a little down, to where the next stone lies
+    downwind: (p, from) => { const k = east(p, from); return k * (1 - smooth((spot.x - lastLee.x - ASIDE.back[0]) / (ASIDE.back[1] - ASIDE.back[0]))); },   // out east the lens looks down the wind, but for the last stone…
+    down: (p, from) => ASIDE.down * east(p, from),   // …and a little down, to where the next stone lies
     foot: { at: new THREE.Vector3(last.x, 0, last.z).applyMatrix4(g.matrix).setY(0), top: up(last.top) },
-    spots: Object.fromEntries(Object.entries(SPOTS).map(([name, [x, z]]) => [name, new THREE.Vector3(x, 0, z).applyMatrix4(g.matrix).setY(0)])),
+    spots: Object.fromEntries(Object.entries(SPOTS).map(([name, [x, z, h]]) => [name, { at: toWorld([x, z]), h: h === undefined ? h : up(h) }])),
     lowest: up(Math.min(...floors.map(f => f.top))),
   };
 
@@ -505,6 +552,7 @@ export const makeIsland = (kit) => {
     fire,         // its fire, and how it is lit
     ruins,        // the place the island is for whoever is up on it
     vanes,        // the great vanes on its outermost stones
+    shaft: shaftEnds,   // the stairwell between the chain walk's landing and the trapdoor in the court
     overhead: { id: "island", y: (TOP - RIM - KEEL) * where.sy + where.dy, objects: [high] },   // for the map editor: what hangs over the map, how low it reaches, and its name there
   };
 };
