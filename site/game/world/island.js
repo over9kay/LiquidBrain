@@ -61,8 +61,9 @@ const DEEPEST = { z: 16, over: 80, least: 0.5 };   // where along the island the
 /* the pieces that hang beside it: [x, z, the height of its top, its size, a great vane on it?]. West: the weather stairs,
    five stones in one line straight up the wind from the island's west cape. A flier loses height over every gap, so the
    first, the second and the fourth each lie lower than the floor they are come to from, and near enough to be reached
-   in the calm; the third and the fifth lie high, and are come to on the warm air of a bowl (weatherstairs.js); east: the lee stones, small, in one line straight down the wind from the island's east cape, each a
-   little lower than the last and so far from it that only a gust carries a flier across (scene.js, GUST); and a few strays */
+   in the calm; the third and the fifth lie high, and are come to on the warm air of a bowl (weatherstairs.js); east: the
+   lee stones, small, in one line straight down the wind from the island's east cape, each a little lower than the last
+   and so far from it that only a gust carries a flier across (scene.js, GUST); and a few strays */
 const PIECES = [
   [-64.5, 2, 117, 9], [-85, 2, 112, 9], [-110.5, 2, 127, 9], [-132.5, 2, 122, 9], [-154.5, 2, 138, 10, true],
   [79, 2, 120, 6.5], [109, 2, 118, 6.5], [139, 2, 116, 6.5], [169, 2, 114, 6.5], [201, 2, 112, 8, true],
