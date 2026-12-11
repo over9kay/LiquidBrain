@@ -14,8 +14,11 @@
    place is in stays lit, and when the time turns a ring of light
    swells round the drum.
 
-   The first one stands before the gate. It is built with the tools
-   of world/hourring.js and is there in every time.
+   The first one stands before the gate, a second one on the
+   orchard's terrace. Each is built with the tools of
+   world/hourring.js and is there in every time. The pointer stands
+   in one of them at a time: the wanderer takes it along when it
+   walks away.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { TOWER } from "./winddial.js";
@@ -41,16 +44,21 @@ const LIT = { color: "light-dark(#fff8e0, #ffe6a8)", rays: 3, long: 0.34, over: 
 // the ring of light round the drum when the time turns: it swells and fades. time: how long that takes, in seconds;
 // still: with reduced motion it simply shows for this long; at: how far outside the drum it runs; its pen; how strong it gets
 const ANSWER = { time: 1.8, still: 1.2, at: 0.3, pen: 3, ink: 0.95 };
-const STAND = [1, 3.1];   // where the wanderer stands to set the pointer in, measured from the drum's middle (east, south): so far to the east that the lantern, carried on its left, is straight south of the drum. The shadow then falls on the middle stone, the stone of now, and nothing turns yet
+// where the wanderer stands to set the pointer in: so that the lantern, which it carries on its left, is across the drum
+// from the stone of the time the place is in (the first shadow then falls on that stone, and nothing turns yet).
+// out: how far from the drum's middle that spot for the lantern lies; east: how far east of it the wanderer stands
+const STAND = { out: 3.1, east: 1 };
 const HIT = [3.6, 2.4];  // what counts as a click on the dial: a round this wide and this tall about it
 
-export const makeHourDial = (b, [x, z]) => {
+/* b: the tools of world/hourring.js; [x, z]: where it stands; name: what the saved game calls it; on, floor: for one that
+   stands on a floor that lies higher: how high, and that floor (see finish() in world/hourring.js) */
+export const makeHourDial = (b, [x, z], { name, on = 0, floor = null }) => {
   const { kit, rad } = b, { flat, shaded, inkLine, lines, circleSegs, progress, reduceMotion, SHADE_INK } = kit;
   const stone = [flat("lav-lt"), shaded("lav")], D = DRUM, S = STONES;
   const round = (r, n = 12) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
 
   /* ---------- the drum with its slot, and what belongs to its top: the pointer, its shadow, the ring of light ---------- */
-  const drum = b.stand(x, z, 0, [[new THREE.CylinderGeometry(D.r, D.r * 1.05, D.tall, D.sides).translate(0, D.tall / 2, 0), [stone[1], stone[0], stone[1]]]], round(D.r), D.tall, { small: true });
+  const drum = b.stand(x, z, 0, [[new THREE.CylinderGeometry(D.r, D.r * 1.05, D.tall, D.sides).translate(0, D.tall / 2, 0), [stone[1], stone[0], stone[1]]]], round(D.r), D.tall, { small: true, on, floor });
   const slot = new THREE.Mesh(new THREE.PlaneGeometry(...SLOT), flat(SHADE_INK));
   slot.rotation.x = -Math.PI / 2;
   slot.position.y = D.tall + 0.012;
@@ -81,7 +89,7 @@ export const makeHourDial = (b, [x, z]) => {
   for (const [look, picture] of [["then", "whole"], ["now", "buried"], ["ahead", "held"]]) {
     const a = rad(S.at[look]), geo = new THREE.BoxGeometry(S.wide, S.tall, S.deep).translate(0, S.tall / 2, 0);
     const s = b.stand(x + Math.cos(a) * S.out, z + Math.sin(a) * S.out, Math.atan2(-Math.cos(a), -Math.sin(a)), [[geo, [stone[1], stone[1], stone[0], stone[1], stone[0], stone[1]]]],
-      [[-S.wide / 2, -S.deep / 2], [S.wide / 2, -S.deep / 2], [S.wide / 2, S.deep / 2], [-S.wide / 2, S.deep / 2]], S.tall, { small: true });
+      [[-S.wide / 2, -S.deep / 2], [S.wide / 2, -S.deep / 2], [S.wide / 2, S.deep / 2], [-S.wide / 2, S.deep / 2]], S.tall, { small: true, on, floor });
     const cut = [], rays = [];
     for (const path of TOWER[picture]()) for (let j = 0; j < path.length - 1; j++) cut.push(path[j][0] * k, path[j][1] * k, S.deep / 2 + 0.03, path[j + 1][0] * k, path[j + 1][1] * k, S.deep / 2 + 0.03);
     for (let i = 0; i < LIT.rays; i++) { const lean = (i - (LIT.rays - 1) / 2) * 0.5, x0 = lean * S.wide * 0.6; rays.push(x0, S.tall + LIT.over, 0, x0 + Math.sin(lean) * LIT.long, S.tall + LIT.over + Math.cos(lean) * LIT.long, 0); }
@@ -99,20 +107,21 @@ export const makeHourDial = (b, [x, z]) => {
 
   // what a click on the dial hits: a round about the drum and its stones (not drawn)
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(HIT[0], HIT[0], HIT[1], 12).translate(0, HIT[1] / 2, 0));
-  mesh.position.set(x, 0, z);
+  mesh.position.set(x, on, z);
   mesh.visible = false;
-  mesh.userData.hourdial = true;
-  b.group.add(mesh);
+  b.hit(mesh, "hourdial", name);
 
-  let set = !!(progress.hours && progress.hours.dial);   // the pointer stands in the slot
+  const held = progress.hours && progress.hours.dial;     // (a game saved when there was only the dial before the gate says `true`)
+  let set = held === name || (held === true && name === "gate");   // the pointer stands in the slot
   let angle = rad(S.at.now), rest = 0, answer = null;     // where the hand points, for how long it has rested on a stone, and the seconds since the ring of light began (null: there is none)
   pointer.visible = set;
   hand.visible = false;
   const local = new THREE.Vector3();
   return {
-    mesh,
+    name,
+    top: on,                             // how high the floor lies it stands on
     at: b.world(x, 0, z),                // its middle
-    stand: b.world(x + STAND[0], 0, z + STAND[1]),   // where the wanderer stands to set the pointer in
+    stand: (look) => b.world(x - Math.cos(rad(S.at[look])) * STAND.out + STAND.east, 0, z - Math.sin(rad(S.at[look])) * STAND.out),   // where the wanderer stands to set the pointer in, in that time
     isSet: () => set,
     set: (yes) => { set = yes; pointer.visible = yes; if (!yes) hand.visible = false; },
     lit: (look) => { for (const name of Object.keys(glows)) glows[name].visible = set && name === look; },   // the stone of the time the place is in stays lit, once the pointer is in

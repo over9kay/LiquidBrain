@@ -219,6 +219,11 @@ const WATCH_FACE = "light-dark(#fdfcfa, #f1ecdf)";   // its pale face
 // bronze as the watch. at: where on the figure its foot lies (on top of the bedroll, toward the side the watch does not
 // hang on); long, tall, thick: its size
 const POINTER = { at: [0.04, 1.31, -0.43], long: 0.3, tall: 0.2, thick: 0.02 };
+// a seed pod from the orchard of the Ring of Hours, hung on the bedroll like the pointer. at: where on the figure it
+// hangs (under the roll, on the side the watch does not hang on); size: how thick and how long it is; stem: the
+// length of the thread it hangs by
+const POD = { at: [-0.12, 1.12, -0.44], size: [0.045, 0.1], stem: 0.07 };
+const POD_HUE = "light-dark(#c9743a, #dc9150)";   // its colour, by day and by night: the same as on the tree (world/hourorchard.js)
 
 const turnToward = (from, to, k) => {
   let d = (to - from) % (Math.PI * 2);
@@ -232,7 +237,7 @@ const turnToward = (from, to, k) => {
    on the back. The model faces +z (toward the camera) when heading is 0.
    Returned besides the usual: kneel(k, reach, lift, side) poses the figure kneeling with an arm out,
    faceTo(heading, k) turns it, watch(shown, stowed) shows the pocket watch in its hand or on its back,
-   pointer(shown) shows the sundial's pointer on the bedroll,
+   pointer(shown) shows the sundial's pointer on the bedroll, pod(shown) a seed pod under it,
    fly(k, swift) makes it leave the ground and fly instead of walking (FLIGHT), and cape is what the pen needs
    to outline the cloak once it is open (walker.js). */
 export const makeWanderer = ({ flat, reduceMotion = false }) => {
@@ -414,6 +419,15 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   bed.add(tucked);
   const fin = add(new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(POINTER.long, 0), new THREE.Vector2(0, POINTER.tall)]), { depth: POINTER.thick, bevelEnabled: false }), brass), tucked);
   fin.userData.unlined = true;   // too thin for an ink shell
+  // a seed pod on a short thread under the bedroll (the same turned-back group as for the pointer, so that it hangs down)
+  const hung = new THREE.Group();
+  hung.rotation.z = -Math.PI / 2;
+  hung.position.set(POD.at[1] - BEDROLL.at[1], -(POD.at[0] - BEDROLL.at[0]), POD.at[2] - BEDROLL.at[2]);
+  hung.visible = false;
+  bed.add(hung);
+  const thread = add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, POD.stem, 4).translate(0, -POD.stem / 2, 0), ink), hung);
+  thread.userData.unlined = true;   // too thin for an ink shell
+  add(new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8).scale(POD.size[0], POD.size[1], POD.size[0]).translate(0, -POD.stem - POD.size[1], 0), flat(POD_HUE)), hung);
   const fob = new THREE.Group(), W = WATCH.size, low = -(WATCH.chain + W);
   fob.visible = false;
   model.add(fob);
@@ -1083,7 +1097,9 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
     watch: (shown, away = 1) => { fob.visible = shown; stowed = away; },
     // the pointer of a sundial on the bedroll: shown or not
-    pointer: (shown) => { tucked.visible = shown; } };
+    pointer: (shown) => { tucked.visible = shown; },
+    // a seed pod under the bedroll: shown or not
+    pod: (shown) => { hung.visible = shown; } };
 };
 
 /* ---------- the white rabbit ----------

@@ -18,7 +18,7 @@
 import * as THREE from "three";
 
 /* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
-const TRUNK = "light-dark(#5a4a5c, #2a2440)";   // the grove's own colour, by day and by night: a dark trunk or root
+export const TRUNK = "light-dark(#5a4a5c, #2a2440)";   // the grove's own colour, by day and by night: a dark trunk or root
 // what still stands of the wall: [from, to, how tall]. The gaps are where roots have split it
 const WALLS = [[-4, 18, 5], [24, 48, 3.6], [58, 84.6, 4.4], [95.4, 112, 3], [120, 148, 5.2], [156, 176, 2.6], [184, 214, 4.6], [224, 262, 5.6], [278, 300, 3.8], [310, 340, 5], [346, 356, 2.2]];
 // the piece of wall a trunk has lifted: from where to where, how high it hangs, how tall the piece is, and how thick the trunk under it
@@ -28,7 +28,8 @@ const LIFTED = { from: 49.5, to: 56.5, high: 8, tall: 2.6, trunk: 1 };
 const ARCH = { half: 6.8, thick: 0.95 };
 const FALLEN = [[11.5, 73.5, 8.5, 3, 0.35], [-10.5, 72.5, 4.6, 3, -0.2], [-13.5, 77, 3.4, 2.6, 0.9]];
 // the giant curl trees: [x, z, how tall the trunk, how thick at its foot, which way its curl turns (1 or -1)]
-const GIANTS = [[-16, 60, 30, 1.6, 1], [27, 32, 36, 1.8, -1], [-34, 30, 27, 1.5, -1], [-45, -8, 25, 1.4, 1], [41, -22, 33, 1.7, 1], [-13, -47, 35, 1.8, -1], [31, -50, 28, 1.5, 1]];
+const GIANTS = [[-16, 60, 30, 1.6, 1], [27, 32, 36, 1.8, -1], [-34, 30, 27, 1.5, -1], [-45, -8, 25, 1.4, 1], [41, -22, 33, 1.7, 1], [-13, -47, 35, 1.8, -1], [31, -50, 28, 1.5, 1],
+  [38.5, -9.5, 32, 1.7, -1]];   // (the last is what the orchard's one tall tree has become, world/hourorchard.js)
 const CURL = { r: 0.16, thick: 0.5, turn: 1.55 };   // a giant's curl: its radius and its thickness, as shares of the trunk's height and foot; how much of a round it makes (in half turns)
 const ROOTS = 3;                                // how many roots are drawn on the rock from each giant's foot
 const STUMP = [17, 9];                          // the tower: how tall it still stands on its higher side and on its broken side

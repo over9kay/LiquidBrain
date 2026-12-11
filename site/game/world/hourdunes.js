@@ -34,7 +34,7 @@ const STUMP = { tall: [15, 9.5], heap: 15 };
 // the dead trunks where the young trees stood: [x, z, how tall, how far it leans (radians)]
 const TRUNKS = [[-8, 28, 3.4, 0.2], [8, 36, 2.6, -0.3], [-8, 44, 3, -0.16], [8, 52, 3.8, 0.24]];
 // the low lines of sand inside the round: [where (east, south of the middle), how long, how much it bows]
-const DRIFTS = [[-34, -22, 26, 3], [22, -38, 20, -2.4], [38, 14, 24, 2.6], [-26, 30, 30, -3], [4, 44, 18, 2], [-46, 4, 14, 1.6]];
+const DRIFTS = [[-34, -22, 26, 3], [22, -38, 20, -2.4], [-26, 30, 30, -3], [4, 44, 18, 2], [-46, 4, 14, 1.6]];
 
 export const layDunes = (b) => {
   const { kit, plan: P, rad } = b, { flat, shaded } = kit;
