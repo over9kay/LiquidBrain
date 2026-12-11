@@ -13,6 +13,14 @@
    (world/hourtower.js draws the bridge, and the tower cut open for
    whoever stands inside it).
 
+   In the pool's rim, a little south of west, is the outlet: a gap
+   where a runnel leaves for the water house (world/hourwater.js).
+   Once the sluice there has been opened the pool is dry, for good,
+   and its bed is walked through that gap. At the tower's foot, in
+   its south-west side, a low door then stands dry: whoever steps
+   into it is taken into the room under the tower (scene.js;
+   world/hourunder.js draws that room).
+
    Built bare (world/hourring.js gives the tools): plain shapes, to
    judge the layout by. Water stops the wanderer.
 ------------------------------------------------------------------- */
@@ -21,7 +29,7 @@ import { BRIDGE as DRAWBRIDGE } from "./hourtower.js";
 
 /* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
 // the garden's own colours, by day and by night
-const WATER = "light-dark(#8fc7cc, #2f3d70)";   // water: the sky's teal
+export const WATER = "light-dark(#8fc7cc, #2f3d70)";   // water: the sky's teal
 export const GREEN = "light-dark(#a9cf9a, #3c5a5e)";   // leaves, fresh
 export const EARTH = "light-dark(#b79a7c, #453d52)";   // a bed of wet earth
 const WALL = 7;                                 // how tall the round wall stands
@@ -30,10 +38,18 @@ const WALL = 7;                                 // how tall the round wall stand
 const GATE = { post: 3.4, tall: 9.6, beam: [2.6, 1.8], leaf: [0.4, 6.4] };
 const BRIDGES = [0, 90, 180, 270];              // where the ring of water is crossed
 const BRIDGE = 7;                               // how wide such a bridge is
-const KERB = { wide: 1, tall: 0.6 };            // the low rim of stone round the pool
+export const KERB = { wide: 1, tall: 0.6 };     // the low rim of stone round the pool
+// the outlet in that rim, where the runnel to the water house leaves the pool: how far south of the middle it lies
+// (the runnel runs due west from it), and how wide the gap in the rim is
+export const OUTLET = { z: 5.8, wide: 3 };
+const BED = { tone: "lav", rounds: [7.5, 12, 16.5] };   // the pool's bed, bare once the water has gone: its stone, and the radii of the rounds the water has left on it
 // the tower: how tall its wall stands, how far its roof stands out past the wall and how tall the roof is, and its
 // door (width, height). Its drawbridge is world/hourtower.js
 const TOWER = { tall: 30, eave: 1.2, roof: 8, door: [2.4, 4.2], sides: 16 };
+// the tower's lowest door, which the pool's water covers: which way that side of the tower faces (degrees), the
+// door's width and height; step: how far before it whoever is sent to it stands; near: within how much of it a
+// walker is taken in; out: and how far before it whoever comes out again stands
+const LOW = { at: 135, size: [1.5, 1.9], step: 1.3, near: 1.5, out: 2.6 };
 // the beds of wet earth: [x, z of the middle, how wide (east to west), how long]
 // (in the east lies the orchard, world/hourorchard.js, and by the pool's east rim the bed a seed is set into, world/hourseed.js)
 const BEDS = [[-19, 40, 12, 24], [19, 40, 12, 24], [-40, -8, 22, 12]];
@@ -50,7 +66,11 @@ export const layGarden = (b) => {
   /* ---------- the ground: paving, the ring of water with its bridges, the pool, the beds ---------- */
   b.floor(new THREE.CircleGeometry(P.rim, 96), paving);
   b.floor(new THREE.RingGeometry(C[0], C[1], 96), water, 1);
-  b.floor(new THREE.CircleGeometry(P.pool, 64), water, 1);
+  // the pool: its bed, and the water over it until the sluice in the water house has been opened (world/hourwater.js)
+  const full = b.when((state) => !state.dry), bare = b.when((state) => state.dry);
+  b.floor(new THREE.CircleGeometry(P.pool, 64), b.ground(BED.tone), 1);
+  full.floor(new THREE.CircleGeometry(P.pool, 64), water, 2);
+  bare.draw(BED.rounds.flatMap((r, i) => b.round(r, 40 + i)), b.fine);
   for (const [x, z, w, d] of BEDS) b.floor(new THREE.PlaneGeometry(w, d), earth, 1, x, z);
   const strokes = [...b.round(P.rim, 5), ...b.round(C[0], 6), ...b.round(C[1], 7)];
   const open = THREE.MathUtils.radToDeg(Math.asin((BRIDGE / 2 + 1) / mid));   // half the stretch of water a bridge takes, in degrees
@@ -78,8 +98,12 @@ export const layGarden = (b) => {
 
   /* ---------- the pool's rim, and the tower in it ---------- */
   // (where the drawbridge comes to lie, the rim is there only while the bridge is still up)
-  const lies = THREE.MathUtils.radToDeg(Math.asin((DRAWBRIDGE.wide / 2 + 0.2) / (P.pool + KERB.wide / 2)));
-  b.arc(90 + lies, 450 - lies, P.pool + KERB.wide / 2, KERB.wide, KERB.tall, stone, { piece: 60, small: true });
+  const rim = P.pool + KERB.wide / 2, lies = THREE.MathUtils.radToDeg(Math.asin((DRAWBRIDGE.wide / 2 + 0.2) / rim));
+  // (and at the outlet it is open: a gap that is water while the pool is full, and the way into its bed once it is dry)
+  const out = 180 - THREE.MathUtils.radToDeg(Math.asin(OUTLET.z / rim)), slot = THREE.MathUtils.radToDeg(Math.asin(OUTLET.wide / 2 / rim));
+  b.arc(90 + lies, out - slot, rim, KERB.wide, KERB.tall, stone, { piece: 60, small: true });
+  b.arc(out + slot, 450 - lies, rim, KERB.wide, KERB.tall, stone, { piece: 60, small: true });
+  full.block(out - slot, out + slot, rim, KERB.wide);
   b.when((state) => !state.bridge).arc(90 - lies, 90 + lies, P.pool + KERB.wide / 2, KERB.wide, KERB.tall, stone, { small: true });
   const T = TOWER, turn = Math.PI / T.sides;   // (turned so that one flat side faces south: the door is in it)
   const wall = new THREE.CylinderGeometry(P.tower, P.tower, T.tall, T.sides, 1).rotateY(turn).translate(0, T.tall / 2, 0);
@@ -89,9 +113,25 @@ export const layGarden = (b) => {
   const face = P.tower * Math.cos(turn), door = new THREE.Mesh(new THREE.PlaneGeometry(...T.door), hollow("lav"));
   door.position.set(0, T.door[1] / 2, face + 0.03);
   tower.add(door);
+  // the lowest door, in the side that faces south-west: dark, with its outline; there once the pool is dry
+  const la = rad(LOW.at), low = new THREE.Group(), panel = new THREE.PlaneGeometry(...LOW.size).translate(0, LOW.size[1] / 2, 0);
+  low.add(new THREE.Mesh(panel, hollow("lav")), kit.lines(b.edges(panel), b.firm));
+  low.position.set(Math.cos(la) * (face + 0.03), 0, Math.sin(la) * (face + 0.03));
+  low.rotation.y = Math.PI / 2 - la;
+  tower.add(low);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(LOW.size[0] * 1.5, LOW.size[1] * 1.3, 0.6).translate(0, LOW.size[1] / 2, 0.2));
+  grip.visible = false;
+  low.add(grip);
+  b.when((state) => state.dry && !state.within && !state.up).hit(grip, "hourlow");
+  const before = (far) => b.world(Math.cos(la) * (P.tower + far), 0, Math.sin(la) * (P.tower + far)), sill = before(0);
 
   /* ---------- the young trees, in two rows beside the way in ---------- */
   const R = TREES, leaf = shaded(GREEN), trunk = new THREE.CylinderGeometry(R.trunk[0] * 0.8, R.trunk[0], R.trunk[1], 6).translate(0, R.trunk[1] / 2, 0);
   const crown = new THREE.ConeGeometry(R.crown[0], R.crown[1], 8).translate(0, R.trunk[1] + R.crown[1] / 2 - 0.3, 0), foot = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]];
   for (const side of [-1, 1]) for (const z of R.z) b.stand(side * R.x, z, 0, [[trunk, stone[1]], [crown, leaf]], foot, R.trunk[1] + R.crown[1] - 0.3, { small: true });
+  return {
+    // the tower's lowest door: show(dry) shows it or not; step: where whoever is sent to it stands; is(x, z): whether a
+    // spot of the plain lies right before it; out: where whoever comes out of it stands
+    low: { show: (dry) => { low.visible = dry; }, step: before(LOW.step), is: (x, z) => Math.hypot(x - sill.x, z - sill.z) < LOW.near, out: before(LOW.out) },
+  };
 };
