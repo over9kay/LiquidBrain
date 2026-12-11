@@ -19,7 +19,8 @@
    (world/hourorchard.js), and a third on the middle floor of the
    tower (world/hourtower.js). By the pool's east rim lies the bed a
    seed is set into long ago, and what grows from it
-   (world/hourseed.js).
+   (world/hourseed.js). In the north stands the hall of marks, with a
+   fourth sundial inside it (world/hourhall.js).
 
    The three times hold only in this round. The plain outside keeps
    its own time.
@@ -42,6 +43,7 @@ import { makeHourDial } from "./hourdial.js";
 import { layOrchard } from "./hourorchard.js";
 import { laySeed } from "./hourseed.js";
 import { layTower } from "./hourtower.js";
+import { layHall } from "./hourhall.js";
 
 /* tweak freely */
 const PLACE = { id: "hour-ring", label: "The Ring of Hours (the round in the sand)", at: [760, -1050] };   // where its middle lies on the plain
@@ -105,7 +107,7 @@ export const makeHourRing = (kit) => {
   // name → { on, group, small, shadows, obstacles, casts, heights, hits }: when it is there (on(state), see show() below), what
   // stands in it (its small things apart), its shadows, what of it cannot be walked through, where its ground lies higher,
   // and what of it can be clicked
-  const built = {}, raised = [];   // (raised: what belongs to a floor that lies higher, see finish())
+  const built = {}, raised = [], grounds = [];   // (raised: what belongs to a floor that lies higher, see finish(); grounds: the flat shapes on the ground, see floor())
   const builder = (name, on) => {
     const group = new THREE.Group(), small = new THREE.Group(), shadows = new THREE.Group(), mine = built[name] = { on, group, small, shadows, obstacles: [], casts: [], heights: [], hits: [] };
     group.add(small);
@@ -170,6 +172,7 @@ export const makeHourRing = (kit) => {
       m.position.set(x, 0.01, z);
       m.renderOrder = -0.9 + layer * 0.01;
       group.add(m);
+      grounds.push(m);
       return m;
     };
     const ground = (name) => flat(name, { polygonOffset: false, depthWrite: false });   // the material of such a shape
@@ -213,18 +216,26 @@ export const makeHourRing = (kit) => {
   const orchard = layOrchard(looks, makeHourDial);   // the walled yard in the east, with its terrace and its own sundial
   const tower = layTower(looks, makeHourDial);       // the tower's middle floor, open to the lens, with the third sundial
   const seed = laySeed(looks, tower.top);            // the bed by the pool's east rim, and what grows from a seed set into it: the way up to that floor
-  const dials = [gateDial, orchard.dial, tower.dial];
+  const hall = layHall(looks, makeHourDial);         // the hall of marks in the north, with the fourth sundial inside it
+  const dials = [gateDial, orchard.dial, tower.dial, hall.dial];
   clip(g);
+  // (the ground itself is not cut away before the lens, here as on the rest of the plain: only what stands on it)
+  for (const m of grounds) m.material.clippingPlanes = null;
 
   // What is shown follows from the place's state: look: the time it is in ("then", "now" or "ahead"); grille: the
   // orchard's grille has been opened; seed: a seed has been set into the bed by the pool; within: the wanderer stands
-  // inside the tower (long ago it is drawn cut open then); bridge: the tower's drawbridge has been let down, long ago. What does not belong to that
+  // inside the tower (long ago it is drawn cut open then); bridge: the tower's drawbridge has been let down, long ago;
+  // hall: the wanderer stands inside the hall of marks (long ago it is drawn cut open then too); bar: the bar of the
+  // hall's doors has been lifted, long ago; top: the tower's top door has been opened by its four signs, long ago;
+  // up: the wanderer is up in the hour chamber, the tower's open top (it counts as outside the tower's inside then);
+  // hand: the third hand has been taken from the chamber's dial. What does not belong to that
   // state is put away: not drawn, without shadows (the lantern's too), not in the way, not to be clicked
   let state = null;
   const shows = () => Object.values(built).filter(b => b.on(state));
   const show = (to) => {
     const look = to && LOOKS.includes(to.look) ? to.look : "now";
-    state = { look, grille: !!(to && to.grille), seed: !!(to && to.seed), within: !!(to && to.within), bridge: !!(to && to.bridge) };
+    const up = look === "then" && !!(to && to.up);
+    state = { look, grille: !!(to && to.grille), seed: !!(to && to.seed), within: !!(to && to.within) && !up, bridge: !!(to && to.bridge), hall: !!(to && to.hall), bar: !!(to && to.bar), top: !!(to && to.top), up, hand: !!(to && to.hand) };
     for (const b of Object.values(built)) {
       const on = b.on(state);
       b.group.visible = b.shadows.visible = on;
@@ -233,9 +244,9 @@ export const makeHourRing = (kit) => {
     }
     for (const d of dials) d.lit(look);
   };
-  // (a game that is opened again on the tower's middle floor must find the tower open from the first moment)
-  const saved = progress.hours || {}, left = progress.walker, home = !!left && !progress.inside && !progress.below && tower.within(left.x, left.z);
-  show({ look: saved.time, grille: saved.grille, seed: saved.seed, within: home, bridge: saved.bridge });
+  // (a game that is opened again on the tower's middle floor, or in the hall, must find it open from the first moment)
+  const saved = progress.hours || {}, left = progress.walker, out = !!left && !progress.inside && !progress.below;
+  show({ look: saved.time, grille: saved.grille, seed: saved.seed, within: out && tower.within(left.x, left.z), bridge: saved.bridge, hall: out && hall.within(left.x, left.z), bar: saved.bar, top: saved.top, up: out && saved.up && tower.within(left.x, left.z), hand: progress.thirdHand });
 
   const mid = world(0, 0, 0), spot = new THREE.Vector3();
   return {
@@ -243,12 +254,13 @@ export const makeHourRing = (kit) => {
     at: { x: mid.x, z: mid.z },             // its middle, for the stone ring on the island that looks at it
     lands: world(0, 0, P.lands).setY(0),    // where whoever glides here from the island comes down: before the gate and its sundial
     inside: world(0, 0, P.r * 0.6),         // a place inside it, on the way from the gate to the middle (for the debug window)
-    show,                                   // show a state: { look, grille, seed, within, bridge }
+    show,                                   // show a state: { look, grille, seed, within, bridge, hall, bar, top, up, hand }
     shown: () => state.look,
-    dials,                                  // its sundials (world/hourdial.js): before the gate, on the orchard's terrace, on the tower's middle floor
-    tower,                                  // the tower: its middle floor, its wheel and its drawbridge (world/hourtower.js)
+    dials,                                  // its sundials (world/hourdial.js): before the gate, on the orchard's terrace, on the tower's middle floor, in the hall of marks
+    tower,                                  // the tower: its middle floor, its wheel and its drawbridge, its top door and the hour chamber (world/hourtower.js)
     orchard,                                // the orchard: its grille, its tall tree (world/hourorchard.js)
     seed,                                   // the bed by the pool (world/hourseed.js)
+    hall,                                   // the hall of marks: its doors, its sundial (world/hourhall.js)
     meshes: Object.values(built).flatMap(b => b.hits),   // everything in it that can be clicked
     // how high the ground lies at a spot of the plain in the state it is in: 0 nearly everywhere, more on the orchard's
     // terrace, on its stair, on the dune that lies against its wall

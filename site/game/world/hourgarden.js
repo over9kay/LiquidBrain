@@ -84,8 +84,8 @@ export const layGarden = (b) => {
   const T = TOWER, turn = Math.PI / T.sides;   // (turned so that one flat side faces south: the door is in it)
   const wall = new THREE.CylinderGeometry(P.tower, P.tower, T.tall, T.sides, 1).rotateY(turn).translate(0, T.tall / 2, 0);
   const roof = new THREE.ConeGeometry(P.tower + T.eave, T.roof, T.sides, 1).rotateY(turn).translate(0, T.tall + T.roof / 2, 0);
-  // (whoever stands inside the tower sees it cut open instead: world/hourtower.js draws that)
-  const tower = b.when((state) => !state.within).stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof, { blocks: false });   // (what stops the walker at its wall, and lets it in at the doorway once the drawbridge is down, is world/hourtower.js too)
+  // (whoever stands inside the tower sees it cut open instead, and whoever is up in the hour chamber sees it without its roof: world/hourtower.js draws both)
+  const tower = b.when((state) => !state.within && !state.up).stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof, { blocks: false });   // (what stops the walker at its wall, and lets it in at the doorway once the drawbridge is down, is world/hourtower.js too)
   const face = P.tower * Math.cos(turn), door = new THREE.Mesh(new THREE.PlaneGeometry(...T.door), hollow("lav"));
   door.position.set(0, T.door[1] / 2, face + 0.03);
   tower.add(door);

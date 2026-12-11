@@ -197,6 +197,12 @@ const VIEWS = [
   { name: "5h12-ring-of-hours-long-ago-on-the-towers-stair-down-to-the-doorway", size: DESKTOP, save: { walker: { x: 755.3, z: -1047.9 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h13-ring-of-hours-long-ago-before-the-towers-top-door", size: DESKTOP, save: { walker: { x: 760, z: -1055.2 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h14-ring-of-hours-long-ago-the-drawbridge-down", size: DESKTOP, save: { walker: { x: 760, z: -1036 }, pointer: true, hours: { dial: null, time: "then", grille: true, seed: true, bridge: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h15-ring-of-hours-far-ahead-before-the-gap-in-the-halls-back-wall", size: DESKTOP, save: { walker: { x: 764.2, z: -1107 }, pointer: true, hours: { dial: null, time: "ahead" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h16-ring-of-hours-long-ago-in-the-barred-hall-before-the-painting", size: DESKTOP, save: { walker: { x: 762.9, z: -1089.56 }, pointer: true, hours: { dial: "hall", time: "then" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h17-ring-of-hours-now-the-hall-from-outside-the-lowest-band", size: DESKTOP, save: { walker: { x: 760, z: -1075 }, pointer: true, hours: { dial: null, time: "now" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h18-ring-of-hours-long-ago-on-the-landing-before-the-top-door-and-its-four-signs", size: DESKTOP, save: { walker: { x: 760, z: -1055.1 }, pointer: true, hours: { dial: null, time: "then", bridge: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h19-ring-of-hours-long-ago-up-in-the-hour-chamber-the-third-hand-on-the-great-dial", size: DESKTOP, save: { walker: { x: 758.2, z: -1048.2 }, pointer: true, hours: { dial: null, time: "then", bridge: true, top: true, up: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h20-ring-of-hours-long-ago-in-the-hour-chamber-before-the-painting-the-hand-taken", size: PHONE, save: { walker: { x: 759, z: -1051.7 }, pointer: true, thirdHand: true, hours: { dial: null, time: "then", bridge: true, top: true, up: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

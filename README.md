@@ -118,10 +118,11 @@ site/                     The website: only this folder is published
       hourgarden.js       The Ring of Hours long ago: the walled garden, its open gate, the ring of water, the pool and the whole tower
       hourdunes.js        The Ring of Hours now: under sand, the gate choked, a dune over the wall, the tower's stump
       hourgrove.js        The Ring of Hours far ahead: giant curl trees, the wall split by roots, the fallen gate under an arch of root
-      hourdial.js         A sundial of the Ring of Hours (before its gate, on the orchard's terrace, on the tower's middle floor): the pointer in its slot, the shadow the lantern throws of it, the three stones of the three times
+      hourdial.js         A sundial of the Ring of Hours (before its gate, on the orchard's terrace, on the tower's middle floor, in the hall of marks): the pointer in its slot, the shadow the lantern throws of it, the three stones of the three times
       hourorchard.js      The orchard of the Ring of Hours in its three times: walls, grille, the terrace with its stair and sundial, the tall tree with its pods, the dune over the wall
       hourseed.js         The bed by the pool, and what grows from a seed set into it: a sapling long ago, a dead trunk now, far ahead the giant that holds the tower's top and is the way into the tower (a root worn into steps, the bough)
-      hourtower.js        The hour tower, open to the lens: its middle floor with the third sundial in every time, the window the bough reaches; long ago its winding stairs, its doorway, the wheel and the drawbridge, the shut top door
+      hourtower.js        The hour tower, open to the lens: its middle floor with the third sundial in every time, the window the bough reaches; long ago its winding stairs, its doorway, the wheel and the drawbridge, the top door that four signs open, and the hour chamber at its top with the great dial, the third hand and a painting
+      hourhall.js         The hall of marks of the Ring of Hours in its three times: barred and lamp-lit long ago with the painting of the four signs, shut and worn now, far ahead entered through its split back wall; its sundial; the four signs themselves
       windvane.js         The great vanes on the island's outermost stones (a stone sail on a post, which swings into the wind), and the small wind plates that lift when a gust comes
       chainwalk.js        The way back underneath that island: a stair of slabs on chains from the last lee stone, the stairwell under the court, and the trapdoor it opens
       weatherstairs.js    The weather stairs west of that island: a wall across the wind on each of five stones, and the two bowls whose warm air lifts to the next stone

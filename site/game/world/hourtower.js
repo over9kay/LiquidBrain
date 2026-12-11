@@ -1,7 +1,8 @@
 /* ------------------------------------------------------------------
    HOUR TOWER — the hour tower in the middle of the Ring of Hours, as
    far as it is open: its middle floor in every time, and long ago
-   its stairs, its doorway and its drawbridge.
+   its stairs, its doorway, its drawbridge, its top door and the hour
+   chamber at its top.
 
    Seen from outside long ago the tower is whole (world/hourgarden.js
    draws that). Everything else is drawn here. Now and far ahead the
@@ -25,12 +26,27 @@
    down long ago for good: from then on the tower is walked into from
    the garden. The other stair leads from the west of the middle
    floor up round the north-west to a landing before the top door, in
-   the north. That door is shut: over it are four round places for
-   signs, all empty (the next step).
+   the north. That door is shut. Over it are four round plates, each
+   with one of the four signs of the hall of marks
+   (world/hourhall.js). A click touches one; touched in the order the
+   hall's painting shows, they open the door, for good.
+
+   Whoever steps into the open door is taken up to the hour chamber,
+   the tower's open top (scene.js). There the tower is drawn whole up
+   to that floor, without its roof, with a low wall round it. The
+   floor is the great hour dial: three stones for the three times,
+   and an empty place for a fourth. On it lies the third hand, long
+   and thin, of the pointer's bronze; a click takes it. A tall piece
+   of the low wall in the north carries a painting: the great dial
+   with three hands, and beside it the plain lying under water with
+   a stair going down into it. A dark opening in the floor is the way
+   back down.
 
    Built bare, with the tools of world/hourring.js.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { TOWER as PICTURE } from "./winddial.js";
+import { SIGNS, ORDER, PLASTER } from "./hourhall.js";
 
 /* tweak freely. Directions round the tower are in degrees: 0 east, 90 south (toward the lens), 180 west, 270 north */
 const FLOOR = 7;       // how high the middle floor lies
@@ -50,9 +66,13 @@ const STONE = { now: "ochre-dk", ahead: "peach" };   // what lies on the floor n
 const WELL = 1.8;
 const STAIRS = { door: [81, 99], down: [99, 189], up: [207, 261], land: 279, rise: 4, steps: [10, 6] };
 const RAIL = 0.2;      // the stairs' inner edge holds whoever walks there: so wide is the edge that cannot be stepped over (nothing is drawn for it but the floor's own side)
-// the top door, in the wall behind the landing: its width and height; the round places for signs over it: how many,
-// how big, how far apart, and how far over the door they sit
-const TOPDOOR = { size: [1.7, 2.9], signs: 4, sign: 0.22, apart: 0.62, over: 0.55 };
+// the top door, in the wall behind the landing: its width and height; the four round plates over it, two over two:
+// a plate's radius, how far apart they lie (across, upward), how far over the door the lower two sit, and which sign
+// each carries (the upper two first, each pair from the left): not the order they are to be touched in, which only
+// the hall's painting shows; pen, ink: how the signs are cut; lit: a touched plate's colour, by day and by night;
+// near: within how much of the wall's inner face whoever walks toward the open door is taken up (a walker that is
+// steered against a wall comes to rest about 0.85 before it)
+const TOPDOOR = { size: [1.7, 2.9], plate: 0.36, apart: [0.92, 0.84], over: 0.14, signs: ["wave", "flame", "fin", "curl"], pen: 1.8, ink: 0.85, lit: "light-dark(#fff8e0, #ffe6a8)", near: 1.1 };
 // the wheel that lets the drawbridge down, on the wall inside the doorway: where it hangs (x, height), its radius and
 // its thickness, how many spokes it has, and where the wanderer stands to turn it (x, z)
 const WHEEL = { at: [-0.55, 2.75], r: 0.5, thick: 0.07, spokes: 4, stand: [0.25, 5.3] };
@@ -60,9 +80,27 @@ const WHEEL = { at: [-0.55, 2.75], r: 0.5, thick: 0.07, spokes: 4, stand: [0.25,
 // thickness, how many seconds it takes to come down, and how tall the piece is that is drawn of it from inside while
 // it is still up (the rest is cut away like the wall, or it would hide the doorway)
 export const BRIDGE = { wide: 3.4, long: 14.1, thick: 0.14, falls: 2.4, stub: 0.45 };
+// the hour chamber, the tower's open top. high: how high its floor lies; parapet: how tall the low wall round it is
+// in its north half, kerb: and in its south half, toward the lens (a taller one hid the floor behind it); lies: how
+// high over the floor the dark shapes drawn on it lie (lower, and the lantern's light on the floor covers them);
+// rounds: the radii of the rounds drawn on the floor, the great dial; stones: in which direction each time's stone
+// stands, fourth: and the empty place of a fourth; out: how far from the middle they stand; stone: a stone's width,
+// height and depth; face: the width of the face the tower pictures were drawn for (world/winddial.js); hatch: the dark
+// opening in the floor (where its middle lies, how wide it is), and where whoever comes up through it stands;
+// panel: the tall piece of the low wall in the north that carries the painting: its width, height and thickness
+const CHAMBER = { high: 24, parapet: 0.9, kerb: 0.3, lies: 0.07, rounds: [1.4, 3.5, 5.7], stones: { then: 232, now: 270, ahead: 308 }, fourth: 346, out: 4.4, stone: [1.05, 1.5, 0.35], face: 2.4,
+  hatch: { at: [-3.6, 1.8], size: 1.5, arrive: [-1.8, 1.8] }, panel: [4.6, 3.7, 0.4] };
+// the third hand, lying on the great dial: its length, width and thickness, where its middle lies, how it is turned
+// (radians), and where the wanderer stands to take it
+const THIRD = { long: 2.4, wide: 0.16, thick: 0.06, at: [1.3, 0.7], turn: 0.4, stand: [1.3, 2] };
+const BRONZE = "light-dark(#d9a93f, #e0b455)";   // bronze, by day and by night: the same as the pointer (world/hourdial.js)
+// the painting on that piece of wall: how wide and tall it is, and how high over the floor its foot lies; the great
+// dial in its west half: its radius, and its three hands as [direction (degrees, clockwise from straight up), length
+// (in shares of the radius)], the third hand last; pen, ink: how its lines are drawn
+const CLUE = { wide: 4, tall: 1.7, foot: 1.8, dial: 0.62, hands: [[35, 0.8], [150, 0.55], [265, 0.95]], pen: 2, ink: 0.85 };
 
 export const layTower = (looks, makeHourDial) => {
-  const { kit, plan: P } = looks.always, { flat, shaded, hollow } = kit;
+  const { kit, plan: P } = looks.always, { flat, shaded, hollow, inkLine, SHADE_INK } = kit;
   const stone = [flat("lav-lt"), shaded("lav")], r1 = P.tower, r0 = P.tower - WALL;
   const half = 180 / SIDES, wide = r1 * Math.sin(Math.PI / SIDES) * 2;   // half the window's width as an angle (the sides are laid so that one of them faces due east), and its width
 
@@ -129,11 +167,12 @@ export const layTower = (looks, makeHourDial) => {
   shut(looks.now);
 
   /* ---------- long ago: the tower whole inside. What is walked on and what stops the walker is there whenever it is
-     long ago; what is drawn of it only while the wanderer is inside (from outside world/hourgarden.js draws the tower whole) ---------- */
-  const then = looks.then, within = then.when((state) => state.within), S = STAIRS, inner = r0 - WELL, mid = r0 - WELL / 2, landing = FLOOR + S.rise;
+     long ago (but for whoever is up in the hour chamber, see below); what is drawn of it only while the wanderer is
+     inside (from outside world/hourgarden.js draws the tower whole) ---------- */
+  const then = looks.then, within = then.when((state) => state.within), low = then.when((state) => !state.up), S = STAIRS, inner = r0 - WELL, mid = r0 - WELL / 2, landing = FLOOR + S.rise;
   const turnOf = (x, z) => (THREE.MathUtils.radToDeg(Math.atan2(z, x)) + 360) % 360;   // which way a spot lies from the middle, in degrees
   const climb = (a, [from, to], low, high) => low + (high - low) * THREE.MathUtils.clamp((a - from) / (to - from), 0, 1);
-  then.height((x, z) => {
+  low.height((x, z) => {
     const r = Math.hypot(x, z);
     if (r > r0) return 0;          // (the doorway through the wall, and outside)
     if (r < inner) return FLOOR;   // the middle floor
@@ -145,11 +184,11 @@ export const layTower = (looks, makeHourDial) => {
   for (let a = S.door[1]; a < S.door[0] + 360 - 1e-6; a += PIECE) then.block(a, Math.min(a + PIECE, S.door[0] + 360), P.tower - WALL / 2, WALL);
   then.when((state) => !state.bridge).shut(-wide / 2, r0 - 0.2, wide / 2, r1 + 0.3);
   // the inner edge of the stairs and of the two floors at their ends, and the two straight edges where a floor ends high over another
-  const rail = (from, to) => { for (let a = from; a < to - 1e-6; a += PIECE) then.block(a, Math.min(a + PIECE, to), inner - RAIL / 2, RAIL); };
+  const rail = (from, to) => { for (let a = from; a < to - 1e-6; a += PIECE) low.block(a, Math.min(a + PIECE, to), inner - RAIL / 2, RAIL); };
   rail(S.door[0], S.down[1]);
   rail(S.up[0], S.land);
-  then.block(S.door[0] - 0.5, S.door[0] + 0.5, mid, WELL);
-  then.block(S.land - 0.5, S.land + 0.5, mid, WELL);
+  low.block(S.door[0] - 0.5, S.door[0] + 0.5, mid, WELL);
+  low.block(S.land - 0.5, S.land + 0.5, mid, WELL);
 
   // drawn: the wall, cut lower beside the stair that leads down and away at the doorway
   const each = 360 / SIDES, caps = { [Math.round((S.door[0] + S.door[1]) / 2 / each)]: 0 };   // (a side's number is the way it faces, in sides)
@@ -166,15 +205,29 @@ export const layTower = (looks, makeHourDial) => {
   flight(S.up, FLOOR, landing, S.steps[1]);
   within.arc(S.up[1], S.land, mid, WELL, landing, stone, solid);
   within.arc(S.door[0], S.door[1], (inner + r1) / 2, r1 - inner, 0.08, stone, { blocks: false, piece: each });
-  // the top door in the wall behind the landing, shut, and over it the round places for signs, empty
+  // the top door in the wall behind the landing: shut until the four signs have been touched in their order, then
+  // the dark of the way up behind it. Over it the four round plates, each with its sign; a touched one is lit
   const T = TOPDOOR, back = -(r0 * Math.cos(Math.PI / SIDES)) + 0.03, door = new THREE.PlaneGeometry(...T.size).translate(0, landing + T.size[1] / 2, back);
-  const shown = new THREE.Group();
-  shown.add(new THREE.Mesh(door, shaded("lav")), kit.lines(within.edges(door), within.firm));
-  for (let i = 0; i < T.signs; i++) {
-    const place = new THREE.Mesh(new THREE.CircleGeometry(T.sign, 14), hollow("lav"));
-    place.position.set((i - (T.signs - 1) / 2) * T.apart, landing + T.size[1] + T.over, back);
-    shown.add(place);
-  }
+  const shown = new THREE.Group(), leaf = new THREE.Group();
+  leaf.add(new THREE.Mesh(door, shaded("lav")), kit.lines(within.edges(door), within.firm));
+  within.when((state) => !state.top).group.add(leaf);
+  within.when((state) => state.top).group.add(new THREE.Mesh(door, hollow("lav")));
+  const carve = inkLine(SHADE_INK, T.pen, { over: 0, wob: 0.4, opacity: T.ink }), plates = {}, cut = [], rims = [];
+  T.signs.forEach((name, i) => {
+    const x = (i % 2 - 0.5) * T.apart[0], y = landing + T.size[1] + T.over + T.plate + (i < 2 ? T.apart[1] : 0), disc = new THREE.CircleGeometry(T.plate, 18), size = T.plate * 1.3;
+    const plate = new THREE.Mesh(disc, flat("lav")), lit = new THREE.Mesh(disc, flat(T.lit)), grip = new THREE.Mesh(new THREE.CircleGeometry(T.plate * 1.15, 10));
+    plate.position.set(x, y, back);
+    lit.position.set(x, y, back + 0.008);
+    lit.visible = false;
+    grip.position.set(x, y, back + 0.06);
+    grip.visible = false;
+    within.hit(grip, "hoursign", name);
+    for (const path of SIGNS[name]()) for (let j = 0; j < path.length - 1; j++) cut.push(x + path[j][0] * size, y + path[j][1] * size, back + 0.02, x + path[j + 1][0] * size, y + path[j + 1][1] * size, back + 0.02);
+    for (let j = 0; j < 18; j++) { const at = (k) => [x + Math.cos(k / 18 * Math.PI * 2) * T.plate, y + Math.sin(k / 18 * Math.PI * 2) * T.plate, back + 0.02]; rims.push(...at(j), ...at(j + 1)); }
+    shown.add(plate, lit);
+    plates[name] = lit;
+  });
+  shown.add(kit.lines(cut, carve, { sub: 0.2 }), kit.lines(rims, within.firm));
   // the wheel on the wall inside the doorway, and the shape that is clicked for it
   const W = WHEEL, wz = Math.sqrt(inner * inner - W.at[0] * W.at[0]) + W.thick + 0.03, spokes = [];
   for (let i = 0; i < W.spokes; i++) { const a = i / W.spokes * Math.PI; spokes.push(W.at[0] - Math.cos(a) * W.r, W.at[1] - Math.sin(a) * W.r, wz, W.at[0] + Math.cos(a) * W.r, W.at[1] + Math.sin(a) * W.r, wz); }
@@ -199,10 +252,71 @@ export const layTower = (looks, makeHourDial) => {
   down.shut(-D.wide / 2 - RAIL, r1 - 0.1, -D.wide / 2, hinge + D.long);
   let falling = 0;   // the seconds left until the drawbridge lies down, while it is coming down
 
+  /* ---------- long ago: the hour chamber, the tower's open top. It is there for whoever has been taken up to it (the
+     place's `up`): the tower is then drawn whole up to that floor, without its roof, and the floor is what is walked on ---------- */
+  const C = CHAMBER, up = then.when((state) => state.up), topFloor = { south: r1, top: C.high }, over = C.high + 0.02, rad = THREE.MathUtils.degToRad;
+  up.height((x, z) => Math.hypot(x, z) <= r0 ? C.high : 0);
+  up.shut(-wide / 2, r0 - 0.2, wide / 2, r1 + 0.3);   // (the doorway far below is no gap in the low wall up here)
+  const trunk = up.stand(0, 0, 0, [[new THREE.CylinderGeometry(r1, r1, C.high, SIDES).rotateY(Math.PI / SIDES).translate(0, C.high / 2, 0), [stone[1], stone[0], stone[1]]]], round, C.high, { blocks: false, floor: topFloor });
+  for (const [from, to, tall] of [[0, 180, C.kerb], [180, 360, C.parapet]]) up.arc(from, to, P.tower - WALL / 2, WALL, tall, stone, { y: C.high, blocks: false, floor: topFloor, piece: 36 });
+  // the great dial on the floor: its rounds, the strokes of its hours, the empty place of a fourth stone, the opening of the way down
+  const marks = [], ringOf = (r, n = 40) => { for (let i = 0; i < n; i++) { const at = (k) => [Math.cos(k / n * Math.PI * 2) * r, over, Math.sin(k / n * Math.PI * 2) * r]; marks.push(...at(i), ...at(i + 1)); } };
+  C.rounds.forEach((r) => ringOf(r));
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; marks.push(Math.cos(a) * C.rounds[1], over, Math.sin(a) * C.rounds[1], Math.cos(a) * C.rounds[2], over, Math.sin(a) * C.rounds[2]); }
+  const [sw, sh, sd] = C.stone, fa = rad(C.fourth), empty = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd * 1.6).rotateX(-Math.PI / 2), flat(SHADE_INK));
+  empty.position.set(Math.cos(fa) * C.out, C.high + C.lies, Math.sin(fa) * C.out);
+  empty.rotation.y = Math.atan2(-Math.cos(fa), -Math.sin(fa));
+  const hatch = C.hatch, hole = new THREE.Mesh(new THREE.PlaneGeometry(hatch.size, hatch.size).rotateX(-Math.PI / 2), flat(SHADE_INK)), [hx, hz] = hatch.at, hh = hatch.size / 2;
+  hole.position.set(hx, C.high + C.lies, hz);
+  for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) marks.push(hx + a[0] * hh, over, hz + a[1] * hh, hx + b[0] * hh, over, hz + b[1] * hh);
+  trunk.add(empty, hole, kit.lines(marks, up.fine));
+  // the three stones, each with its picture of the tower, as on every sundial of the place
+  for (const [look, picture] of [["then", "whole"], ["now", "buried"], ["ahead", "held"]]) {
+    const a = rad(C.stones[look]), k = sw / C.face, lines = [];
+    const s = up.stand(Math.cos(a) * C.out, Math.sin(a) * C.out, Math.atan2(-Math.cos(a), -Math.sin(a)), [[new THREE.BoxGeometry(sw, sh, sd).translate(0, sh / 2, 0), faces]], [[-sw / 2, -sd / 2], [sw / 2, -sd / 2], [sw / 2, sd / 2], [-sw / 2, sd / 2]], sh, { on: C.high, floor: topFloor, small: true });
+    for (const path of PICTURE[picture]()) for (let j = 0; j < path.length - 1; j++) lines.push(path[j][0] * k, path[j][1] * k, sd / 2 + 0.03, path[j + 1][0] * k, path[j + 1][1] * k, sd / 2 + 0.03);
+    s.add(kit.lines(lines, carve, { sub: 0.2 }));
+  }
+  // the tall piece of the low wall in the north, and the painting on it: the great dial with three hands, and the
+  // plain under water with a stair going down into it
+  const [pw, ph, pt] = C.panel, K = CLUE, face = pt / 2 + 0.02, strokes = [];
+  const panel = up.stand(0, -(r0 - pt / 2 - 0.1), 0, [[new THREE.BoxGeometry(pw, ph, pt).translate(0, ph / 2, 0), faces]], [[-pw / 2, -pt / 2], [pw / 2, -pt / 2], [pw / 2, pt / 2], [-pw / 2, pt / 2]], ph, { on: C.high, floor: topFloor });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(K.wide, K.tall), flat(PLASTER.lit));
+  ground.position.set(0, K.foot + K.tall / 2, face);
+  const stroke = (path) => { for (let i = 0; i < path.length - 1; i++) strokes.push(path[i][0], K.foot + path[i][1], face + 0.012, path[i + 1][0], K.foot + path[i + 1][1], face + 0.012); };
+  const span = K.wide / 2, cx = -span / 2, cy = K.tall / 2, turn = (deg, r) => [cx + Math.sin(rad(deg)) * r, cy + Math.cos(rad(deg)) * r];
+  stroke([[-span, 0], [span, 0], [span, K.tall], [-span, K.tall], [-span, 0]]);
+  stroke(Array.from({ length: 25 }, (_, i) => turn(i * 15, K.dial)));
+  for (let i = 0; i < 12; i++) stroke([turn(i * 30, K.dial * 0.86), turn(i * 30, K.dial)]);
+  K.hands.forEach(([deg, long], i) => {
+    stroke([[cx, cy], turn(deg, K.dial * long)]);
+    if (i === K.hands.length - 1) stroke([turn(deg - 6, K.dial * (long - 0.12)), turn(deg, K.dial * long), turn(deg + 6, K.dial * (long - 0.12)), turn(deg, K.dial * (long - 0.24)), turn(deg - 6, K.dial * (long - 0.12))]);   // the third hand: a small lozenge at its end
+  });
+  const x0 = 0.2, x1 = span - 0.2, bed = 0.25, top = K.tall - 0.3;
+  for (const y of [top, top - 0.17]) stroke(Array.from({ length: 13 }, (_, i) => [x0 + (x1 - x0) * i / 12, y + 0.04 * Math.sin(i / 12 * Math.PI * 5)]));
+  stroke([[x0, bed], [x1, bed]]);
+  for (const x of [x1 - 0.55, x1 - 0.2]) stroke([[x - 0.08, bed], [x - 0.08, bed + 0.42], [x + 0.08, bed + 0.42], [x + 0.08, bed]]);   // two of the avenue's tall stones, standing on the plain under the water
+  const steps = 5, sx = 0.16, sy = (top - 0.3 - bed) / steps, stair = [[x0 + 0.05, top - 0.3]];
+  for (let i = 0; i < steps; i++) stair.push([x0 + 0.05 + sx * (i + 1), top - 0.3 - sy * i], [x0 + 0.05 + sx * (i + 1), top - 0.3 - sy * (i + 1)]);
+  stroke(stair);
+  panel.add(ground, kit.lines(strokes, inkLine(SHADE_INK, K.pen, { over: 0, wob: 0.4, opacity: K.ink }), { sub: 0.2 }));
+  // the third hand, lying on the dial until it is taken, and the shape that is clicked for it
+  const H = THIRD, lying = up.when((state) => !state.hand), strip = new THREE.BoxGeometry(H.long, H.thick, H.wide), third = new THREE.Group();
+  third.add(new THREE.Mesh(strip, flat(BRONZE)), kit.lines(lying.edges(strip), lying.firm));
+  third.position.set(H.at[0], over + H.thick / 2, H.at[1]);
+  third.rotation.y = H.turn;
+  lying.group.add(third);
+  const reach = new THREE.Mesh(new THREE.BoxGeometry(H.long, 0.9, 1));
+  reach.position.set(H.at[0], C.high + 0.45, H.at[1]);
+  reach.rotation.y = H.turn;
+  reach.visible = false;
+  lying.hit(reach, "hourhand");
+
   const spot = new THREE.Vector3();
 
   /* ---------- the sundial on the floor, there in every time ---------- */
-  const dial = makeHourDial(looks.always, [0, 0], { name: "tower", on: FLOOR, floor });
+  // (but for whoever is up in the hour chamber: there it is far below, inside the tower, and must not stand in the way)
+  const dial = makeHourDial(looks.always.when((state) => !state.up), [0, 0], { name: "tower", on: FLOOR, floor });
 
   return {
     dial,
@@ -211,7 +325,15 @@ export const layTower = (looks, makeHourDial) => {
     floor: looks.always.world(1, 0, 3.1),   // a place on its floor, by the sundial (for the debug window)
     wheel: { stand: then.world(W.stand[0], 0, W.stand[1]) },   // where the wanderer stands to turn the wheel that lets the drawbridge down
     doorway: then.world(0, 0, hinge + D.long + 2),             // a place before the drawbridge's far end, and one on the landing before the top door (for the debug window)
-    landing: then.world(0, 0, -mid),
+    landing: then.world(0, 0, -(inner + 0.55)),
+    stair: then.world(Math.cos(rad((S.down[1] + S.up[0]) / 2)) * mid, 0, Math.sin(rad((S.down[1] + S.up[0]) / 2)) * mid),   // the foot of the stair that leads up to that landing, in the west of the middle floor
+    high: { landing, chamber: C.high },   // how high the landing before the top door lies, and the hour chamber's floor
+    // the four signs over the top door: the order they are to be touched in, and light(names) lights the plates of those signs
+    signs: { order: ORDER, light: (names) => { for (const name of Object.keys(plates)) plates[name].visible = names.includes(name); } },
+    // the top door: is(spot) says whether that spot of the plain lies right before it (whoever stands there on the landing, the door open, is taken up); out: where whoever comes down again stands
+    door: { is: (x, z) => { looks.always.group.worldToLocal(spot.set(x, 0, z)); return Math.abs(spot.x) < T.size[0] / 2 - 0.2 && spot.z < -(r0 - T.near); }, out: then.world(0, 0, -(inner + 0.53)) },
+    // the hour chamber: where whoever comes up stands, the middle of the opening that leads down and how near to it one is taken, and where the wanderer stands to take the third hand
+    chamber: { arrive: then.world(hatch.arrive[0], 0, hatch.arrive[1]), hatch: then.world(hx, 0, hz), near: hh - 0.15, hand: then.world(H.stand[0], 0, H.stand[1]) },
     fall: () => { falling = kit.reduceMotion ? 0 : D.falls; deck.rotation.x = falling ? -Math.PI / 2 : 0; },   // the drawbridge comes down (with reduced motion it simply lies there)
     // every frame: the drawbridge on its way down, slowly at first and then faster, as a thing that falls
     frame: (dt) => {
