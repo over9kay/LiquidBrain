@@ -281,6 +281,17 @@ const lanternShadows = (() => {
   scene.add(mesh);
   return mesh;
 })();
+// where a room stands alone in the dark its floor is all the ground there is: the lantern's shadows end with it, as its light does
+// (lantern.cut in world/lantern.js). planes: what is cut away lies behind any one of them; null: nothing is, again. A shadow
+// that the lens's near plane already cuts keeps that plane
+const lanternShadeCut = (planes) => {
+  for (const m of new Set([lanternShadows.material, ...lanternFigures.flatMap(f => f.meshes.map(s => s.material))])) {
+    if (m.userData.uncut === undefined) m.userData.uncut = m.clippingPlanes;
+    m.clippingPlanes = planes ? [...(m.userData.uncut || []), ...planes] : m.userData.uncut;
+    m.clipIntersection = false;
+    m.needsUpdate = true;
+  }
+};
 /* a thing the lantern throws a shadow of. pts: points of it, [x, y, z] in the world (the same as for cast());
    flat: [x, z]: it is a flat cut-out standing at that spot, facing you. Seen from the lantern such a thing would be a mere
          line whenever the lantern stands beside it, so its points are turned about that spot to face the lantern: its
@@ -533,5 +544,5 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
-export { THREE, WORLD, AVENUE, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+export { THREE, WORLD, AVENUE, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };

@@ -106,6 +106,8 @@ const FLAGS = [
   { label: "Ring of Hours: the bar of the hall of marks has been lifted (its doors stand open long ago)", get: p => !!(p.hours && p.hours.bar), set: (p, on) => { p.hours = { time: "now", ...p.hours, bar: on }; } },
   { label: "Ring of Hours: the tower's top door has been opened by its four signs (it stands open long ago)", get: p => !!(p.hours && p.hours.top), set: (p, on) => { p.hours = { time: "now", ...p.hours, top: on }; } },
   { label: "Ring of Hours: the wanderer is up in the tower's hour chamber (long ago, and only where it stands inside the tower)", get: p => !!(p.hours && p.hours.up), set: (p, on) => { p.hours = { time: "now", ...p.hours, up: on }; } },
+  { label: "Ring of Hours: the pool has been drained by the sluice wheel in the water house (it stays dry long ago)", get: p => !!(p.hours && p.hours.dry), set: (p, on) => { p.hours = { time: "now", ...p.hours, dry: on }; } },
+  { label: "Ring of Hours: the wanderer is in the room under the tower (long ago, the pool drained, and only where it stands inside the tower)", get: p => !!(p.hours && p.hours.under), set: (p, on) => { p.hours = { time: "now", ...p.hours, under: on }; } },
   { label: "Ring of Hours: the third hand is taken from the hour chamber's dial (it lies across the bedroll)", get: p => !!p.thirdHand, set: (p, on) => { p.thirdHand = on; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },

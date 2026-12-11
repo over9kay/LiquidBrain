@@ -66,7 +66,7 @@
              high terrace (world/windcourt.js, world/winddome.js)
    pointer   the pointer of a sundial has been taken from the last standing rib under the dome of the Wind Ruins
              (world/windring.js): it is carried on the bedroll, a tool for the temple that comes after
-   hours     { dial, time, grille, pod, seed, bridge, bar, top, up }  the Ring of Hours, the great round far in the north-east
+   hours     { dial, time, grille, pod, seed, bridge, bar, top, up, dry, under }  the Ring of Hours, the great round far in the north-east
              (world/hourring.js). dial: the name of the sundial the pointer stands in just now ("gate", "orchard", "tower" or "hall",
              world/hourdial.js; a game saved earlier says true for the one before the gate), or null while it is on the
              bedroll; time: the time that place is in: "then" (long ago, the garden), "now" (under sand) or "ahead" (far
@@ -75,8 +75,10 @@
              (world/hourseed.js); bridge: the tower's drawbridge has been let down from inside, long ago
              (world/hourtower.js); bar: the bar of the doors of the hall of marks has been lifted from inside, long ago
              (world/hourhall.js); top: the tower's top door has been opened by its four signs, long ago; up: the
-             wanderer is up in the hour chamber, the tower's open top (world/hourtower.js). null: nothing has been done
-             there yet, and it is now
+             wanderer is up in the hour chamber, the tower's open top (world/hourtower.js); dry: the pool has been
+             drained by the sluice wheel in the water house, long ago (world/hourwater.js); under: the wanderer is in
+             the room under the tower, behind its lowest door (world/hourunder.js). A game saved before one of these
+             was there reads it as not so. null: nothing has been done there yet, and it is now
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.

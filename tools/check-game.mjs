@@ -203,6 +203,10 @@ const VIEWS = [
   { name: "5h18-ring-of-hours-long-ago-on-the-landing-before-the-top-door-and-its-four-signs", size: DESKTOP, save: { walker: { x: 760, z: -1055.1 }, pointer: true, hours: { dial: null, time: "then", bridge: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h19-ring-of-hours-long-ago-up-in-the-hour-chamber-the-third-hand-on-the-great-dial", size: DESKTOP, save: { walker: { x: 758.2, z: -1048.2 }, pointer: true, hours: { dial: null, time: "then", bridge: true, top: true, up: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h20-ring-of-hours-long-ago-in-the-hour-chamber-before-the-painting-the-hand-taken", size: PHONE, save: { walker: { x: 759, z: -1051.7 }, pointer: true, thirdHand: true, hours: { dial: null, time: "then", bridge: true, top: true, up: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h21-ring-of-hours-long-ago-the-water-house-and-its-sluice-wheel", size: DESKTOP, save: { walker: { x: 721, z: -1040 }, pointer: true, hours: { dial: null, time: "then" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h22-ring-of-hours-long-ago-the-pool-drained-before-the-towers-lowest-door", size: DESKTOP, save: { walker: { x: 751, z: -1042 }, pointer: true, hours: { dial: null, time: "then", dry: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h23-ring-of-hours-long-ago-in-the-room-under-the-tower", size: PHONE, save: { walker: { x: 761.4, z: -1049.4 }, pointer: true, hours: { dial: null, time: "then", dry: true, under: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "5h24-ring-of-hours-now-the-water-house-in-the-sand", size: DESKTOP, save: { walker: { x: 723, z: -1040 }, pointer: true, hours: { dial: null, time: "now", dry: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

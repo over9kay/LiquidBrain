@@ -95,7 +95,7 @@
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
    lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
 ------------------------------------------------------------------- */
-import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, scene, camera, tint, inkLine, lines, circleSegs,
+import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose, lookDown, lookAside } from "./lens.js";
@@ -273,6 +273,8 @@ let barLifted = !!(progress.hours && progress.hours.bar);       // the bar of th
 let topOpen = !!(progress.hours && progress.hours.top);         // the hour tower's top door has been opened by its four signs, long ago: it stays open there
 let upTop = !!(progress.hours && progress.hours.up);            // the wanderer is up in the hour chamber, the tower's open top
 let handHeld = !!progress.thirdHand;                            // the third hand has been taken from the great dial in the hour chamber: it lies across the bedroll
+let poolDry = !!(progress.hours && progress.hours.dry);         // the pool there has been drained by the sluice wheel in the water house, long ago: it stays dry there
+let underTower = !!(progress.hours && progress.hours.under);    // the wanderer is in the room under the hour tower, behind its lowest door
 const island = part("island", "Places", makeIsland, () => ({ far: hourRing }));   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, the bowl under it, and the floors a flier finds up there
 ROOMS.ruins = { get room() { return island.ruins; }, part: "island", outside: true };   // up on the island: a place like a room, but its part is the same rock that is seen from the plain, and the plain is seen from it ("the Wind Ruins" below)
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
@@ -351,7 +353,8 @@ const showParts = () => {
   for (const p of Object.values(parts)) {
     const away = !there(p.name);
     for (const c of p.lit) c.away = away;
-    p.group.visible = inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
+    p.group.visible = underTower ? p === parts.hours || p === parts.lantern   // (in the room under the hour tower only that room is drawn, like a room in the rock: "the Ring of Hours")
+      : inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
 };
 // the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
@@ -422,7 +425,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -688,6 +691,9 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.hoursign) { const T = hourRing.tower; if (onLanding()) touchSign(hit.hoursign); else if (hour === "then" && towered && !upTop) walkTo((Math.abs(hourGround() - T.top) < HOURS.level ? T.stair : T.landing).clone()); return; }
   // the third hand on the great dial in the hour chamber: go and take it
   if (hit.hourhand) { const at = hourRing.tower.chamber.hand; walkTo(at.clone(), () => { if (walker.position.distanceTo(at) < HOURS.near && upTop && !handHeld && !busy()) takeHand(); }); return; }
+  // the sluice wheel in the water house: go and turn it. The tower's lowest door, dry once the pool is: go to it (whoever comes that near is taken in: hoursFrame())
+  if (hit.hoursluice) { const at = hourRing.water.wheel.stand; walkTo(at.clone(), () => { if (walker.position.distanceTo(at) < HOURS.near && hour === "then" && !poolDry && !busy()) drainPool(); }); return; }
+  if (hit.hourlow) { walkTo(hourRing.low.step.clone()); return; }
   if (hit.hourbed) { const at = hourRing.seed.stand; walkTo(at.clone(), () => { if (walker.position.distanceTo(at) < HOURS.near && hour === "then" && podHeld && !busy()) setSeed(); }); return; }
   if (hit.doorway && below) return;   // underneath the door in the rock leads nowhere yet
   if (hit.doorway) { const at = rockStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "rock"); }); return; }
@@ -2108,7 +2114,15 @@ const newGame = (how) => {
    the way to its sundial. Whoever turns it to long ago stands in the barred hall, before the painting of the four
    signs in their order (now only its lowest band is left), and is shown the hall cut open like the tower (inHall(),
    the `hall` of the place's state). Coming to the doors from inside lifts the bar (liftBar()): they stay open long ago.
-   Saved as `hours` (dial: the name of the sundial the pointer stands in, time, grille, pod, seed, bridge, bar, top, up) */
+   In the west of the round stands the water house (world/hourwater.js), a side way that nothing else depends on. Long
+   ago a click on the sluice wheel on its back wall turns it (drainPool()): the pool runs dry through the runnel and
+   stays dry long ago. Its bed is walked through the outlet in its rim, and at the tower's foot a low door stands dry.
+   Whoever comes to that door is taken through the dark into the room under the tower (underWay, shaftGo(); the
+   `under` of the place's state; world/hourunder.js). While the wanderer is there, only that room is drawn, before the
+   rock's dark, as in a room in the rock (underLook()); the sill in its kerb takes the wanderer out into the pool's bed
+   again.
+   Saved as `hours` (dial: the name of the sundial the pointer stands in, time, grille, pod, seed, bridge, bar, top, up,
+   dry, under) */
 // near: how close to its standing place the wanderer must have come to set the pointer in (or to take a pod, or to set
 // the seed); time: the seconds the picture takes to go pale and to clear again; pale: how pale it gets (1: nothing but
 // paper); takes: how far from a sundial the wanderer walks before it has taken the pointer along again; level: how
@@ -2125,14 +2139,15 @@ const atDial = (d) => Math.abs(hourGround() - d.top) < HOURS.level;   // the wan
 // the wanderer stands inside the hour tower (on its middle floor): long ago the tower is drawn cut open then (world/hourtower.js)
 const inTower = () => !inside && !below && hourRing.tower.within(walker.position.x, walker.position.z);
 const inHall = () => !inside && !below && hourRing.hall.within(walker.position.x, walker.position.z);   // and inside the hall of marks (world/hourhall.js): the same
-let towered = false, halled = false;   // whether the place is shown that way just now
+let towered = inTower(), halled = inHall();   // whether the place is shown that way just now (a game that is opened again inside one of them: world/hourring.js shows it so from the first moment)
 let touched = [], missed = 0, opened = 0;   // the signs over the tower's top door that have been touched so far, in the order they were touched; the seconds left until a wrong one puts them all out; and the seconds left until the door, just opened, takes the wanderer up
 // the wanderer stands on the landing before the tower's top door, long ago
 const onLanding = () => hour === "then" && towered && !upTop && Math.abs(hourGround() - hourRing.tower.high.landing) < HOURS.level;
 const showHours = () => {
   towered = inTower(); halled = inHall();
   if (upTop && !(hour === "then" && towered)) upTop = false;   // (the hour chamber is there only long ago, and only for whoever is in the tower)
-  hourRing.show({ look: hour, grille: grilleOpen, seed: seedSet, within: towered, bridge: bridgeDown, hall: halled, bar: barLifted, top: topOpen, up: upTop, hand: handHeld });
+  if (underTower && !(hour === "then" && poolDry && towered)) underTower = false;   // (and so is the room under the tower, once the pool is dry)
+  hourRing.show({ look: hour, grille: grilleOpen, seed: seedSet, within: towered, bridge: bridgeDown, hall: halled, bar: barLifted, top: topOpen, up: upTop, hand: handHeld, dry: poolDry, under: underTower });
   hourRing.tower.signs.light(topOpen ? hourRing.tower.signs.order : touched);   // (the open door's four signs stay lit)
   applyTime();
 };   // the place as it is just now, and what stands in the way in it
@@ -2155,6 +2170,25 @@ const touchSign = (name) => {
   if (touched.length === signs.order.length) { topOpen = true; touched = []; opened = HOURS.opens; showHours(); sounds.grind(); store(); }
 };
 const takeHand = () => { handHeld = true; wanderer.thirdHand(true); showHours(); store(); };
+// the sluice wheel in the water house is turned: the pool runs dry through the runnel, and stays dry long ago
+const drainPool = () => { poolDry = true; showHours(); hourRing.water.run(); sounds.grind(); store(); };
+// in the room under the tower nothing of the plain is drawn, the sun lays no shadow, and the rock's dark stands behind
+// the picture, as in the rooms in the rock
+const underLook = () => {
+  showParts();
+  sky.show(!underTower && outdoors());
+  sunShade(!underTower);
+  lantern.cut(underTower ? hourRing.under.cut : null, underTower);   // (the lantern's light lies only on the room's floor, not on the dark round it)
+  lanternShadeCut(underTower ? hourRing.under.cut : null);           // (nor do the shadows it throws)
+  document.documentElement.classList.toggle("inside", underTower || inRock());
+  document.documentElement.dataset.theme = underTower || inRock() || nightNow > 0.5 ? "dark" : "light";   // (the page's words: light on the dark in there, and as the hour has them again outside)
+};
+// the way between the tower's lowest door, out in the dry pool, and the room under the tower: through the dark as well
+const underWay = {
+  above: { out: hourRing.low.out, top: 0 }, below: { out: hourRing.under.arrive, top: 0 },
+  isOpen: () => true, open: () => {},
+  pass: (up) => { underTower = !up; opened = HOURS.opens; showHours(); underLook(); },
+};
 // the way between the landing before the tower's top door and the hour chamber: through the dark (shaftGo(), "the Wind Ruins")
 const towerWay = {
   above: { out: hourRing.tower.chamber.arrive, top: hourRing.tower.high.chamber }, below: { out: hourRing.tower.door.out, top: hourRing.tower.high.landing },
@@ -2164,6 +2198,7 @@ const towerWay = {
 // (a game that is opened again: the open door's signs are lit, and the hour chamber is there only for whoever was left in it)
 if (topOpen) hourRing.tower.signs.light(hourRing.tower.signs.order);
 if (upTop && !(hour === "then" && inTower())) upTop = false;
+if (underTower && !(hour === "then" && poolDry && inTower())) underTower = false;
 const turnHour = (look, d) => {
   d.answer();
   sounds.grind();
@@ -2171,9 +2206,26 @@ const turnHour = (look, d) => {
   shade.classList.add("pale");
   paling = { t: 0, to: look, done: false };
 };
+// Nobody walks into the hour tower through its wall. The wall stops the walker with a ring of small boxes, and the walker
+// is pushed out of one box at a time (walking.js): on a slow machine, a walker steered along the round wall from outside
+// can be handed from box to box until it stands inside. So whoever was outside and comes nearer to the tower's middle than
+// its wall allows is set back onto that round. Long ago, the drawbridge down, the doorway in its south side is left free;
+// far ahead the way in is the window, high up, and nothing outside leads to the wall.
+// clear: how far from the wall's outer face the walker's middle stays; step: moving further than this in one frame is no
+// step but a place it was put at (a way through the dark, the debug window)
+const TOWER_WALL = { clear: 0.45, step: 1.5 };
+const stoodAt = { x: walker.position.x, z: walker.position.z };   // where the wanderer stood a frame ago
+const keepOutOfTower = () => {
+  const T = hourRing.tower, p = walker.position, dx = p.x - hourRing.at.x, dz = p.z - hourRing.at.z, r = Math.hypot(dx, dz), keep = T.round + TOWER_WALL.clear;
+  const stepped = Math.hypot(p.x - stoodAt.x, p.z - stoodAt.z) < TOWER_WALL.step;
+  const doorway = hour === "then" && bridgeDown && dz > 0 && Math.abs(dx) < T.gap;
+  if (!inside && !below && !towered && !shafting && stepped && hour !== "ahead" && r < keep && r > 1e-6 && !doorway) { p.x = hourRing.at.x + dx / r * keep; p.z = hourRing.at.z + dz / r * keep; }
+  stoodAt.x = p.x; stoodAt.z = p.z;
+};
 const hoursFrame = (dt, moving) => {
   const out = !inside && !below && !ending;
   if (moving) hourArmed = true;
+  keepOutOfTower();
   if (inTower() !== towered || inHall() !== halled) showHours();
   // the signs over the tower's top door go dark a moment after a wrong one, and for whoever leaves the landing
   if (missed) missed = Math.max(0, missed - dt);
@@ -2205,6 +2257,10 @@ const hoursFrame = (dt, moving) => {
   const T = hourRing.tower, p = walker.position;
   if (onLanding() && topOpen && !opened && T.door.is(p.x, p.z)) shaftGo(true, towerWay);
   else if (upTop && Math.hypot(p.x - T.chamber.hatch.x, p.z - T.chamber.hatch.z) < T.chamber.near) shaftGo(false, towerWay);
+  // and, the pool dry, whoever comes to the tower's lowest door is taken into the room under the tower; the sill in that room's kerb takes it out again
+  const U = hourRing.under;
+  if (underTower) { if (!opened && Math.hypot(p.x - U.door.x, p.z - U.door.z) < U.near) shaftGo(true, underWay); }
+  else if (hour === "then" && poolDry && !towered && !opened && !shafting && hourGround() < HOURS.level && hourRing.low.is(p.x, p.z)) shaftGo(false, underWay);
 };
 
 /* ---------- the empty cloak ----------
@@ -2341,6 +2397,7 @@ const paneFrame = () => {
 let sunTime = 0;   // seconds of play the sun goes by; the map editor leaves it at 0, so there the sun stands at home
 
 startInside();
+if (underTower) underLook();   // (a game that was left in the room under the hour tower is picked up there: "the Ring of Hours")
 
 /* ---------- saving ---------- */
 let saveIn = 2;
@@ -2372,7 +2429,7 @@ const store = () => {
   progress.windows = windows.saved();
   progress.panes = stoneRoom.saved();
   const inDial = hourRing.dials.find(d => d.isSet());
-  progress.hours = inDial || hour !== "now" || grilleOpen || podHeld || seedSet || bridgeDown || barLifted || topOpen ? { dial: inDial ? inDial.name : null, time: hour, grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, top: topOpen, up: upTop } : null;
+  progress.hours = inDial || hour !== "now" || grilleOpen || podHeld || seedSet || bridgeDown || barLifted || topOpen || poolDry ? { dial: inDial ? inDial.name : null, time: hour, grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, top: topOpen, up: upTop, dry: poolDry, under: underTower } : null;
   progress.thirdHand = handHeld;
   save();
 };
@@ -2468,7 +2525,7 @@ export const debugTools = {
   floor: (x, z, from) => island.ruins.floorAt(x, z, from),   // …and how high the floor lies at a spot up there, for a flier at the height `from` (-Infinity: only air)
   exposed: (x, z, from) => island.ruins.exposed(x, z, from),   // …and whether a flier there stands on one of the weather stairs out of every wall's lee
   // the Ring of Hours: the time it is in, which sundial the pointer stands in and where its shadow points, how high the ground lies under the wanderer, and what has been done there
-  hours: () => { const d = hourRing.dials.find(d => d.isSet()); return { time: hour, pointer: d ? d.name : null, hand: d ? d.hand() : null, ground: +hourGround().toFixed(2), grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, hall: halled, top: topOpen, up: upTop, third: handHeld, signs: [...touched], light: lantern.held() ? lantern.light() : null }; },
+  hours: () => { const d = hourRing.dials.find(d => d.isSet()); return { time: hour, pointer: d ? d.name : null, hand: d ? d.hand() : null, ground: +hourGround().toFixed(2), grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, hall: halled, top: topOpen, up: upTop, third: handHeld, dry: poolDry, under: underTower, signs: [...touched], light: lantern.held() ? lantern.light() : null }; },
   inWay: (x, z, r = 3) => inTheWay.filter(o => o.box.minX - r < x && o.box.maxX + r > x && o.box.minZ - r < z && o.box.maxZ + r > z).map(o => o.box),   // the boxes that stand in the walker's way within r of a spot
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
@@ -2505,6 +2562,9 @@ export const debugTools = {
       { name: "Ring of Hours: in the tower, on the landing before the top door (long ago)", x: hourRing.tower.landing.x, z: hourRing.tower.landing.z },
       { name: "Ring of Hours: before the tower's drawbridge (long ago)", x: hourRing.tower.doorway.x, z: hourRing.tower.doorway.z },
       { name: "Ring of Hours: in the tower's hour chamber, where the way up ends (long ago, with the box for the chamber ticked)", x: hourRing.tower.chamber.arrive.x, z: hourRing.tower.chamber.arrive.z },
+      { name: "Ring of Hours: before the water house, in the west", x: hourRing.water.front.x, z: hourRing.water.front.z },
+      { name: "Ring of Hours: before the tower's lowest door, in the pool's bed (long ago, the pool drained)", x: hourRing.low.out.x, z: hourRing.low.out.z },
+      { name: "Ring of Hours: in the room under the tower (long ago, the pool drained, with the box for that room ticked)", x: hourRing.under.before.x, z: hourRing.under.before.z },
       { name: "Ring of Hours: north of the hall of marks, before the gap in its back wall (far ahead)", x: hourRing.hall.behind.x, z: hourRing.hall.behind.z },
       { name: "Ring of Hours: in the hall of marks, at its sundial", x: hourRing.hall.middle.x, z: hourRing.hall.middle.z },
       { name: "Ring of Hours: before the doors of the hall of marks", x: hourRing.hall.front.x, z: hourRing.hall.front.z },
@@ -2561,7 +2621,7 @@ const frame = (now) => {
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
   nightNow = reduceMotion ? nightAim : THREE.MathUtils.clamp(nightNow + Math.sign(nightAim - nightNow) * dt / DUSK, 0, 1);
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
-  if (inRock() || below) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
+  if (inRock() || below || underTower) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
   const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
@@ -2600,7 +2660,7 @@ const frame = (now) => {
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
-  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inRock() || inside === "stone" || inside === "far" || inside === "ruins" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock and the passage, the cottage's planks
+  if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inRock() || underTower || inside === "stone" || inside === "far" || inside === "ruins" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock and the passage, the cottage's planks
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   sinkWorld();   // as high as the wanderer has risen, so far the plain lies under it ("the Wind Ruins")
   world(dt, t, now, !!tagStone, walking, stride, flying, swift, rush);   // while a note hangs in the sky, the clouds' pen lines step back

@@ -315,12 +315,15 @@ export const layTower = (looks, makeHourDial) => {
   const spot = new THREE.Vector3();
 
   /* ---------- the sundial on the floor, there in every time ---------- */
-  // (but for whoever is up in the hour chamber: there it is far below, inside the tower, and must not stand in the way)
-  const dial = makeHourDial(looks.always.when((state) => !state.up), [0, 0], { name: "tower", on: FLOOR, floor });
+  // (but for whoever is up in the hour chamber, or in the room under the tower: there it is far below or overhead,
+  // and must not stand in the way)
+  const dial = makeHourDial(looks.always.when((state) => !state.up && !state.under), [0, 0], { name: "tower", on: FLOOR, floor });
 
   return {
     dial,
     top: FLOOR,
+    round: r1,              // the radius of its wall's outer face, and half the width of its doorway (scene.js keeps whoever is outside from getting in anywhere else)
+    gap: wide / 2,
     within: (x, z) => { looks.always.group.worldToLocal(spot.set(x, 0, z)); return Math.hypot(spot.x, spot.z) <= r1; },   // is this spot of the plain inside the tower?
     floor: looks.always.world(1, 0, 3.1),   // a place on its floor, by the sundial (for the debug window)
     wheel: { stand: then.world(W.stand[0], 0, W.stand[1]) },   // where the wanderer stands to turn the wheel that lets the drawbridge down
