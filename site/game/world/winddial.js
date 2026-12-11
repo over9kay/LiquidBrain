@@ -56,7 +56,7 @@ const round = (cx, cy, r, n = 10) => Array.from({ length: n + 1 }, (_, j) => [cx
    the face is STONES.wide wide and STONES.tall tall). The tower is the same width in all three, and the ground lies at
    the same height: it is one place */
 const GROUND = 0.7, HALF = 0.3;   // the height of the ground line in a picture, and half the tower's width
-const TOWER = {
+export const TOWER = {
   // long ago: it stands whole, with a gallery under a pointed roof, a door and a narrow window, in a round of water
   whole: () => [
     [[-1, GROUND], [1, GROUND]],

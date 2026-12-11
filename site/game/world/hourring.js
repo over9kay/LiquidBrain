@@ -1,114 +1,219 @@
 /* ------------------------------------------------------------------
-   HOUR RING — the great round in the sand, far in the north-east of
-   the plain: the Ring of Hours as it lies there now, seen from
-   outside.
+   HOUR RING — the Ring of Hours: the great round far in the
+   north-east of the plain, one place in three times.
 
-   Long ago it was a round walled garden with a tower in its middle.
-   Now the sand lies over it. Of the wall only a round of darker sand
-   is left, wide as a road, and a few broken tops that still look out
-   of it. In the middle stands the stump of the tower, with sand
-   heaped at its foot.
+   Long ago it was a round walled garden with a pool and a tower in
+   its middle (world/hourgarden.js). Now the sand lies over it, the
+   wall is worn and broken, and the tower is a stump
+   (world/hourdunes.js). Far ahead the sand is gone, giant plants
+   have split the wall, and the pool has no floor
+   (world/hourgrove.js). All three are built here, on the same plan,
+   and only one of them is shown: the time the place is in.
 
-   From the ground it is not much: a low rim and some stones. From
-   the island in the sky it is a great round, and the stone ring on
-   the island's north rim is set to look at it (world/sightring.js).
-   Whoever steps off that rim comes down before its south side
-   (scene.js, "the Wind Ruins").
+   Before its gate, on the south side, stands a sundial
+   (world/hourdial.js). It is there in every time, and it is where
+   the time is turned: with the pointer from the Wind Ruins set into
+   it, the shadow the lantern throws of that pointer is a hand
+   (scene.js, "the Ring of Hours").
 
-   Nothing in it does anything yet: the place itself is still to be
-   built. The broken tops and the stump are solid; the sand is walked
-   over.
+   The three times hold only in this round. The plain outside keeps
+   its own time.
+
+   This file lays the ground for the three looks: it gives each of
+   them the same few tools to build with (a piece of round wall, a
+   thing that stands by itself, a flat shape on the ground, a stretch
+   that cannot be walked), keeps what each of them built apart, and
+   shows one look at a time. It is all built bare so far: plain
+   shapes to walk through and judge the layout by.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { layGarden } from "./hourgarden.js";
+import { layDunes } from "./hourdunes.js";
+import { layGrove } from "./hourgrove.js";
+import { makeHourDial } from "./hourdial.js";
 
 /* tweak freely */
-const PLACE = { id: "hour-ring", label: "The round in the sand (the Ring of Hours, from outside)", at: [760, -1050] };   // where its middle lies on the plain
-// the round: the radius of the buried wall, the width of the darker sand that lies over it, with how many strokes a
-// round is drawn, and where the wanderer is set down who glides here from the island (so far south of its middle)
-const ROUND = { r: 70, band: 15, segs: 96, lands: 96 };
-// the broken tops of the wall that still look out of the sand: [where round the ring (degrees: 0 east, 90 south),
-// how long along the wall, how tall, how tall its lower, broken end]. None stands due south: there the gate was
-const TOPS = [[14, 13, 4.2, 2.2], [52, 8, 2.6, 1.4], [128, 16, 3.4, 2.4], [163, 7, 5, 2], [201, 11, 2.8, 1.2], [236, 18, 4.6, 3], [281, 9, 3.2, 1.6], [318, 14, 5.4, 2.6]];
-const WALL = 2.4;   // the wall's thickness
-// the stump of the tower: its radius, how tall it still stands on its higher side and on its broken side, how many
-// sides it is drawn with, and how wide the sand is heaped round its foot
-const STUMP = { r: 7, tall: [15, 9.5], sides: 12, heap: 15 };
-// the low lines of sand inside the round: [where (east, south of the middle), how long, how much it bows]
-const DRIFTS = [[-34, -22, 26, 3], [22, -38, 20, -2.4], [38, 14, 24, 2.6], [-26, 30, 30, -3], [4, 44, 18, 2], [-46, 4, 14, 1.6]];
-const SAND_PEN = 1.3;   // the pen of the lines in the sand, in pixels at full weight
+const PLACE = { id: "hour-ring", label: "The Ring of Hours (the round in the sand)", at: [760, -1050] };   // where its middle lies on the plain
+// the plan, the same in every time. Places are measured from the middle (x east, z south); directions round it are in
+// degrees: 0 is east, 90 south (where the gate is), 180 west, 270 north.
+// r: the wall's radius; rim: how far out the round reaches (to there the ground is the time's own); wall: the wall's
+// thickness; gate: the width of the gateway; canal: from where to where the ring of water lay inside the wall;
+// pool: the pool's radius; tower: the tower's; dial: how far south of the middle the sundial before the gate stands;
+// lands: and how far south whoever glides here from the island is set down
+const PLAN = { r: 70, rim: 77.5, wall: 2.4, gate: 9, canal: [56, 62], pool: 20, tower: 7, dial: 86, lands: 96 };
+const PIECE = 20;      // a round wall is built in pieces of at most this many degrees: each sinks away by itself before the lens would cut it
+const DETAIL = 420;    // from further away than this the small things of the place are not drawn (trees, trunks, the sundial): they could not be made out, and drawing them costs time
+const STEP = 3.4;      // along a round thing the walker is stopped by one box for every so many units
+const FACET = 2.5;     // and a round wall is drawn with one flat face for every so many units
+const TALLEST = 40;    // how tall the tallest thing in it is (the tower long ago): the room the map editor gives the place
+export const LOOKS = ["then", "now", "ahead"];   // the three times, as the saved game names them: long ago, now, far ahead
+
+/* a piece of round wall as one shape: from the angle a0 to a1 (radians), between the radii r0 and r1, standing from the
+   height y up by `tall`. Its faces are sorted in two: the top and what faces the lens are pale (the first material),
+   every other face is the second, which the pen hatches where the light does not reach it */
+const sector = (a0, a1, r0, r1, tall, y) => {
+  const n = Math.max(1, Math.ceil((a1 - a0) * r1 / FACET)), pale = [], dim = [];
+  const at = (a, r, h) => new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
+  const quad = (p, q, r, s, out) => {
+    const normal = new THREE.Vector3().subVectors(q, p).cross(new THREE.Vector3().subVectors(r, p)).normalize();
+    const turned = normal.dot(out) < 0, corners = turned ? [p, s, r, q] : [p, q, r, s];
+    if (turned) normal.negate();
+    const into = normal.y > 0.5 || normal.z > 0.3 ? pale : dim;
+    for (const i of [0, 1, 2, 0, 2, 3]) into.push(...corners[i].toArray());
+  };
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, out = at((a + b) / 2, 1, 0);
+    quad(at(a, r1, y), at(b, r1, y), at(b, r1, y + tall), at(a, r1, y + tall), out);
+    quad(at(a, r0, y), at(b, r0, y), at(b, r0, y + tall), at(a, r0, y + tall), out.clone().negate());
+    quad(at(a, r0, y + tall), at(b, r0, y + tall), at(b, r1, y + tall), at(a, r1, y + tall), new THREE.Vector3(0, 1, 0));
+    if (y > 0) quad(at(a, r0, y), at(b, r0, y), at(b, r1, y), at(a, r1, y), new THREE.Vector3(0, -1, 0));
+  }
+  quad(at(a0, r0, y), at(a0, r1, y), at(a0, r1, y + tall), at(a0, r0, y + tall), new THREE.Vector3(Math.sin(a0), 0, -Math.cos(a0)));
+  quad(at(a1, r0, y), at(a1, r1, y), at(a1, r1, y + tall), at(a1, r0, y + tall), new THREE.Vector3(-Math.sin(a1), 0, Math.cos(a1)));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute([...pale, ...dim], 3));
+  geo.addGroup(0, pale.length / 3, 0);
+  geo.addGroup(pale.length / 3, dim.length / 3, 1);
+  geo.computeVertexNormals();
+  return geo;
+};
 
 export const makeHourRing = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, cast, clip, sinks, put, hash, OUTLINE, FINE } = kit;
-  const R = ROUND, g = new THREE.Group();
+  const { scene, camera, flat, inkLine, lines, cast, putAway, clip, sinks, put, progress, OUTLINE, FINE } = kit;
+  const P = PLAN, g = new THREE.Group();
   g.position.set(PLACE.at[0], 0, PLACE.at[1]);
   scene.add(g);
-  put(g, PLACE.id, { label: PLACE.label, size: [(R.r + R.band) * 2, STUMP.tall[0], (R.r + R.band) * 2] });   // the map editor lists it
+  put(g, PLACE.id, { label: PLACE.label, size: [P.rim * 2, TALLEST, P.rim * 2] });   // the map editor lists it
   g.updateWorldMatrix(true, false);
   const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
   const rad = THREE.MathUtils.degToRad;
-
-  /* ---------- the sand: the darker round over the buried wall, the heap round the stump, and their lines ---------- */
-  // (they lie on the ground and are drawn right after it: they hide nothing and nothing flickers on them)
-  const sand = flat("ochre-dk", { polygonOffset: false, depthWrite: false });
-  const band = new THREE.Mesh(new THREE.RingGeometry(R.r - R.band / 2, R.r + R.band / 2, R.segs), sand);
-  const heap = new THREE.Mesh(new THREE.CircleGeometry(STUMP.heap, 32), sand);
-  for (const m of [band, heap]) { m.rotation.x = -Math.PI / 2; m.position.y = 0.01; m.renderOrder = -0.9; }
-  // each round is drawn in strokes with gaps between them, as the plain's own dune lines are; a hand that wavers a little
-  const drawn = [];
-  const stroke = (r, a0, a1, y = 0.03) => { const n = Math.max(2, Math.round((a1 - a0) * r / 4)); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; drawn.push(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(b) * r, y, Math.sin(b) * r); } };
-  for (const [r, seed] of [[R.r - R.band / 2, 1], [R.r + R.band / 2, 2], [STUMP.heap, 3]]) {
-    for (let a = 0, i = 0; a < Math.PI * 2 - 0.02; i++) {
-      const long = (0.35 + hash(i, seed, 61) * 0.5) * (r < 20 ? 2.2 : 1), gap = (0.04 + hash(i, seed, 62) * 0.1) * (r < 20 ? 2.2 : 1), end = Math.min(a + long, Math.PI * 2);
-      stroke(r + (hash(i, seed, 63) - 0.5) * 0.8, a, end);
-      a = end + gap;
-    }
-  }
-  for (const [x, z, long, bow] of DRIFTS) for (let i = 0; i < 8; i++) {
-    const u = i / 8 - 0.5, v = (i + 1) / 8 - 0.5;
-    drawn.push(x + u * long, 0.03, z + bow * (1 - 4 * u * u), x + v * long, 0.03, z + bow * (1 - 4 * v * v));
-  }
-  g.add(band, heap, lines(drawn, inkLine("ink", SAND_PEN, FINE)));
-
-  /* ---------- the stones: the wall's broken tops and the tower's stump. Each sinks away by itself before the lens would cut it ---------- */
-  const pale = flat("lav-lt"), dim = shaded("lav"), firm = inkLine("ink", 1.8, OUTLINE);
-  const obstacles = [];
+  const firm = inkLine("ink", 1.8, OUTLINE);
   const edges = (geo) => [...new THREE.EdgesGeometry(geo, 20).attributes.position.array];
-  // a solid that stands by itself: its shape, and the outline of its foot and its top for its shadow
-  const stand = (x, z, turn, geos, foot, tall) => {
-    const s = new THREE.Group();
-    s.position.set(x, 0, z);
-    s.rotation.y = turn;
-    for (const [geo, mat] of geos) s.add(new THREE.Mesh(geo, mat), lines(edges(geo), firm));
-    g.add(s);
-    s.updateWorldMatrix(true, false);
-    const at = (p, y) => new THREE.Vector3(p[0], y, p[1]).applyMatrix4(s.matrixWorld).toArray();
-    const shadow = cast([...foot.map(p => at(p, 0)), ...foot.map(p => at(p, tall))]);
-    scene.add(shadow);
-    const spots = foot.map(p => at(p, 0));
-    const box = { minX: Math.min(...spots.map(p => p[0])), maxX: Math.max(...spots.map(p => p[0])), minZ: Math.min(...spots.map(p => p[2])), maxZ: Math.max(...spots.map(p => p[2])) };
-    sinks(s, box.maxZ, [shadow]);
-    obstacles.push({ box });
+
+  /* ---------- the tools a look is built with. Whatever is built with them belongs to that look alone ---------- */
+  const built = {};   // name → { group, small, shadows, obstacles, casts }: what stands in a look (its small things apart), its shadows, and what of it cannot be walked through
+  const builder = (name) => {
+    const group = new THREE.Group(), small = new THREE.Group(), shadows = new THREE.Group(), mine = built[name] = { group, small, shadows, obstacles: [], casts: [] };
+    group.add(small);
+    g.add(group);
+    scene.add(shadows);   // shadows are laid out on the plain itself, not in the place
+    const boxOf = (spots) => ({ minX: Math.min(...spots.map(p => p[0])), maxX: Math.max(...spots.map(p => p[0])), minZ: Math.min(...spots.map(p => p[2])), maxZ: Math.max(...spots.map(p => p[2])) });
+    // a thing is finished: it gets its shadow, it sinks away by itself before the lens would cut it, and it stands in the way.
+    // foot: the outline of its foot, as [x, z] in its own group; tall: its height; y: how high over the ground its foot lies;
+    // blocks: false for what can be walked under or through; boxes: the pieces of its foot that stand in the way (else all
+    // of it); small: true for a thing that is not drawn from far away (DETAIL)
+    const finish = (s, foot, tall, { y = 0, blocks = true, boxes = null, small: little = false } = {}) => {
+      (little ? small : group).add(s);
+      s.updateWorldMatrix(true, false);
+      const at = (p, h) => new THREE.Vector3(p[0], h, p[1]).applyMatrix4(s.matrixWorld).toArray();
+      const shadow = cast([...foot.map(p => at(p, y)), ...foot.map(p => at(p, y + tall))]);
+      shadows.add(shadow);
+      mine.casts.push(shadow);
+      sinks(s, boxOf(foot.map(p => at(p, 0))).maxZ, [shadow]);
+      if (blocks) for (const b of boxes || [foot]) mine.obstacles.push({ box: boxOf(b.map(p => at(p, 0))) });
+      return s;
+    };
+    // a solid that stands by itself at a spot, turned: its shapes as [shape, material, outlined?], then as for finish()
+    const stand = (x, z, turn, shapes, foot, tall, more) => {
+      const s = new THREE.Group();
+      s.position.set(x, 0, z);
+      s.rotation.y = turn;
+      const outline = [];
+      for (const [geo, mat, outlined = true] of shapes) { s.add(new THREE.Mesh(geo, mat)); if (outlined) outline.push(...edges(geo)); }
+      if (outline.length) s.add(lines(outline, firm));
+      return finish(s, foot, tall, more);
+    };
+    // a stretch of round wall, kerb or rim: from one direction to another (degrees), its radius, thickness and height,
+    // and its two materials (pale, shaded). y: how high over the ground it hangs; blocks: false if it can be walked
+    // under; piece: in pieces of how many degrees (a low thing need not sink in small pieces)
+    const arc = (from, to, r, thick, tall, mats, more = {}) => {
+      const piece = more.piece || PIECE;
+      for (let a = from; a < to - 1e-6; a += piece) {
+        const b = Math.min(to, a + piece), r0 = r - thick / 2, r1 = r + thick / 2, geo = sector(rad(a), rad(b), r0, r1, tall, more.y || 0);
+        const n = Math.max(1, Math.ceil(rad(b - a) * r / STEP)), pt = (k, rr) => { const t = rad(a + (b - a) * k / n); return [Math.cos(t) * rr, Math.sin(t) * rr]; };
+        const s = new THREE.Group();
+        s.add(new THREE.Mesh(geo, mats), lines(edges(geo), firm));
+        finish(s, [pt(0, r0), pt(n, r0), pt(n, r1), pt(n / 2, r1), pt(0, r1)], tall, { ...more, boxes: Array.from({ length: n }, (_, k) => [pt(k, r0), pt(k + 1, r0), pt(k + 1, r1), pt(k, r1)]) });
+      }
+    };
+    // a round stretch that cannot be walked though nothing stands there (water, a pit): direction to direction, radius, width
+    const block = (from, to, r, wide) => {
+      const n = Math.max(1, Math.ceil(rad(to - from) * r / STEP)), pt = (k, rr) => { const t = rad(from + (to - from) * k / n); return world(Math.cos(t) * rr, 0, Math.sin(t) * rr).toArray(); };
+      for (let k = 0; k < n; k++) mine.obstacles.push({ box: boxOf([pt(k, r - wide / 2), pt(k + 1, r - wide / 2), pt(k + 1, r + wide / 2), pt(k, r + wide / 2)]) });
+    };
+    // a flat shape on the ground (it hides nothing and nothing flickers on it). layer: what lies on top of what, 0 lowest
+    const floor = (geo, mat, layer = 0, x = 0, z = 0, turn = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.set(-Math.PI / 2, 0, turn);
+      m.position.set(x, 0.01, z);
+      m.renderOrder = -0.9 + layer * 0.01;
+      group.add(m);
+      return m;
+    };
+    const ground = (name) => flat(name, { polygonOffset: false, depthWrite: false });   // the material of such a shape
+    // lines on the ground or in the air: a list of strokes, each a list of [x, y, z] points
+    const draw = (strokes, mat) => {
+      const segs = [];
+      for (const way of strokes) for (let i = 0; i < way.length - 1; i++) segs.push(...way[i], ...way[i + 1]);
+      const l = lines(segs, mat);
+      small.add(l);
+      return l;
+    };
+    // a round on the ground drawn in strokes with gaps between them, by a hand that wavers a little
+    const round = (r, seed, y = 0.03) => {
+      const strokes = [], h = (i, k) => kit.hash(i, seed, k);
+      for (let a = 0, i = 0; a < Math.PI * 2 - 0.02; i++) {
+        const wide = r < 25 ? 2.2 : 1, end = Math.min(a + (0.35 + h(i, 61) * 0.5) * wide, Math.PI * 2), rr = r + (h(i, 63) - 0.5) * 0.8, n = Math.max(2, Math.round((end - a) * r / 4));
+        strokes.push(Array.from({ length: n + 1 }, (_, j) => { const t = a + (end - a) * j / n; return [Math.cos(t) * rr, y, Math.sin(t) * rr]; }));
+        a = end + (0.04 + h(i, 62) * 0.1) * wide;
+      }
+      return strokes;
+    };
+    // the tower's stump, cut off on a slant, higher toward the north-west: how tall on its higher and on its broken side
+    const stump = (tall, mats, sides = 12) => {
+      const geo = new THREE.CylinderGeometry(P.tower, P.tower * 1.06, tall[0], sides, 1), at = geo.attributes.position;
+      geo.translate(0, tall[0] / 2, 0);
+      for (let i = 0; i < at.count; i++) if (at.getY(i) > tall[0] - 0.01) at.setY(i, tall[1] + (tall[0] - tall[1]) * THREE.MathUtils.clamp(0.5 - (at.getX(i) + at.getZ(i)) / (P.tower * 2.4), 0, 1));
+      geo.computeVertexNormals();
+      return stand(0, 0, 0, [[geo, mats]], Array.from({ length: sides }, (_, i) => [Math.cos(i / sides * Math.PI * 2) * P.tower, Math.sin(i / sides * Math.PI * 2) * P.tower]), tall[1]);
+    };
+    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, floor, ground, draw, round, stump, world };
   };
-  // a top: a long piece of wall along the round, and at one end a lower piece, where it broke
-  for (const [deg, long, tall, low] of TOPS) {
-    const a = rad(deg), high = long * 0.62, rest = long - high, faces = [dim, dim, pale, dim, pale, dim];
-    stand(Math.cos(a) * R.r, Math.sin(a) * R.r, -a + Math.PI / 2, [
-      [new THREE.BoxGeometry(high, tall, WALL).translate(-rest / 2, tall / 2, 0), faces],
-      [new THREE.BoxGeometry(rest, low, WALL).translate(high / 2, low / 2, 0), faces],
-    ], [[-long / 2, -WALL / 2], [long / 2, -WALL / 2], [long / 2, WALL / 2], [-long / 2, WALL / 2]], tall);
-  }
-  // the stump: a round tower cut off on a slant, higher toward the north-west
-  const S = STUMP, tower = new THREE.CylinderGeometry(S.r, S.r * 1.06, S.tall[0], S.sides, 1), tp = tower.attributes.position;
-  tower.translate(0, S.tall[0] / 2, 0);
-  for (let i = 0; i < tp.count; i++) if (tp.getY(i) > S.tall[0] - 0.01) tp.setY(i, S.tall[1] + (S.tall[0] - S.tall[1]) * THREE.MathUtils.clamp(0.5 - (tp.getX(i) + tp.getZ(i)) / (S.r * 2.4), 0, 1));
-  tower.computeVertexNormals();
-  stand(0, 0, 0, [[tower, [dim, pale, dim]]], Array.from({ length: S.sides }, (_, i) => [Math.cos(i / S.sides * Math.PI * 2) * S.r, Math.sin(i / S.sides * Math.PI * 2) * S.r]), S.tall[1]);
+
+  /* ---------- the sundial before the gate, which is there in every time, and the three looks ---------- */
+  const dial = makeHourDial(builder("always"), [0, P.dial]);
+  layGarden(builder("then"));
+  layDunes(builder("now"));
+  layGrove(builder("ahead"));
   clip(g);
+
+  // one look is shown, the two others are put away: not drawn, without shadows (the lantern's too), not in the way
+  let shown = "now";
+  const show = (look) => {
+    shown = LOOKS.includes(look) ? look : "now";
+    for (const name of LOOKS) {
+      const b = built[name], on = name === shown;
+      b.group.visible = b.shadows.visible = on;
+      for (const m of b.casts) putAway(m, !on);
+    }
+    dial.lit(shown);
+  };
+  show(progress.hours && progress.hours.time);
 
   const mid = world(0, 0, 0);
   return {
-    obstacles,
+    obstacles: () => [...built.always.obstacles, ...built[shown].obstacles],   // what stands in the way in the time it is in
     at: { x: mid.x, z: mid.z },             // its middle, for the stone ring on the island that looks at it
-    lands: world(0, 0, R.lands).setY(0),    // where whoever glides here from the island comes down: before its south side
+    lands: world(0, 0, P.lands).setY(0),    // where whoever glides here from the island comes down: before the gate and its sundial
+    inside: world(0, 0, P.r * 0.6),         // a place inside it, on the way from the gate to the middle (for the debug window)
+    show,                                   // show a time: "then", "now" or "ahead"
+    shown: () => shown,
+    dial,                                   // the sundial before the gate (world/hourdial.js)
+    // every frame: the small things show only from near enough, and the sundial does its work (world/hourdial.js)
+    frame: (dt, light, still) => {
+      const near = Math.hypot(camera.position.x - mid.x, camera.position.z - mid.z) < DETAIL;
+      for (const name of Object.keys(built)) built[name].small.visible = near;
+      return dial.frame(dt, light, still);
+    },
   };
 };

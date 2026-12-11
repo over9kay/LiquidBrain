@@ -114,7 +114,11 @@ site/                     The website: only this folder is published
       windring.js         The great bronze ring under that dome, which turns like a wheel and carries the wanderer up to the last standing rib, and the sundial's pointer on that rib's crown
       winddial.js         The sundial in the terrace's floor, its three stones with the three pictures of one tower, and the relief on the wall that still stands
       sightring.js        The stone ring on the terrace's north rim, which looks at the round in the sand far in the north-east, and the tongue of stone beside it, the way on
-      hourring.js         That round in the sand: the Ring of Hours as it lies there now, seen from outside (a round of darker sand, broken tops of a wall, the stump of a tower)
+      hourring.js         The Ring of Hours, far in the north-east: one place in three times. The plan they share, the tools each is built with, and showing one of them
+      hourgarden.js       The Ring of Hours long ago: the walled garden, its open gate, the ring of water, the pool and the whole tower
+      hourdunes.js        The Ring of Hours now: under sand, the gate choked, a dune over the wall, the tower's stump
+      hourgrove.js        The Ring of Hours far ahead: giant curl trees, the wall split by roots, the fallen gate under an arch of root
+      hourdial.js         The sundial before its gate: the pointer in its slot, the shadow the lantern throws of it, the three stones of the three times
       windvane.js         The great vanes on the island's outermost stones (a stone sail on a post, which swings into the wind), and the small wind plates that lift when a gust comes
       chainwalk.js        The way back underneath that island: a stair of slabs on chains from the last lee stone, the stairwell under the court, and the trapdoor it opens
       weatherstairs.js    The weather stairs west of that island: a wall across the wind on each of five stones, and the two bowls whose warm air lifts to the next stone
