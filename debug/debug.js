@@ -102,6 +102,7 @@ const FLAGS = [
   { label: "Ring of Hours: the orchard's grille has been unlatched (it stands open long ago)", get: p => !!(p.hours && p.hours.grille), set: (p, on) => { p.hours = { time: "now", ...p.hours, grille: on }; } },
   { label: "Ring of Hours: a seed pod from the orchard's tall tree hangs on the bedroll", get: p => !!(p.hours && p.hours.pod), set: (p, on) => { p.hours = { time: "now", ...p.hours, pod: on }; } },
   { label: "Ring of Hours: the seed is set into the bed by the pool (sapling, dead trunk, giant tree)", get: p => !!(p.hours && p.hours.seed), set: (p, on) => { p.hours = { time: "now", ...p.hours, seed: on }; } },
+  { label: "Ring of Hours: the tower's drawbridge has been let down (it lies over the pool long ago)", get: p => !!(p.hours && p.hours.bridge), set: (p, on) => { p.hours = { time: "now", ...p.hours, bridge: on }; } },
   { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
   { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },

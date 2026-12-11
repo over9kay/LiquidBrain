@@ -29,8 +29,8 @@ const GATE = { post: 3.2, tall: [6, 4.4], heap: [9.4, 5, 3.3] };
 // the dune that has gone over the wall west of the gate: at which direction it lies, how wide and how long it is
 // (across the wall), and how many bowed lines are drawn across it
 const DUNE = { at: 111, wide: 17, long: 30, lines: 5 };
-// the tower's stump: how tall it still stands on its higher side and on its broken side, and how wide the sand is heaped round its foot
-const STUMP = { tall: [15, 9.5], heap: 15 };
+// the tower's stump (world/hourtower.js draws it): how wide the sand is heaped round its foot
+const STUMP = { heap: 15 };
 // the dead trunks where the young trees stood: [x, z, how tall, how far it leans (radians)]
 const TRUNKS = [[-8, 28, 3.4, 0.2], [8, 36, 2.6, -0.3], [-8, 44, 3, -0.16], [8, 52, 3.8, 0.24]];
 // the low lines of sand inside the round: [where (east, south of the middle), how long, how much it bows]
@@ -62,7 +62,6 @@ export const layDunes = (b) => {
   const [hw, hd, ht] = G.heap, heap = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(hw / 2, ht, hd / 2);
   const choke = b.stand(0, P.r, 0, [[heap, flat("ochre-dk"), false]], [[-hw / 2, -hd / 2], [hw / 2, -hd / 2], [hw / 2, hd / 2], [-hw / 2, hd / 2]], ht * 0.7);
   choke.add(kit.lines(Array.from({ length: 12 }, (_, i) => { const p = (k) => { const t = Math.PI * k / 12; return [-Math.cos(t) * hw / 2, Math.sin(t) * ht, hd * 0.1]; }; return [...p(i), ...p(i + 1)]; }).flat(), b.firm));
-  b.stump(STUMP.tall, [stone[1], stone[0], stone[1]]);
   for (const [x, z, tall, lean] of TRUNKS) {
     const geo = new THREE.CylinderGeometry(0.16, 0.3, tall, 6).translate(0, tall / 2, 0).rotateZ(lean);
     b.stand(x, z, 0, [[geo, stone[1]]], [[-0.3, -0.3], [0.3, -0.3], [0.3, 0.3], [-0.3, 0.3]], tall, { small: true });

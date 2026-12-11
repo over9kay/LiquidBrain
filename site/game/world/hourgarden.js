@@ -8,12 +8,16 @@
    the east, the north and the west. Beds of wet earth lie beside the
    way in, and young trees stand along it in two rows. In the middle
    lies the round pool, full, and in it the tower, whole, under its
-   pointed roof. Its drawbridge is up: nobody walks into it.
+   pointed roof. Its drawbridge is up at first, and nobody walks into
+   it; let down from inside, it lies over the pool for good
+   (world/hourtower.js draws the bridge, and the tower cut open for
+   whoever stands inside it).
 
    Built bare (world/hourring.js gives the tools): plain shapes, to
    judge the layout by. Water stops the wanderer.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { BRIDGE as DRAWBRIDGE } from "./hourtower.js";
 
 /* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
 // the garden's own colours, by day and by night
@@ -27,9 +31,9 @@ const GATE = { post: 3.4, tall: 9.6, beam: [2.6, 1.8], leaf: [0.4, 6.4] };
 const BRIDGES = [0, 90, 180, 270];              // where the ring of water is crossed
 const BRIDGE = 7;                               // how wide such a bridge is
 const KERB = { wide: 1, tall: 0.6 };            // the low rim of stone round the pool
-// the tower: how tall its wall stands, how far its roof stands out past the wall and how tall the roof is, its door
-// (width, height), and the drawbridge that stands upright before the door (width, height, thickness)
-const TOWER = { tall: 30, eave: 1.2, roof: 8, door: [2.4, 4.2], bridge: [3.4, 12.4, 0.5], sides: 16 };
+// the tower: how tall its wall stands, how far its roof stands out past the wall and how tall the roof is, and its
+// door (width, height). Its drawbridge is world/hourtower.js
+const TOWER = { tall: 30, eave: 1.2, roof: 8, door: [2.4, 4.2], sides: 16 };
 // the beds of wet earth: [x, z of the middle, how wide (east to west), how long]
 // (in the east lies the orchard, world/hourorchard.js, and by the pool's east rim the bed a seed is set into, world/hourseed.js)
 const BEDS = [[-19, 40, 12, 24], [19, 40, 12, 24], [-40, -8, 22, 12]];
@@ -72,16 +76,19 @@ export const layGarden = (b) => {
   const [deep, thick] = G.beam, under = G.tall - thick - 0.4;
   b.stand(0, P.r, 0, [[new THREE.BoxGeometry(P.gate, thick, deep).translate(0, under + thick / 2, 0), faces]], [[-P.gate / 2, -deep / 2], [P.gate / 2, -deep / 2], [P.gate / 2, deep / 2], [-P.gate / 2, deep / 2]], thick, { y: under, blocks: false });
 
-  /* ---------- the pool's rim, the tower in it, the drawbridge up ---------- */
-  b.arc(0, 360, P.pool + KERB.wide / 2, KERB.wide, KERB.tall, stone, { piece: 60, small: true });
+  /* ---------- the pool's rim, and the tower in it ---------- */
+  // (where the drawbridge comes to lie, the rim is there only while the bridge is still up)
+  const lies = THREE.MathUtils.radToDeg(Math.asin((DRAWBRIDGE.wide / 2 + 0.2) / (P.pool + KERB.wide / 2)));
+  b.arc(90 + lies, 450 - lies, P.pool + KERB.wide / 2, KERB.wide, KERB.tall, stone, { piece: 60, small: true });
+  b.when((state) => !state.bridge).arc(90 - lies, 90 + lies, P.pool + KERB.wide / 2, KERB.wide, KERB.tall, stone, { small: true });
   const T = TOWER, turn = Math.PI / T.sides;   // (turned so that one flat side faces south: the door is in it)
   const wall = new THREE.CylinderGeometry(P.tower, P.tower, T.tall, T.sides, 1).rotateY(turn).translate(0, T.tall / 2, 0);
   const roof = new THREE.ConeGeometry(P.tower + T.eave, T.roof, T.sides, 1).rotateY(turn).translate(0, T.tall + T.roof / 2, 0);
-  const tower = b.stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof);
+  // (whoever stands inside the tower sees it cut open instead: world/hourtower.js draws that)
+  const tower = b.when((state) => !state.within).stand(0, 0, 0, [[wall, [stone[1], stone[0], stone[1]]], [roof, stone[1]]], Array.from({ length: 12 }, (_, i) => [Math.cos(i / 12 * Math.PI * 2) * P.tower, Math.sin(i / 12 * Math.PI * 2) * P.tower]), T.tall + T.roof, { blocks: false });   // (what stops the walker at its wall, and lets it in at the doorway once the drawbridge is down, is world/hourtower.js too)
   const face = P.tower * Math.cos(turn), door = new THREE.Mesh(new THREE.PlaneGeometry(...T.door), hollow("lav"));
   door.position.set(0, T.door[1] / 2, face + 0.03);
-  const [bw, bt, bd] = T.bridge, bridge = new THREE.BoxGeometry(bw, bt, bd).translate(0, bt / 2, face + 0.5 + bd / 2);
-  tower.add(door, new THREE.Mesh(bridge, faces), kit.lines(b.edges(bridge), b.firm));
+  tower.add(door);
 
   /* ---------- the young trees, in two rows beside the way in ---------- */
   const R = TREES, leaf = shaded(GREEN), trunk = new THREE.CylinderGeometry(R.trunk[0] * 0.8, R.trunk[0], R.trunk[1], 6).translate(0, R.trunk[1] / 2, 0);

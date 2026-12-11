@@ -10,7 +10,7 @@
    posts lie on the ground, and a root arches over the place where
    it stood. The way in is under that arch. In the middle the pool is
    a dark, still eye with no floor, and in it stands what is left of
-   the tower.
+   the tower (world/hourtower.js).
 
    Built bare (world/hourring.js gives the tools): plain shapes, to
    judge the layout by. The pool cannot be walked into.
@@ -32,8 +32,8 @@ const GIANTS = [[-16, 60, 30, 1.6, 1], [27, 32, 36, 1.8, -1], [-34, 30, 27, 1.5,
   [38.5, -9.5, 32, 1.7, -1]];   // (the last is what the orchard's one tall tree has become, world/hourorchard.js)
 const CURL = { r: 0.16, thick: 0.5, turn: 1.55 };   // a giant's curl: its radius and its thickness, as shares of the trunk's height and foot; how much of a round it makes (in half turns)
 const ROOTS = 3;                                // how many roots are drawn on the rock from each giant's foot
-const STUMP = [17, 9];                          // the tower: how tall it still stands on its higher side and on its broken side
-const EYE = 2.5;                                // how wide the rim of the pool is that cannot be stepped over
+export const EYE = 2.5;                              // how wide the rim of the pool is that cannot be stepped over
+export const GAP = 16;                          // how far to either side of due east (degrees) that rim is left to world/hourseed.js once the giant stands there
 
 export const layGrove = (b) => {
   const { kit, plan: P, rad } = b, { flat, shaded, figure } = kit;
@@ -42,7 +42,9 @@ export const layGrove = (b) => {
   /* ---------- the ground: bare rock, the pool's dark eye, the roots that lie on the rock ---------- */
   b.floor(new THREE.CircleGeometry(P.rim, 96), b.ground("peach"));
   b.floor(new THREE.CircleGeometry(P.pool, 64), b.ground("rock-dark"), 1);
-  b.block(0, 360, P.pool - EYE / 2, EYE);
+  // (in the east a giant's roots and bough lead over it, once a seed has been set long ago: world/hourseed.js shuts what is left open there)
+  b.block(GAP, 360 - GAP, P.pool - EYE / 2, EYE);
+  b.when((state) => !state.seed).block(-GAP, GAP, P.pool - EYE / 2, EYE);
   const strokes = [...b.round(P.rim, 8), ...b.round(P.pool, 9)];
   GIANTS.forEach(([x, z, , thick], i) => {
     for (let k = 0; k < ROOTS; k++) {
@@ -77,5 +79,4 @@ export const layGrove = (b) => {
     const s = b.stand(x, z, 0, [[trunk, bark, false], [curl, bark, false]], [[-thick, -thick], [thick, -thick], [thick, thick], [-thick, thick]], tall + r);
     s.add(kit.lines([-thick, 0, 0, -tube, tall, 0, thick, 0, 0, tube, tall, 0], b.firm));   // the trunk's two sides, as the lens sees them
   }
-  b.stump(STUMP, [stone[1], stone[0], stone[1]], 10);
 };
