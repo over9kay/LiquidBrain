@@ -66,7 +66,7 @@
              high terrace (world/windcourt.js, world/winddome.js)
    pointer   the pointer of a sundial has been taken from the last standing rib under the dome of the Wind Ruins
              (world/windring.js): it is carried on the bedroll, a tool for the temple that comes after
-   hours     { dial, time, grille, pod, seed, bridge, bar }  the Ring of Hours, the great round far in the north-east
+   hours     { dial, time, grille, pod, seed, bridge, bar, top, up }  the Ring of Hours, the great round far in the north-east
              (world/hourring.js). dial: the name of the sundial the pointer stands in just now ("gate", "orchard", "tower" or "hall",
              world/hourdial.js; a game saved earlier says true for the one before the gate), or null while it is on the
              bedroll; time: the time that place is in: "then" (long ago, the garden), "now" (under sand) or "ahead" (far
@@ -74,7 +74,11 @@
              seed pod from the orchard's tall tree is carried; seed: it has been set into the bed by the pool
              (world/hourseed.js); bridge: the tower's drawbridge has been let down from inside, long ago
              (world/hourtower.js); bar: the bar of the doors of the hall of marks has been lifted from inside, long ago
-             (world/hourhall.js). null: nothing has been done there yet, and it is now
+             (world/hourhall.js); top: the tower's top door has been opened by its four signs, long ago; up: the
+             wanderer is up in the hour chamber, the tower's open top (world/hourtower.js). null: nothing has been done
+             there yet, and it is now
+   thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
+             bedroll, a tool for what comes after the three temples
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
@@ -87,7 +91,7 @@
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, hours: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */

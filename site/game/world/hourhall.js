@@ -51,7 +51,7 @@ const DIAL = [0, -42];   // where the hall's sundial stands
 // and how far west of the middle the row begins; pen and ink: how thick its lines are and how strongly they show
 const PAINTING = { wide: 8, foot: 2.3, band: 1.25, sign: 0.95, east: 0.7, dot: 0.075, apart: 0.3, west: 2.6, pen: 2, ink: 0.85 };
 // the painting's ground, by day and by night: long ago, in lamp light, and now, weathered
-const PLASTER = { lit: "light-dark(#fff8e0, #ffe6a8)", worn: "light-dark(#f6efdc, #8f8aa6)" };
+export const PLASTER = { lit: "light-dark(#fff8e0, #ffe6a8)", worn: "light-dark(#f6efdc, #8f8aa6)" };
 // the lamps that burn long ago: where they stand, a lamp's post (thickness, height), its flame (width, height), and the
 // short rays over the flame (how many, how long)
 const LAMPS = { at: [[-7.8, -50], [7.8, -50], [-8.6, -41], [8.6, -41]], post: [0.2, 2.7], flame: [0.2, 0.42], rays: [3, 0.3] };
