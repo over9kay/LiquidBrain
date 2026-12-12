@@ -97,7 +97,7 @@ const BRONZE = "light-dark(#d9a93f, #e0b455)";   // bronze, by day and by night:
 // the painting on that piece of wall: how wide and tall it is, and how high over the floor its foot lies; the great
 // dial in its west half: its radius, and its three hands as [direction (degrees, clockwise from straight up), length
 // (in shares of the radius)], the third hand last; pen, ink: how its lines are drawn
-const CLUE = { wide: 4, tall: 1.7, foot: 1.8, dial: 0.62, hands: [[35, 0.8], [150, 0.55], [265, 0.95]], pen: 2, ink: 0.85 };
+const CLUE = { wide: 4, tall: 1.7, foot: 1.8, dial: 0.62, hands: [[30, 0.8], [150, 0.55], [270, 0.95]], pen: 2, ink: 0.85 };
 
 export const layTower = (looks, makeHourDial) => {
   const { kit, plan: P } = looks.always, { flat, shaded, hollow, inkLine, SHADE_INK } = kit;

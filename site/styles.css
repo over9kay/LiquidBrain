@@ -42,6 +42,11 @@ TYPE    Cormorant Garamond for titles (fine, like a pen line), Work Sans for tex
   --ink:light-dark(#2b2521,#ece6dc);
   --soft:light-dark(#4f4a45,#c3bfd6);
   --rock-dark:light-dark(#1c2034,#141830); /* the dark inside the mountain: the same by day and by night, or nearly */
+  /* the plain under water (the fourth time): the water overhead where the light comes in, the water far off where things
+     are lost in it, and the cast it lays over everything that is seen through it */
+  --sea-top:light-dark(#c3e6dc,#1f3a5c);
+  --sea-far:light-dark(#77b7b6,#15294a);
+  --sea-wash:light-dark(#cdeee4,#a9bfd8);
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -162,6 +167,10 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
    The one place where colours do not come from a day and night pair: see docs/design-rules.md */
 .home.below .stage canvas{filter:invert(1) hue-rotate(180deg)}
 .home.below .stage{background:var(--rock-dark)}
+/* the plain under water (the fourth time; world/sea.js): where the sky was there is water, pale overhead and deeper toward
+   the far edge of the ground, and everything is seen through it, so its cast lies over the whole picture */
+.home.sea .stage{background:linear-gradient(180deg,var(--sea-top) 0,var(--sea-far) var(--horizon,62%))}
+.home.sea .stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--sea-wash);mix-blend-mode:multiply}
 .shade{position:fixed;inset:0;z-index:6;background:var(--rock-dark);opacity:0;pointer-events:none}
 /* the dark in the passage behind the torch (scene.js) lies over the picture for a long while: under the title, the sound button and the Impressum, so they stay readable */
 .shade.passage{z-index:2}

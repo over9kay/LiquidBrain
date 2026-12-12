@@ -87,6 +87,7 @@ site/                     The website: only this folder is published
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
       sky.js              The planet, its ring, the clouds, the stars
+      sea.js              The water that stands over the plain in the fourth time: its surface seen from below, and the net of light on the ground
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak
@@ -103,7 +104,7 @@ site/                     The website: only this folder is published
       copy.js             The wanderer's copy that comes out of the cottage and goes to the mountain
       windows.js          Three stones down the road: windows a light flies between, and a door
       stoneroom.js        The room behind that door: four windows to open in turn before the way out opens
-      room.js             The dark room behind the door in the rock, its dial, and the pocket watch that runs in it
+      room.js             The dark room behind the door in the rock, its dial with two hands of light and, later, a third, and the pocket watch that runs in it
       house.js            The room inside the cottage: stove, table and lamp, stairs, a rug with the lost l
       attic.js            The attic up the cottage's stairs, and the mirror with the black figure in it
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end

@@ -433,6 +433,7 @@ export const makeIsland = (kit) => {
   const I = WARM_AIR, airInk = inkLine(WARM.light, 1.5, { over: 0, wob: 0.5, opacity: 0 });
   const wisps = Array.from({ length: I.count }, (_, i) => { const a = (i / I.count) * Math.PI * 2 + 0.4, r = I.reach * (0.35 + 0.65 * ((i * 7) % I.count) / I.count), w = lines([0, 0, 0, 0.09, I.long * 0.5, 0, 0.09, I.long * 0.5, 0, 0, I.long, 0], airInk); w.position.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.5); bowl.add(w); return w; });
   let lit = !!(progress.ruins && progress.ruins.bowl), burning = lit ? 1 : 0;   // it has been lit; how far its fire has grown (0..1)
+  let drowned = false;   // under water (the fourth time) no fire burns in it: it is as good as cold there, and burns again in every other time
   const sparks = makeSpark(bowl);   // the spark that carries the flame from the lantern into the bowl
   // what a click on the bowl hits: something as big as the bowl, not drawn
   const bowlHit = new THREE.Mesh(new THREE.CylinderGeometry(BOWL.wide, BOWL.wide * 0.6, BOWL.lip + 0.4, 12));
@@ -445,7 +446,8 @@ export const makeIsland = (kit) => {
     // it hits; light(from, done): a spark flies from `from` (the lantern's flame, as it lies in the world) into the bowl, and
     // it burns from then on; done is called as it catches
     at: bowlAt, step: new THREE.Vector3(bowlAt.x + Q.aside, 0, bowlAt.z + BOWL.wide + Q.step), half: BOWL.wide * 0.6, mesh: bowlHit,
-    isLit: () => lit,
+    isLit: () => lit && !drowned,
+    drown: (yes) => { drowned = yes; },   // under water or not (scene.js, "the times")
     light: (from, done) => { if (lit) return done(); return sparks.fly(from, bowl.localToWorld(new THREE.Vector3(0, BOWL.lip, 0)), () => { lit = true; progress.ruins = { ...progress.ruins, bowl: true }; done(); }); },
   };
 
@@ -628,7 +630,7 @@ export const makeIsland = (kit) => {
   let quick = 0, painted = "";
   const frame = (dt = 0, t = 0, gust = 0) => {
     // the bowl: its fire grows once it has been lit, its light lies on the sand, and the warm air rises over it
-    burning = lit ? (reduceMotion ? 1 : Math.min(1, burning + dt / Q.grows)) : 0;
+    burning = lit && !drowned ? (reduceMotion ? 1 : Math.min(1, burning + dt / Q.grows)) : 0;
     flames.forEach(fl => fl.frame(t, burning));
     glowMat.opacity = Q.strength * burning * (reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(t * 2.7) * Math.sin(t * 1.3));
     airInk.opacity = I.ink * burning;
