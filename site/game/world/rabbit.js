@@ -164,7 +164,7 @@ export const makeRabbitAndTree = (kit) => {
   // every frame; you: where the walker stands
   const moveBunny = (dt, t, you) => {
     const b = bunny;
-    if (b.state === "gone") return;
+    if (b.state === "gone" || b.away) return;
     const p = b.g.position, toTree = new THREE.Vector3(tree.door.x - p.x, 0, tree.door.z - p.z);
     if (b.state === "sit") {
       const near = Math.hypot(you.x - p.x, you.z - p.z) < SHY;
@@ -233,5 +233,7 @@ export const makeRabbitAndTree = (kit) => {
   };
 
   editable({ id: "rabbit", label: "Rabbit (where it first sits)", x: bunny.home.x, z: bunny.home.z, size: [1.4, 1.2, 1.4], can: "move" });   // lists it in the local map editor
-  return { tree, bunny, move: moveBunny, frame: tree.frame };
+  // not there in this time (under water, the fourth time): it is not drawn and does not move; afterwards it sits where it sat
+  const hide = (yes) => { bunny.away = yes; bunny.g.visible = !yes && bunny.state !== "gone"; };
+  return { tree, bunny, move: moveBunny, frame: tree.frame, hide };
 };

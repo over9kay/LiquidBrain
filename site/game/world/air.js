@@ -291,11 +291,12 @@ export const makeAir = (kit) => {
   };
   const windLines = reduceMotion ? [] : Array.from({ length: LINES.count }, (_, n) => windLine(n));
   let nextLine = 0;
+  let calm = false;   // under water (the fourth time) no wind blows: no line sets out
   const moveLines = (dt, t, look) => {
     for (const [n, l] of windLines.entries()) {
       if (l.since < 0) {
         // waiting: it sets out when a gust is blowing, one line at a time
-        if (wind.force < LINES.from || t < nextLine) continue;
+        if (calm || wind.force < LINES.from || t < nextLine) continue;
         nextLine = t + 0.5 + hash(n, l.turn, 9) * 1.2;
         const r = (c) => hash(n, l.turn, c);
         l.since = 0; l.lasts = THREE.MathUtils.lerp(...LINES.time, r(1)); l.turn++;
@@ -330,6 +331,8 @@ export const makeAir = (kit) => {
     },
     // k: 0 day .. 1 night. The fog thickens and the motes come out
     night,
+    // no wind (under water): the lines that are on their way are taken out of the picture, and none follows
+    calm: (yes) => { calm = yes; if (yes) for (const l of windLines) { l.since = -1; l.mesh.visible = false; } },
     dispose: () => { for (const m of [dustMat, fogMat, moteMat]) m.dispose(); },
   };
 };

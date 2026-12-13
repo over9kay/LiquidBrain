@@ -201,6 +201,7 @@ export const makeCottage = (kit) => {
       g.add(clip(smoke), rim);   // the smoke is cut by the lens with the house
     };
     let lit = 0, dark = 0, shownLit = 0;
+    let drowned = false, nightK = 0;   // under water (the fourth time) no lamp burns in it and no smoke rises; and how far the night has come, to set the lamp right again afterwards
     const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
     // its long shadow, which follows the sun: the foot of the house and its four corners at the height of the ridge
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -244,8 +245,9 @@ export const makeCottage = (kit) => {
       // the lit windows as a lamp for whoever stands before the house
       lamps: [{ at: world(0, 3.7, z1 + 0.2), reach: LAMP_REACH, color: new THREE.Color(SPILL), power: () => lit * dark }],
       // day and night (k: 0 day .. 1 night): the lamp is lit early in the dusk, its light on the ground shows as the plain darkens
-      night: (k) => {
-        lit = smooth((k - LAMP_LIT[0]) / (LAMP_LIT[1] - LAMP_LIT[0]));
+      night(k) {
+        nightK = k;
+        lit = drowned ? 0 : smooth((k - LAMP_LIT[0]) / (LAMP_LIT[1] - LAMP_LIT[0]));
         dark = smooth((k - LAMP_LIT[0]) / 0.5);
         if (lit !== shownLit) {
           shownLit = lit;
@@ -256,6 +258,8 @@ export const makeCottage = (kit) => {
         if (lit > 0.01 && !smoke) lightUp();
         if (smoke) { smokeMat.opacity = lit * SMOKE.strength; smoke.visible = lit > 0.01; }
       },
+      // the sea stands over the house (the fourth time, scene.js seaLook): its lamp is out and no smoke rises
+      drown(yes) { if (yes !== drowned) { drowned = yes; this.night(nightK); } },
       // every frame: the light on the ground follows the dusk and the lens, and the smoke curls (it stands still for those who asked for less motion)
       frame: (t) => {
         if (doorK !== doorAim) {

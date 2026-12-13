@@ -40,6 +40,12 @@ const TURN = 0.25;
 const STEPS = 100;
 // the track of the plain underneath (scene.js, "the plain underneath"): it plays alone down there, around and around
 const BELOW = KEPT.filter(track => track.ogg.includes("satanicus"));
+// the track of the fourth time, when the sea stands over the plain (scene.js, "the times"): it plays alone there, around and around,
+// from the moment the dial in the rock answers that time until it answers another (the owner's choice, December 2026)
+const SEA = KEPT.filter(track => track.ogg.includes("moodon"));
+// where the wanderer is, as far as the music goes: scene.js marks the page while it is on the plain underneath ("below") and while
+// the plain is in the fourth time ("fourth"). Underneath there are no times, so that plain's music wins
+const place = () => { const marks = document.documentElement.classList; return marks.contains("below") && BELOW.length ? "below" : marks.contains("fourth") && SEA.length ? "sea" : "plain"; };
 // seconds the music takes to go quiet when the wanderer changes plains, before the other music comes
 const CROSS = 1.5;
 // the track of the ending (scene.js, "the empty cloak"): it comes in when the cloak is put on and plays on into the first night of
@@ -120,20 +126,22 @@ const fadeTo = (value, seconds) => {
 let ending = (() => { try { return sessionStorage.getItem(ENDING_KEY) === "1"; } catch { return false; } })();
 const endingDone = () => { ending = false; try { sessionStorage.removeItem(ENDING_KEY); } catch { /* nothing kept */ } };
 const playNext = async () => {
-  // which music: the ending's, the plain's own list, or underneath that plain's one track (scene.js marks the page while the wanderer is there)
-  const end = ending && ENDING.length > 0, down = !end && BELOW.length > 0 && document.documentElement.classList.contains("below");
-  const list = end ? ENDING : down ? BELOW : TRACKS;
+  // which music: the ending's, the plain's own list, or the one track of the plain underneath or of the fourth time
+  const end = ending && ENDING.length > 0, where = end ? "plain" : place(), own = where !== "plain";
+  const list = end ? ENDING : where === "below" ? BELOW : where === "sea" ? SEA : TRACKS;
   if (fetching || playing || !list.length) return;
   fetching = true;
-  const buffer = await fetchTrack(list[end || down ? 0 : next % list.length]);
+  const buffer = await fetchTrack(list[end || own ? 0 : next % list.length]);
   fetching = false;
   // no file of this track could be played: stay silent, the game goes on without music
   if (!buffer) { if (end) endingDone(); return; }
-  if (!end && !down) next += 1;
+  // the wanderer changed plains while the track was on its way: it is the other music that is wanted now
+  if (!end && where !== place()) { playNext(); return; }
+  if (!end && !own) next += 1;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = !end && list.length === 1;
-  source.below = down;
+  source.place = where;
   source.ending = end;
   source.connect(gain);
   // the ending's music plays once, in the new game (the page that ends a game is gone long before it ends there)
@@ -169,11 +177,12 @@ const tune = () => {
   }
 };
 
-// the wanderer has changed plains: the music that plays goes quiet and stops, and the other plain's music comes
+// the wanderer has changed plains, or the dial has turned the plain to or from the fourth time: the music that plays goes quiet
+// and stops, and the other music comes
 addEventListener("liquidbrain:place", () => {
   const old = playing;
   // (the ending's music plays on wherever the wanderer goes)
-  if (!ctx || !old || old.ending || old.below === document.documentElement.classList.contains("below")) return;
+  if (!ctx || !old || old.ending || old.place === place()) return;
   fadeTo(0, CROSS);
   setTimeout(() => { try { old.stop(); } catch { /* it had ended by itself */ } }, CROSS * 1000);
 });

@@ -108,6 +108,7 @@ import { progress, returning, save, restart, reset } from "./progress.js";
 import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeSea } from "./world/sea.js";
+import { makeSeaGrass } from "./world/seagrass.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
@@ -187,7 +188,7 @@ wanderer.update(0, 0, false, 0, 0, 0, wind);
 const wake = part("wake", "Air", makeWake, () => ({ walker }));   // wake.js: the sand it kicks up when it flies, and the air it cuts through at great speed
 
 /* ---------- the white rabbit and its tree (rabbit.js) ---------- */
-const { tree, bunny, move: moveBunny, frame: trunkFrame } = part("rabbit", "Places", makeRabbitAndTree);
+const { tree, bunny, move: moveBunny, frame: trunkFrame, hide: hideBunny } = part("rabbit", "Places", makeRabbitAndTree);
 if (progress.watch && !progress.dial) wanderer.watch(true);   // found in a game before: it hangs on the bedroll, unless it is in the dial by now
 if (progress.pointer && !(progress.hours && progress.hours.dial)) wanderer.pointer(true);   // …and so does the sundial's pointer from the Wind Ruins, except while it stands in a sundial of the Ring of Hours
 if (progress.hours && progress.hours.pod) wanderer.pod(true);   // …and a seed pod from the orchard there
@@ -214,6 +215,8 @@ const flameClue = part("flameclue", "Places", makeFlameClue, () => ({ torch: mou
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const seaGrass = part("seagrass", "Plants", makeSeaGrass, () => ({ boxes: [...avenue.obstacles, tree, ...cottage.blocks, dryTree].map(o => o.box),
+  curtains: [{ x: mountain.gate.x, z: -WORLD + 0.15, wide: 5.2, tall: [3.5, 8] }, { x: mountain.slab.x, z: -WORLD + 1.1, wide: 4.6, tall: [3, 6] }] }));   // seagrass.js: the sea grass at the feet of the stones, the cottage and the trees, in the fourth time
 const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
 const house = part("house", "Places", makeHouse, () => ({ cottage }));   // house.js: the inside of the cottage
 const attic = part("attic", "Places", makeAttic, () => ({ house, walker }));   // attic.js: up the cottage's stairs, the attic with the mirror
@@ -322,10 +325,10 @@ let markerAge = 9;
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
-  now: ["newstones", "underside", "cloak", "sea"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea"],
-  sea: ["newstones", "underside", "cloak"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea"],
+  now: ["newstones", "underside", "cloak", "sea", "seagrass"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass"],
+  sea: ["newstones", "underside", "cloak", "flower"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -690,7 +693,7 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
   // the open door in the rock: go and stand before it, then walk in. Inside, the patch of light on the floor is the way out
   // the slab west of the torch, once it stands open: go to it and in, to the head of the long stair
-  if (hit.slabway) { if (slabOpen()) { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
+  if (hit.slabway) { if (slabOpen() && time !== "sea") { const at = slabStep(); walkTo(at, () => { if (walker.position.distanceTo(at) < 0.6) pass(true, "ascent"); }); } return; }
   // the bowl under the island: to light it with the warm flame, or (once it burns) to rise on its warm air ("the Wind Ruins" below)
   if (hit.firebowl) { const v = island.fire; walkTo(v.step, () => { if (walker.position.distanceTo(v.step) > DOOR_NEAR.door) return; if (v.isLit()) lift(); else if (lantern.held() && lantern.warm() && !underSea()) lightFireBowl(); }); return; }
   // a sundial of the Ring of Hours: go and stand before it. Whoever carries the pointer sets it into the slot ("the Ring of Hours" below)
@@ -926,8 +929,21 @@ const seaLook = () => {
   sky.under(wet);
   lantern.wet(wet);
   island.fire.drown(wet);   // nor does the bowl under the island burn there
-  document.documentElement.classList.toggle("sea", wet);
+  cottage.drown(wet);       // nor the lamp in the cottage, and no smoke rises from it
+  hideBunny(wet);           // the rabbit is not there (the flower neither: AWAY.sea)
+  air.calm(wet);            // no wind blows down there: none of its lines in the air, and it is not heard (world() below)
+  sounds.under(wet);        // and every small noise is dull
+  const marks = document.documentElement.classList;
+  marks.toggle("sea", wet);
+  // the music belongs to the time, not to the water: it changes when the dial answers, and plays on in a room (music.js)
+  const fourth = time === "sea" && !editorStage.frame;
+  if (marks.contains("fourth") !== fourth) { marks.toggle("fourth", fourth); dispatchEvent(new CustomEvent("liquidbrain:place")); }
 };
+// under water the cloak and the scarf do not hang or fly: they drift. In place of the wind the wanderer is given a slow
+// current that keeps turning (CURRENT: how strong it is, as a share of the wind's hardest gust, and how fast it turns)
+const CURRENT = { force: 0.3, pace: 0.23 };
+const current = { x: 1, z: 0, force: CURRENT.force, gone: 0 };
+const drift = (t) => { const turn = reduceMotion ? 0.6 : Math.sin(t * CURRENT.pace) * 1.9 + 0.6; current.x = Math.cos(turn); current.z = Math.sin(turn); return current; };
 const inRock = () => inside === "rock" || inside === "passage" || (!!inside && !!ROOMS[inside].room.dark);   // inside the mountain or under the quarry, where it is dark whatever the hour
 let lensAtOnce = true;      // the place has just changed (the picture is dark): the lens takes its new height at once ("the Lamp Well" below)
 const setInside = (which) => {
@@ -1247,8 +1263,9 @@ const doorsHere = () => {
     return list;
   }
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
-  if (slabOpen()) doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
-  if (!below) doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: it is always open
+  // (in the fourth time the sea grass has grown across both of the mountain's ways into the Lamp Well, world/seagrass.js: nobody gets through)
+  if (slabOpen() && time !== "sea") doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
+  if (!below && time !== "sea") doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: open in every other time
   if (there("island") && island.fire.isLit()) doorOf(island.fire.step, island.fire.at, DOOR_NEAR.door, () => lift(), island.fire.half);   // the burning bowl under the island: whoever steps to it rises
   if (there("windows") && windows.door && windows.door.isOpen()) doorOf(stoneStep(), windows.door.foot, DOOR_NEAR.door, () => pass(true, "stone"));
   if (houseOpen()) doorOf(cottage.way[2], cottage.way[1], DOOR_NEAR.door, () => pass(true, "house"));
@@ -2268,7 +2285,7 @@ const hoursFrame = (dt, moving) => {
   if (missed) missed = Math.max(0, missed - dt);
   if (opened) opened = Math.max(0, opened - dt);
   if (touched.length && !missed && (!onLanding() || touched.some((name, i) => hourRing.tower.signs.order[i] !== name))) { touched = []; hourRing.tower.signs.light(touched); }
-  const light = out && lantern.held() ? lantern.light() : null;
+  const light = out && lantern.held() && !underSea() ? lantern.light() : null;   // (under water the lantern's light throws no hand on a sundial: the Ring's time cannot be turned from the fourth time)
   const over = hourRing.frame(dt, (d) => light && atDial(d) ? light : null, !moving, hourGround());
   if (paling) {
     paling.t += dt;
@@ -2501,6 +2518,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   setWind(dt, t);
   land.update(look.x, look.z);
   sea.frame(look.x, look.z, t);
+  if (underSea()) seaGrass.frame(t);
 
   // sky gradient ends where the ground begins: far ahead, the way the lens looks (in the game that is always north)
   camera.getWorldDirection(v3); v3.y = 0;
@@ -2673,7 +2691,7 @@ const frame = (now) => {
   const flying = soaring ? soaring.fly : lifting ? lifting.fly : gliding ? gliding.fly : smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
   wanderer.fly(flying, swift, rush);
   climbFrame(dt, moving);
-  wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, wind);
+  wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, underSea() ? drift(t) : wind);
   moveBunny(dt, t, walker.position);
   lampFrame(dt);
   if (inside === "rock" || high > 0) for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in the rock is darker than any shadow (and no stone's light reaches up into the sky)
@@ -2698,7 +2716,7 @@ const frame = (now) => {
   lensFrame();
   follow(dt, soaring ? soarEye : walker, moving && !soaring && !lifting && !gliding, lastMove, noticed, soaring || lifting || gliding ? 0 : flying, swift, rush);   // (on the bowl's warm air, and on the way down from the island, the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
-  sounds.wind(wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
+  sounds.wind(underSea() ? 0 : wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
   if (footfalls(stride) !== fallen) { fallen = footfalls(stride); if (moving) sounds.step(inRock() || underTower || inside === "stone" || inside === "far" || inside === "ruins" ? "stone" : inside ? "wood" : "sand"); }   // sand out on the plain, the stone floor inside the rock and the passage, the cottage's planks
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
