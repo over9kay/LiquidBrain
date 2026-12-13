@@ -1,6 +1,6 @@
-# Liquid Brain
+# Nirodha
 
-Liquid Brain is a small game, an inked plain you walk through. It is one of the owner's games on liquidbrain.games and answers there under its own path, liquidbrain.games/liquidbrain/, and at its own address, liquidbrain.liquidbrain.games (the start page's Worker hands that one on to this game). This repository is the game and nothing else: the site's start page, where a visitor chooses a game, and the site's Impressum are another project (`over9kay/liquidbrain-start`). This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called. If you are new to the project, also read "Picking up the work" at the end of `docs/how-it-works.md`: it says where the work stands and what the owner has already decided. `HANDOFF.md` is the short version for someone (or another AI) taking the project over.
+Nirodha is a small game, an inked plain you walk through. It is one of the owner's games on liquidbrain.games and answers there under its own path, liquidbrain.games/nirodha/, and at its own address, nirodha.liquidbrain.games (the start page's Worker hands that one on to this game). This repository is the game and nothing else: the site's start page, where a visitor chooses a game, and the site's Impressum are another project (`over9kay/liquidbrain-start`). This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called. If you are new to the project, also read "Picking up the work" at the end of `docs/how-it-works.md`: it says where the work stands and what the owner has already decided. `HANDOFF.md` is the short version for someone (or another AI) taking the project over.
 
 ## What this is, and is not
 
@@ -17,7 +17,7 @@ Liquid Brain is a small game, an inked plain you walk through. It is one of the 
 - **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `site/vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
 - **Only the folder `site/` is published**, and everything in it goes online. What visitors' browsers load lives there; tools, notes, the editor, the debug window and experiments live beside it and never inside it.
 - **The game is served under a path, so it names its own files beside itself** (`game/scene.js`, `styles.css`), never from the root (`/game/scene.js`): on the live site the root is the start page's. The game start check opens the game under its path and fails on a file asked for outside it.
-- Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it. The path `/liquidbrain` stands there (`base_path`, the route) and in four more places that must say the same: `GAME` in `tools/site.mjs`, `HOME` in `worker/index.js`, `site/404.html` and `site/_headers`.
+- Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it. The path `/nirodha` stands there (`base_path`, the route) and in four more places that must say the same: `GAME` in `tools/site.mjs`, `HOME` in `worker/index.js`, `site/404.html` and `site/_headers`.
 
 ## How the code is organised
 
@@ -53,4 +53,4 @@ A check that fails is fixed, never switched off or loosened to get it green. If 
 
 - Work on a branch and open a pull request. Cloudflare builds a preview for it; its address is posted on the pull request by Cloudflare's bot.
 - **Squash-merge once GitHub's checks on the pull request are green.** The owner said on 13 December 2026 not to ask before each merge any more ("just merge whenever you think is right"); before that, every merge waited for the owner's word. Still say in the thread what was merged, with pictures of what changed.
-- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games/liquidbrain/ with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.
+- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games/nirodha/ with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.

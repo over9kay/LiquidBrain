@@ -16,7 +16,7 @@ export default [
   // what runs in Node: the tools and the editor's server
   { files: ["tools/**/*.mjs", "editor/*.mjs", "eslint.config.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node }, rules },
   // what runs at Cloudflare beside the files: the few lines that send a wrong address to the game
-  { files: ["worker/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { URL: "readonly", Response: "readonly" } }, rules },
+  { files: ["worker/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { URL: "readonly", Request: "readonly", Response: "readonly" } }, rules },
   // these tools hand small functions to the browser
   { files: ["tools/check-game.mjs", "tools/make-pictures.mjs"], languageOptions: { globals: { ...globals.node, document: "readonly", localStorage: "readonly" } } },
 ];

@@ -179,7 +179,7 @@ const tune = () => {
 
 // the wanderer has changed plains, or the dial has turned the plain to or from the fourth time: the music that plays goes quiet
 // and stops, and the other music comes
-addEventListener("liquidbrain:place", () => {
+addEventListener("nirodha:place", () => {
   const old = playing;
   // (the ending's music plays on wherever the wanderer goes)
   if (!ctx || !old || old.ending || old.place === place()) return;
@@ -188,7 +188,7 @@ addEventListener("liquidbrain:place", () => {
 });
 // the cloak has been put on: whatever plays goes quiet, and Moodon comes. The page that comes next (the new game) plays it again
 // from its first click, and only after that does the plain's own music come back
-addEventListener("liquidbrain:ending", () => {
+addEventListener("nirodha:ending", () => {
   ending = true;
   try { sessionStorage.setItem(ENDING_KEY, "1"); } catch { /* the new game will simply start with its own music */ }
   const old = playing;

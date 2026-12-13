@@ -1,13 +1,13 @@
-# Handoff: taking over Liquid Brain
+# Handoff: taking over Nirodha
 
 For an AI (or a person) picking up this project without having seen the work so far. Written 14 December 2026. It is a map: the full rules are in `CLAUDE.md`, how every part works is in `docs/how-it-works.md`, the look is in `docs/design-rules.md`. Read those three before you change anything.
 
 ## What it is
 
-Liquid Brain is a small browser game: an inked plain, drawn like ink on paper, that a little cloaked wanderer walks through. There is no menu and no explanation; apart from a few words that float in the world, the player finds things out by looking, clicking and remembering. It is the owner's game (Kay Hrastnik, a game designer in Graz, Austria), who works on Windows and is not a programmer by trade.
+Nirodha is a small browser game: an inked plain, drawn like ink on paper, that a little cloaked wanderer walks through. There is no menu and no explanation; apart from a few words that float in the world, the player finds things out by looking, clicking and remembering. It is the owner's game (Kay Hrastnik, a game designer in Graz, Austria), who works on Windows and is not a programmer by trade.
 
-- Live: https://liquidbrain.liquidbrain.games/ (the game's own address, given out by the start page) and https://liquidbrain.games/liquidbrain/ (its first address, which keeps working; a browser keeps a separate saved game for each of the two).
-- Repository: `over9kay/LiquidBrain` (this one). Only the game.
+- Live: https://nirodha.liquidbrain.games/ (the game's own address, given out by the start page) and https://liquidbrain.games/nirodha/ (the path on the gallery domain; a browser keeps a separate saved game for each of the two).
+- Repository: `over9kay/Nirodha` (this one). Only the game.
 - Built with plain HTML, CSS and JavaScript modules and a bundled copy of three.js (`site/vendor/three/`, r170). No build step, no packages in the game, nothing loaded from other sites. Every figure, plant and stone is made from numbers and curves in code; no models or stored drawings.
 
 ## The owner's other projects (each in its own repository)
@@ -16,7 +16,7 @@ Liquid Brain is a small browser game: an inked plain, drawn like ink on paper, t
 - **`over9kay/bennikay`**: "Harald gets high", a game the owner shares with a second developer. It has its own `AGENTS.md` with stricter rules, its own merge rule among them: read and follow it there.
 - Other games on the start page (Sunbreak, SpaceZer0) live elsewhere and are not part of this handoff.
 
-The owner has a local clone of each on a Windows PC. Leave each on `main` when you finish; the owner's map editor writes into the LiquidBrain folder, so never discard changes found there (back them up and ask). That PC has no `gh` command.
+The owner has a local clone of each on a Windows PC. Leave each on `main` when you finish; the owner's map editor writes into the Nirodha folder, so never discard changes found there (back them up and ask). That PC has no `gh` command.
 
 ## Where the files are
 

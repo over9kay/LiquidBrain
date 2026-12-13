@@ -1,4 +1,4 @@
-# Liquid Brain: design rules
+# Nirodha: design rules
 
 What keeps the game looking the way it does. Read this before changing anything a visitor can see.
 

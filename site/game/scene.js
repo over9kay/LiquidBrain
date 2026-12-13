@@ -1007,7 +1007,7 @@ const seaLook = () => {
   marks.toggle("sea", wet);
   // the music belongs to the time, not to the water: it changes when the dial answers, and plays on in a room (music.js)
   const fourth = time === "sea" && !editorStage.frame;
-  if (marks.contains("fourth") !== fourth) { marks.toggle("fourth", fourth); dispatchEvent(new CustomEvent("liquidbrain:place")); }
+  if (marks.contains("fourth") !== fourth) { marks.toggle("fourth", fourth); dispatchEvent(new CustomEvent("nirodha:place")); }
 };
 // under water the cloak and the scarf do not hang or fly: they drift. In place of the wind the wanderer is given a slow
 // current that keeps turning (CURRENT: how strong it is, as a share of the wind's hardest gust, and how fast it turns)
@@ -2126,7 +2126,7 @@ const setBelow = (yes) => {
   showParts();
   document.documentElement.classList.toggle("below", yes);
   seaLook();
-  dispatchEvent(new CustomEvent("liquidbrain:place"));   // music.js: another music plays down there
+  dispatchEvent(new CustomEvent("nirodha:place"));   // music.js: another music plays down there
 };
 // take the stairs: down (true) or back up
 const go = (down) => {
@@ -2479,7 +2479,7 @@ const putOn = () => {
   leaving = true;               // no more walking: this is the end of this game
   held = null;
   ending = { t: 0, cloak: true, at: walker.position.clone(), pieces: null, white: false };
-  dispatchEvent(new CustomEvent("liquidbrain:ending"));   // the music turns to Moodon (music.js)
+  dispatchEvent(new CustomEvent("nirodha:ending"));   // the music turns to Moodon (music.js)
 };
 const cloakFrame = (dt) => {
   const e = ending;

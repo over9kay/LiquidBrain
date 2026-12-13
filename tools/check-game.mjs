@@ -336,7 +336,7 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
 
 const gameReady = () => document.body.classList.contains("gl-ready") && !document.body.classList.contains("no-gl") && !!document.querySelector("#stage canvas");
 for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
-// on the live site the game answers under a path (liquidbrain.games/liquidbrain/), beside the start page and the other games.
+// on the live site the game answers under a path (liquidbrain.games/nirodha/), beside the start page and the other games.
 // There it must ask for nothing outside its own path: a file named from the root ("/game/x.js") would be the start page's
 await visit({ name: "0-under-its-path", url: `${site.url}/${GAME}/`, ready: gameReady, inside: `/${GAME}/`, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows

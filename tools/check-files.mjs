@@ -5,10 +5,12 @@
    3. nothing is loaded from outside the site (the Impressum promises that)
    4. every published file is used by something (or is on the short list below)
    5. tools and notes have not ended up inside site/, where they would be published */
+import assert from "node:assert/strict";
+import worker from "../worker/index.js";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { REPO, SITE, LIVE, GAME, published } from "./site.mjs";
+import { REPO, SITE, PUBLIC, GAME, published } from "./site.mjs";
 
 // published on purpose although no page refers to them
 const STANDALONE = [/^index\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
@@ -30,7 +32,7 @@ const refer = (from, ref, { loads = true } = {}) => {
   if (outside(ref)) { if (loads) bad(from, `loads from outside the site: ${ref}`); return; }
   let clean = ref.split(/[?#]/)[0];
   if (!clean) return;
-  // the game answers under /liquidbrain/ on the live site: an address from the site's root that begins so is the game's own.
+  // the game answers under /nirodha/ on the live site: an address from the site's root that begins so is the game's own.
   // Any other address from the root, and any that climbs above the game's folder ("../"), is the start page's, which is
   // another project (over9kay/liquidbrain-start): a link there is fine, loading a file from there is not
   const own = `/${GAME}/`;
@@ -68,7 +70,7 @@ for (const f of files.filter(f => f.endsWith(".html"))) {
   for (const m of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) refer(f, m[1], { loads: false });
   // the picture for shared links must be a full address: it is this site's own file all the same
   for (const m of html.matchAll(/<meta\b[^>]*?\s(?:property|name)="(?:og:image|twitter:image)"[^>]*?\scontent="([^"]*)"/g)) {
-    if (m[1].startsWith(`${LIVE}/`)) refer(f, m[1].slice(LIVE.length + 1)); else bad(f, `the share picture must be an address under ${LIVE}/: ${m[1]}`);
+    if (m[1].startsWith(`${PUBLIC}/`)) refer(f, m[1].slice(PUBLIC.length + 1)); else bad(f, `the share picture must be an address under ${PUBLIC}/: ${m[1]}`);
   }
   for (const m of html.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) refer(f, m[1]);
 }
@@ -101,8 +103,19 @@ try {
   const w = fs.readFileSync(path.join(REPO, "wrangler.jsonc"), "utf8");
   const dir = /"directory"\s*:\s*"([^"]*)"/.exec(w)?.[1];
   if (!dir || path.resolve(REPO, dir) !== SITE) bad("wrangler.jsonc", `publishes "${dir}", but the site is the folder site/`);
+  if (!w.includes('"base_path": "/' + GAME + '"') || !w.includes('"pattern": "liquidbrain.games/' + GAME + '*"')) bad("wrangler.jsonc", "the game path and route must match tools/site.mjs");
   if (!/"previews"\s*:/.test(w)) bad("wrangler.jsonc", 'has lost its "previews" block; branch previews fail without it');
 } catch { bad("wrangler.jsonc", "is missing"); }
+
+// Old bookmarks must keep the original save origin, file path and query.
+for (const suffix of ["", "?reset", "game/scene.js?v=3"]) {
+  const request = new Request("https://liquidbrain.games/liquidbrain/" + suffix);
+  const response = await worker.fetch(request);
+  assert.equal(response.headers.get("Location"), "https://liquidbrain.games/" + GAME + "/" + suffix);
+}
+for (const tag of ['rel="canonical" href="', 'property="og:url" content="']) {
+  if (!read("index.html").includes(tag + PUBLIC + '/"')) bad("index.html", "incorrect game address for " + tag);
+}
 
 if (problems.length) {
   console.error(`File check: ${problems.length} problem${problems.length > 1 ? "s" : ""}\n\n- ${problems.join("\n- ")}\n`);

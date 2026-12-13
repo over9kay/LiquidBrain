@@ -8,10 +8,11 @@ import { fileURLToPath } from "node:url";
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // the folder Cloudflare publishes (assets.directory in wrangler.jsonc)
 export const SITE = path.join(REPO, "site");
-// the path the game answers at on the live site: liquidbrain.games/liquidbrain/ (assets.base_path and the route in
+// the path the game answers at on the live site: liquidbrain.games/nirodha/ (assets.base_path and the route in
 // wrangler.jsonc). The files stay at the root of site/; the site's start page is another project (over9kay/liquidbrain-start)
-export const GAME = "liquidbrain";
-// the address the game is live at
+export const GAME = "nirodha";
+// The gallery rewrites links on the game host. Compare unchanged files on the path instead.
+export const PUBLIC = `https://${GAME}.liquidbrain.games`;
 export const LIVE = `https://liquidbrain.games/${GAME}`;
 // files in the site's folder that are rules for Cloudflare: it reads them and never serves them
 export const RULES = ["_headers", "_redirects"];
@@ -56,7 +57,7 @@ export const serve = ({ port = 0, beside = [], debug = false } = {}) => new Prom
     const url = new URL(req.url, "http://localhost");
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     const parts = rel.split("/").filter(Boolean);
-    // the game answers at the root here, and under its live path too (/liquidbrain/), as Cloudflare serves it
+    // the game answers at the root here, and under its live path too (/nirodha/), as Cloudflare serves it
     if (parts[0] === GAME) parts.shift();
     const send = (code, text) => { res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }); res.end(text); };
     const extra = beside.includes(parts[0]);
