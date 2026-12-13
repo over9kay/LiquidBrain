@@ -36,6 +36,7 @@ const WORDS = {            // the words the slots know (runes.js), as the names 
   wind: ["w", "i", "n", "d"],
   ajal: ["a", "j", "a2", "l"],
   laja: ["l", "a", "j", "a2"],
+  sail: ["s", "a", "i", "l"],
 };
 const LOST = [             // the lost runestones (runes.js): their names in the saved game and in this window
   { key: "w", label: "Lost w (in the small obelisk)" },
@@ -268,7 +269,7 @@ const makeDebug = () => {
     readout,
     heading("Story"), ...flags, el("label", {}, "Embraces (boughs in leaf)", leaves), el("label", {}, "Time", times),
     heading("Runes"), ...lost,
-    el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Spell LAJA", () => spell("laja")), button("Empty the slots", () => spell(null))),
+    el("div", { className: "row" }, button("Spell WIND", () => spell("wind")), button("Spell AJAL", () => spell("ajal")), button("Spell LAJA", () => spell("laja")), button("Spell SAIL", () => spell("sail")), button("Empty the slots", () => spell(null))),
     heading("Go to"), el("div", { className: "row" }, ...tools.places().map(place => button(place.name, () => go(place)))),
     heading("Day and night"), el("label", {}, night, "Night"),
     heading("Game"),
