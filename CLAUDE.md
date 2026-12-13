@@ -39,7 +39,7 @@ The website liquidbrain.games is a start page where a visitor chooses one of the
 - **The saved game** (`site/game/progress.js`, key `liquidbrain.progress.v1`): a new field gets a default so old saves still load. A change that old saves cannot survive needs a new version in the key and the owner's OK. Distance and play time are saved for later mechanics and are never shown. The music's on/off and volume are kept apart from the game, under `liquidbrain.sound.v1`, so a new game does not reset them.
 - **Music** is added with `npm run music` from the originals in `Music/`, a folder that is not in git and exists only on the owner's PC. Don't put original music files into `site/`, and note every track's source and licence in `README.md`.
 
-## Before asking for a merge
+## Before a merge
 
 1. Run `npm run check` (after `npm install` once, and `npx playwright install chromium` if no test browser is there). It runs the file check, the linter, the flight check (the wanderer's flight, held to the numbers in `FLIGHT` at the top of `walking.js`) and the game start check: the game at phone and desktop size, by day and by night, the Impressum and the map editor. All four must pass. GitHub runs the same on every pull request (the "Check" workflow).
 2. For a visible change, look at it yourself: `npm start` serves the start page at http://localhost:8080/ and the game at http://localhost:8080/liquidbrain/ (opening `index.html` directly does not work). `npm run shots` saves pictures of fixed views to `tools/shots/`; show the owner the ones that changed.
@@ -51,5 +51,5 @@ A check that fails is fixed, never switched off or loosened to get it green. If 
 ## How changes land
 
 - Work on a branch and open a pull request. Cloudflare builds a preview for it; its address is posted on the pull request by Cloudflare's bot.
-- **Merge only when the owner says so**, each time. Squash-merge.
+- **Squash-merge once GitHub's checks on the pull request are green.** The owner said on 13 December 2026 not to ask before each merge any more ("just merge whenever you think is right"); before that, every merge waited for the owner's word. Still say in the thread what was merged, with pictures of what changed.
 - After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.

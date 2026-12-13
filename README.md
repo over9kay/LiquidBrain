@@ -91,6 +91,7 @@ site/                     The website: only this folder is published
       sky.js              The planet, its ring, the clouds, the stars
       sea.js              The water that stands over the plain in the fourth time: its surface seen from below, and the net of light on the ground
       seagrass.js         The sea grass of that time: tufts at the feet of the stones, the cottage and the trees, and the curtains grown across the mountain's two ways in
+      seastair.js         The head of a stair in the sea's bed, shut by a slab with the wave on it, and the old paved way from the mountain's gate that leads to it (that time only)
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak
