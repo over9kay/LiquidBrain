@@ -1,0 +1,214 @@
+/* ------------------------------------------------------------------
+   THE CISTERN — the heart of the Tide Halls: the tall hall that holds
+   the temple's water, and that every way through it comes back to.
+
+   A tall hall of cut blocks, seen cut open from the south. In its
+   floor lies a basin, full to the brim. On the back wall two
+   galleries stand out, one over the other; the strip of floor under
+   them is the lowest of the three. In the basin, against the
+   galleries' face, a slab of pale pumice lies between two rails that
+   run up past both galleries: the float. Beside it an iron shaft
+   stands up the face, with a tide wheel on every gallery.
+
+   A click on a wheel sends the wanderer to it and turns it: the
+   water goes one level on (the wedge over each wheel shows which
+   way). At low water it stands in the basin only, and the float lies
+   level with the floor. At half water it stands under the middle
+   gallery, and the float lies level with that. Whoever stands on the
+   float when the wheel is turned is carried along and walks off it
+   onto the gallery; whoever stands on the floor stays there, and the
+   water closes over it: nothing harms it. A wheel is in reach from
+   every place, so every level can be undone.
+
+   As yet the water reaches half and no higher (REACH): the top
+   gallery is seen and not reached. The doorway on the middle gallery
+   (the east wing's) and the one on the top gallery (the west wing's)
+   are dark and lead nowhere yet: those halls are not built.
+
+   The lens never follows a height, so the hall does: it sinks by as
+   much as the wanderer has risen (`frame`), as the Sill does.
+
+   The pale patch on the floor is the way back to the Sill's ledge.
+   It is bare: plain shapes and the joints of the stone, to judge the
+   place by. With reduced motion the water stands at its new level at
+   once, and the float with it.
+------------------------------------------------------------------- */
+import * as THREE from "three";
+import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
+
+/* tweak freely */
+const AWAY = { east: -2.5, north: 14 };   // where the hall lies from the doorway that leads to it: its middle this far east (less than 0: west), and its open side this far north (the rock between is not drawn)
+const ROOM = { wide: 22, deep: 15, tall: 14.4, apron: 30 };   // the hall: its width, its depth, the height of its walls, and how far the floor and walls run on toward you past the last step you can take
+const KEEP = { side: 0.8, back: 0.8, front: 0.6, edge: 0.5 };   // how far the walker keeps from the side walls, from the back wall, from the way back, and from a gallery's edge
+const ENTRY = { x: 2.5 };      // the way back to the Sill: how far east of the hall's middle it lies
+const GALLERY = { deep: 3.8, rise: 4.4, thick: 0.45 };   // the galleries on the back wall: how far they stand out from it, how far each lies over the one below, and how thick their slabs are
+// the basin in the floor: how far from the west wall it begins, how far past the float's east edge it ends, how far toward
+// you it reaches from the galleries' face, and how deep it is drawn (nobody walks in it)
+const POOL = { west: 1.8, east: 0.3, deep: 6.4, drawn: 1.2 };
+// the float: how far east of the hall's middle its own middle lies (less than 0: west), its width, its depth, the gap
+// between it and the galleries' face, and how far the walker keeps from its edges while it is off the floor
+const PAD = { x: -3.6, wide: 3.2, deep: 2.8, gap: 0.06, keep: 0.4 };
+const RAILS = { in: 0.5, wide: 0.14, over: 1.2 };   // the two rails up the galleries' face: how far inside the float's edges they stand, their width, and how far they stand up over the top gallery
+const SHAFT = { east: 0.85, thick: 0.12, over: 0.8 };   // the shaft the wheels hang on: how far east of the float's edge it stands, its thickness, and how far it stands up over the top wheel's hub
+// where the wanderer stands to turn a wheel, each as [east of the shaft, toward you from the galleries' face]: on the
+// floor or on a gallery (behind the wheel), and on the float
+const STAND = { gallery: [1.25, -0.9], float: [-1.3, 1] };
+const DOORS = { mid: 7.6, top: -7.6 };   // the doorways in the back wall, each how far east of the hall's middle: the east wing's on the middle gallery, the west wing's on the top one
+const REACH = 1;               // the highest level the water reaches as yet (0 low, 1 half, 2 high): high water comes with the east wing
+const SETTLE = 14;             // how quickly the hall follows a small step up or down; the higher, the quicker
+const FLOORS = ["floor", "mid", "top"];   // what the float lies level with at each level of the water: the floor, the middle gallery, the top one
+
+export const makeTideCistern = (kit) => {
+  const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, door } = kit;
+  const { quad, courses, doorFill, doorSegs, seamInk, firmInk, nearWall, water: makeWater, wheel: makeWheel, float: makeFloat, tide: makeTide } = makeTideKit(kit);
+  const g = new THREE.Group();
+  scene.add(g);
+  const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, G = GALLERY.rise, T = GALLERY.thick, f = 0.02;
+  const x0 = cx - hw, x1 = cx + hw, face = north + GALLERY.deep, zw = south - 0.3, near = south + (editing ? 0 : ROOM.apron), ex = cx + ENTRY.x;
+  // the float in the basin, and the basin round it
+  const P = PAD, px = cx + P.x, fx0 = px - P.wide / 2, fx1 = px + P.wide / 2, fz0 = face + P.gap, fz1 = fz0 + P.deep;
+  const bx0 = x0 + POOL.west, bx1 = fx1 + POOL.east, bz1 = face + POOL.deep, B = POOL.drawn;
+  editable({ id: "tide-cistern", label: "Tide Halls: the Cistern (it follows the Sill)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+
+  /* ---------- the hall: its floor round the basin, the walls, the two galleries, and the joints of the blocks ---------- */
+  const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both), deep = flat(HALL.deep, both);
+  for (const [a, b, c, d] of [[x0, bx0, north, near], [bx1, x1, north, near], [bx0, bx1, north, face], [bx0, bx1, bz1, near]]) g.add(quad([[a, 0, d], [b, 0, d], [b, 0, c], [a, 0, c]], floor));
+  // the basin: its four sides and its floor
+  g.add(quad([[bx0, -B, face], [bx1, -B, face], [bx1, 0, face], [bx0, 0, face]], deep), quad([[bx0, -B, bz1], [bx1, -B, bz1], [bx1, 0, bz1], [bx0, 0, bz1]], deep));
+  for (const x of [bx0, bx1]) g.add(quad([[x, -B, bz1], [x, -B, face], [x, 0, face], [x, 0, bz1]], deep));
+  g.add(quad([[bx0, -B, bz1], [bx1, -B, bz1], [bx1, -B, face], [bx0, -B, face]], deep));
+  g.add(quad([[x0, 0, north], [x1, 0, north], [x1, H, north], [x0, H, north]], back));
+  for (const x of [x0, x1]) g.add(quad([[x, 0, near], [x, 0, north], [x, H, north], [x, H, near]], side));
+  const joints = [], firm = [];
+  for (const s of [-1, 1]) {
+    const x = cx + s * hw;
+    joints.push(...courses([x, south], [x, north], H, { out: [-s * f, 0], seed: 3 }));
+    firm.push(x, f, south, x, f, north, x, 0, north + f, x, H, north + f);
+  }
+  firm.push(x0, f, north + f, x1, f, north + f, ...[[bx0, face, bx1, face], [bx1, face, bx1, bz1], [bx1, bz1, bx0, bz1], [bx0, bz1, bx0, face]].flatMap(([a, b, c, d]) => [a, f, b, c, f, d]));   // the foot of the back wall, and the basin's rim
+  // a gallery: its top, its face and its underside, with the lines of its edges; the wall behind it has its joints from
+  // the gallery below up to it
+  joints.push(...courses([x0, north], [x1, north], G - T, { out: [0, f], seed: 1 }));
+  for (const n of [1, 2]) {
+    const y = n * G, tall = n === 2 ? H - y : G - T;
+    g.add(quad([[x0, y, face], [x1, y, face], [x1, y, north], [x0, y, north]], floor));
+    g.add(quad([[x0, y - T, face], [x1, y - T, face], [x1, y, face], [x0, y, face]], back));
+    g.add(quad([[x0, y - T, face], [x1, y - T, face], [x1, y - T, north], [x0, y - T, north]], deep));
+    joints.push(...courses([x0, north], [x1, north], tall, { y0: y, out: [0, f], seed: 1 + n }));
+    firm.push(x0, y, face + f, x1, y, face + f, x0, y - T, face + f, x1, y - T, face + f, x0, y + f, north + f, x1, y + f, north + f);
+    for (const x of [x0 + f, x1 - f]) firm.push(x, y + f, face, x, y + f, north, x, y - T, face, x, y, face);
+  }
+  // the doorways in the back wall: the east wing's on the middle gallery, the west wing's on the top one. They lead
+  // nowhere yet: the halls behind them are not built
+  for (const [x, y] of [[DOORS.mid, G], [DOORS.top, 2 * G]]) {
+    const way = new THREE.Group(), outline = lines(doorSegs(1), inkLine(HALL.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 }));
+    way.position.set(cx + x, y, north + f * 2);
+    outline.position.z = f;
+    way.add(doorFill(flat(HALL.dark, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), outline);
+    g.add(way);
+  }
+
+  /* ---------- the tide: the water, the float between its rails, and the shaft with a wheel on every gallery ---------- */
+  // the water's surface at each level: so that the float's top lies level with the floor, with the middle gallery, with
+  // the top one. The saved game says where it stands, and where the wanderer was (on)
+  const saved = progress.tide && progress.tide.cistern ? progress.tide.cistern : {};
+  const tide = makeTide(FLOORS.map((_, n) => n * G - TIDE.free), saved, () => REACH);
+  // the water in the basin, and the water of the hall over the floor
+  const basin = makeWater({ x0: bx0, x1: bx1, north: face, south: bz1 }), pool = makeWater({ x0, x1, north, south: zw });
+  basin.group.position.y = -B;
+  g.add(basin.group, pool.group);
+  const pad = makeFloat({ wide: P.wide, deep: P.deep });
+  g.add(pad);
+  const iron = flat(HALL.iron), ironInk = inkLine(HALL.carve, 1.4, { over: 0, wob: 0.3, opacity: 0.6 }), ironEdges = [];
+  const bar = (x, wide, y0, y1, thick) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(wide, y1 - y0, thick), iron);
+    m.position.set(x, (y0 + y1) / 2, face + thick / 2);
+    ironEdges.push(...boxEdges(x - wide / 2, x + wide / 2, y0, y1, face, face + thick));
+    return m;
+  };
+  for (const x of [fx0 + RAILS.in, fx1 - RAILS.in]) g.add(bar(x, RAILS.wide, -B, 2 * G + RAILS.over, 0.05));
+  // the wheels hang where a hand reaches them: over the floor and over each gallery
+  const shaftX = fx1 + SHAFT.east, hubs = FLOORS.map((_, n) => n * G + WHEEL.high);
+  const wheels = hubs.map((y, i) => { const w = makeWheel(i); w.group.position.set(shaftX, y, face + SHAFT.thick + 0.06); g.add(w.group); return w; });
+  g.add(bar(shaftX, SHAFT.thick, 0, hubs[2] + SHAFT.over, SHAFT.thick));
+  g.add(lines(ironEdges, ironInk));
+
+  /* ---------- where the wanderer can walk: on the floor round the basin, on the float, or on a gallery ---------- */
+  // (a game that was left in here is picked up where the wanderer stood; whoever comes in afresh stands on the floor)
+  const left = progress.inside === "cistern" && progress.walker ? progress.walker : null;
+  const inPad = (at) => at.x > fx0 && at.x < fx1 && at.z > face && at.z < fz1;
+  let on = !left ? "floor" : saved.on === "mid" && left.z < face ? "mid" : saved.on === "float" && inPad(left) ? "float" : "floor", stood = 0;
+  const box = {}, blocks = [{ box: {} }, { box: {} }, { box: {} }, { box: {} }], K = KEEP, e = 0.05, away = { minX: x0 - 1, maxX: x0 - 1, minZ: south + 900, maxZ: south + 900 };
+  const onFloor = { minX: x0 + K.side, maxX: x1 - K.side, minZ: north + K.back, maxZ: south - K.front };
+  const onPad = { minX: fx0 + P.keep, maxX: fx1 - P.keep, minZ: fz0 + P.keep, maxZ: fz1 - P.keep };
+  const onGallery = { minX: x0 + K.side, maxX: x1 - K.side, minZ: north + K.back, maxZ: face - K.edge };
+  const top = () => tide.at() + TIDE.free;                       // the float's top
+  const lies = () => (tide.moving() ? -1 : tide.level());       // which floor the float lies level with just now (none while the water moves)
+  const lay = () => {
+    const at = lies(), low = on === "floor" || (on === "float" && at === 0), level = !low && at > 0 && (on === "float" || on === FLOORS[at]);
+    Object.assign(box, low ? onFloor : level ? { ...onGallery, maxZ: onPad.maxZ } : on === "float" ? onPad : onGallery);
+    // (the walker keeps a little off every block by itself: these end just outside the float's edges)
+    // on the floor the basin is in the way: west of the float, east of it, toward you from it, and where the float lies
+    // unless it lies level with the floor. On a gallery with the float level with it, two blocks stand for the drop to
+    // either side of the float
+    const [a, b, c, d] = low ? [{ minX: bx0, maxX: fx0 - e, minZ: face, maxZ: bz1 }, { minX: fx1 + e, maxX: bx1, minZ: face, maxZ: bz1 }, { minX: fx0 - e, maxX: fx1 + e, minZ: fz1 + e, maxZ: bz1 }, at === 0 ? away : { minX: fx0 - e, maxX: fx1 + e, minZ: face, maxZ: fz1 + e }]
+      : level ? [{ minX: x0 - 1, maxX: fx0 - e, minZ: face - K.edge + 0.45, maxZ: south }, { minX: fx1 + e, maxX: x1 + 1, minZ: face - K.edge + 0.45, maxZ: south }, away, away] : [away, away, away, away];
+    Object.assign(blocks[0].box, a); Object.assign(blocks[1].box, b); Object.assign(blocks[2].box, c); Object.assign(blocks[3].box, d);
+  };
+  const height = () => (on === "float" ? top() : FLOORS.indexOf(on) * G);   // how high over the hall's floor the wanderer stands
+  const show = () => {
+    const y = tide.at(), k = tide.turned();
+    basin.set(B + Math.min(y, 0), y < 0.02);   // the basin is full; its surface is the water's own until the hall's water stands over it
+    pool.set(Math.max(y, 0));
+    pad.position.set(px, top() - FLOAT.thick, (fz0 + fz1) / 2);
+    for (const w of wheels) { w.turn(k); w.next(tide.up()); }
+    g.position.y = -stood;
+  };
+  stood = height();
+  lay();
+  show();
+
+  const exit = exitLight({ cx: ex, z: zw, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
+  g.add(exit.group);
+  g.add(nearWall({ x0, x1, z: zw, doors: [ex], tall: H, apron: near - south }));   // where the wall on your side stands
+  g.add(lines(joints, seamInk()), lines(firm, firmInk()));
+
+  const spot = ([east, toward]) => new THREE.Vector3(shaftX + east, 0, face + toward);
+  return {
+    group: g,
+    meshes: [exit.mesh, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, and the wheels
+    obstacles: blocks,
+    dark: true,                      // under the sea's bed: the rock's dark behind the picture, whatever the hour (scene.js)
+    box,
+    entry: new THREE.Vector3(ex, 0, south - 2),
+    wings: new THREE.Vector3(ex, 0, south + 1.5),
+    wide: WAY.wide / 2,
+    shut: () => !(on === "floor" || (on === "float" && lies() === 0)),   // the way back is on the floor: not from the float in the air, nor from a gallery
+    // the tide wheels: where the wanderer stands to turn the one at its own height, how near that place it must come,
+    // and the turn itself (false while the water is still moving)
+    wheel: { stand: () => spot(on === "float" ? STAND.float : STAND.gallery), near: WHEEL.near, turn: () => tide.turn() },
+    arrive: () => { on = "floor"; stood = 0; lay(); show(); },   // the wanderer comes in from the Sill: it stands on the floor
+    // what the saved game keeps of it: the water's level, which way the wheel last sent it, and where the wanderer stands
+    saved: () => ({ level: tide.level(), dir: tide.dir(), on }),
+    state: () => ({ level: tide.level(), up: tide.up(), moving: tide.moving(), water: +tide.at().toFixed(2), on, high: +stood.toFixed(2) }),   // for the debug window and the checks
+    // every frame, while you are in it (walker: where the wanderer is)
+    frame: (dt, t, walker) => {
+      if (!g.visible) return;
+      tide.frame(dt);
+      // where the wanderer stands: it steps onto the float from the floor or the gallery the float lies level with,
+      // and off it again there
+      const at = lies();
+      if (on === "float" && at >= 0 && walker.z < face) on = FLOORS[at];
+      else if (at >= 0 && on === FLOORS[at] && inPad(walker)) on = "float";
+      lay();
+      // the hall sinks by as much as the wanderer stands high. Carried by the float it follows at once; a small step it
+      // follows quickly
+      const high = height();
+      stood = reduceMotion || (on === "float" && at < 0) || Math.abs(high - stood) > 1 ? high : stood + (high - stood) * (1 - Math.exp(-dt * SETTLE));
+      show();
+      basin.frame(t);
+      pool.frame(t);
+      exit.frame(t);
+    },
+  };
+};

@@ -92,6 +92,7 @@ site/                     The website: only this folder is published
       tidekit.js          What the halls of the Tide Halls share: their colours, the water of a hall, a tide wheel, a float
       tidestair.js        Tide Halls: the long stair down from the sea's bed
       tidesill.js         Tide Halls: the Sill, the first hall, with its tide wheel, its water and its float
+      tidecistern.js      Tide Halls: the Cistern, the heart, with its basin, its galleries, its float and a wheel on every gallery
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak

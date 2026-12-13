@@ -17,7 +17,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The game start check opens every fixed view in turn, and their number grows with the game:
+    # with about 170 views it takes 12 to 15 minutes here. The limit only stops a run that hangs.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
