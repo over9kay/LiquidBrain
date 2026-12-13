@@ -86,12 +86,17 @@
              was there reads it as not so. null: nothing has been done there yet, and it is now
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
-   tide      the Tide Halls under the sea's bed, { sill, cistern, lock }: for each hall { level, dir, on }: at which
+   tide      the Tide Halls under the sea's bed, { sill, cistern, lock, floats }: for each hall { level, dir, on }: at which
              of its levels the water stands (0 low, 1 half, 2 high), which way the tide wheel last sent it (1 up,
              -1 down), and where in the hall the wanderer stood when the game was left ("floor" or "float", in the
              Sill and the Lock "ledge", in the Cistern "mid" or "top" for its galleries; world/tidesill.js,
              tidecistern.js, tidelock.js). The Lock also keeps gate (the gate between its chambers is open) and
-             spill (the spill at its end runs, for good: the Cistern's water reaches high).
+             spill (the spill at its end runs, for good: the Cistern's water reaches high). The Float Stair
+             (floats; world/tidefloats.js) has two waters, so it keeps { lift: { level, dir }, stair: { level,
+             dir }, chain, on }: its first chamber's water (0 low, 1 level with the weir), its second
+             chamber's (0 low, 1 level with the weir, 2 the floats lie as a stair), chain (the windlass at
+             its end is turned, for good: the grating in the Cistern's basin stands lifted), and on: "floor",
+             "float", "weir", "row" (on the floats of the stair) or "land" (on the landing).
              null: nothing has been turned there yet, the water is low
              (a lantern set down in the ring before the stair in the sea's bed is saved as lantern.planted with
              in: "sea": it stands out on the plain of the fourth time, in no room)
