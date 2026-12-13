@@ -186,7 +186,7 @@ wrangler.jsonc            Cloudflare setup: publish site/ under liquidbrain.game
 
 ## How it gets online
 
-The gallery routes nirodha.liquidbrain.games to the existing Cloudflare service `liquidbrain`. Keep that binding and the existing storage keys to preserve builds and saved games. The previous /liquidbrain/ path forwards to /nirodha/ on the same host.
+The gallery routes nirodha.liquidbrain.games to the existing Cloudflare service `liquidbrain`. Keep that binding and the existing storage keys to preserve builds and saved games. The zone redirects /liquidbrain/ to the game host. To use an older save in the original browser, open [the gallery path](https://liquidbrain.games/nirodha/) or [the previous host](https://liquidbrain.liquidbrain.games/nirodha/). Each address has its own progress.
 
 Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes live at liquidbrain.games/nirodha/, and every other branch gets a preview address, posted on its pull request. Nothing is uploaded by hand. More in `docs/how-it-works.md` under "Publishing".
 
