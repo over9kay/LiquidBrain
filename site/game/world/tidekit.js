@@ -18,6 +18,9 @@
    wall, with a small wedge over it that shows which way the next
    turn sends the water.
 
+   A sluice wheel (sluice): the smaller wheel that opens and shuts a
+   gate in a wall, with a small frame over it that shows the gate.
+
    A float (float): a slab of pale pumice that lies on the water.
 
    It draws nothing by itself. The halls are parts of their own
@@ -67,6 +70,11 @@ export const NET = { each: 3.2, size: [0.45, 1.1], corners: 12, uneven: 0.26, pe
 // far round it goes for one level (turns); hit: how much room a click on it has (a square this wide); near: how near
 // the place before it the wanderer must stand to turn it; wedge: the size of the mark over it, and how far over the rim
 export const WHEEL = { r: 0.62, thick: 0.07, spokes: 6, high: 1.55, turn: 0.75, hit: 1.9, near: 0.7, wedge: [0.2, 0.28] };
+// a sluice wheel, which opens and shuts a gate in a wall: smaller than a tide wheel, with fewer spokes, and over it not a
+// wedge but a small frame with a bar in it, the gate: down while it is shut, up while it is open. r: its radius; spokes:
+// how many; turn: how far round it goes to open the gate (turns); frame: the width and height of the mark over it; over:
+// how far over the rim the mark sits
+export const SLUICE = { r: 0.46, spokes: 4, turn: 0.5, frame: [0.34, 0.4], over: 0.2 };
 export const FLOAT = { thick: 0.35, pits: 14 };   // a float: how thick the slab is, and how many small holes its pumice shows
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -160,6 +168,27 @@ export const makeTideKit = (kit) => {
     };
   };
 
+  /* a sluice wheel: a smaller rim with its spokes and a hub, turned toward you, its middle at 0, 0. Over it a small frame
+     with a bar in it shows the gate it works. index: the number a click on it carries (userData.tide, as a tide wheel's).
+     set(k): how far open the gate is (0 shut .. 1 open): the wheel stands that far round, and the bar that high */
+  const sluice = (index = 0) => {
+    const W = WHEEL, S = SLUICE, g = new THREE.Group(), round = new THREE.Group(), drawn = [], n = 16, iron = flat(HALL.iron);
+    for (let i = 0; i < S.spokes; i++) { const a = i / S.spokes * Math.PI, x = Math.cos(a) * S.r, y = Math.sin(a) * S.r; drawn.push(-x, -y, W.thick, x, y, W.thick); }
+    for (const r of [S.r - W.thick, S.r + W.thick]) for (let i = 0; i < n; i++) { const p = (k) => [Math.cos(k / n * Math.PI * 2) * r, Math.sin(k / n * Math.PI * 2) * r, W.thick]; drawn.push(...p(i), ...p(i + 1)); }
+    const hub = new THREE.Mesh(new THREE.CircleGeometry(W.thick * 2, 10), iron);
+    hub.position.z = W.thick;
+    round.add(new THREE.Mesh(new THREE.TorusGeometry(S.r, W.thick, 6, n), iron), hub, lines(drawn, inkLine(HALL.carve, 1.5, { over: 0, wob: 0.3, opacity: 0.8 })));
+    const [fw, fh] = S.frame, y0 = S.r + S.over, ink = inkLine(HALL.water, 1.6, { over: 0, wob: 0.2, opacity: 0.9 });
+    const frame = lines([-fw / 2, y0, 0, -fw / 2, y0 + fh, 0, -fw / 2, y0 + fh, 0, fw / 2, y0 + fh, 0, fw / 2, y0 + fh, 0, fw / 2, y0, 0], ink), bar = lines([-fw / 2, 0, 0, fw / 2, 0, 0], inkLine(HALL.water, 2.6, { over: 0, wob: 0.1, opacity: 0.95 }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(W.hit * 0.8, W.hit, 0.6));
+    hit.visible = false;   // only there to be clicked: the wheel itself is thin
+    hit.userData.tide = index;
+    g.add(round, frame, bar, hit);
+    const set = (k) => { round.rotation.z = -k * S.turn * Math.PI * 2; bar.position.y = y0 + k * fh * 0.8; };
+    set(0);
+    return { group: g, hit, set };
+  };
+
   /* a float: a slab of pumice, wide across and deep toward you, its underside at 0 and its middle at 0, 0 */
   const float = ({ wide, deep }) => {
     const F = FLOAT, g = new THREE.Group(), top = flat(HALL.pumice), side = flat(HALL.block), pits = [];
@@ -199,5 +228,5 @@ export const makeTideKit = (kit) => {
     };
   };
 
-  return { quad, solid, courses, doorFill, doorSegs, ring, seamInk, firmInk, nearWall, water, wheel, float, tide };
+  return { quad, solid, courses, doorFill, doorSegs, ring, seamInk, firmInk, nearWall, water, wheel, sluice, float, tide, smooth };
 };
