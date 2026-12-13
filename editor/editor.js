@@ -18,12 +18,12 @@ const $ = (id) => document.getElementById(id);
 const fail = (msg) => { const f = $("ed-fail"); f.textContent = msg; f.style.display = "grid"; throw new Error(msg); };
 if (location.protocol === "file:") fail("The editor can't run from a double-clicked HTML file.\n\nStart it with start-editor.cmd in the editor folder\n(or: node editor/server.mjs) and it opens by itself.");
 
-/* ---------- the homepage's own stage: its markup is taken from index.html, so the two can't drift apart ---------- */
+/* ---------- the game's own stage: its markup is taken from the game's page (liquidbrain/index.html), so the two can't drift apart ---------- */
 const over = $("ed-over");
 try {
-  const doc = new DOMParser().parseFromString(await (await fetch("../index.html", { cache: "no-store" })).text(), "text/html");
+  const doc = new DOMParser().parseFromString(await (await fetch("../liquidbrain/index.html", { cache: "no-store" })).text(), "text/html");
   for (const el of [...doc.body.children]) if (!/^(SCRIPT|NOSCRIPT)$/.test(el.tagName)) over.before(document.importNode(el, true));
-} catch (e) { fail("Couldn't load the homepage (index.html).\n" + e.message); }
+} catch (e) { fail("Couldn't load the game's page (liquidbrain/index.html).\n" + e.message); }
 let S;
 try { ({ editorStage: S } = await import("../game/scene.js")); } catch (e) { console.error(e); fail("The scene didn't start:\n" + e.message); }
 if (!S) fail("This version of scene.js has no hook for the editor (editorStage).");

@@ -22,7 +22,7 @@
      touching one, which would show as steps shorter than its even pace (only where it turns a corner is one step cut short).
 
    Needs Playwright (npm install, then npx playwright install chromium). */
-import { serve } from "./site.mjs";
+import { GAME, serve } from "./site.mjs";
 
 const WAIT = 30000;        // how long the page may take to start, in ms
 const STEP = 1 / 60;       // the length of one step of the game, in seconds
@@ -180,7 +180,7 @@ const page = await browser.newPage();
 const failures = [], fail = (what) => failures.push(what);
 let m = null;
 try {
-  await page.goto(`${site.url}/`, { waitUntil: "load", timeout: WAIT });
+  await page.goto(`${site.url}/${GAME}/`, { waitUntil: "load", timeout: WAIT });
   m = await page.evaluate(measure, { STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD, WALL });
 } catch (e) {
   fail(`the flight could not be measured: ${e.message.split("\n")[0]}`);

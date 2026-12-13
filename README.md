@@ -1,6 +1,6 @@
 # Liquid Brain
 
-The start-screen game at https://liquidbrain.games/: a small inked world you walk through. Plain HTML, CSS and JavaScript. No build step, and the game uses no packages.
+The site https://liquidbrain.games/: a start page where a visitor chooses a game, and the game Liquid Brain at https://liquidbrain.games/liquidbrain/, a small inked world you walk through. Plain HTML, CSS and JavaScript. No build step, and the game uses no packages.
 
 ## What you can do in the game
 
@@ -56,7 +56,9 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 
 ```
 site/                     The website: only this folder is published
-  index.html              The homepage: title, the 3D stage, the hint, the Impressum link
+  index.html              The start page: the title and a panel for each game
+  start.js                Inks the start page's three pictures
+  liquidbrain/index.html  The game's page: title, the 3D stage, the hint, the Impressum link
   impressum.html          Impressum & Datenschutz (German)
   styles.css              Styles and colour tokens (day and night)
   404.html                What a wrong address shows
