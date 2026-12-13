@@ -46,7 +46,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | `npm run check:files` | Missing files, unused files, anything loaded from outside the site, tools or notes that ended up in `site/` |
 | `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
 | `npm run check:flight` | Flies the wanderer in a hidden browser, step by step, and fails if the flight is not as fast as `FLIGHT` in `site/game/walking.js` says, or no longer stops, turns and flies round things as it should, or if a walk no longer finds its way round stones |
-| `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the Impressum and the map editor, and fails if one doesn't start |
+| `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the game under its path and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
 | `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
 | `npm run music` | Makes the small web versions of every track in `Music/` and writes the list the game plays from (see "Music" below) |
@@ -57,7 +57,6 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 ```
 site/                     The website: only this folder is published
   index.html              The game's page: title, the 3D stage, the hint, the Impressum link
-  impressum.html          A copy of the site's Impressum, kept until the start page holds the domain
   styles.css              Styles and colour tokens (day and night)
   404.html                What a wrong address shows
   favicon.svg             The icon in the browser tab (apple-touch-icon.png: the same for phones)
