@@ -26,6 +26,7 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { BRIDGE as DRAWBRIDGE } from "./hourtower.js";
+import { WARM } from "./lampkit.js";
 
 /* tweak freely. Directions round the ring are in degrees: 0 east, 90 south (the gate), 180 west, 270 north */
 // the garden's own colours, by day and by night
@@ -36,6 +37,9 @@ const WALL = 7;                                 // how tall the round wall stand
 // the gate: how thick its two posts are and how tall, how thick and how tall the beam over the gateway is, and the
 // two leaves that stand open: how thick and how tall
 const GATE = { post: 3.4, tall: 9.6, beam: [2.6, 1.8], leaf: [0.4, 6.4] };
+// a lamp in a round-headed niche on either post: sill height, half the opening, height to the arch,
+// flame height and how far its light reaches across the paving
+const NICHE = { sill: 2.4, half: 0.84, tall: 1.7, flame: 1.14, reach: 3.8 };
 const BRIDGES = [0, 90, 180, 270];              // where the ring of water is crossed
 const BRIDGE = 7;                               // how wide such a bridge is
 export const KERB = { wide: 1, tall: 0.6 };     // the low rim of stone round the pool
@@ -87,8 +91,30 @@ export const layGarden = (b) => {
   const G = GATE, gap = THREE.MathUtils.radToDeg(Math.asin((P.gate / 2 + G.post) / P.r));   // the wall ends at the gate's posts
   b.arc(90 + gap, 450 - gap, P.r, P.wall, WALL, stone);
   const half = P.gate / 2 + G.post / 2, square = [[-G.post / 2, -G.post / 2], [G.post / 2, -G.post / 2], [G.post / 2, G.post / 2], [-G.post / 2, G.post / 2]];
+  const N = NICHE, arch = new THREE.Shape();
+  arch.moveTo(-N.half, 0);
+  arch.lineTo(-N.half, N.tall);
+  arch.absarc(0, N.tall, N.half, Math.PI, 0, true);
+  arch.lineTo(N.half, 0);
+  const niche = new THREE.ShapeGeometry(arch, 6), dark = hollow("rock-dark");
+  const flame = new THREE.Shape();
+  flame.moveTo(0, 0);
+  flame.bezierCurveTo(-0.54, 0, -0.26, 0.56, 0, 1);
+  flame.bezierCurveTo(0.06, 0.65, 0.62, 0.06, 0, 0);
+  const fire = new THREE.ShapeGeometry(flame, 8).scale(N.flame, N.flame, 1);
+  const bowl = new THREE.CylinderGeometry(N.half * 0.8, N.half * 0.4, 0.3, 10).translate(0, 0.15, 0);
   for (const side of [1, -1]) {
-    b.stand(side * half, P.r, 0, [[new THREE.BoxGeometry(G.post, G.tall, G.post).translate(0, G.tall / 2, 0), faces]], square, G.tall);
+    const post = b.stand(side * half, P.r, 0, [[new THREE.BoxGeometry(G.post, G.tall, G.post).translate(0, G.tall / 2, 0), faces]], square, G.tall);
+    const lamp = new THREE.Group(), lit = new THREE.Mesh(fire, flat(WARM.flame)), heart = new THREE.Mesh(fire, flat(WARM.heart));
+    lamp.position.set(0, N.sill, G.post / 2 + 0.03);
+    lit.position.set(0, 0.3, 0.04);
+    heart.position.set(0, 0.3, 0.06);
+    heart.scale.setScalar(0.56);
+    const rays = [-1, 0, 1].flatMap(k => [k * 0.32, N.tall - 0.12, 0.04, k * 0.53, N.tall + (k ? 0.18 : 0.4), 0.04]);
+    lamp.add(new THREE.Mesh(niche, dark), new THREE.Mesh(bowl, stone[1]), lit, heart, kit.lines([...b.edges(niche), ...b.edges(bowl), ...rays], b.firm));
+    post.add(lamp);
+    const at = b.world(side * half, N.sill + N.flame / 2, P.r + G.post / 2);
+    b.lamplight(at, side * half, P.r + G.post / 2, N.reach, 180, 180);
     // its leaf, swung in: it stands along the way, north of the post's inner corner
     const [thick, tall] = G.leaf, long = P.gate / 2;
     b.stand(side * (P.gate / 2 - thick / 2), P.r - G.post / 2 - long / 2, 0, [[new THREE.BoxGeometry(thick, tall, long).translate(0, tall / 2, 0), faces]], [[-thick / 2, -long / 2], [thick / 2, -long / 2], [thick / 2, long / 2], [-thick / 2, long / 2]], tall, { small: true });

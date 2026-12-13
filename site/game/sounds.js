@@ -5,15 +5,16 @@
    the wanderer when it flies, and the blue torch: the hush of its
    flame and the whispers that come out of it.
 
-   Like everything else here they are made in code, not loaded: each one
-   is a stretch of plain hiss, cut to shape (how it swells and fades)
-   and coloured (which part of the hiss is let through). No two steps
-   or whispers come out quite the same.
+   Like everything else here they are made in code. The wind, the
+   steps and the whispers are stretches of hiss, cut to shape and
+   coloured. A knock, or a plate ringing in the Ring of Hours, adds
+   a quiet tone.
 
    The game asks for a sound by name, through the kit:
      sounds.step("sand")        one footfall ("stone" inside the rock, "wood" in the cottage)
      sounds.grind()             a stone is pushed into a socket and settles
      sounds.grind(false)        a stone is pulled out again (no settling knock)
+     sounds.hour(name)          a small sound in the Ring of Hours, named below
      sounds.whisper(near, side) one whisper; near 0..1, side -1 left .. 1 right
      sounds.torch(near)         how near the torch is just now, 0..1 (called every frame)
      sounds.wind(force, inside) how hard the wind blows just now, 0..1, and whether one is inside the rock (called every frame)
@@ -46,6 +47,28 @@ const STEP_VARIES = 0.25;
    high: nothing above this (hertz) is left of the rumble; grit, gritAt: how much of a higher, sandy scrape lies over it, and where (hertz);
    knock, knockAt: how loud the stone settles at the end, and how deep that knock is (hertz) */
 const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritAt: 2300, knock: 0.22, knockAt: 85 };
+
+/* The Ring of Hours. Each sound is a few strokes, laid one over another:
+   [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
+   With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
+const HOURS = {
+  // the stem snaps, the dry seeds rattle in the pod
+  pod: [[0, 3400, 0.09, 0.003, 0.06, 1.4], [0.05, 1650, 0.09, 0.009, 0.12, 3], [0.105, 2200, 0.065, 0.01, 0.13, 3]],
+  // the pod settles into the bed and earth brushes over it
+  seed: [[0, 175, 0.055, 0.006, 0.16], [0.035, 950, 0.11, 0.08, 0.39, 0.7]],
+  // the orchard's metal latch lifts and clicks back against the grille
+  latch: [[0, 1850, 0.1, 0.01, 0.16, 2], [0.13, 720, 0.12, 0.004, 0.1, 1], [0.13, 1310, 0.032, 0.002, 0.3]],
+  // the hall's wooden bar slides out of its posts and lands on the floor
+  bar: [[0, 580, 0.13, 0.07, 0.37, 1.1], [0.25, 330, 0.18, 0.005, 0.2, 0.7], [0.25, 123, 0.065, 0.004, 0.22]],
+  // the long bronze hand rings as it comes off the stone
+  hand: [[0, 2300, 0.075, 0.01, 0.19, 2], [0.04, 440, 0.042, 0.008, 1.6], [0.04, 1128, 0.018, 0.004, 0.91]],
+  // teeth catching behind the wheel, then water running out through the sluice
+  sluice: [[0, 420, 0.16, 0.004, 0.12, 0.7], [0.19, 490, 0.15, 0.004, 0.11, 0.7], [0.38, 390, 0.15, 0.004, 0.15, 0.7],
+    [0.42, 460, 0.11, 0.5, 2.8, 0.6], [0.55, 1900, 0.038, 0.54, 2.1, 1.4]],
+};
+// Each sign has its own pitch, even on a wrong touch. The notes give away no order.
+const PLATES = { flame: 392, curl: 587, fin: 330, wave: 494 };
+const plate = (hz) => [[0, 1200, 0.08, 0.004, 0.09, 2], [0, hz, 0.04, 0.006, 0.66], [0, hz * 2.03, 0.012, 0.004, 0.26]];
 
 /* a whisper from the torch: a voice with no tone in it, only breath, saying words one cannot quite make out.
    A whisper is breath shaped by the mouth: the vowels are the hiss let through at three narrow places at once (as a mouth
@@ -165,6 +188,24 @@ const grind = (settles = true) => {
   chain(tone, k, out);
   tone.start(then); tone.stop(then + 0.22);
   chain(cut(then, 0.18, 0.5), filter("lowpass", 500), k);
+};
+
+const hour = (name) => {
+  if (!live()) return;
+  const start = ctx.currentTime, strokes = Object.hasOwn(PLATES, name) ? plate(PLATES[name]) : HOURS[name];
+  for (const [delay, hz, loud, rise, fade, narrow] of strokes) {
+    const at = start + delay, end = at + rise + fade, g = volume(0);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(loud, at + rise);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    if (narrow) chain(cut(at, rise + fade), filter("bandpass", hz, narrow), g, out);
+    else {
+      const tone = ctx.createOscillator();
+      tone.frequency.value = hz;
+      chain(tone, g, out);
+      tone.start(at); tone.stop(end);
+    }
+  }
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -294,6 +335,6 @@ const under = (yes) => {
   if (muffle) muffle.frequency.setTargetAtTime(yes ? DULL.cut : DULL.open, ctx.currentTime, DULL.turn / 3);
 };
 
-const sounds = { step, grind, whisper, torch, wind, rush, under };
+const sounds = { step, grind, hour, whisper, torch, wind, rush, under };
 
 export { sounds, plugSounds, soundLevel };

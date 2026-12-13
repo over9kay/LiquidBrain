@@ -31,6 +31,9 @@ const FALLEN = [[11.5, 73.5, 8.5, 3, 0.35], [-10.5, 72.5, 4.6, 3, -0.2], [-13.5,
 const GIANTS = [[-16, 60, 30, 1.6, 1], [27, 32, 36, 1.8, -1], [-34, 30, 27, 1.5, -1], [-45, -8, 25, 1.4, 1], [41, -22, 33, 1.7, 1], [-13, -47, 35, 1.8, -1], [31, -50, 28, 1.5, 1],
   [38.5, -9.5, 32, 1.7, -1]];   // (the last is what the orchard's one tall tree has become, world/hourorchard.js)
 const CURL = { r: 0.16, thick: 0.5, turn: 1.55 };   // a giant's curl: its radius and its thickness, as shares of the trunk's height and foot; how much of a round it makes (in half turns)
+// the orchard's pods, grown large and luminous. One hangs from each curl. Smaller ones hang from
+// the gate's arch at these [sideways steps, thread lengths, sizes] so the light is seen on the way in.
+const POD = { tone: "light-dark(#c9743a, #ffdb82)", half: 0.38, gate: [[-4.1, 0.64, 0.69], [-3, 1.08, 1], [3.8, 0.9, 0.82]], giant: 1.8 };
 const ROOTS = 3;                                // how many roots are drawn on the rock from each giant's foot
 export const EYE = 2.5;                              // how wide the rim of the pool is that cannot be stepped over
 export const GAP = 16;                          // how far to either side of due east (degrees) that rim is left to world/hourseed.js once the giant stands there
@@ -38,6 +41,18 @@ export const GAP = 16;                          // how far to either side of due
 export const layGrove = (b) => {
   const { kit, plan: P, rad } = b, { flat, shaded, figure } = kit;
   const stone = [flat("lav-lt"), shaded("lav")], faces = [stone[1], stone[1], stone[0], stone[1], stone[0], stone[1]], bark = figure(TRUNK);
+  const fruit = new THREE.SphereGeometry(1, 12, 8).scale(POD.half, POD.half * 2, POD.half), ripe = flat(POD.tone);
+  const pod = (branch, x, top, thread, size) => {
+    const body = new THREE.Mesh(fruit, ripe);
+    body.position.set(x, top - thread - POD.half * 2 * size, 0);
+    body.scale.setScalar(size);
+    const h = POD.half, marks = kit.circleSegs(h, h * 2, 20);
+    marks.push(0, h * 2, 0, 0, h * 2 + thread / size, 0);
+    // a few short rays below the pod, leaving the thread clear
+    for (const dir of [-1, 0, 1]) marks.push(dir * h, -h * 2.2, 0, dir * h * 1.6, -h * (dir ? 2.7 : 3.2), 0);
+    body.add(kit.lines(marks, b.firm));
+    branch.add(body);
+  };
 
   /* ---------- the ground: bare rock, the pool's dark eye, the roots that lie on the rock ---------- */
   b.floor(new THREE.CircleGeometry(P.rim, 96), b.ground("peach"));
@@ -66,6 +81,7 @@ export const layGrove = (b) => {
   // its outline, as the lens sees it: the outer and the inner bow
   const bow = (r) => Array.from({ length: 22 }, (_, i) => { const p = (k) => [Math.cos(Math.PI * k / 22) * r, Math.sin(Math.PI * k / 22) * r, 0]; return [...p(i), ...p(i + 1)]; }).flat();
   arch.add(kit.lines([...bow(A.half + A.thick), ...bow(A.half - A.thick)], b.firm));
+  for (const [x, thread, size] of POD.gate) pod(arch, x, Math.sqrt(A.half ** 2 - x ** 2), thread + A.thick, size);
   for (const [x, z, long, thick, turn] of FALLEN) b.stand(x, z, turn, [[new THREE.BoxGeometry(long, thick, thick).translate(0, thick / 2, 0), faces]], [[-long / 2, -thick / 2], [long / 2, -thick / 2], [long / 2, thick / 2], [-long / 2, thick / 2]], thick, { small: true });
 
   /* ---------- the giant curl trees: a trunk that thins upward and ends in one great curl, turned to face the lens ---------- */
@@ -78,5 +94,7 @@ export const layGrove = (b) => {
     curl.translate(hand * r, tall, 0);
     const s = b.stand(x, z, 0, [[trunk, bark, false], [curl, bark, false]], [[-thick, -thick], [thick, -thick], [thick, thick], [-thick, thick]], tall + r);
     s.add(kit.lines([-thick, 0, 0, -tube, tall, 0, thick, 0, 0, tube, tall, 0], b.firm));   // the trunk's two sides, as the lens sees them
+    const tip = CURL.turn * Math.PI;
+    pod(s, hand * r * (1 - Math.cos(tip)), tall + r * Math.sin(tip), tube + r * 0.4, POD.giant);
   }
 };

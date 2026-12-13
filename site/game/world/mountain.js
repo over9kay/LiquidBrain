@@ -54,6 +54,7 @@ const GATE = { half: 2.2, tall: 118, alcove: 13, alcoveTall: 124 };   // the dar
 const DOOR = { x: -10.75, wide: 2.5, tall: 4.6, thick: 0.45, swing: 1.35, time: 6, ajar: 0.45 };   // the hidden door: its middle (west of the steps), its size, how far it swings out (radians), the seconds that takes, and how far open the map editor shows it (0..1)
 const SLAB = { x: -34, wide: 3.2, tall: 5.2, frame: 0.55, sill: [0.28, 0.9], niche: { aside: 3.3, y: 2.5, wide: 1, tall: 1.5 }, clear: 1.6, leaf: 0.3 };   // the shut slab west of the torch: its middle, its size, the width of the frame round it, its sill (height, how far out it reaches); the lamp niche beside it (how far east of the slab's middle, how high its floor, its size); how much room the wall's small marks leave round all of it; and how wide the edge of the slab shows in the opening once it has swung in
 const TORCH_Y = 7.3;            // height of the torch's bowl; the flame stands on it
+const POSTS = { apart: 4.12, half: 0.41, depth: 0.76, base: 0.72, cap: 0.35, ledge: 0.19, above: 1.85 };   // in the new avenue: distance either side of the torch, shaft half-width and depth, foot and cap heights, overhang, height above the bowl
 const STEPS = [[8.2, 3.6, 0.5], [6.6, 2.4, 1], [5, 1.2, 1.5]];   // the three worn steps up to the threshold, lowest first: half the width of each, how far out from the wall it reaches, how high its tread is
 const STEP_UP = 0.5;            // whoever walks up or down them rises or sinks over this much of the way before each edge, so the body is lifted onto the next tread with the stride, not in one jump
 /* the colours of the rock by day and by night: the lit tone, the shade tone, the dark of the cleft,
@@ -401,6 +402,32 @@ export const makeMountain = (kit) => {
     fine: lines([], inkLine("ink", 1.3, { over: 0.02, wob: 0.6, breaks: 0.3 }), { byPlace: true, sub: 0.6 }),
   };
   for (const m of Object.values(sets)) scene.add(m);
+  // When the avenue was new two square posts stood on the top tread. Leave the torch's
+  // way through the middle clear, with the narrow face of each shaft catching the blue light.
+  const posts = new THREE.Group(), postEdges = [];
+  posts.visible = false;
+  scene.add(posts);
+  const P = POSTS, base = STEPS[STEPS.length - 1][2], top = TORCH_Y + P.above;
+  const stone = kit.flat("lav-lt"), shade = kit.shaded("lav"), band = kit.flat("peach"), blue = kit.flat(ROCK.light);
+  for (const s of [-1, 1]) {
+    const x = FLAME.x + s * P.apart, z = FLAME.z;
+    const block = (lo, hi, width, face) => {
+      const depth = P.depth + width - P.half;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(width * 2, hi - lo, depth), [s < 0 ? blue : shade, s > 0 ? blue : stone, stone, shade, face, shade]);
+      b.position.set(x, (lo + hi) / 2, z);
+      posts.add(b);
+      postEdges.push(...boxEdges(x - width, x + width, lo, hi, z - depth / 2, z + depth / 2));
+    };
+    block(base, base + P.base, P.half + P.ledge, stone);
+    block(base + P.base, top - P.cap * 2, P.half, stone);
+    block(top - P.cap * 2, top - P.cap, P.half, band);
+    block(top - P.cap, top, P.half + P.ledge, stone);
+  }
+  const young = (yes) => {
+    if (posts.visible === yes) return;
+    posts.visible = yes;
+    pen.setSegs(sets.built, yes ? [...built, ...postEdges] : built);
+  };
   /* ---------- the hidden door: a slab of the wall, hung on its west edge, and the dark it opens on ---------- */
   const paint = (tone) => { const m = new THREE.MeshBasicMaterial(); m.color = tones[tone].now; return m; };   // the rock's own colours, as they stand just now
   const doorX = DOOR.x + placed("rock-door").dx;   // layout.js may have slid it along the wall (east or west only: it is part of the wall)
@@ -691,5 +718,5 @@ export const makeMountain = (kit) => {
   // the torch: where its stand meets the threshold (x, z) and how high that is (y), how high its bowl's rim is, and half its width there
   const torch = { foot: new THREE.Vector3(FLAME.x, STEPS[STEPS.length - 1][2], FLAME.z - 0.05), rim: TORCH_Y, wide: 0.86 };
   const slabAt = new THREE.Vector3(slabX, 0, WALL_Z);   // the middle of the shut slab's sill
-  return { frame, night, lamps, door, gate, slab: slabAt, slabway: slabDark, lean, onSteps, torch, dispose };
+  return { frame, night, lamps, door, gate, slab: slabAt, slabway: slabDark, lean, onSteps, torch, young, dispose };
 };

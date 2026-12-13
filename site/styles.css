@@ -94,7 +94,7 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .hint.gone{opacity:0}
 /* at the mountain's gate the dark cleft rises behind the title and the menu: there the words get a pale edge, as lettering over a dark panel does */
 .home .top a{transition:text-shadow .8s}
-.home.at-gate .top a{text-shadow:1.5px 0 0 var(--lav-lt),-1.5px 0 0 var(--lav-lt),0 1.5px 0 var(--lav-lt),0 -1.5px 0 var(--lav-lt),1px 1px 0 var(--lav-lt),-1px 1px 0 var(--lav-lt),1px -1px 0 var(--lav-lt),-1px -1px 0 var(--lav-lt)}
+.home:is(.at-gate,.at-ring) .top a{text-shadow:1.5px 0 0 var(--lav-lt),-1.5px 0 0 var(--lav-lt),0 1.5px 0 var(--lav-lt),0 -1.5px 0 var(--lav-lt),1px 1px 0 var(--lav-lt),-1px 1px 0 var(--lav-lt),1px -1px 0 var(--lav-lt),-1px -1px 0 var(--lav-lt)}
 .tag{position:absolute;z-index:2;transform:translate(-50%,calc(-100% - 18px));pointer-events:none;padding:0;
   display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(300px,80vw);text-align:center;animation-duration:6s,.6s}
 .tag[hidden]{display:none}
