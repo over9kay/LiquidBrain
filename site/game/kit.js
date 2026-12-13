@@ -92,6 +92,21 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 1, 6000); // near 1, not 0.1: much finer depth, so close lines don't flicker
 scene.add(camera);
 
+/* under water (the fourth time, world/sea.js) what is far is lost in the water: the fills go over to the water's colour
+   (the scene's fog) and the pen's lines grow faint (pen.setMurk). murk(near, far, lines): from how far off that begins, where
+   it is complete, and how much of a line it takes away there (0..1); murk(null): the air is clear again. The fog is always
+   there, endlessly far away while the air is clear, so that no material has to be built anew when the water comes */
+const MURK_OFF = 1e9;       // "endlessly far away"
+const murkTone = tint({ color: new THREE.Color() }, "sea-far");   // the water's colour far off, by day and by night
+scene.fog = new THREE.Fog(0xffffff, MURK_OFF, MURK_OFF + 1);
+scene.fog.color = murkTone.color;
+const murk = (near, far = 0, lines = 0) => {
+  const on = near !== null;
+  scene.fog.near = on ? near : MURK_OFF;
+  scene.fog.far = on ? far : MURK_OFF + 1;
+  pen.setMurk(scene.fog.near, scene.fog.far, on ? lines : 0);
+};
+
 // a fixed scatter: the same three whole numbers always give the same number between 0 and 1
 const hash = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -339,8 +354,11 @@ const lanternLight = (at, power, reach) => {
    the mark its short hand points to and the mark its long hand points to (0 = straight up, then clockwise, twelve marks).
    now: the game as everyone finds it, five past twelve, where the pocket watch stopped. new: when the avenue was new.
    ajal: his hour, the hour it really is where the visitor sits, as the hand in his face shows it (world/ajal.js). Its address
-   moves on with the visitor's clock, so it is worked out each time it is asked for */
-const TIMES = { now: [0, 1], new: [7, 4], get ajal() { const d = new Date(); return [d.getHours() % 12, Math.floor(d.getMinutes() / 5)]; } };
+   moves on with the visitor's clock, so it is worked out each time it is asked for.
+   sea: far ahead, when the sea stands over the whole plain (world/sea.js). Its address has a third number: the mark the
+   dial's third hand points to, once that hand is in the dial (the Ring of Hours gives it). A time with two numbers is
+   answered wherever the third hand stands; this one needs all three, as the painting in the hour chamber shows them */
+const TIMES = { now: [0, 1], new: [7, 4], sea: [5, 1, 9], get ajal() { const d = new Date(); return [d.getHours() % 12, Math.floor(d.getMinutes() / 5)]; } };
 // do two hands stand at his hour? His face has only one hand and nobody can read the minutes off it to the mark, so the long hand
 // may stand on the mark before or after the minute, and the short one, from half past on, on the next hour as on any watch
 const isHisHour = (short, long) => {
@@ -458,7 +476,7 @@ const nearWall = ({ x0, x1, z, doors = [], sides = [], apron = 0, cut = SHADE_IN
 };
 
 /* ---------- everything the parts of the world share: the scene, the pen, the colours, the helpers above ---------- */
-const kit = { scene, camera, stage, pen, token, tint, flat, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, putAway, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight, nearWall,
+const kit = { scene, camera, stage, pen, token, tint, flat, murk, shaded, hollow, figure, inkLine, lines, clip, nearClip, sinks, hash, hull, groundPoly, cast, putAway, figureShadow, lanternCast, lanternLight, boxEdges, circleSegs, shadowMat, exitLight, nearWall,
   SUN, wind, SHADOW_PEN, SHADOW_FILL, SHADE_INK, OUTLINE, FINE, WORLD, AVENUE, SPACING, FIRST_Z, STONE_W, TIMES, isHisHour, reduceMotion, progress, placed, copiesOf,
   sounds };   // sounds.js: the small noises a part can ask for (a step, a stone grinding into a socket, the torch)
 
@@ -517,7 +535,7 @@ const part = (name, title, make, more = null) => { parts[name] = { name, title, 
 /* ---------- day and night, for everything built so far ----------
    k runs from 0 (day) to 1 (night). scene.js decides when it changes; this paints it. */
 const smooth = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre"];
+const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre", "sea-top", "sea-far", "sea-wash"];   // (the last three: the water that stands where the sky was in the fourth time, styles.css)
 const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
 const daylight = { shown: -1 };   // the night that is painted just now (-1: nothing yet, paint whatever comes)
 const setNight = (k) => {
@@ -544,5 +562,5 @@ const setSun = (x, z, shade) => {
   for (const p of Object.values(parts)) if (p.result.sun) p.result.sun();
 };
 
-export { THREE, WORLD, AVENUE, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
+export { THREE, WORLD, AVENUE, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, murk, scene, camera, token, tint, flat, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, figureShadow, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind };

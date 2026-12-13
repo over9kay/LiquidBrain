@@ -256,6 +256,7 @@ export const makeLantern = (kit) => {
   let planted = sound(progress.lantern && progress.lantern.planted);
   let held = !!(progress.lantern && progress.lantern.held) && !planted, carrier = null, nightK = 0, indoors = false;
   let blue = !!(progress.lantern && progress.lantern.blue);   // it holds the torch's blue flame: it burns whatever the hour, and its light is blue
+  let wet = false;   // under water (the fourth time) the hearth's flame is out: only the blue one burns there. It is back in every other time
   let warm = !!(progress.lantern && progress.lantern.warm);   // it holds the hearth's warm flame too (the Lamp Well): a blue heart with a warm rim
   const stand = home.clone();   // where it stands just now, while nobody carries it
   let seenIn = false;           // the room that is drawn just now (false: the plain)
@@ -320,6 +321,7 @@ export const makeLantern = (kit) => {
     kindle: (from, done) => { if (blue || kindling) return; if (reduceMotion) { blue = true; done(); return; } kindling = { t: 0, from: from.clone(), done }; },
     // catch the hearth's warm flame the same way (from: the flame in its niche). From then on it can light a fire bowl
     warm: () => warm,
+    wet: (yes) => { wet = yes; },   // under water or not (scene.js, "the times")
     warmUp: (from, done) => { if (warm || kindling) return; if (reduceMotion) { warm = true; done(); return; } kindling = { t: 0, from: from.clone(), done, warm: true }; },
     aloft: (yes) => { aloft = yes; drawn.floor(!yes); },   // carried through the air over a depth, it throws no shadows and lays no light on any floor
     floor: (yes) => drawn.floor(yes),   // …except where a floor does lie under it after all (up on the island in the sky, scene.js)
@@ -332,7 +334,7 @@ export const makeLantern = (kit) => {
     night: (k) => { nightK = k; },
     // every frame: what the one who carries it does just now is handed on to the drawing (frame() in makeLamp, above)
     frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
-      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand, warm ? 1 : 0));
+      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand, warm && !wet ? 1 : 0));
       lamp.at.copy(spot);
       lamp.color.copy(blue ? blueColor : warmColor);
       if (kindling) {

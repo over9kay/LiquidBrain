@@ -353,19 +353,22 @@ export const makeMountain = (kit) => {
   // the colours are worked out here, not by the scene's tint(): the mountain pales with distance and lights up by the torch
   const tones = Object.fromEntries(Object.entries({ ...ROCK, ground: "ochre" }).map(([k, c]) => [k, { day: new THREE.Color(token(c, "light")), night: new THREE.Color(token(c, "dark")), now: new THREE.Color() }]));
   const U = { uLit: { value: tones.lit.now }, uShade: { value: tones.shade.now }, uDark: { value: tones.dark.now }, uGround: { value: tones.ground.now }, uHaze: { value: tones.haze.now }, uLight: { value: tones.light.now },
-    uAir: { value: 0 }, uBack: { value: AIR.back }, uGlow: { value: 0 }, uBreath: { value: 0 } };
+    uAir: { value: 0 }, uBack: { value: AIR.back }, uGlow: { value: 0 }, uBreath: { value: 0 },
+    // the scene's own fading into the far (kit.murk: the water of the fourth time); three.js fills these in by itself
+    fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 }, fogDensity: { value: 0 } };
   const rockGeo = new THREE.BufferGeometry();
   rockGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   rockGeo.setAttribute("aInfo", new THREE.Float32BufferAttribute(info, 3));
   rockGeo.setAttribute("aOut", new THREE.Float32BufferAttribute(out, 3));
   const rock = new THREE.Mesh(rockGeo, new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
+    uniforms: U, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
     // shapes that lie in the same layer are simply painted one over the other, in the order they were made
     vertexShader: `
       attribute vec3 aInfo, aOut;
       uniform vec3 uLit, uShade, uDark, uGround, uHaze, uLight;
       uniform float uAir, uBack, uGlow, uBreath;
       varying vec3 vCol;
+      #include <fog_pars_vertex>
       void main() {
         vec3 c = aInfo.x < 0.5 ? uLit : aInfo.x < 1.5 ? uShade : aInfo.x < 2.5 ? uDark : uGround;
         if (aInfo.x < 2.5) c = mix(c, uHaze, clamp(uAir * (1.0 + uBack * aInfo.z) * (aInfo.x > 1.5 ? 0.55 : 1.0), 0.0, 1.0));
@@ -373,12 +376,16 @@ export const makeMountain = (kit) => {
         // worked out step by step exactly as the pen does for its strokes, so a line on a face lies at the very same depth
         vec4 mv = modelViewMatrix * vec4(position + aOut * uBreath, 1.0);
         gl_Position = projectionMatrix * mv;
+        vec4 mvPosition = mv;
+        #include <fog_vertex>
       }`,
     fragmentShader: `
       varying vec3 vCol;
+      #include <fog_pars_fragment>
       void main() {
         gl_FragColor = vec4(vCol, 1.0);
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }`,
   }));
   rock.frustumCulled = false;

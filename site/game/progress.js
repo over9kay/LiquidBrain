@@ -27,8 +27,13 @@
              the figure in the wall, the long wall; and the well's low gallery), "ruins" (up on the island in the sky),
              or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
-   time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), or "ajal"
-             (his hour: the hour it really is, which makes his cloak on the plain underneath cloth)
+   time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), "sea"
+             (far ahead, the sea over the plain: only with the third hand, dialHand below), or "ajal" (his hour: the
+             hour it really is, which makes his cloak on the plain underneath cloth)
+   dialHand  true once the third hand from the Ring of Hours has been set into that dial: it has a third hand of light,
+             and with all three hands set the dial reaches a fourth time, "sea" (far ahead, the sea over the plain).
+             A game saved before there was such a hand reads it as not so
+   dialThird the mark that third hand stands on (0 to 11, 0 = straight up); absent: straight up
    below     true while the walker is on the plain underneath, down the steps of the door in the ground
    runes     { lost, slots }  the runestones: where each lost one is ({ d, a2 }: "sand", "carried" on the bedroll, or
              "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
@@ -93,7 +98,7 @@
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */

@@ -58,6 +58,7 @@ const STARS = {
 const BIG_STARS = [[-0.38, 0.8, 9], [0.33, 0.47, 6], [-1.1, 0.5, 7.5], [1.22, 0.4, 7], [-0.75, 0.62, 5.5], [1.5, 0.66, 6]];
 // the planet's answer to a click: a stroke of light runs once round its rim, growing as it goes, and fades
 const ANSWER = { time: 1.3, fade: 0.5, still: 0.9, at: 1.16, width: 3.2, pieces: 48 };   // seconds once round; seconds it takes to fade after; with reduced motion, how long the whole ring is simply there; how far out from the planet's middle it runs (1 = the rim); how heavy the stroke is; how many pieces the whole ring is drawn in
+const UNDER_WATER = 0.72;  // seen from under water (the fourth time) the planet's face has gone over this far to the water's colour (0 = not at all, 1 = it is gone)
 const REST_INK = 0.3;      // while the planet rests and takes no click, its own lines are this faint (1 = as always)
 const PLANET_AT = 5400;    // how far away the planet is drawn: behind the mountain and the far ranges from anywhere on the plain, before the clouds
 const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
@@ -74,15 +75,16 @@ export const makeSky = (kit) => {
   const TILT = -0.14; // the planet's axis and ring lean the same way, as in the drawing
   const planet = new THREE.Group();
   // the planet's face is painted by a tiny shader: as it turns, belts and a storm spot slide across
-  const planetU = { uBase: { value: new THREE.Color() }, uBand: { value: new THREE.Color() }, uTurn: { value: 0 }, uTilt: { value: TILT } };
+  const planetU = { uBase: { value: new THREE.Color() }, uBand: { value: new THREE.Color() }, uTurn: { value: 0 }, uTilt: { value: TILT }, uWater: { value: new THREE.Color() }, uSunk: { value: 0 } };
   tint({ color: planetU.uBase.value }, "peach");
   tint({ color: planetU.uBand.value }, "rose");
+  tint({ color: planetU.uWater.value }, "sea-top");   // the water it is seen through in the fourth time (under(), below)
   const planetFace = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
     uniforms: planetU,
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
-      uniform vec3 uBase, uBand; uniform float uTurn, uTilt; varying vec2 vP;
+      uniform vec3 uBase, uBand, uWater; uniform float uTurn, uTilt, uSunk; varying vec2 vP;
       float edge(float d, float w){ return 1.0 - smoothstep(w - 0.006, w + 0.006, d); }
       void main(){
         float c = cos(-uTilt), s = sin(-uTilt);
@@ -96,7 +98,7 @@ export const makeSky = (kit) => {
         k = max(k, edge(abs(lat + 0.42 - 0.04 * sin(lon * 2.0 + 0.4)), 0.03) * 1.0);                   // southern belt
         float dl = mod(lon + 3.14159, 6.28318) - 3.14159;
         k = max(k, edge(length(vec2(dl / 0.32, (lat - 0.18) / 0.1)), 1.0) * 0.85);                    // storm spot
-        gl_FragColor = vec4(mix(uBase, uBand, k), 1.0);
+        gl_FragColor = vec4(mix(mix(uBase, uBand, k), uWater, uSunk), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -295,6 +297,8 @@ export const makeSky = (kit) => {
   const api = {
     // inside the mountain (world/room.js) there is no sky: the whole backdrop is put away, and brought back on the way out
     show: (yes) => { sky.visible = yes; },
+    // seen from under water (the fourth time, world/sea.js): no clouds and no stars, and the planet is a pale round in the water
+    under: (yes) => { far.visible = !yes; planetU.uSunk.value = yes ? UNDER_WATER : 0; },
     far,   // the clouds and the stars (the map editor, whose camera looks down, puts them away)
     // put the backdrop in its place on screen; call when the lens or the shape of the screen has changed (horizon: 0..1 from the top)
     place: (horizon) => {

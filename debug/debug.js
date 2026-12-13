@@ -44,7 +44,7 @@ const LOST = [             // the lost runestones (runes.js): their names in the
   { key: "l", label: "Lost l (in the cottage)" },
   { key: "a2", label: "Lost second a" },
 ];
-const TIME_NAMES = { now: "now", new: "when the avenue was new", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
+const TIME_NAMES = { now: "now", new: "when the avenue was new", sea: "far ahead: the sea stands over the plain (the fourth time)", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
 const WHERE = [            // where a lost runestone can be: its word in the saved game and in this window
   ["sand", "still lost"],
   ["carried", "on the bedroll"],
@@ -108,9 +108,10 @@ const FLAGS = [
   { label: "Ring of Hours: the wanderer is up in the tower's hour chamber (long ago, and only where it stands inside the tower)", get: p => !!(p.hours && p.hours.up), set: (p, on) => { p.hours = { time: "now", ...p.hours, up: on }; } },
   { label: "Ring of Hours: the pool has been drained by the sluice wheel in the water house (it stays dry long ago)", get: p => !!(p.hours && p.hours.dry), set: (p, on) => { p.hours = { time: "now", ...p.hours, dry: on }; } },
   { label: "Ring of Hours: the wanderer is in the room under the tower (long ago, the pool drained, and only where it stands inside the tower)", get: p => !!(p.hours && p.hours.under), set: (p, on) => { p.hours = { time: "now", ...p.hours, under: on }; } },
-  { label: "Ring of Hours: the third hand is taken from the hour chamber's dial (it lies across the bedroll)", get: p => !!p.thirdHand, set: (p, on) => { p.thirdHand = on; } },
-  { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = false; p.time = "now"; } } },
-  { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else p.time = "now"; } },
+  { label: "Ring of Hours: the third hand is taken from the hour chamber's dial (it lies across the bedroll)", get: p => !!p.thirdHand, set: (p, on) => { p.thirdHand = on; if (!on) { p.dialHand = false; if (p.time === "sea") p.time = "now"; } } },
+  { label: "Pocket watch taken", get: p => !!p.watch, set: (p, on) => { p.watch = on; if (!on) { p.dial = p.dialHand = false; p.time = "now"; } } },
+  { label: "Watch in the dial", get: p => !!p.dial, set: (p, on) => { p.dial = on; if (on) p.watch = p.gate = true; else { p.dialHand = false; p.time = "now"; } } },
+  { label: "Third hand in the dial in the rock (a third hand of light: with it the dial reaches the fourth time)", get: p => !!p.dialHand, set: (p, on) => { p.dialHand = on; if (on) p.thirdHand = p.dial = p.watch = p.gate = true; else if (p.time === "sea") p.time = "now"; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },
   // spelled out again in the slots, Ajal's name would bring the door straight back: so the slots are emptied with it
   { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on) p.below = false; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },

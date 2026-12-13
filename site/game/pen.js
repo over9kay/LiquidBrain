@@ -163,6 +163,7 @@ const STROKE_VERT = `
 const STROKE_FRAG = `
   #include <clipping_planes_pars_fragment>
   uniform vec3 uInk; uniform float uBreak, uOpacity;
+  uniform vec3 uPenMurk;                   // under water: from how far off a line grows faint, where it is faintest, and how much of it is gone there
   varying float vD, vW, vPw, vAlong, vSeed;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
@@ -174,6 +175,7 @@ const STROKE_FRAG = `
     float a = clamp(w + 0.5 - d, 0.0, clamp(2.0 * w, 0.0, 1.0));
     a *= 1.0 - uBreak * smoothstep(0.70, 0.78, n1(vSeed * 5.0 + vAlong * 0.9));   // the pen lifts now and then
     a *= uOpacity;
+    a *= 1.0 - uPenMurk.z * smoothstep(uPenMurk.x, uPenMurk.y, vPw);   // (vPw is how far off this point of the line lies)
     if (a < 0.004) discard;
     gl_FragColor = vec4(uInk, a);
     #include <colorspace_fragment>
@@ -383,6 +385,7 @@ export const createPen = (renderer) => {
     uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 }, uPenGlow: { value: 0 },
     uPenWind: { value: new THREE.Vector4(1, 0, 0, 0) },
     uPenLantern: { value: new THREE.Vector4(0, 3, 0, 0) }, uPenPool: { value: 5 },
+    uPenMurk: { value: new THREE.Vector3(1e9, 1e9 + 1, 0) },
   };
 
   /* ---------- strokes ---------- */
@@ -398,7 +401,7 @@ export const createPen = (renderer) => {
       uRes: shared.uRes, uDpr: shared.uDpr, uRef: shared.uRef, uSky: shared.uSky, uPenCut: shared.uPenCut,
       uInk: { value: new THREE.Color("#2b2521") }, uWidth: { value: width }, uOver: { value: over }, uWob: { value: wob },
       uBreak: { value: breaks }, uOpacity: { value: opacity }, uFixed: { value: fixed ? 1 : 0 },
-      uPenWind: shared.uPenWind, uSway: { value: sway }, uTaper: { value: taper },
+      uPenWind: shared.uPenWind, uSway: { value: sway }, uTaper: { value: taper }, uPenMurk: shared.uPenMurk,
     };
     const m = new THREE.ShaderMaterial({
       uniforms: u, vertexShader: STROKE_VERT, fragmentShader: STROKE_FRAG,
@@ -591,10 +594,12 @@ export const createPen = (renderer) => {
   const setLantern = (at, power, reach) => { shared.uPenLantern.value.set(at.x, at.y, at.z, power); shared.uPenPool.value = reach; };
   // the wind: x, z: which way it blows; force: how hard just now (0..1); time: the seconds it goes by (it stands still when they do)
   const setWind = (x, z, force, time) => { shared.uPenWind.value.set(x, z, force, time); };
+  // under water far lines grow faint: from near on, faintest at far, where this much of a line is gone (0 = the air is clear)
+  const setMurk = (near, far, gone) => { shared.uPenMurk.value.set(near, far, gone); };
   // how strongly things that give off light of their own glow just now (0..1; each thing's own share is its penGlow)
   const setGlow = (k) => { shared.uPenGlow.value = k; };
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, setLantern, round, light, LANTERN_LIFT };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, setLantern, setMurk, round, light, LANTERN_LIFT };
 };

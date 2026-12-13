@@ -19,6 +19,12 @@
    is the plain of that time (scene.js, "the times"). Set to anything
    else, nothing happens: the watch keeps showing the time you are in.
 
+   The third hand, brought from the hour chamber of the Ring of Hours
+   and set into the dial's middle, is a third hand of light: longer
+   than the other two, with a lozenge at its tip. It is turned like
+   them. The times of two hands are answered wherever it stands; one
+   time needs all three (TIMES.sea in kit.js).
+
    A pale patch on the floor is the light that falls in through the
    door: that is the way out.
 
@@ -45,7 +51,7 @@ const GLINT = { color: "light-dark(#f2c14e, #ffc24d)", size: 0.12, pace: 2.2, wi
 const WALL_LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", strength: 0.2 };   // the lantern's light on the back wall: its colour (the lantern's own) and how strong it is
 const WAY = { color: "light-dark(#dfe7ee, #5a6aa0)", wide: 2.5, spread: 1.1, long: 3.4, strength: 0.5 };   // the light that falls in through the door (exitLight in kit.js): its colour by day and by night, its width at the door, how much wider it gets, how far it reaches into the room, how strong it is
 const WATCH = { size: 0.15, case: "light-dark(#d9a93f, #e0b455)", face: "light-dark(#fdfcfa, #f1ecdf)", turn: 3 };   // the watch in the wall: half its width, its brass and its pale face (as in characters.js), and how fast its hands turn to another time (the higher, the faster)
-const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14, knob: 0.085, beat: [0.5, 2.6] };   // the two hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster); knob: the size of the round at each hand's tip, the place to take hold of it; beat: until a hand has first been turned the knobs swell and shrink, to say that they can be: by how much, and how fast. With reduced motion they are simply a little larger
+const HAND = { color: "light-dark(#e4edff, #8fb0ff)", wide: 0.075, from: 0.3, short: 0.84, long: 1.36, grip: 0.3, settle: 14, knob: 0.085, beat: [0.5, 2.6], third: 1.66, lozenge: [0.075, 0.1] };   // the hands of light on the dial: the torch's blue, the mountain's own light; half their width at the root, where they begin and how far the short and the long one reach (from the dial's middle); how near the pointer must come to take hold of one; how fast a hand that is let go finds its mark (the higher, the faster); knob: the size of the round at each hand's tip, the place to take hold of it; beat: until a hand has first been turned the knobs swell and shrink, to say that they can be: by how much, and how fast. With reduced motion they are simply a little larger; third: how far the third hand reaches, once it is in the dial (the longest: out to the dial's outer ring); lozenge: half the width and half the length of the lozenge at its tip, the place to take hold of it (it lies between the dial's two rings, beyond the long hand's round)
 const START = 1.4;                              // once the watch is in the wall: the seconds the hands of light take to grow
 const ANSWER = { time: 1.8, still: 1.2, at: 0.14, pen: 3, ink: 0.95 };   // the dial's answer when its hands stand at a time: a ring of light round its rim that swells and fades. time: how long that takes, in seconds; still: with reduced motion it simply shows for this long; at: how far outside the rim it runs; its pen; how strong it gets
 const MARKS = 12;                               // the marks on the dial: each hand rests on one of them
@@ -141,6 +147,20 @@ export const makeRoom = (kit) => {
     face.add(beam);
     return beam;
   });
+  // the third hand of light, once the third hand is in the dial: the longest, with a lozenge at its tip in place of the round
+  {
+    const [lw, ll] = HAND.lozenge, to = HAND.third, beam = new THREE.Group(), tip = new THREE.Group();
+    beam.add(quad([[-HAND.wide * 0.8, HAND.from, 0], [HAND.wide * 0.8, HAND.from, 0], [HAND.wide * 0.3, to - ll, 0], [-HAND.wide * 0.3, to - ll, 0]], beamMat));
+    tip.add(quad([[0, -ll, 0], [lw, 0, 0], [0, ll, 0], [-lw, 0, 0]], beamMat));
+    tip.position.y = to - ll;
+    beam.add(tip);
+    beam.userData.knob = tip;
+    beam.position.z = 0.011;
+    beam.visible = false;
+    face.add(beam);
+    lights.push(beam);
+  }
+  const REACH = [HAND.short, HAND.long, HAND.third - HAND.lozenge[1]];   // how far each hand reaches from the dial's middle (the third: to the middle of its lozenge)
   // the dial's answer: a ring of light just outside its rim
   const ringInk = inkLine(HAND.color, ANSWER.pen, { over: 0, wob: 0.3, opacity: 0 });
   const ring = lines(circleSegs(DIAL.rim + ANSWER.at, DIAL.rim + ANSWER.at, 80), ringInk);
@@ -181,11 +201,14 @@ export const makeRoom = (kit) => {
   // where a watch's hands stand for an address: the long one on its mark, the short one a little past its own, as on any watch
   const onWatch = ([short, long]) => [(short + long / MARKS) * STEP, long * STEP];
   const time = TIMES[progress.time] ? progress.time : "now";   // the time this game is in: a game saved before there were times is in now
-  const rests = [...TIMES[time]];        // the marks the two hands of light stand on (short, long)
+  let third = set && !!progress.dialHand, thirdSince = third ? 1e3 : 0;   // is the third hand in the dial, and for how many seconds
+  // the marks the hands of light stand on (short, long, third). The third stands where its time has it, or where it was left
+  const rests = [TIMES[time][0], TIMES[time][1], TIMES[time].length > 2 ? TIMES[time][2] : Number.isInteger(progress.dialThird) ? ((progress.dialThird % MARKS) + MARKS) % MARKS : 0];
   const turned = rests.map(m => m * STEP);   // where they are drawn just now (radians, clockwise from straight up)
   const watchTo = onWatch(TIMES[time]), watchNow = [...watchTo];   // where the watch's own hands belong, and where they are just now
-  let held = -1;      // the hand of light the pointer holds (0 short, 1 long, -1 none)
+  let held = -1;      // the hand of light the pointer holds (0 short, 1 long, 2 the third, -1 none)
   let ready = set;    // the hands of light have grown and can be turned
+  let ready3 = third; // and so has the third
   let answer = null;  // seconds since the dial began to answer (null: it does not)
   let touched = false;   // a hand has been turned in this visit: the knobs need not call for it any more
   let beat = 0;       // seconds the knobs have been swelling and shrinking
@@ -196,17 +219,19 @@ export const makeRoom = (kit) => {
   const onWall = (ray) => (ray.intersectPlane(wall, met) ? { x: met.x - cx, y: met.y - DIAL.y } : null);
   // how far that spot lies from a hand of light, and which hand it would take hold of (-1: none)
   const farFrom = (p, i) => {
-    const to = i ? HAND.long : HAND.short, dx = Math.sin(turned[i]), dy = Math.cos(turned[i]), along = THREE.MathUtils.clamp(p.x * dx + p.y * dy, HAND.from, to);
+    const to = REACH[i], dx = Math.sin(turned[i]), dy = Math.cos(turned[i]), along = THREE.MathUtils.clamp(p.x * dx + p.y * dy, HAND.from, to);
     return Math.hypot(p.x - dx * along, p.y - dy * along);
   };
   const handAt = (ray) => {
     const p = ready ? onWall(ray) : null;
     if (!p) return -1;
-    const d = [farFrom(p, 0), farFrom(p, 1)];
-    if (Math.min(...d) > HAND.grip) return -1;
-    // where both lie under the pointer (one on top of the other, or near the middle), the short one is taken near the middle and the long one further out
-    if (Math.abs(d[0] - d[1]) < HAND.grip / 3) return Math.hypot(p.x, p.y) > HAND.short ? 1 : 0;
-    return d[0] < d[1] ? 0 : 1;
+    const d = [farFrom(p, 0), farFrom(p, 1), ready3 ? farFrom(p, 2) : Infinity], least = Math.min(...d);
+    if (least > HAND.grip) return -1;
+    // where more than one lies under the pointer (one on top of the other, or near the middle), the shortest that reaches as far
+    // out as the pointer is taken (to the outer edge of its tip): the short one near the middle, the longer ones further out.
+    // The third's lozenge lies wholly beyond the long hand's round, between the dial's two rings, so each tip is a place of its own
+    const under = [0, 1, 2].filter(i => d[i] - least < HAND.grip / 3), far = Math.hypot(p.x, p.y);
+    return under.find(i => REACH[i] + HAND.knob >= far) ?? under[under.length - 1];
   };
   const show = (dt) => {
     watch.visible = set || placing > 0;
@@ -218,11 +243,15 @@ export const makeRoom = (kit) => {
     // the hands of light grow out of the middle once the watch is in; one that is not held finds its mark
     const grown = set ? (reduceMotion ? 1 : smooth(since / START)) : 0;
     ready = grown >= 1;
+    if (third) thirdSince += dt;
+    const grown3 = third ? Math.min(grown, reduceMotion ? 1 : smooth(thirdSince / START)) : 0;   // the third grows the same way once it is in
+    ready3 = grown3 >= 1;
     lights.forEach((beam, i) => {
+      const long = i === 2 ? grown3 : grown;
       if (i !== held) turned[i] = toward(turned[i], rests[i] * STEP, reduceMotion ? 1 : 1 - Math.exp(-dt * HAND.settle));
-      beam.visible = grown > 0.01;
+      beam.visible = long > 0.01;
       beam.rotation.z = -turned[i];
-      beam.scale.set(1, Math.max(0.01, grown), 1);
+      beam.scale.set(1, Math.max(0.01, long), 1);
       beam.userData.knob.scale.setScalar(touched ? 1 : 1 + HAND.beat[0] * (reduceMotion ? 0.5 : 0.5 + 0.5 * Math.sin(beat * HAND.beat[1] - i)));
     });
     beat += dt;
@@ -258,20 +287,25 @@ export const makeRoom = (kit) => {
     view: { x: cx, z: north },                             // what the lens comes close to meanwhile: the foot of the dial
     hollow: new THREE.Vector3(cx, DIAL.y, north + 0.05),
     hasWatch: () => set,
+    // the third hand: is it in the dial; set it in (its hand of light grows); the mark it stands on (to be saved)
+    hasHand: () => third,
+    setHand: () => { third = true; thirdSince = 0; touched = false; },
+    thirdAt: () => rests[2],
     // the watch on its way from the hand into the hollow: k 0..1, at: where the hand holds it (in the world)
     place: (k, at) => { placing = k; if (at) from.copy(face.worldToLocal(at.clone())); },
     // it is in: the hands of light grow
     start: () => { set = true; since = 0; placing = 0; },
     /* the hands of light. ray: the line from the lens through the pointer (a THREE.Ray).
        over(ray): is a hand under the pointer; grab(ray): take hold of it (true if there was one); dragTo(ray): turn the held
-       hand toward the pointer; drop(): let go: it comes to rest on the nearest mark. Returns the marks both hands then stand on */
+       hand toward the pointer; drop(): let go: it comes to rest on the nearest mark. Returns the marks the hands then stand on:
+       short, long, and the third's once it is in the dial */
     over: (ray) => handAt(ray) >= 0,
     grab: (ray) => { held = handAt(ray); if (held >= 0) touched = true; return held >= 0; },
     dragTo: (ray) => { const p = held >= 0 ? onWall(ray) : null; if (p && Math.hypot(p.x, p.y) > 0.05) turned[held] = Math.atan2(p.x, p.y); },
     drop: () => {
       if (held >= 0) rests[held] = ((Math.round(turned[held] / STEP) % MARKS) + MARKS) % MARKS;
       held = -1;
-      return [...rests];
+      return third ? [...rests] : rests.slice(0, 2);
     },
     // the hands stand at a time, and the plain outside is that time's now (scene.js): the dial answers, the watch's hands turn to it
     arrive: (id) => { const to = onWatch(TIMES[id]); watchTo[0] = to[0]; watchTo[1] = to[1]; answer = 0; },
