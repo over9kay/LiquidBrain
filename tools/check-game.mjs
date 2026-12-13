@@ -217,6 +217,9 @@ const VIEWS = [
   // what the water did: the cottage at night with its lamp out and sea grass at its foot, and the cleft behind the blue torch grown shut
   { name: "5a6-fourth-time-the-cottage-under-water-at-night", size: DESKTOP, save: { walker: { x: 217.8, z: -36 }, night: true, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5a7-fourth-time-the-cleft-behind-the-torch-grown-shut", size: DESKTOP, save: { walker: { x: 0, z: -1744 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  // …and what the sea has washed bare (step 4c): the paved way from the gate, and the head of the stair it leads to, shut
+  { name: "5a8-fourth-time-the-paved-way-from-the-gate", size: DESKTOP, save: { walker: { x: 1, z: -1700 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "5a9-fourth-time-the-head-of-the-stair-in-the-seas-bed", size: DESKTOP, save: { walker: { x: 2, z: -1661.9 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

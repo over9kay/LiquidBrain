@@ -93,7 +93,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js.
+   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js, sea.js, seagrass.js, seastair.js.
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -109,6 +109,7 @@ import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeSea } from "./world/sea.js";
 import { makeSeaGrass } from "./world/seagrass.js";
+import { makeSeaStair } from "./world/seastair.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
@@ -215,6 +216,7 @@ const flameClue = part("flameclue", "Places", makeFlameClue, () => ({ torch: mou
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const seaStair = part("seastair", "Places", makeSeaStair, () => ({ gate: mountain.gate }));   // seastair.js: the head of the stair in the sea's bed and the paved way to it, in the fourth time
 const seaGrass = part("seagrass", "Plants", makeSeaGrass, () => ({ boxes: [...avenue.obstacles, tree, ...cottage.blocks, dryTree].map(o => o.box),
   curtains: [{ x: mountain.gate.x, z: -WORLD + 0.15, wide: 5.2, tall: [3.5, 8] }, { x: mountain.slab.x, z: -WORLD + 1.1, wide: 4.6, tall: [3, 6] }] }));   // seagrass.js: the sea grass at the feet of the stones, the cottage and the trees, in the fourth time
 const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lantern }));   // room.js: what lies behind the door in the rock
@@ -320,15 +322,16 @@ let markerAge = 9;
         of light on the ground (seaLook() below). Nobody stands under the dry tree. There is no wind down there, so nothing
         flies (not by the wind's word, nor by the small obelisk), and the hearth's warm flame is out: the lantern burns blue
         only, and lights no fire bowl. All of that holds out on the plain; in a room, and back in any other time, it is as
-        ever. What else the water did to the plain is not built yet.
+        ever. The sea has also washed bare an old paved way from the mountain's gate and, where it ends, the head of a
+        stair in the sea's bed, shut (world/seastair.js): both are there in this time only.
    What the wanderer carries, the runestones and the word in the slots, the rabbit, the flower and the planet are the same in
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
-  now: ["newstones", "underside", "cloak", "sea", "seagrass"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass"],
+  now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair"],
   sea: ["newstones", "underside", "cloak", "flower"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass"],
+  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair"],
 };
 AWAY.ajal = AWAY.now;
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -347,6 +350,7 @@ const applyTime = () => {
   if (there("ajal")) inTheWay.push(dryTree, ajal);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
+  if (there("seastair")) inTheWay.push(seaStair);
   if (there("keyplate")) inTheWay.push(keyPlate);
   if (there("windows")) inTheWay.push(windows);   // the open door in the third stone stands out into the avenue
 };
@@ -402,7 +406,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -441,7 +445,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -820,6 +824,8 @@ renderer.domElement.addEventListener("click", e => {
     });
     return;
   }
+  // the head of the stair in the sea's bed: go to its foot. It is shut, and stays so
+  if (hit.seastair) { walkTo(seaStair.foot); return; }
   // the stairs on the plain underneath: go to their foot, and up
   if (hit.stairs) { walkTo(under.foot, () => { if (walker.position.distanceTo(under.foot) < 0.6) go(false); }); return; }
   // Ajal's cloak underneath: kneel at its shadow, or, once it is cloth, put it on ("the empty cloak" below)
@@ -2607,6 +2613,7 @@ export const debugTools = {
       { name: "Door in the rock", ...south(mountain.door.at) },
       { name: "Blue torch at the gate", x: mountain.gate.x, z: -WORLD + BESIDE },
       { name: "Slab west of the torch, and the bowl outside it", ...south(mountain.slab, BESIDE * 2) },
+      { name: "Head of the stair in the sea's bed (only there far ahead, under water: the fourth time)", x: seaStair.foot.x, z: seaStair.foot.z },
       { name: "Bowl under the island", ...south(island.bowl, BESIDE * 2) },
       { name: "Ring of Hours: before the gate and its sundial, far in the north-east", x: hourRing.lands.x, z: hourRing.lands.z },
       { name: "Ring of Hours: inside, on the way from the gate to the middle", x: hourRing.inside.x, z: hourRing.inside.z },
@@ -2776,6 +2783,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "new", name: "The plain when the avenue was new", time: "new" },
   { id: "hours-then", name: "The plain, with the Ring of Hours long ago (the garden)", time: "now", hours: "then" },
   { id: "hours-ahead", name: "The plain, with the Ring of Hours far ahead (the grove)", time: "now", hours: "ahead" },
+  { id: "sea", name: "The plain far ahead, under water (the fourth time; drawn dry here)", time: "sea" },
   { id: "below", name: "The plain underneath", time: "now", below: true },
   { id: "below-ajal", name: "Underneath, at Ajal's hour (his cloak is cloth)", time: "ajal", below: true },
   { id: "room", name: "The room behind the door in the rock", time: "now", inside: "rock" },
