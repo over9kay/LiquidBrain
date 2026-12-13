@@ -35,7 +35,7 @@
              A game saved before there was such a hand reads it as not so
    dialThird the mark that third hand stands on (0 to 11, 0 = straight up); absent: straight up
    below     true while the walker is on the plain underneath, down the steps of the door in the ground
-   runes     { lost, slots }  the runestones: where each lost one is ({ d, a2 }: "sand", "carried" on the bedroll, or
+   runes     { lost, slots }  the runestones: where each lost one is ({ d, a2, s }: "sand", "carried" on the bedroll, or
              "here" at the front stone), and which stone sits in each of the front stone's four slots, top to bottom
              (its letter, "a2" for the second a, null: empty)
    cellar    { open }  set once Ajal's name has been spelled in the slots: he is gone, and a wooden door lies in the
@@ -86,7 +86,7 @@
              was there reads it as not so. null: nothing has been done there yet, and it is now
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
-   tide      the Tide Halls under the sea's bed, { sill, cistern, lock, floats }: for each hall { level, dir, on }: at which
+   tide      the Tide Halls under the sea's bed, { sill, cistern, lock, floats, deep }: for each hall { level, dir, on }: at which
              of its levels the water stands (0 low, 1 half, 2 high), which way the tide wheel last sent it (1 up,
              -1 down), and where in the hall the wanderer stood when the game was left ("floor" or "float", in the
              Sill and the Lock "ledge", in the Cistern "mid" or "top" for its galleries; world/tidesill.js,
@@ -97,6 +97,10 @@
              chamber's (0 low, 1 level with the weir, 2 the floats lie as a stair), chain (the windlass at
              its end is turned, for good: the grating in the Cistern's basin stands lifted), and on: "floor",
              "float", "weir", "row" (on the floats of the stair) or "land" (on the landing).
+             The deep chamber (deep; world/tidedeep.js) keeps { level, dir, risen, on }: its water (0 low, 1
+             high: its float is up in its shaft, at the foot of the stair down), risen (the float has carried
+             the wanderer up once: the lid at the stair's foot stands open, for good), and on: "floor" or
+             "float".
              null: nothing has been turned there yet, the water is low
              (a lantern set down in the ring before the stair in the sea's bed is saved as lantern.planted with
              in: "sea": it stands out on the plain of the fourth time, in no room)

@@ -25,7 +25,7 @@
 
    It draws nothing by itself. The halls are parts of their own
    (tidestair.js, tidesill.js, tidecistern.js, tidelock.js,
-   tidefloats.js); each asks here for its pieces. The rules of the
+   tidefloats.js, tidedeep.js); each asks here for its pieces. The rules of the
    place are in scene.js, "the Tide Halls". With reduced motion
    nothing sways or drifts.
 ------------------------------------------------------------------- */
@@ -98,8 +98,9 @@ export const makeTideKit = (kit) => {
   /* the water of a hall. It fills the box between x0 and x1 and between the walls at `north` and at `south` (the hall's
      open side), from the floor at height 0 up. set(y) lays its surface at the height y (set(y, false): without its
      surface, for a basin that is full while the water of its hall stands over it); frame(t) lets the light on it
-     move. Everything is built one unit high and stretched to the level, so nothing is built anew while the water moves */
-  const water = ({ x0, x1, north, south }) => {
+     move. floor: false for water that stands over no floor (in a shaft): it throws no net of light.
+     Everything is built one unit high and stretched to the level, so nothing is built anew while the water moves */
+  const water = ({ x0, x1, north, south, floor = true }) => {
     const g = new THREE.Group(), e = 0.03, see = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
     // its colour on the walls under the surface, and across the open side, so that whatever stands in it is seen through it
     const wash = flat(HALL.wash, { ...see, opacity: WATER.wash, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), walls = new THREE.Group();
@@ -130,7 +131,7 @@ export const makeTideKit = (kit) => {
     const set = (y, lid = true) => {
       walls.visible = y > 0.02;
       top.visible = lid && y > 0.02;
-      net.visible = y > N.from;
+      net.visible = floor && y > N.from;
       walls.scale.y = Math.max(y, 0.001);
       top.position.y = y;
     };

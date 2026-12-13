@@ -35,8 +35,11 @@
    A chain hangs from an iron arm high on the west wall down into the
    basin. It holds the grating in the basin's floor. At the Float
    Stair's end is the windlass that hauls it: from then on the
-   grating stands lifted in the basin, and the dark under it is open
-   (what lies down there is not built yet).
+   grating stands lifted in the basin, and the dark under it is open:
+   the way down into the deep chamber (tidedeep.js). It is taken from
+   the floor at the basin's west rim, while the water stands low:
+   click the opening, or walk into it from the rim, and the wanderer
+   climbs down into the basin and into the dark.
 
    The lens never follows a height, so the hall does: it sinks by as
    much as the wanderer has risen (`frame`), as the Sill does.
@@ -77,6 +80,10 @@ const SPOUT = { from: 3.4, over: 1.6, wide: 1.6, tall: 0.9, strokes: 7, pace: 5 
 // thick they are, how far it swings up once the chain is hauled (radians; its hinge is on the side away from you), how
 // high over the top gallery's floor the iron arm on the west wall holds the chain, and how thick arm and chain are drawn
 const GRATE = { x: -7.1, from: 1.3, wide: 2.4, bars: 5, bar: 0.09, up: 1.35, over: 4.7, arm: 0.16, chain: 0.07 };
+// the way down through the opening under the grating: how far west of the basin's rim the wanderer stands to take it,
+// how deep it sinks on its way to the opening's middle (out of sight), and how high over the floor a click on the
+// opening still counts
+const DOWN = { off: 0.5, drop: 3.1, click: 1.1 };
 // the window over the top gallery: how far east of the hall's middle its middle lies, how high over the gallery's floor,
 // its radius, the width of its rim of stone, how many stones the rim shows, and how finely its view is cut to the round
 const WINDOW = { x: 4.6, over: 2.75, r: 2, rim: 0.32, stones: 14, cols: 40 };
@@ -230,6 +237,12 @@ export const makeTideCistern = (kit) => {
     hung.quaternion.setFromUnitVectors(upright, way.normalize());
   };
   g.add(lines(ironEdges, ironInk));
+  // what a click on the opening hits, once the grating is lifted: the room over it (the opening itself lies under the floor)
+  const downHit = new THREE.Mesh(new THREE.BoxGeometry(R.wide, B + DOWN.click, R.wide));
+  downHit.position.set((rx0 + rx1) / 2, (DOWN.click - B) / 2, (rz0 + rz1) / 2);
+  downHit.visible = false;
+  downHit.userData.to = "deep";   // click it to go down
+  g.add(downHit);
 
   /* ---------- where the wanderer can walk: on the floor round the basin, on the float, or on a gallery ---------- */
   // (a game that was left in here is picked up where the wanderer stood; whoever comes in afresh stands on the floor)
@@ -264,6 +277,7 @@ export const makeTideCistern = (kit) => {
     const drop = sy - Math.max(y, 0);
     falls.forEach((l, n) => { l.visible = spill(); l.position.y = sy - (reduceMotion ? n / 3 : (t * SPOUT.pace / drop + n / 3) % 1) * drop; });
     hang(chain());
+    downHit.userData.off = !chain();
     g.position.y = -stood;
   };
   stood = height();
@@ -278,7 +292,7 @@ export const makeTideCistern = (kit) => {
   const spot = ([east, toward]) => new THREE.Vector3(shaftX + east, 0, face + toward);
   return {
     group: g,
-    meshes: [exit.mesh, ...fills, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, the doorways into the Lock and into the Float Stair, and the wheels
+    meshes: [exit.mesh, ...fills, downHit, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, the doorways into the Lock and into the Float Stair, the opening under the lifted grating, and the wheels
     obstacles: blocks,
     dark: true,                      // under the sea's bed: the rock's dark behind the picture, whatever the hour (scene.js)
     box,
@@ -294,7 +308,15 @@ export const makeTideCistern = (kit) => {
     midDoor: { step: new THREE.Vector3(cx + DOORS.mid, 0, north + DOORS.step), at: new THREE.Vector3(cx + DOORS.mid, 0, north), half: DOORWAY.wide / 2, isOpen: () => on === "mid" },
     // the doorway on the top gallery, into the Float Stair: the same of it
     topDoor: { step: new THREE.Vector3(cx + DOORS.top, 0, north + DOORS.step), at: new THREE.Vector3(cx + DOORS.top, 0, north), half: DOORWAY.wide / 2, isOpen: () => on === "top" },
-    // the wanderer comes in (at: "floor", "mid" or "top"): from the Sill it stands on the floor, from the Lock on the
+    // the way down through the opening under the grating, into the deep chamber: where the wanderer stands at the basin's
+    // west rim, the opening's middle, half its width, whether it is open (the grating lifted, the wanderer on the floor,
+    // the water low and at rest), and how high the wanderer stands on the way: it sinks into the basin and the opening
+    deepDoor: {
+      step: new THREE.Vector3(bx0 - DOWN.off, 0, (rz0 + rz1) / 2), at: new THREE.Vector3((rx0 + rx1) / 2, 0, (rz0 + rz1) / 2), half: R.wide / 2,
+      isOpen: () => chain() && on === "floor" && lies() === 0,
+      rise: (p) => { const k = THREE.MathUtils.clamp((p.x - bx0) / ((rx0 + rx1) / 2 - bx0), 0, 1); return -DOWN.drop * k * k * (3 - 2 * k); },
+    },
+    // the wanderer comes in (at: "floor", "mid" or "top"): from the Sill and from the deep chamber it stands on the floor, from the Lock on the
     // middle gallery, from the Float Stair on the top one
     arrive: (at) => { on = at; stood = height(); lay(); show(); },
     // what the saved game keeps of it: the water's level, which way the wheel last sent it, and where the wanderer stands

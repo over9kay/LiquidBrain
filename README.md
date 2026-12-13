@@ -90,11 +90,12 @@ site/                     The website: only this folder is published
       seagrass.js         The sea grass of that time: tufts at the feet of the stones, the cottage and the trees, and the curtains grown across the mountain's two ways in
       seastair.js         The head of a stair in the sea's bed, under a slab with the wave on it, the old paved way from the mountain's gate that leads to it, and the ring before it: the lantern set down there opens the stair (that time only)
       tidekit.js          What the halls of the Tide Halls share: their colours, the water of a hall, a tide wheel, a sluice wheel, a float
-      tidestair.js        Tide Halls: the long stair down from the sea's bed
+      tidestair.js        Tide Halls: the long stair down from the sea's bed, and at its foot the mouth of the deep chamber's float shaft
       tidesill.js         Tide Halls: the Sill, the first hall, with its tide wheel, its water and its float
       tidecistern.js      Tide Halls: the Cistern, the heart, with its basin, its galleries, its float and a wheel on every gallery
       tidelock.js         Tide Halls: the Lock, the east wing, two chambers with a gate between them, and the spill that feeds the Cistern
       tidefloats.js       Tide Halls: the Float Stair, the west wing, with its lift, its floats on chains, the gate on its chain and the windlass
+      tidedeep.js         Tide Halls: the deep chamber under the Cistern, with the runestone S, the picture and the float in its shaft
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak
