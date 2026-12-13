@@ -1,6 +1,6 @@
-# Liquid Brain
+# Nirodha
 
-The game Liquid Brain at https://liquidbrain.games/liquidbrain/: a small inked world you walk through. The start page of liquidbrain.games, where a visitor chooses a game, is another project (`over9kay/liquidbrain-start`). Plain HTML, CSS and JavaScript. No build step, and the game uses no packages.
+[Play Nirodha](https://nirodha.liquidbrain.games/): a small inked world you walk through. The start page of liquidbrain.games, where a visitor chooses a game, is another project (`over9kay/liquidbrain-start`). Plain HTML, CSS and JavaScript. No build step, and the game uses no packages.
 
 ## What you can do in the game
 
@@ -55,7 +55,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
 | `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
 | `npm run music` | Makes the small web versions of every track in `Music/` and writes the list the game plays from (see "Music" below) |
-| `npm run check:live` | Compares liquidbrain.games/liquidbrain/ with this folder (GitHub runs it after every merge) |
+| `npm run check:live` | Compares liquidbrain.games/nirodha/ with this folder (GitHub runs it after every merge) |
 
 ## What's where
 
@@ -178,13 +178,15 @@ start-game.cmd            Double-click to update this folder and start the game 
 package.json              The commands (npm start, npm run check) and the tools' packages
 eslint.config.js          What the linter looks for
 .github/workflows/        The checks GitHub runs
-worker/index.js           Sends an address outside /liquidbrain/ on to the game (previews have no start page)
-wrangler.jsonc            Cloudflare setup: publish site/ under liquidbrain.games/liquidbrain/
+worker/index.js           Sends an address outside /nirodha/ on to the game (previews have no start page)
+wrangler.jsonc            Cloudflare setup: publish site/ under liquidbrain.games/nirodha/
 ```
 
 ## How it gets online
 
-Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes live at liquidbrain.games/liquidbrain/, and every other branch gets a preview address, posted on its pull request. Nothing is uploaded by hand. More in `docs/how-it-works.md` under "Publishing".
+The gallery routes nirodha.liquidbrain.games to the existing Cloudflare service `liquidbrain`. Keep that binding and the existing storage keys to preserve builds and saved games. The previous /liquidbrain/ path forwards to /nirodha/ on the same host.
+
+Cloudflare publishes the folder `site/` by itself: what is merged to `main` goes live at liquidbrain.games/nirodha/, and every other branch gets a preview address, posted on its pull request. Nothing is uploaded by hand. More in `docs/how-it-works.md` under "Publishing".
 
 ## Working on it
 

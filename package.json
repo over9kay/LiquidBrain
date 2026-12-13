@@ -1,7 +1,7 @@
 {
-  "name": "liquidbrain",
+  "name": "nirodha",
   "private": true,
-  "description": "Tools for working on liquidbrain.games. The game itself uses no packages.",
+  "description": "Tools for working on Nirodha. The game itself uses no packages.",
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",

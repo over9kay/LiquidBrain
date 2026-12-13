@@ -1,4 +1,4 @@
-/* npm run check:live: is the live game (liquidbrain.games/liquidbrain/) the same as this folder?
+/* npm run check:live: is the live game (liquidbrain.games/nirodha/) the same as this folder?
 
    Cloudflare publishes main by itself, and a few times it has missed a merge without saying so.
    This fetches every published file from the live site and compares it with the file here.
@@ -18,7 +18,7 @@ const look = async () => {
   const differs = [];
   for (const file of published().filter(f => !RULES.includes(f))) {
     try {
-      const res = await fetch(`${base}/${file}`, { cache: "no-store", redirect: "follow", headers: { "user-agent": "liquidbrain-live-check" } });
+      const res = await fetch(`${base}/${file}`, { cache: "no-store", redirect: "follow", headers: { "user-agent": "nirodha-live-check" } });
       if (!res.ok) { differs.push(`${file}: the live site answers ${res.status}`); continue; }
       if (!same(file, Buffer.from(await res.arrayBuffer()), fs.readFileSync(path.join(SITE, file)))) differs.push(`${file}: differs`);
     } catch (e) { differs.push(`${file}: ${e.cause?.code || e.message}`); }
