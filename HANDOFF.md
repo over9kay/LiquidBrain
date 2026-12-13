@@ -39,6 +39,8 @@ npm run shots        pictures of fixed views in tools/shots/, to show the owner
 
 GitHub runs the same checks on every pull request ("Check" workflow). A failing check is fixed, never switched off.
 
+The game start check opens the game from about 190 saved views, one after the other, and takes 15 to 20 minutes on a slow machine and about 15 on GitHub (the workflow's limit is 30 minutes; every new view adds a few seconds). Don't change files while it runs: it serves them as they are.
+
 ## How changes land and go live
 
 1. Work on a branch, open a pull request, run `npm run check`.
@@ -80,9 +82,9 @@ In play order (the walkthrough below has every step):
 
 1. **The plain.** The avenue of stones, the planet that switches day and night, the flower, the lantern, the key and the cottage, the wanderer's copy, the rabbit and the pocket watch, the door in the rock and its dial, the times of the plain (the avenue when it was new), the runestones and the words spelled in the front stone's slots (WIND to fly; AJAL for the door in the ground where Ajal stood; LAJA to call him back), Ajal and his embrace (one ending), the plain underneath and the empty cloak (the other ending), the stone windows and the stone room, the dark passage and the blue flame.
 2. **The quarry** on the mountain's far side, and **the Lamp Well** under it (temple 1): the lantern's shadows are solid; it gives the warm flame.
-3. **The Wind Ruins** on the island in the sky (temple 2): reached on the warm air of a lit bowl; it points to the round in the north-east.
-4. **The Ring of Hours** in the north-east (temple 3): one place in three times; it gives the third clock hand.
-5. **The fourth time**: the third hand on the dial reaches a time when the sea stands over the plain. **The Tide Halls** (temple 4) under a stair in the sea's bed give the runestone S, and SAIL moves the wanderer through the water.
+3. **The Wind Ruins** on the island in the sky (temple 2): reached on the warm air of a bowl that the warm flame lights; it gives the sundial's pointer, and a stone ring up there looks at the round in the north-east.
+4. **The Ring of Hours** in the north-east (temple 3): one place in three times, turned by setting the pointer into its sundials; it gives the third clock hand.
+5. **The fourth time**: the third hand on the dial reaches a time when the sea stands over the plain. **The Tide Halls** (temple 4) lie under a stair in the sea's bed, which opens when the lantern with the blue flame is set into the ring before it (the lantern stays up there). Their rule is the tide: wheels raise and lower the water, and floats rise with it. They give the runestone S, and SAIL in the slots moves the wanderer through the water of the fourth time, and nowhere else.
 
 All of it is on `main` and live. The temples are built **bare** (plain shapes to judge the layout by); drawing them properly is a natural next phase, but nobody has asked for it yet.
 
