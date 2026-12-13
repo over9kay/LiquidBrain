@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { REPO, serve } from "./site.mjs";
+import { REPO, GAME, serve } from "./site.mjs";
 
 const SHOTS = process.argv.includes("--shots");
 const OUT = path.join(REPO, "tools", "shots");
@@ -287,7 +287,13 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
 };
 
 const gameReady = () => document.body.classList.contains("gl-ready") && !document.body.classList.contains("no-gl") && !!document.querySelector("#stage canvas");
-for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
+for (const v of VIEWS) await visit({ ...v, url: `${site.url}/${GAME}/`, ready: gameReady });
+// the start page, where a visitor chooses a game: its three pictures must be inked, at desktop and phone size, and an old
+// address with the hidden word behind it (?reset) must still arrive at the game
+const startReady = () => [...document.querySelectorAll("canvas[data-picture]")].length === 3 && [...document.querySelectorAll("canvas[data-picture]")].every(c => c.width > 0 && c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] > 0);
+await visit({ name: "0-start-page", url: `${site.url}/`, ready: startReady });
+await visit({ name: "0-start-page-phone", url: `${site.url}/`, size: PHONE, ready: startReady });
+await visit({ name: "0-start-page-old-address", url: `${site.url}/?reset`, ready: () => document.location.pathname === "/liquidbrain/" && document.body.classList.contains("gl-ready"), shot: false });
 await visit({ name: "impressum", url: `${site.url}/impressum.html`, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows
 // (and it must have the field that raises and lowers a thing in the air, the island: the owner moves it there)

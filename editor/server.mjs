@@ -78,7 +78,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (!info || !info.isFile()) return send(res, 404, "not found");
     let data = await readFile(file);
-    if (file === path.join(SITE, "index.html")) data = String(data).replace("</body>", `${DEBUG_TAG}\n</body>`);
+    if (file === path.join(SITE, "liquidbrain", "index.html")) data = String(data).replace("</body>", `${DEBUG_TAG}\n</body>`);
     res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
     res.end(req.method === "HEAD" ? undefined : data);
   } catch (e) {
@@ -94,7 +94,7 @@ server.on("error", (e) => {
 });
 server.listen(PORT, "127.0.0.1", () => {
   const url = `http://localhost:${PORT}/editor/`;
-  console.log(`\nMap editor:  ${url}\nThe site:    http://localhost:${PORT}/\n\nLeave this window open while you work. Close it (or press Ctrl+C) to stop.\n`);
+  console.log(`\nMap editor:  ${url}\nThe game:    http://localhost:${PORT}/liquidbrain/\n\nLeave this window open while you work. Close it (or press Ctrl+C) to stop.\n`);
   if (process.argv.includes("--no-open")) return;
   const cmd = process.platform === "win32" ? `start "" "${url}"` : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
   exec(cmd, () => {});

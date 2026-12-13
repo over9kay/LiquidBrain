@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // the folder Cloudflare publishes (assets.directory in wrangler.jsonc)
 export const SITE = path.join(REPO, "site");
+// the game's own folder inside the site: its page is site/liquidbrain/index.html and it answers at /liquidbrain/.
+// The page at the site's root is the start page, where a visitor chooses a game
+export const GAME = "liquidbrain";
 // the address the site is live at
 export const LIVE = "https://liquidbrain.games";
 // files in the site's folder that are rules for Cloudflare: it reads them and never serves them
@@ -64,7 +67,7 @@ export const serve = ({ port = 0, beside = [], debug = false } = {}) => new Prom
       }
       fs.readFile(file, (e, data) => {
         if (e) return send(404, "not found");
-        if (debug && file === path.join(SITE, "index.html")) data = withDebug(data);
+        if (debug && file === path.join(SITE, GAME, "index.html")) data = withDebug(data);
         res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
         res.end(data);
       });
