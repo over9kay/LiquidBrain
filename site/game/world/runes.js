@@ -9,8 +9,9 @@
    world (LOST): the w in the small obelisk among the curl trees
    (world/obelisk.js), an a under the flower, which shows once it has
    bloomed, a j in the room behind the door in the rock, an l on the
-   rug in the cottage (world/house.js), and a second a at
-   the foot of the old stone with Ajal's name. Click one and the
+   rug in the cottage (world/house.js), a second a at
+   the foot of the old stone with Ajal's name, and an s on the plinth
+   in the deep chamber of the Tide Halls (world/tidedeep.js). Click one and the
    wanderer picks it up, carries it on the bedroll and sets it down
    with the others the next time it comes to the stone.
 
@@ -32,12 +33,12 @@ const SLOT_PINS = [-0.7, 0.3, 0.7, -0.3];   // the hatching in a slot is pinned 
 const TILE = { size: 0.66, thick: 0.16, pen: 1.9 };               // a runestone: its width and height, its thickness, and the pen its rune and edges are drawn with (pixels at full weight)
 const LOOSE = ["i", "n", "d"];                                   // the runestones that stand before the stone from the start
 // where each one stands on the sand: across from the stone's middle, and how far before its foot. The last places are for the lost ones
-const FLOOR = [[-1.95, 0.8], [-0.65, 0.65], [0.65, 0.75], [1.95, 0.85], [-1.3, 1.95], [1.3, 1.9], [0, 2.05], [-0.62, 3.0]];
+const FLOOR = [[-1.95, 0.8], [-0.65, 0.65], [0.65, 0.75], [1.95, 0.85], [-1.3, 1.95], [1.3, 1.9], [0, 2.05], [-0.62, 3.0], [0.66, 3.05]];
 const STAND = { lean: 0.42, sunk: 0.07, turn: 0.3, tip: 0.12 };   // how a runestone stands in the sand: leaning back (radians), sunk in, and turned and tipped a little, each its own way
 /* the lost runestones. key: its name in the saved game; letter: its rune; in: what holds it, where it is (see `holders` in
    makeRunes): "obelisk" (in the small obelisk's socket), "flower" (at the flower's foot, shown once it has bloomed), "room"
    (on the floor of the room behind the door in the rock), "house" (on the rug in the cottage, world/house.js),
-   "clue" (by the old stone with Ajal's name); beside: how far from that thing's middle (across, toward you); id, label: its
+   "clue" (by the old stone with Ajal's name), "deep" (on the plinth in the deep chamber of the Tide Halls); beside: how far from that thing's middle (across, toward you); id, label: its
    name in the map editor, for one that can be moved there by itself; carry: where it hangs on the wanderer's bedroll */
 const LOST = [
   { key: "w", letter: "w", in: "obelisk", carry: [0.27, 1.02, -0.5] },
@@ -45,6 +46,7 @@ const LOST = [
   { key: "j", letter: "j", in: "room", beside: [-3.2, 1.4], carry: [0.13, 1.1, -0.53] },
   { key: "l", letter: "l", in: "house", beside: [-1.2, 4.6], carry: [-0.13, 0.9, -0.55] },
   { key: "a2", letter: "a", in: "clue", beside: [2.1, 0.9], id: "rune-stone-a", label: "Lost runestone (the second a)", carry: [0.0, 0.96, -0.56] },
+  { key: "s", letter: "s", in: "deep", beside: [0, 0], carry: [0.0, 1.16, -0.5] },
 ];
 const FALL = { drop: 0.55, rest: 0.9, socket: 0.6 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
@@ -61,6 +63,7 @@ export const RUNES = {
   j: [[[-0.45, 0.8], [0.5, 0.8]], [[0.15, 0.8], [0.15, -0.45], [-0.45, -0.8]], [[0.15, 0.1], [0.5, 0.35]]],
   l: [[[-0.3, 0.8], [-0.3, -0.8], [0.5, -0.8]], [[-0.3, 0.05], [0.25, 0.5]]],
   n: [[[-0.5, -0.8], [-0.5, 0.8]], [[-0.5, 0.45], [0.5, -0.45]], [[0.5, 0.8], [0.5, -0.8]]],
+  s: [[[0.45, 0.8], [-0.45, 0.3], [0.45, -0.3], [-0.45, -0.8]]],
   w: [[[-0.7, 0.7], [-0.35, -0.7], [0, 0.25], [0.35, -0.7], [0.7, 0.7]]],
 };
 // a rune as line pieces in a flat face: ox, oy: its middle; r: half its size; z: how far out it lies
@@ -71,7 +74,7 @@ export const runeSegs = (letter, ox, oy, r, z) => {
 };
 
 export const makeRunes = (kit) => {
-  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, obelisk, flower, room, house, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
+  const { scene, camera, stage, flat, shaded, hollow, inkLine, lines, boxEdges, sinks, hash, put, progress, reduceMotion, avenue, clue, obelisk, flower, room, house, deep, sounds } = kit;   // sounds: the game's small sounds, where there are any (not in the map editor)
   const host = avenue.stones.find(s => s.name === HOST);
 
   /* ---------- the face of the stone: where its middle line runs, and which way it looks ---------- */
@@ -175,13 +178,15 @@ export const makeRunes = (kit) => {
   for (const s of stones) if (loose(s)) { settle(s); snap(s); }
 
   /* ---------- the lost runestones: each lying somewhere, or carried on the bedroll ---------- */
-  // what holds each one: where it lies (x, z, and y above the ground), the group it hangs in, and whether it can be seen just now
+  // what holds each one: where it lies (x, z, and y above the ground), the group it hangs in, whether it can be seen just
+  // now, and (bare) whether it stands on stone, where no sand is heaped round it
   const holders = {
     obelisk: () => ({ x: obelisk.at.x, z: obelisk.at.z, y: 0, shown: () => true }),
     flower: (b) => ({ x: flower.at.x + b[0], z: flower.at.z + b[1], y: 0, shown: () => flower.bloomed() }),
     room: (b) => ({ x: (room.box.minX + room.box.maxX) / 2 + b[0], z: room.box.minZ + b[1], y: 0, parent: room.group, shown: () => true }),
     house: (b) => { const at = house.floor(b[0], b[1]); return { x: at.x, z: at.z, y: 0, parent: house.group, shown: () => true }; },   // beside: across from the room's middle, forward from its back wall
     clue: (b) => ({ x: (clue.box.minX + clue.box.maxX) / 2 + b[0], z: clue.box.maxZ + b[1], y: 0, shown: () => true }),
+    deep: (b) => ({ x: deep.plinth.x + b[0], z: deep.plinth.z + b[1], y: deep.plinth.y(), parent: deep.group, bare: true, shown: () => true }),
   };
   let carrier = null;
   const lostOnes = stones.filter(s => s.lost);
@@ -216,7 +221,7 @@ export const makeRunes = (kit) => {
     s.place = () => {
       const g = s.g;
       if (!inObelisk) mesh.userData.off = s.where !== "sand" || !s.shown();
-      heap.visible = s.where === "sand";
+      heap.visible = s.where === "sand" && !where().bare;
       if (s.where === "sand" && inObelisk) { obelisk.socket.add(g); g.position.set(0, 0, TILE.thick * FALL.socket / 2); g.quaternion.identity(); g.scale.setScalar(FALL.socket); }
       else if (s.where === "sand") { const at = standing(0, 0, 9 + s.n); spot.add(g); g.position.copy(at.pos); g.quaternion.copy(at.turn); g.scale.setScalar(1); }
       else if (s.where === "carried" && carrier) { carrier.add(g); g.position.set(...L.carry); g.rotation.set(0, Math.PI, CARRY.tilt); g.scale.setScalar(CARRY.size); }

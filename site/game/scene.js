@@ -93,7 +93,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js, sea.js, seagrass.js, seastair.js, tidestair.js, tidesill.js, tidecistern.js, tidelock.js, tidefloats.js (and tidekit.js, what those five share).
+   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js, sea.js, seagrass.js, seastair.js, tidestair.js, tidesill.js, tidecistern.js, tidelock.js, tidefloats.js, tidedeep.js (and tidekit.js, what those six share).
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -115,6 +115,7 @@ import { makeTideSill } from "./world/tidesill.js";
 import { makeTideCistern } from "./world/tidecistern.js";
 import { makeTideLock } from "./world/tidelock.js";
 import { makeTideFloats } from "./world/tidefloats.js";
+import { makeTideDeep } from "./world/tidedeep.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
@@ -228,12 +229,16 @@ const room = part("room", "Places", makeRoom, () => ({ door: mountain.door, lant
 const house = part("house", "Places", makeHouse, () => ({ cottage }));   // house.js: the inside of the cottage
 const attic = part("attic", "Places", makeAttic, () => ({ house, walker }));   // attic.js: up the cottage's stairs, the attic with the mirror
 const passage = part("passage", "Places", makePassage, () => ({ gate: mountain.gate, lantern }));   // passage.js: the dark way behind the blue torch, and the hall at its end
+// tidedeep.js: the deep chamber of the Tide Halls, the temple's last hall. It is made here, before the runestones, because
+// one of them lies in it; the other halls follow further down ("the Tide Halls"). ride: its float carries the wanderer up
+// its shaft ("the float in the shaft" below)
+const tideDeep = part("tidedeep", "The Tide Halls", makeTideDeep, () => ({ gate: mountain.gate, ride: (up) => buoy(up) }));
 // the rooms that can be gone into, by the name the saved game keeps for each, and the part that draws it
 const ROOMS = { rock: { room, part: "room" }, house: { room: house, part: "house" }, attic: { room: attic, part: "attic", under: "house" }, passage: { room: passage, part: "passage" } };
 
 /* ---------- the runestones and the slots for them in a front stone, and the plates that tell their word (runes.js, runeclues.js).
-   The lost ones lie in the obelisk, by the flower, in the room and in the cottage, so these come after those ---------- */
-const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue, obelisk, flower, room, house }));
+   The lost ones lie in the obelisk, by the flower, in the room, in the cottage and in the deep chamber of the Tide Halls, so these come after those ---------- */
+const runes = part("runes", "Places", makeRunes, () => ({ avenue, clue, obelisk, flower, room, house, deep: tideDeep }));
 runes.carriedBy(wanderer.model);   // a game in which a lost runestone was picked up carries it again
 if (trapdoor.shown() && runes.word() !== "laja") ajal.leave();   // a game in which his name was spelled before: he is gone (unless it stands there from the bottom up: that calls him back, "the rune stone" below)
 // copy.js: who comes out of the cottage is the wanderer as it stands at the door, with what it carries just then; he goes round the plants too
@@ -274,9 +279,9 @@ const hearth = part("hearth", "The Lamp Well", makeHearth, () => ({ door: { at: 
 ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
 const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
 ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
-/* ---------- the Tide Halls, the temple under the sea's bed (tidestair.js, tidesill.js, tidecistern.js, tidelock.js, tidefloats.js; what they share is in tidekit.js).
-   Each hall is a part and a place of its own, entered from the one before it ("the Tide Halls" below) ---------- */
-const tideStair = part("tidestair", "The Tide Halls", makeTideStair, () => ({ gate: mountain.gate }));   // the long stair down from the head in the sea's bed
+/* ---------- the Tide Halls, the temple under the sea's bed (tidestair.js, tidesill.js, tidecistern.js, tidelock.js, tidefloats.js, tidedeep.js; what they share is in tidekit.js).
+   Each hall is a part and a place of its own, entered from the one before it ("the Tide Halls" below). The deep chamber is made further up, before the runestones ---------- */
+const tideStair = part("tidestair", "The Tide Halls", makeTideStair, () => ({ gate: mountain.gate, lift: tideDeep.lift, ride: (up) => buoy(up) }));   // the long stair down from the head in the sea's bed; at its foot the deep chamber's float comes up (lift, ride)
 const tideSill = part("tidesill", "The Tide Halls", makeTideSill, () => ({ door: tideStair.foot }));     // the first hall: one tide wheel, the water's three levels, one float, the ledge
 // the heart: the basin, the galleries on the back wall, the float, a wheel on every gallery (spill: whether the Lock's
 // spill feeds it; chain: whether the windlass at the Float Stair's end holds its grating up; both wings are built after
@@ -292,6 +297,7 @@ ROOMS.sill = { room: tideSill, part: "tidesill", under: "tidestair" };
 ROOMS.cistern = { room: tideCistern, part: "tidecistern", under: "sill" };
 ROOMS.lock = { room: tideLock, part: "tidelock", under: "cistern" };
 ROOMS.floats = { room: tideFloats, part: "tidefloats", under: "cistern" };
+ROOMS.deep = { room: tideDeep, part: "tidedeep", under: "cistern" };
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
 let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
@@ -367,7 +373,7 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles, ...tideSill.obstacles, ...tideCistern.obstacles, ...tideLock.obstacles, ...tideFloats.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles, ...tideStair.obstacles, ...tideDeep.obstacles, ...tideSill.obstacles, ...tideCistern.obstacles, ...tideLock.obstacles, ...tideFloats.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("hours")) inTheWay.push(...hourRing.obstacles());   // what stands in the Ring of Hours in the time it is in, and the sundial before its gate
@@ -495,7 +501,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => leaving || fetching || passing || riding || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy() || !!paling;
+const busy = () => leaving || fetching || passing || riding || buoying || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy() || !!paling;
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -959,18 +965,21 @@ const underSea = () => time === "sea" && !below && !inside && !underTower && !ed
 // sky's clouds and stars are gone and the planet is a pale round (sky.js), the page behind the picture is water and its cast
 // lies over everything (styles.css, .sea), and the lantern's warm flame is out, as is the fire in the bowl under the island
 /* the Tide Halls: the temple under the sea's bed, below the stair in the avenue (world/seastair.js, tidestair.js, tidesill.js,
-   tidecistern.js, tidelock.js, tidefloats.js, tidekit.js). Its rule is the tide: a wheel raises and lowers the water of a hall, and what floats rises with it.
+   tidecistern.js, tidelock.js, tidefloats.js, tidedeep.js, tidekit.js). Its rule is the tide: a wheel raises and lowers the water of a hall, and what floats rises with it.
    The way in is the Lamp Well's rule, used once outside it: a ring in the paving before the stair's foot takes the lantern's
    staff (a click on the ring). If the lantern holds the blue flame, its light draws the way under the slab, and the stair is
    open (seaWayOpen()): a click on the head, or walking into it, takes the wanderer down. The lantern stays above in its ring
    and holds nobody: the halls are lit by the sea. A click on the lantern takes it again, and the stair is stone once more.
    Below, each hall is a place like the Lamp Well's rooms (ROOMS, and the ways in LAMP_WAYS): the long stair down, then the
-   Sill, from its ledge the Cistern, from the Cistern's middle gallery the Lock, and from its top gallery the Float Stair. A click on a tide wheel sends the wanderer to the place before the wheel at its own height and turns it: the water
+   Sill, from its ledge the Cistern, from the Cistern's middle gallery the Lock, from its top gallery the Float Stair, and
+   (once the Float Stair's windlass has lifted the grating in its basin) down through the opening there the deep chamber. A click on a tide wheel sends the wanderer to the place before the wheel at its own height and turns it: the water
    goes one level on (hit.tide in the clicks above). Where the wanderer can walk there, how high it stands and how far the
-   hall has sunk under it are the hall's own business (world/tidesill.js, tidecistern.js, tidelock.js, tidefloats.js): the scene only calls its frame(), and
+   hall has sunk under it are the hall's own business (world/tidesill.js, tidecistern.js, tidelock.js, tidefloats.js, tidedeep.js): the scene only calls its frame(), and
    tells it how the wanderer comes in (arrive, where the places change in passFrame). In the Lock some wheels are
    sluice wheels, which open a gate, and the Float Stair has wheels for two waters and a windlass; which wheel was clicked
    goes to the hall with the click (hit.tide is its number).
+   In the deep chamber lies the runestone S (world/runes.js: a click takes it), and a float in a shaft that comes up at
+   the foot of the long stair: the short way out, and from then on in ("the float in the shaft" below).
    Nothing harms the wanderer, and a wheel is in reach from every place, so every level of the water can be undone.
    Saved: the lantern in the ring as lantern.planted with in: SEA_RING (it stands on the plain of the fourth time, in no room,
    and is drawn in that time only); the water of each hall as tide. With reduced motion the water stands at its new level at once */
@@ -1094,6 +1103,9 @@ const LAMP_WAYS = {
   lock: { from: "cistern", lit: true, step: () => tideCistern.midDoor.step, at: () => tideCistern.midDoor.at, half: () => tideCistern.midDoor.half, open: () => tideCistern.midDoor.isOpen() },
   // …and from its top gallery through the doorway there into the west wing, the Float Stair
   floats: { from: "cistern", lit: true, step: () => tideCistern.topDoor.step, at: () => tideCistern.topDoor.at, half: () => tideCistern.topDoor.half, open: () => tideCistern.topDoor.isOpen() },
+  // …and from the Cistern's floor down through the opening under the lifted grating in its basin, into the deep chamber
+  // (a way down like a stair's: the wanderer sinks into it)
+  deep: { from: "cistern", lit: true, step: () => tideCistern.deepDoor.step, at: () => tideCistern.deepDoor.at, half: () => tideCistern.deepDoor.half, open: () => tideCistern.deepDoor.isOpen(), rise: (at) => tideCistern.deepDoor.rise(at) },
   drop: { from: "well", into: "low", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => lampWell.lift.known(), go: () => ride(false) },
 };
 // the ways through each door: in from the plain to where the picture is dark (in), and out from there back onto the plain (out)
@@ -1288,6 +1300,42 @@ const rideFrame = (dt) => {
   lastMove.moved = 0;
   return false;
 };
+/* the float in the shaft, between the deep chamber of the Tide Halls and the foot of the stair down (world/tidedeep.js,
+   tidestair.js). The two are places of their own, so the ride changes the place in the dark, as the Lamp Well's lift does.
+   Up: the water of the chamber carries the float up its shaft with the wanderer on it (the hall's own doing); over the
+   last of that way the picture goes dark, and at the stair's foot the float comes the last of the way up out of its
+   mouth. Down: the float sinks into its mouth, the picture goes dark, and in the chamber it comes down the shaft out of
+   the dark onto the floor. With reduced motion nothing fades and nothing travels: the place changes at once */
+const BUOY = { dim: 0.3, time: 1.3 };   // over which last share of the float's way up in the chamber the picture goes dark (and over which first share of its way down it clears); the seconds the float takes at the stair's foot to sink into its mouth, or to come up out of it
+let buoying = null;         // { up, there, t } while the float carries the wanderer between the two (there: the place has changed)
+const buoy = (up) => { held = null; hideTag(); walkTo(walker.position.clone()); buoying = { up, there: false, t: 0 }; };
+const buoyFrame = (dt) => {
+  const b = buoying, L = tideDeep.lift, S = tideStair.shaft, at = walker.position;
+  const dark = (k) => { if (shade) shade.style.opacity = reduceMotion ? "0" : smooth(k).toFixed(3); };
+  const high = () => (L.k() - (1 - BUOY.dim)) / BUOY.dim;   // how far into the top of its shaft the float is, seen from the chamber (0: still in sight .. 1: at the top)
+  b.t += dt;
+  const k = reduceMotion ? 1 : Math.min(1, b.t / BUOY.time);
+  lastMove.moved = 0;
+  if (!b.there) {
+    // the first place: up the shaft in the chamber, or into the mouth at the stair's foot, until the picture is dark
+    if (b.up) dark(high()); else { S.carry(smooth(k)); dark(k); }
+    if (b.up ? !L.up() : k < 1) return false;
+    // the picture is dark: the other end
+    setInside(b.up ? "tidestair" : "deep");
+    if (b.up) { L.rose(); S.carry(1); at.copy(S.middle); } else { S.carry(0); tideDeep.arrive(true); at.copy(L.middle); L.turn(); }
+    at.y = 0;
+    b.there = true; b.t = 0;
+    return false;
+  }
+  // the second place: the last of the way up out of the mouth, or down the shaft onto the chamber's floor
+  if (b.up) { S.carry(1 - smooth(k)); dark(1 - k); } else dark(high());
+  if (b.up ? k < 1 : L.moving()) return false;
+  buoying = null;
+  arrived = true;
+  walkTo(at.clone());
+  store();
+  return false;
+};
 const passFrame = (dt) => {
   const p = passing, at = walker.position;
   alongWay(dt * (p.pace || 1), p.path, p.rise);   // up or down the cottage's steps, its stairs, or the steps before the torch
@@ -1299,11 +1347,13 @@ const passFrame = (dt) => {
     const from = inside;
     setInside(p.into);
     // (in the Tide Halls a hall is told how the wanderer comes in: on the Sill's ledge from the Cistern, on the Cistern's
-    // middle gallery from the Lock and on its top gallery from the Float Stair, else on the floor)
+    // middle gallery from the Lock and on its top gallery from the Float Stair, else on the floor; in the deep chamber
+    // on the floor)
     if (p.into === "sill") tideSill.arrive(from === "cistern");
     if (p.into === "cistern") tideCistern.arrive(from === "lock" ? "mid" : from === "floats" ? "top" : "floor");
     if (p.into === "lock") tideLock.arrive();
     if (p.into === "floats") tideFloats.arrive();
+    if (p.into === "deep") tideDeep.arrive(false);
     if (p.into === "stone" && stoneRoom.shut()) sounds.grind();   // the door in the stone shuts behind the wanderer
     at.copy(p.then);
     passing = { into: p.into, path: p.next, then: null, rise: p.riseAfter, pace: p.pace, dim: p.dim };
@@ -2539,7 +2589,7 @@ const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
   // (up on the island also how high it is, h: a floor may lie under another there)
-  if (!passing && !riding && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
+  if (!passing && !riding && !buoying && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -2549,7 +2599,7 @@ const store = () => {
   progress.flower = { x: flower.at.x, z: flower.at.z, bloomed: flower.bloomed() };
   // the lantern: carried, or set down in a ring of the Lamp Well (planted: the room and the place); null: it still stands where it was found
   progress.lantern = lantern.held() ? { held: true, blue: lantern.blue(), warm: lantern.warm() } : lantern.planted() ? { held: false, blue: lantern.blue(), warm: lantern.warm(), planted: lantern.planted() } : null;
-  progress.tide = { sill: tideSill.saved(), cistern: tideCistern.saved(), lock: tideLock.saved(), floats: tideFloats.saved() };   // the Tide Halls: where the water of each hall stands, and where in it the wanderer was
+  progress.tide = { sill: tideSill.saved(), cistern: tideCistern.saved(), lock: tideLock.saved(), floats: tideFloats.saved(), deep: tideDeep.saved() };   // the Tide Halls: where the water of each hall stands, and where in it the wanderer was
   progress.key = key.taken();
   progress.door = cottage.unlocked();
   progress.elder = copy.saved();
@@ -2630,6 +2680,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   tideCistern.frame(dt, t, walker.position);
   tideLock.frame(dt, t, walker.position);
   tideFloats.frame(dt, t, walker.position);
+  tideDeep.frame(dt, t, walker.position);
   wallArch.frame(dt, t, inside);
   // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
   // (a room answers true while the wanderer has lost its footing in it: the shadow it stood on is gone. Then the dark has it)
@@ -2670,7 +2721,7 @@ export const debugTools = {
   exposed: (x, z, from) => island.ruins.exposed(x, z, from),   // …and whether a flier there stands on one of the weather stairs out of every wall's lee
   // the Ring of Hours: the time it is in, which sundial the pointer stands in and where its shadow points, how high the ground lies under the wanderer, and what has been done there
   hours: () => { const d = hourRing.dials.find(d => d.isSet()); return { time: hour, pointer: d ? d.name : null, hand: d ? d.hand() : null, ground: +hourGround().toFixed(2), grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, hall: halled, top: topOpen, up: upTop, third: handHeld, dry: poolDry, under: underTower, signs: [...touched], light: lantern.held() ? lantern.light() : null }; },
-  tide: () => ({ sill: tideSill.state(), cistern: tideCistern.state(), lock: tideLock.state(), floats: tideFloats.state(), open: seaWayOpen() }),   // the Tide Halls: the water of each hall and where the wanderer stands in it, and whether the stair in the sea's bed is open
+  tide: () => ({ sill: tideSill.state(), cistern: tideCistern.state(), lock: tideLock.state(), floats: tideFloats.state(), deep: tideDeep.state(), open: seaWayOpen() }),   // the Tide Halls: the water of each hall and where the wanderer stands in it, and whether the stair in the sea's bed is open
   seaRing: () => seaStair.ring.at,   // …and where the ring before that stair lies
   inWay: (x, z, r = 3) => inTheWay.filter(o => o.box.minX - r < x && o.box.maxX + r > x && o.box.minZ - r < z && o.box.maxZ + r > z).map(o => o.box),   // the boxes that stand in the walker's way within r of a spot
   isNight: () => nightAim === 1,
@@ -2749,6 +2800,7 @@ export const debugTools = {
       { name: "Tide Halls: the Cistern", ...south(tideCistern.entry, 0), inside: "cistern" },
       { name: "Tide Halls: the Lock (the east wing)", ...south(tideLock.entry, 0), inside: "lock" },
       { name: "Tide Halls: the Float Stair (the west wing)", ...south(tideFloats.entry, 0), inside: "floats" },
+      { name: "Tide Halls: the deep chamber (under the Cistern)", ...south(tideDeep.entry, 0), inside: "deep" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -2776,9 +2828,9 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below || underTower) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
-  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
+  const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : buoying ? buoyFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
-  if (!passing && !riding && !soaring && !shafting && !going && !fainting && !paling && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (!passing && !riding && !buoying && !soaring && !shafting && !going && !fainting && !paling && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
   if (inside === "tidestair" && !fainting) walker.position.y = tideStair.high(walker.position);   // and so on the stair down into the Tide Halls (world/tidestair.js)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
@@ -2902,6 +2954,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "cistern", name: "Tide Halls: the Cistern", time: "sea", inside: "cistern" },
   { id: "lock", name: "Tide Halls: the Lock", time: "sea", inside: "lock" },
   { id: "floats", name: "Tide Halls: the Float Stair", time: "sea", inside: "floats" },
+  { id: "deep", name: "Tide Halls: the deep chamber", time: "sea", inside: "deep" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),

@@ -43,6 +43,7 @@ const LOST = [             // the lost runestones (runes.js): their names in the
   { key: "j", label: "Lost j (in the room)" },
   { key: "l", label: "Lost l (in the cottage)" },
   { key: "a2", label: "Lost second a" },
+  { key: "s", label: "Lost s (in the deep chamber of the Tide Halls)" },
 ];
 const TIME_NAMES = { now: "now", new: "when the avenue was new", sea: "far ahead: the sea stands over the plain (the fourth time)", ajal: "his hour (the hour it is): cloak is cloth" };   // the times (TIMES in kit.js), as this window calls them
 const WHERE = [            // where a lost runestone can be: its word in the saved game and in this window
@@ -121,6 +122,8 @@ const FLAGS = [
   { label: "Tide Halls: the spill at the Lock's end runs (the Cistern's water reaches high, up to its top gallery)", get: p => !!(p.tide && p.tide.lock && p.tide.lock.spill), set: (p, on) => { p.tide = { ...p.tide, lock: { level: 0, dir: 1, gate: false, on: "floor", ...(p.tide && p.tide.lock), spill: on } }; } },
   { label: "Tide Halls, the Float Stair: the floats lie as a stair (high water in the second chamber; the gate at its top is open while the first chamber's water is low)", get: p => !!(p.tide && p.tide.floats && p.tide.floats.stair && p.tide.floats.stair.level === 2), set: (p, on) => { p.tide = { ...p.tide, floats: { lift: { level: 0, dir: 1 }, chain: !!(p.tide && p.tide.floats && p.tide.floats.chain), stair: { level: on ? 2 : 0, dir: 1 }, on: "floor" } }; } },
   { label: "Tide Halls: the windlass at the Float Stair's end is turned (the grating in the Cistern's basin stands lifted)", get: p => !!(p.tide && p.tide.floats && p.tide.floats.chain), set: (p, on) => { p.tide = { ...p.tide, floats: { on: "floor", ...(p.tide && p.tide.floats), chain: on } }; } },
+  { label: "Tide Halls, the deep chamber: its float has carried the wanderer up once (the lid at the stair's foot stands open, and the wheel beside it is free)", get: p => !!(p.tide && p.tide.deep && p.tide.deep.risen), set: (p, on) => { p.tide = { ...p.tide, deep: { level: 0, dir: 1, on: "floor", ...(p.tide && p.tide.deep), risen: on } }; } },
+  { label: "Tide Halls, the deep chamber: the water stands high (its float is up at the stair's foot, where it shows once it has carried the wanderer up)", get: p => !!(p.tide && p.tide.deep && p.tide.deep.level === 1), set: (p, on) => { p.tide = { ...p.tide, deep: { risen: !!(p.tide && p.tide.deep && p.tide.deep.risen), level: on ? 1 : 0, dir: 1, on: "floor" } }; } },
   { label: "Flower in bloom", get: p => !!(p.flower && p.flower.bloomed), set: (p, on) => { if (p.flower) p.flower.bloomed = on; } },
   // spelled out again in the slots, Ajal's name would bring the door straight back: so the slots are emptied with it
   { label: "Ajal gone, door in the ground", get: p => !!p.cellar, set: (p, on) => { p.cellar = on ? p.cellar || { open: false } : null; if (!on) p.below = false; if (!on && p.runes) p.runes.slots = [null, null, null, null]; } },

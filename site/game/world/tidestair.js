@@ -10,6 +10,19 @@
    side. At its foot is a landing, and in the back wall there a
    doorway leads on into the Sill (world/tidesill.js).
 
+   East of that doorway a slab of stone lies in the landing's floor,
+   and beside it a tide wheel hangs on the wall. The slab is the lid
+   of a shaft that comes up from the deep chamber, the temple's last
+   hall (world/tidedeep.js); until its float has once come up from
+   below, the lid lies shut and the wheel is held: it jerks and does
+   not turn. The first time the float carries the wanderer up, it
+   lifts the lid, which stands open against the wall from then on,
+   and the wheel is free. Turned from the float, it lets the float
+   down the shaft with the wanderer on it; turned from the floor, it
+   sends the float down by itself, or calls it up. While the float is
+   below, the shaft's mouth is open and dark, and nobody walks into
+   it.
+
    The lens never follows a height, so the hall does: as the wanderer
    goes down, the whole hall rises by as much, and the tread it stands
    on is always the ground (`frame`). The hall moves evenly; the
@@ -18,11 +31,12 @@
 
    The pale patch on the head's floor is the way back up onto the
    sea's bed. It is bare: plain shapes and the joints of the stone, to
-   judge the place by. Nothing here moves by itself.
+   judge the place by. Nothing here moves by itself. With reduced
+   motion the float is at its place at once.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { DOORWAY } from "./lampkit.js";
-import { HALL, WAY, NEAR_VEIL, makeTideKit } from "./tidekit.js";
+import { HALL, WAY, WHEEL, FLOAT, NEAR_VEIL, makeTideKit } from "./tidekit.js";
 
 /* tweak freely */
 // where the hall lies. The rock between the stair's head in the avenue and this hall is not drawn, so it lies where
@@ -42,16 +56,29 @@ const HEAD = { door: 3.4 };     // the head of the stair: how far from the hall'
 // the lantern's light at the head: how strong the patch on the floor is, how far the light reaches over the landing
 // beyond it, and how strong it lies there
 const GLOW = { way: 0.5, floor: 4.2, strength: 0.14 };
+// the shaft that comes up at the foot from the deep chamber. room: how much longer the foot's landing is on its east
+// side, to hold it; x: how far east of the doorway's middle the middle of its mouth lies; wide, deep: the mouth's size;
+// from: how far from the back wall it begins; proud: how far the float's top stands over the floor when it is up; sink:
+// how far the float is seen to sink before the picture is dark (and to rise, coming up); last: over which last share of
+// its way up from the chamber it is seen in the mouth, when it comes or goes with nobody on it
+const SHAFT = { room: 2.8, x: 4.35, wide: 2.6, deep: 2.4, from: 0.3, proud: 0.08, sink: 2.4, last: 0.25 };
+const LID = { thick: 0.14, open: 1.5 };   // the lid over the mouth: how thick the slab is, and how far it stands swung up once the float has lifted it (radians; its hinge is at the back wall)
+// the wheel on the back wall, between the doorway and the mouth: how far east of the doorway's middle it hangs, and
+// where the wanderer stands to turn it, each as [east of the wheel, toward you from the back wall]: on the floor, and
+// on the float (further from the wall than the doorway's step beside it, or walking there would count as walking into
+// the doorway)
+const TURN = { x: 2.2, floor: [-0.3, 1.3], float: [1.35, 1.3] };
+const JERK = { time: 0.35, far: 0.05 };   // the wheel while the lid still lies shut: for how long it jerks when it is tried, and how far round (turns)
 
 export const makeTideStair = (kit) => {
-  const { scene, flat, inkLine, lines, exitLight, editable, editing, gate } = kit;
-  const { quad, solid, doorFill, doorSegs, seamInk, firmInk } = makeTideKit(kit);
+  const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, gate, lift, ride } = kit;
+  const { quad, solid, doorFill, doorSegs, seamInk, firmInk, wheel: makeWheel, float: makeFloat } = makeTideKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const S = STEPS, T = S.tread, r = S.riser, n = S.count, RISE = n * r, H = ROOM.tall, f = 0.02;
   // from east to west: the landing at the foot, the stair, the landing at the head. Level 0 is the foot's landing, level
   // n the head's; level k between them is one tread
-  const fx = gate.x + PLACE.east, south = gate.z - PLACE.north, north = south - ROOM.deep, east = fx + ROOM.foot / 2, x0 = fx - ROOM.foot / 2;
+  const fx = gate.x + PLACE.east, south = gate.z - PLACE.north, north = south - ROOM.deep, east = fx + ROOM.foot / 2 + SHAFT.room, x0 = fx - ROOM.foot / 2;
   const x1 = x0 - (n - 1) * T, west = x1 - ROOM.head, hx = west + HEAD.door, near = south + (editing ? 0 : ROOM.apron);
   editable({ id: "tide-stair", label: "Tide Halls: the stair down from the sea's bed", x: (east + west) / 2, z: (north + south) / 2, rot: 0, size: [east - west, H, ROOM.deep], can: "" });   // lists it in the local map editor
   const span = (k) => (k === 0 ? [x0, east] : k === n ? [west, x1] : [x0 - k * T, x0 - (k - 1) * T]);   // from where to where (west, east) level k reaches
@@ -107,6 +134,36 @@ export const makeTideStair = (kit) => {
   way.add(fill, outline);
   g.add(way);
 
+  /* ---------- the shaft's mouth at the foot: its lid, the float that comes up in it, and the wheel beside it ---------- */
+  const M = SHAFT, mx = fx + M.x, mx0 = mx - M.wide / 2, mx1 = mx + M.wide / 2, mz0 = north + M.from, mz1 = mz0 + M.deep, gap = 0.06;
+  const inMouth = (at) => at.x > mx0 && at.x < mx1 && at.z > mz0 && at.z < mz1;
+  // the dark of the open mouth, a little wider than the float; the lid, hinged at the back wall; and the float
+  const mouth = quad([[mx0 - gap, f, mz1 + gap], [mx1 + gap, f, mz1 + gap], [mx1 + gap, f, mz0 - gap], [mx0 - gap, f, mz0 - gap]], flat(HALL.dark, { side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const lid = new THREE.Group(), slab = new THREE.Mesh(new THREE.BoxGeometry(M.wide + gap * 2, LID.thick, M.deep + gap * 2).translate(0, LID.thick / 2, M.deep / 2 + gap), [flat(HALL.side), flat(HALL.side), flat(HALL.block), flat(HALL.deep), flat(HALL.block), flat(HALL.side)]);
+  lid.add(slab, lines(boxEdges(-M.wide / 2 - gap, M.wide / 2 + gap, 0, LID.thick, 0, M.deep + gap * 2), firmInk(0.75)));
+  lid.position.set(mx, 0, mz0 - gap);
+  const pad = makeFloat({ wide: M.wide, deep: M.deep }), tideWheel = makeWheel(0), hole = { box: {} }, wheelX = fx + TURN.x;
+  tideWheel.group.position.set(wheelX, WHEEL.high, north + 0.1);
+  g.add(mouth, lid, pad, tideWheel.group);
+  // how far the float has sunk under the wanderer on its way down the shaft (or has still to rise, coming up): the scene
+  // says (carry); whether the wanderer stands on the float; and how long the held wheel still jerks
+  let sunk = 0, onFloat = false, jerk = 0;
+  const away = { minX: west - 1, maxX: west - 1, minZ: south + 900, maxZ: south + 900 };
+  const showShaft = () => {
+    const open = lift.risen(), k = lift.k();
+    // the lid lies shut until the float has come up once; then it stands open, and the mouth shows the float (which
+    // fills it when it is up) or the dark
+    lid.rotation.x = open ? -LID.open : 0;
+    mouth.visible = open && (k < 1 || sunk > 0);
+    pad.visible = open && k > 1 - M.last;
+    pad.position.set(mx, M.proud - FLOAT.thick - sunk - M.sink * Math.min(1, (1 - k) / M.last), (mz0 + mz1) / 2);
+    tideWheel.turn(lift.turned() + (jerk > 0 ? Math.sin(jerk / JERK.time * Math.PI) * JERK.far : 0));
+    tideWheel.next(lift.next());
+    // while the float is not up, the open mouth is a hole in the floor: the walker goes round it
+    Object.assign(hole.box, open && !lift.up() ? { minX: mx0, maxX: mx1, minZ: north, maxZ: mz1 } : away);
+  };
+  showShaft();
+
   /* ---------- the head: the way back up, the lantern's light that falls in there, and the wall on your side ---------- */
   // everything of the head's landing is built with its floor at 0 and lifted to the landing's height
   const head = new THREE.Group();
@@ -140,8 +197,8 @@ export const makeTideStair = (kit) => {
   const stepAt = new THREE.Vector3(fx, 0, north + STEP_AT);
   return {
     group: g,
-    meshes: [exit.mesh, fill],   // what can be clicked here: the way back up, and the doorway on into the Sill
-    obstacles: [],
+    meshes: [exit.mesh, fill, tideWheel.hit],   // what can be clicked here: the way back up, the doorway on into the Sill, and the wheel at the shaft's mouth
+    obstacles: [hole],
     dark: true,                  // under the sea's bed: the rock's dark behind the picture, whatever the hour (scene.js)
     box: { minX: west + KEEP.wall, maxX: east - KEEP.wall, minZ: north + KEEP.wall, maxZ: south - KEEP.front },
     entry: new THREE.Vector3(hx, 0, south - 2),
@@ -150,11 +207,31 @@ export const makeTideStair = (kit) => {
     // the doorway at the foot: where the wanderer stands before it, the middle of its foot, and half its width
     foot: { step: stepAt, at: new THREE.Vector3(fx, 0, north), half: DOORWAY.wide / 2, landing: new THREE.Vector3(fx, 0, north + 2.2) },
     // how much higher than the ground the wanderer stands at a spot: the hall moves evenly, the wanderer takes the steps
-    high: (at) => standAt(at.x) - sunkAt(at.x),
+    // (and one who rides the float in the shaft's mouth sinks with it)
+    high: (at) => standAt(at.x) - sunkAt(at.x) - (sunk > 0 && inMouth(at) ? sunk : 0),
+    // the wheel at the shaft's mouth: where the wanderer stands to turn it (on the float, if it stands on that), how
+    // near that place it must come, and the turn itself. While the lid lies shut it is held, and only jerks. Turned
+    // from the float, the float goes down with the wanderer on it, and the scene takes it from there (ride)
+    wheel: {
+      stand: () => new THREE.Vector3(wheelX + TURN[onFloat ? "float" : "floor"][0], 0, north + TURN[onFloat ? "float" : "floor"][1]),
+      near: WHEEL.near,
+      turn: () => {
+        if (!lift.risen()) { jerk = reduceMotion ? 0 : JERK.time; return false; }
+        if (lift.moving()) return false;
+        if (onFloat) { ride(false); return true; }
+        return lift.turn();
+      },
+    },
+    // the float in the shaft's mouth, for the ride between here and the deep chamber (scene.js): where one who rides
+    // it stands, and how far it has sunk into the shaft (carry: 0 level with the floor .. 1 as deep as it is seen to go)
+    shaft: { middle: new THREE.Vector3(mx, 0, (mz0 + mz1) / 2), carry: (k) => { sunk = M.sink * k; showShaft(); } },
     // every frame, while you are in it (walker: where the wanderer is)
     frame: (dt, t, walker) => {
       if (!g.visible) return;
       g.position.y = -sunkAt(walker.x);
+      onFloat = lift.up() && inMouth(walker);
+      jerk = Math.max(0, jerk - dt);
+      showShaft();
       exit.frame(t);
     },
   };
