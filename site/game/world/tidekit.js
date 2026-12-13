@@ -21,7 +21,8 @@
    A float (float): a slab of pale pumice that lies on the water.
 
    It draws nothing by itself. The halls are parts of their own
-   (tidestair.js, tidesill.js); each asks here for its pieces. The
+   (tidestair.js, tidesill.js, tidecistern.js); each asks here for
+   its pieces. The
    rules of the place are in scene.js, "the Tide Halls". With reduced
    motion nothing sways or drifts.
 ------------------------------------------------------------------- */
@@ -87,7 +88,8 @@ export const makeTideKit = (kit) => {
     sides: sides || [[[x0, 0], [x0, tall]], [[x1, 0], [x1, tall]]], apron, cut: HALL.dark, ink: HALL.carve, strength: NEAR_VEIL });
 
   /* the water of a hall. It fills the box between x0 and x1 and between the walls at `north` and at `south` (the hall's
-     open side), from the floor at height 0 up. set(y) lays its surface at the height y; frame(t) lets the light on it
+     open side), from the floor at height 0 up. set(y) lays its surface at the height y (set(y, false): without its
+     surface, for a basin that is full while the water of its hall stands over it); frame(t) lets the light on it
      move. Everything is built one unit high and stretched to the level, so nothing is built anew while the water moves */
   const water = ({ x0, x1, north, south }) => {
     const g = new THREE.Group(), e = 0.03, see = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
@@ -117,8 +119,9 @@ export const makeTideKit = (kit) => {
     const net = lines(netSegs, inkLine(HALL.water, N.pen, { over: 0, wob: 0.5, opacity: N.ink }));
     net.renderOrder = -0.7;   // on the floor, under the lines of everything that stands on it
     g.add(walls, top, net);
-    const set = (y) => {
-      walls.visible = top.visible = y > 0.02;
+    const set = (y, lid = true) => {
+      walls.visible = y > 0.02;
+      top.visible = lid && y > 0.02;
       net.visible = y > N.from;
       walls.scale.y = Math.max(y, 0.001);
       top.position.y = y;
@@ -174,11 +177,11 @@ export const makeTideKit = (kit) => {
   /* the tide of a hall: at which of its levels the water stands (level), which way the next turn of a wheel sends it
      (dir: 1 up, -1 down; at the highest and the lowest level it turns round), and where its surface is just now on the
      way from one level to the next. heights: the surface's height at each level; saved: { level, dir } from the saved
-     game. turn() sends it one level on, and answers false while it is still moving */
-  const tide = (heights, saved = {}) => {
-    const most = heights.length - 1;
-    let level = Number.isInteger(saved.level) ? THREE.MathUtils.clamp(saved.level, 0, most) : 0, dir = saved.dir === -1 ? -1 : 1, from = level, k = 1, turned = level * WHEEL.turn;
-    const facing = () => (level + dir < 0 || level + dir > most ? -dir : dir);   // the way the next turn goes
+     game; most: the highest level the water reaches just now (a hall may get its highest water only later). turn()
+     sends it one level on, and answers false while it is still moving */
+  const tide = (heights, saved = {}, most = () => heights.length - 1) => {
+    let level = Number.isInteger(saved.level) ? THREE.MathUtils.clamp(saved.level, 0, most()) : 0, dir = saved.dir === -1 ? -1 : 1, from = level, k = 1, turned = level * WHEEL.turn;
+    const facing = () => (level + dir < 0 || level + dir > most() ? -dir : dir);   // the way the next turn goes
     return {
       level: () => level,
       dir: () => dir,

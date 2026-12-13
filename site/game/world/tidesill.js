@@ -25,13 +25,14 @@
    The lens never follows a height, so the hall does: it sinks by as
    much as the wanderer has risen (`frame`), as the stair down does.
 
-   The doorway on the ledge leads nowhere yet: the hall behind it is
-   not built. The pale patch on the floor is the way back to the
-   stair. It is bare: plain shapes and the joints of the stone, to
+   The doorway on the ledge leads on into the Cistern
+   (tidecistern.js): click it, or walk into it. The pale patch on the
+   floor is the way back to the stair. It is bare: plain shapes and the joints of the stone, to
    judge the place by. With reduced motion the water stands at its
    new level at once, and the float with it.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { DOORWAY } from "./lampkit.js";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
 
 /* tweak freely */
@@ -47,7 +48,7 @@ const SHAFT = { x: 0.75, thick: 0.12, over: 0.8 };   // the shaft the wheels han
 // where the wanderer stands to turn a wheel, each as [east of the shaft, toward you from the ledge's face]: on the floor
 // beside the float, on the float, and up on the ledge (behind the top wheel)
 const STAND = { floor: [1, 1], float: [-1.3, 1], ledge: [0.95, -0.9] };
-const DOOR = { x: 4.3 };       // the doorway in the wall behind the ledge: how far east of the hall's middle
+const DOOR = { x: 4.3, step: 0.9 };   // the doorway in the wall behind the ledge: how far east of the hall's middle, and how far before it the wanderer stands to go through it
 const SETTLE = 14;             // how quickly the hall follows a small step up or down (onto the float as it lies on the floor, and off it); the higher, the quicker
 
 export const makeTideSill = (kit) => {
@@ -74,11 +75,13 @@ export const makeTideSill = (kit) => {
   }
   firm.push(x0, f, face + f, x1, f, face + f, x0, L, face + f, x1, L, face + f, x0, L + f, north + f, x1, L + f, north + f);   // the foot of the ledge's face, its edge, and where its top meets the wall
 
-  // the doorway in the wall behind the ledge. It leads nowhere yet: the hall behind it is not built
+  // the doorway in the wall behind the ledge: on into the Cistern
   const way = new THREE.Group(), outline = lines(doorSegs(1), inkLine(HALL.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 }));
+  const fill = doorFill(flat(HALL.dark, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  fill.userData.to = "cistern";   // click it to go on
   way.position.set(cx + DOOR.x, L, north + f * 2);
   outline.position.z = f;
-  way.add(doorFill(flat(HALL.dark, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), outline);
+  way.add(fill, outline);
   g.add(way);
 
   /* ---------- the tide: the water, the float between its rails, and the shaft with its three wheels ---------- */
@@ -142,7 +145,7 @@ export const makeTideSill = (kit) => {
   const spot = ([east, toward]) => new THREE.Vector3(shaftX + east, 0, face + toward);
   return {
     group: g,
-    meshes: [exit.mesh, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, and the wheels
+    meshes: [exit.mesh, fill, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, the doorway on the ledge, and the wheels
     obstacles: sides,
     dark: true,                      // under the sea's bed: the rock's dark behind the picture, whatever the hour (scene.js)
     box,
@@ -150,6 +153,11 @@ export const makeTideSill = (kit) => {
     wings: new THREE.Vector3(cx, 0, south + 1.5),
     wide: WAY.wide / 2,
     shut: () => !(on === "floor" || (on === "float" && down())),   // the way back is on the floor: not from the float in the air, nor from the ledge
+    // the doorway on the ledge: where the wanderer stands before it, the middle of its foot, half its width, and whether
+    // the wanderer is up there to go through it
+    ledgeDoor: { step: new THREE.Vector3(cx + DOOR.x, 0, north + DOOR.step), at: new THREE.Vector3(cx + DOOR.x, 0, north), half: DOORWAY.wide / 2, isOpen: () => on === "ledge" },
+    // the wanderer comes in: through the doorway on the ledge (from the Cistern) it stands on the ledge, from the stair on the floor
+    arrive: (ledge) => { on = ledge ? "ledge" : "floor"; stood = height(); lay(); show(); },
     // the tide wheel: where the wanderer stands to turn it from where it is, how near that place it must come, and the
     // turn itself (false while the water is still moving)
     wheel: { stand: () => spot(STAND[on]), near: WHEEL.near, turn: () => tide.turn() },
