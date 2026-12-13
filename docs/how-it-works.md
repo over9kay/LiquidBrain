@@ -112,7 +112,7 @@ The home of **Liquid Brain** (Kay Hrastnik), a game developer and designer in Gr
 
 Plain HTML, CSS and JavaScript modules, **no build step and no packages in the game**. three.js (r170) is bundled in `site/vendor/three/` and nothing is loaded from outside the site. Keep it that way unless there's a real reason to change.
 
-Repo: `github.com/over9kay/LiquidBrain` (branch `main`). The owner's copy is `C:\AIProjects\LiquidBrain` on a Windows PC. Nearly all changes arrive as pull requests, so **pull `main` there before using the map editor or adding music**. Two folders exist only on that PC and are not in git: `Music/` (the original music files) and `node_modules/`.
+Repo: `github.com/over9kay/LiquidBrain` (branch `main`). The owner's copy is a local clone on a Windows PC. Nearly all changes arrive as pull requests, so **pull `main` there before using the map editor or adding music**. Two folders exist only on that PC and are not in git: `Music/` (the original music files) and `node_modules/`.
 Contact email used on the site: **liquidbraindesign@gmail.com**.
 
 ## The map editor (local only)

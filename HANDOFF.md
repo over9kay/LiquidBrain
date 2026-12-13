@@ -16,7 +16,7 @@ Liquid Brain is a small browser game: an inked plain, drawn like ink on paper, t
 - **`over9kay/bennikay`**: "Harald gets high", a game the owner shares with a second developer. It has its own `AGENTS.md` with stricter rules, its own merge rule among them: read and follow it there.
 - Other games on the start page (Sunbreak, SpaceZer0) live elsewhere and are not part of this handoff.
 
-On the owner's PC the clones are `C:\AIProjects\LiquidBrain`, `C:\AIProjects\liquidbrain-start` and `C:\AIProjects\BenniKay`. Leave each on `main` when you finish; the owner's map editor writes into the LiquidBrain folder, so never discard changes found there (back them up and ask). That PC has no `gh` command.
+The owner has a local clone of each on a Windows PC. Leave each on `main` when you finish; the owner's map editor writes into the LiquidBrain folder, so never discard changes found there (back them up and ask). That PC has no `gh` command.
 
 ## Where the files are
 
