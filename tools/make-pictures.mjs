@@ -8,7 +8,7 @@
    Needs Playwright, like the game start check. */
 import fs from "node:fs";
 import path from "node:path";
-import { SITE, GAME, serve } from "./site.mjs";
+import { SITE, serve } from "./site.mjs";
 
 const SHARE = { width: 1200, height: 630 };   // the size link previews expect
 const ICON = 180;
@@ -22,7 +22,7 @@ const browser = await chromium.launch();
 
 const context = await browser.newContext({ viewport: SHARE, reducedMotion: "reduce", deviceScaleFactor: 1 });
 const page = await context.newPage();
-await page.goto(`${site.url}/${GAME}/`);
+await page.goto(`${site.url}/`);
 await page.waitForFunction(() => document.body.classList.contains("gl-ready"), null, { timeout: 30000 });
 await page.addStyleTag({ content: ".hint,.corner,.tag{display:none!important}" });
 await page.waitForTimeout(1500);

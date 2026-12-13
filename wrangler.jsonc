@@ -2,10 +2,23 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "liquidbrain",
   "compatibility_date": "2026-11-01",
-  // Static site: serve the folder site/ as assets (no Worker script).
+  // The game is one of several on liquidbrain.games and answers under its own path there: liquidbrain.games/liquidbrain/.
+  // The start page at liquidbrain.games/ is another project (over9kay/liquidbrain-start); its Worker holds the domain,
+  // and this route hands every address that begins with /liquidbrain to this one.
+  "routes": [
+    { "pattern": "liquidbrain.games/liquidbrain*", "zone_name": "liquidbrain.games" }
+  ],
+  // Keep the Worker's own address (liquidbrain.<account>.workers.dev) and the previews; with a route they would be switched off.
+  "workers_dev": true,
+  // The few lines that send an address outside /liquidbrain/ on to the game (worker/index.js). Files are served without it.
+  "main": "worker/index.js",
+  // Static site: serve the folder site/ as assets.
   "assets": {
     "directory": "./site",
-    // an address that doesn't exist gets site/404.html
+    // The files stay at the root of site/ and are served under this path (needs Wrangler 4.148 or newer).
+    // The same name stands in tools/site.mjs (GAME), worker/index.js (HOME), site/404.html and site/_headers.
+    "base_path": "/liquidbrain",
+    // an address under /liquidbrain/ that doesn't exist gets site/404.html
     "not_found_handling": "404-page"
   },
   // Needed so branch builds (`wrangler preview`) can create Preview deployments.

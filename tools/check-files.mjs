@@ -8,12 +8,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { REPO, SITE, LIVE, published } from "./site.mjs";
+import { REPO, SITE, LIVE, GAME, published } from "./site.mjs";
 
 // published on purpose although no page refers to them
-const STANDALONE = [/^index\.html$/, /^liquidbrain\/index\.html$/, /^impressum\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
+const STANDALONE = [/^index\.html$/, /^impressum\.html$/, /^fonts\/OFL-.*\.txt$/, /^vendor\/three\/LICENSE$/, /^(robots\.txt|404\.html|favicon\.ico|_headers|_redirects)$/];
 // never for visitors: if one of these turns up inside site/, it was put in the wrong place
-const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^debug\//, /^experiments\//, /^node_modules\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /(^|\/)\.[^/]+$/];
+const PRIVATE = [/^tools\//, /^docs\//, /^editor\//, /^debug\//, /^worker\//, /^experiments\//, /^node_modules\//, /\.md$/, /^package(-lock)?\.json$/, /^eslint\.config\./, /^wrangler\./, /(^|\/)\.[^/]+$/];
 const problems = [];
 const bad = (file, what) => problems.push(`${file}: ${what}`);
 
@@ -28,8 +28,17 @@ const skipRef = (ref) => !ref || /^(data:|blob:|mailto:|tel:|#|javascript:)/i.te
 const refer = (from, ref, { loads = true } = {}) => {
   if (skipRef(ref)) return;
   if (outside(ref)) { if (loads) bad(from, `loads from outside the site: ${ref}`); return; }
-  const clean = ref.split(/[?#]/)[0];
+  let clean = ref.split(/[?#]/)[0];
   if (!clean) return;
+  // the game answers under /liquidbrain/ on the live site: an address from the site's root that begins so is the game's own.
+  // Any other address from the root, and any that climbs above the game's folder ("../"), is the start page's, which is
+  // another project (over9kay/liquidbrain-start): a link there is fine, loading a file from there is not
+  const own = `/${GAME}/`;
+  if (clean.startsWith(own)) clean = clean.slice(own.length - 1);
+  else if (clean.startsWith("/") || path.posix.normalize(path.posix.join(path.posix.dirname(from), clean)).startsWith("..")) {
+    if (loads) bad(from, `loads ${ref}, which is not the game's own: on the live site the game's files lie under ${own}`);
+    return;
+  }
   let target = path.posix.normalize(clean.startsWith("/") ? clean.slice(1) : path.posix.join(path.posix.dirname(from), clean));
   if (target === "." || target.endsWith("/")) target = path.posix.join(target, "index.html");
   if (!have.has(target)) return bad(from, `refers to ${ref}, which is missing or not published`);
@@ -59,7 +68,7 @@ for (const f of files.filter(f => f.endsWith(".html"))) {
   for (const m of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) refer(f, m[1], { loads: false });
   // the picture for shared links must be a full address: it is this site's own file all the same
   for (const m of html.matchAll(/<meta\b[^>]*?\s(?:property|name)="(?:og:image|twitter:image)"[^>]*?\scontent="([^"]*)"/g)) {
-    if (m[1].startsWith(`${LIVE}/`)) refer(f, m[1].slice(LIVE.length)); else bad(f, `the share picture must be an address on ${LIVE}: ${m[1]}`);
+    if (m[1].startsWith(`${LIVE}/`)) refer(f, m[1].slice(LIVE.length + 1)); else bad(f, `the share picture must be an address under ${LIVE}/: ${m[1]}`);
   }
   for (const m of html.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) refer(f, m[1]);
 }

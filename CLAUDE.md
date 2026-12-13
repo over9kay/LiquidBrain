@@ -1,11 +1,11 @@
 # Liquid Brain
 
-The website liquidbrain.games is a start page where a visitor chooses one of the owner's games, and the first of them: Liquid Brain, a small game, an inked plain you walk through (at liquidbrain.games/liquidbrain/). This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called. If you are new to the project, also read "Picking up the work" at the end of `docs/how-it-works.md`: it says where the work stands and what the owner has already decided.
+Liquid Brain is a small game, an inked plain you walk through. It is one of the owner's games on liquidbrain.games and answers there under its own path, liquidbrain.games/liquidbrain/. This repository is the game and nothing else: the site's start page, where a visitor chooses a game, and the site's Impressum are another project (`over9kay/liquidbrain-start`). This file holds the rules for working on it. Read `docs/design-rules.md` before changing anything a visitor sees, and `docs/how-it-works.md` to find where a thing is built and what its settings are called. If you are new to the project, also read "Picking up the work" at the end of `docs/how-it-works.md`: it says where the work stands and what the owner has already decided.
 
 ## What this is, and is not
 
-- The site's first page is the start page (`site/index.html`, its pictures inked by `site/start.js`): a panel for each of the owner's games (the owner asked for it, December 2026). The game's own page is `site/liquidbrain/index.html`. Nothing in the game's world links to a project; the title beside the sound button leads back to the start page.
-- `impressum.html` must stay reachable from the homepage (Austrian law expects it).
+- The game's page is `site/index.html`. Nothing in the game's world links to a project; the title beside the sound button leads back to the site's start page.
+- The Impressum must stay reachable from the game (Austrian law expects it): the link in the corner leads to the start page's `impressum.html`.
 - **Everything is built in code.** No imported models and no stored drawings; a figure, a plant or a stone is grown from numbers and curves in its file.
 - **No controls or readouts on the screen.** The title, the first-visit hint, the Impressum link and the words that float in the world are all there is, with one exception the owner asked for: the sound button beside the title, with its two volume lines (music, and the world's small noises), and on touch screens the steering stick that shows only while a finger is held down (`steer.js`) and the start-over question that three fingers held down bring up (`reset.js`).
 - The wanderer has no feet and no swinging hand. Ajal never speaks and the game never says his name. These and the owner's other decisions are listed in `docs/how-it-works.md` under "Picking up the work".
@@ -16,7 +16,8 @@ The website liquidbrain.games is a start page where a visitor chooses one of the
 - **No build step and no packages in the game.** Plain HTML, CSS and JavaScript modules, served as they are written. Packages are allowed for tools only (`package.json` holds the tools' packages and commands), never for anything the visitor's browser loads.
 - **Nothing is loaded from outside the site.** No CDN, no web fonts from elsewhere, no analytics. The privacy text in the Impressum promises this. three.js is the bundled copy in `site/vendor/three/` (r170); don't edit or replace it without being asked, the pen's shaders depend on it.
 - **Only the folder `site/` is published**, and everything in it goes online. What visitors' browsers load lives there; tools, notes, the editor, the debug window and experiments live beside it and never inside it.
-- Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it.
+- **The game is served under a path, so it names its own files beside itself** (`game/scene.js`, `styles.css`), never from the root (`/game/scene.js`): on the live site the root is the start page's. The game start check opens the game under its path and fails on a file asked for outside it.
+- Leave `"previews": {}` in `wrangler.jsonc`; branch previews fail without it. The path `/liquidbrain` stands there (`base_path`, the route) and in four more places that must say the same: `GAME` in `tools/site.mjs`, `HOME` in `worker/index.js`, `site/404.html` and `site/_headers`.
 
 ## How the code is organised
 
@@ -42,7 +43,7 @@ The website liquidbrain.games is a start page where a visitor chooses one of the
 ## Before a merge
 
 1. Run `npm run check` (after `npm install` once, and `npx playwright install chromium` if no test browser is there). It runs the file check, the linter, the flight check (the wanderer's flight, held to the numbers in `FLIGHT` at the top of `walking.js`) and the game start check: the game at phone and desktop size, by day and by night, the Impressum and the map editor. All four must pass. GitHub runs the same on every pull request (the "Check" workflow).
-2. For a visible change, look at it yourself: `npm start` serves the start page at http://localhost:8080/ and the game at http://localhost:8080/liquidbrain/ (opening `index.html` directly does not work). `npm run shots` saves pictures of fixed views to `tools/shots/`; show the owner the ones that changed.
+2. For a visible change, look at it yourself: `npm start` serves the game at http://localhost:8080/ (opening `index.html` directly does not work). `npm run shots` saves pictures of fixed views to `tools/shots/`; show the owner the ones that changed.
 3. If the scene changed, check in the editor (`npm run editor`, http://localhost:4173/editor/) that the new thing is listed.
 4. Update `docs/how-it-works.md` and `README.md` when what they describe has changed.
 
@@ -52,4 +53,4 @@ A check that fails is fixed, never switched off or loosened to get it green. If 
 
 - Work on a branch and open a pull request. Cloudflare builds a preview for it; its address is posted on the pull request by Cloudflare's bot.
 - **Squash-merge once GitHub's checks on the pull request are green.** The owner said on 13 December 2026 not to ask before each merge any more ("just merge whenever you think is right"); before that, every merge waited for the owner's word. Still say in the thread what was merged, with pictures of what changed.
-- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.
+- After a merge to `main`, a "Workers Builds: liquidbrain" check should appear on the merge commit. The "Live site" workflow on GitHub then compares liquidbrain.games/liquidbrain/ with `main`. If either is missing or red, Cloudflare missed the merge; see "Publishing" in `docs/how-it-works.md`.
