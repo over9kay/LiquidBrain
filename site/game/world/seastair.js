@@ -16,15 +16,25 @@
    The head is a low wedge of stone: two cheeks that rise toward the
    mountain, and between them a bed that slopes up the same way. At its
    foot the first steps go down into the dark, toward the mountain.
-   The rest lies under a great slab with the wave cut into it. The
-   stair is shut: a click sends the wanderer to its foot, and nothing
-   opens (what opens it comes with the place below, which is not
-   built).
+   The rest lies under a great slab with the wave cut into it.
 
-   Nothing here moves.
+   In the paving before its foot a ring is let into the stone, like
+   the rings of the Lamp Well (world/lampkit.js). A click on it sends
+   the wanderer there to set the lantern's staff in it. If the lantern
+   holds the blue flame, its light falls under the slab and draws the
+   way there: pale lines round the opening and along the steps. Then
+   the dark under the slab is a way, and a click on the head (or
+   walking into it) takes the wanderer down, into the Tide Halls
+   (world/tidestair.js); the lantern stays above in its ring. Taken
+   out of the ring again, the lines are gone and the stair is only
+   stone. The rules are in scene.js, "the Tide Halls".
+
+   The ring swells a little while the lantern is carried, and the
+   light draws itself in; with reduced motion both simply show.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { SIGNS } from "./hourhall.js";
+import { makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
 // where the head lies, measured from the foot of the gate's cleft: this far south of it, and this far east of the avenue's middle
@@ -46,13 +56,22 @@ const STAND = { before: 1.1, east: 2 };
 // stray from square; missing: the share of slabs that are gone; beside: how far the way keeps from the head's cheek as
 // it passes; sign: every which slab carries the wave, and how big; pen, ink: the slabs' outlines
 const WAY = { start: 5.2, wide: 3.2, long: [1.3, 2.2], gap: 0.12, off: 0.13, missing: 0.24, beside: 0.5, sign: [9, 0.95], pen: 1.3, ink: 0.6 };
+// the ring in the paving that takes the lantern's staff: how far east of the head's middle it lies (less than 0: west,
+// clear of the way in), and how far before the head's foot
+const RING_AT = { east: -1.2, before: 1.5 };
+// the way down, each place as [east of the head's middle, before its foot (less than 0: in under the slab)]: where the
+// wanderer stands before it, where it steps in, and where the dark has it; deep: how far it has sunk by then
+const DOWN = { step: [0.9, 1.1], in: [0.5, 0.1], end: [0.3, -1.6], deep: 1.2 };
+// the lantern's light under the slab. color: the blue flame's pale blue, by day and by night (as in the Lamp Well);
+// fill: how strongly it lies in the opening; pen: the lines it draws; time: the seconds they take to draw themselves
+const LIGHT = { color: "light-dark(#a9bdf2, #a9c0ff)", fill: 0.2, pen: 2, time: 1.4 };
 const STONE = ["lav-lt", "lav"];     // the head's stone: its lit faces and its shaded ones (tokens in styles.css)
 const PAVING = "lav-lt";             // the slabs of the way
 const DARK = "rock-dark";            // the dark the steps go down into
 const STEP_INK = "light-dark(#8d8494, #5a6190)";   // the edges of the steps, paler than the dark they are in (as on the door in the ground, world/trapdoor.js)
 
 export const makeSeaStair = (kit) => {
-  const { scene, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, hash, put, gate, OUTLINE, FINE, SHADE_INK } = kit;
+  const { scene, flat, shaded, hollow, inkLine, lines, cast, clip, sinks, hash, put, gate, reduceMotion, OUTLINE, FINE, SHADE_INK } = kit;
   const H = HEAD, w = H.wide / 2, c = H.cheek, L = H.long;
   const ground = L * Math.cos(H.rise), high = L * Math.sin(H.rise), slope = Math.tan(H.rise);   // how much ground the bed covers, and how high its upper edge lies
   const south = ground / 2, north = -ground / 2, back = north - c;                              // the head's foot, the bed's upper edge and the back wall's far side (z, from its middle)
@@ -105,6 +124,13 @@ export const makeSeaStair = (kit) => {
     stepSegs.push(-half, y, 0.03, half, y, 0.03);
   }
   bed.add(lines(stepSegs, inkLine(STEP_INK, 1.8, { over: 0.02, wob: 0.5 })));
+  // the lantern's light in the opening, once it stands in the ring with the blue flame: a pale cast over the dark, and
+  // pale lines round the opening and along the steps
+  const lightFill = flat(LIGHT.color, { transparent: true, opacity: 0, depthWrite: false, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lightInk = inkLine(LIGHT.color, LIGHT.pen, { over: 0, wob: 0.4, opacity: 0 });
+  const light = new THREE.Group();
+  light.add(quad(-w, w, 0, open, 0.02, lightFill), lines([-w, 0, 0.04, -w, open, 0.04, -w, open, 0.04, w, open, 0.04, w, open, 0.04, w, 0, 0.04, ...stepSegs.map((v, i) => (i % 3 === 2 ? 0.04 : v))], lightInk));
+  light.visible = false;
+  bed.add(light);
   // the slab over the rest, its edges, a crack across one corner, and the wave cut into it
   const lw = w - LID.slack, face = LID.thick + 0.012, lidGeo = new THREE.BoxGeometry(2 * lw, L - open, LID.thick);
   const lid = new THREE.Mesh(lidGeo, [shaded(STONE[1]), shaded(STONE[1]), shaded(STONE[1]), shaded(STONE[1]), flat(STONE[0]), shaded(STONE[1])]);
@@ -115,6 +141,11 @@ export const makeSeaStair = (kit) => {
   const signSegs = [], sy = open + (L - open) * SIGN.at;
   for (const path of SIGNS.wave()) for (let j = 0; j < path.length - 1; j++) signSegs.push(path[j][0] * SIGN.size, sy + path[j][1] * SIGN.size, face, path[j + 1][0] * SIGN.size, sy + path[j + 1][1] * SIGN.size, face);
   bed.add(lid, lines(lidEdges, ink), lines(crack, fine), lines(signSegs, carve(SIGN.pen)));
+
+  // the ring in the paving before the foot (a click on it is the ring's own: userData.searing)
+  const ring = makeLampKit(kit).ring([RING_AT.east, south + RING_AT.before], 0);
+  ring.hit.userData = { searing: true };
+  g.add(ring.group);
 
   // what the pointer hits: the whole head
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(H.wide + 2 * c, high + H.over, ground + c));
@@ -135,6 +166,10 @@ export const makeSeaStair = (kit) => {
   const box = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
   sinks(g, box.maxZ, [shadow]);
   const foot = world(STAND.east, 0, south + STAND.before);   // where the wanderer stands before it
+  // the way down: where it stands before it, where it steps in, where the dark has it, and how deep it stands at a spot
+  // on the way (it sinks as it goes in under the slab)
+  const place = ([east, before]) => world(east, 0, south + before), step = place(DOWN.step), into = place(DOWN.in), end = place(DOWN.end);
+  const sink = (at) => { const dx = end.x - into.x, dz = end.z - into.z; return -DOWN.deep * THREE.MathUtils.clamp(((at.x - into.x) * dx + (at.z - into.z) * dz) / (dx * dx + dz * dz), 0, 1); };
 
   /* ---------- the paved way ---------- */
   // it runs from before the gate's steps down the avenue, round the head's east cheek, and to its foot
@@ -171,5 +206,18 @@ export const makeSeaStair = (kit) => {
   for (const m of drawn) m.frustumCulled = false;   // the way is long: it is not judged by its middle
   scene.add(...drawn);
 
-  return { mesh, box, foot };
+  let lit = 0;   // how far the lantern's light has drawn the way (0..1)
+  return {
+    mesh, box, foot,
+    ring: { at: world(RING_AT.east, 0, south + RING_AT.before), hit: ring.hit },   // the ring: where it lies, and what a click on it hits
+    way: { step, into, end, rise: sink },
+    // every frame. open: the lantern stands in the ring with the blue flame; carried: the wanderer carries the lantern
+    frame: (dt, t, open, carried) => {
+      ring.frame(t, carried);
+      lit = reduceMotion ? +open : THREE.MathUtils.clamp(lit + (open ? dt : -dt) / LIGHT.time, 0, 1);
+      light.visible = lit > 0;
+      lightFill.opacity = LIGHT.fill * lit;
+      lightInk.opacity = lit;
+    },
+  };
 };

@@ -93,7 +93,7 @@
      sounds.js   the small noises: steps, stone on stone, the torch
    The parts of the world each have a file of their own in world/: sky.js,
    stones.js, ground.js, mountain.js, cottage.js, ajal.js, rabbit.js, flower.js, air.js, flora.js,
-   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js, sea.js, seagrass.js, seastair.js.
+   lantern.js, key.js, keyplate.js, copy.js, windows.js, stoneroom.js, room.js, house.js, attic.js, passage.js, farside.js, island.js (with windcourt.js, windvane.js and chainwalk.js), lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js (and lampkit.js, what those five share), flameclue.js, runes.js, runeclues.js, timeclue.js, trapdoor.js, underside.js, wake.js, sea.js, seagrass.js, seastair.js, tidestair.js, tidesill.js (and tidekit.js, what those two share).
 ------------------------------------------------------------------- */
 import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nearClip, tinted, sinking, casters, lanternCasters, lanternShadeCut, scene, camera, tint, inkLine, lines, circleSegs,
   SHADE_INK, SHADOW_FILL, sunAt, placed, kit, editorStage, parts, build, part, smooth, daylight, setNight, setSun, wind, setWind } from "./kit.js";
@@ -110,6 +110,8 @@ import { makeSky } from "./world/sky.js";
 import { makeSea } from "./world/sea.js";
 import { makeSeaGrass } from "./world/seagrass.js";
 import { makeSeaStair } from "./world/seastair.js";
+import { makeTideStair } from "./world/tidestair.js";
+import { makeTideSill } from "./world/tidesill.js";
 import { makeStones } from "./world/stones.js";
 import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
@@ -269,6 +271,12 @@ const hearth = part("hearth", "The Lamp Well", makeHearth, () => ({ door: { at: 
 ROOMS.hearth = { room: hearth, part: "hearth", under: "floor" };
 const longStair = part("longstair", "The Lamp Well", makeLongStair, () => ({ door: { at: lampWell.out.at }, lantern }));   // the long stair from the top gallery up to the slab west of the blue torch
 ROOMS.ascent = { room: longStair, part: "longstair" };   // (under nothing: its way out leads onto the plain, through the slab, like the room's in the rock)
+/* ---------- the Tide Halls, the temple under the sea's bed (tidestair.js, tidesill.js; what they share is in tidekit.js).
+   Each hall is a part and a place of its own, entered from the one before it ("the Tide Halls" below) ---------- */
+const tideStair = part("tidestair", "The Tide Halls", makeTideStair, () => ({ gate: mountain.gate }));   // the long stair down from the head in the sea's bed
+const tideSill = part("tidesill", "The Tide Halls", makeTideSill, () => ({ door: tideStair.foot }));     // the first hall: one tide wheel, the water's three levels, one float, the ledge
+ROOMS.tidestair = { room: tideStair, part: "tidestair" };   // (under nothing: its way out leads up onto the sea's bed)
+ROOMS.sill = { room: tideSill, part: "tidesill", under: "tidestair" };
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
 let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
@@ -323,7 +331,8 @@ let markerAge = 9;
         flies (not by the wind's word, nor by the small obelisk), and the hearth's warm flame is out: the lantern burns blue
         only, and lights no fire bowl. All of that holds out on the plain; in a room, and back in any other time, it is as
         ever. The sea has also washed bare an old paved way from the mountain's gate and, where it ends, the head of a
-        stair in the sea's bed, shut (world/seastair.js): both are there in this time only.
+        stair in the sea's bed (world/seastair.js): both are there in this time only. The stair leads down into the
+        Tide Halls ("the Tide Halls" below).
    What the wanderer carries, the runestones and the word in the slots, the rabbit, the flower and the planet are the same in
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
@@ -343,7 +352,7 @@ const applyTime = () => {
   cloak.real(time === "ajal" || (progress.embraces || 0) >= EMBRACES);   // his hour on the dial makes his cloak cloth, and so does a tree in full leaf
   dryTree.young(time === "new");
   inTheWay.length = 0;
-  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
+  inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles, ...tideSill.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("hours")) inTheWay.push(...hourRing.obstacles());   // what stands in the Ring of Hours in the time it is in, and the sundial before its gate
@@ -406,7 +415,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -422,7 +431,7 @@ const pick = (e) => {
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     const h = hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0];
     const u = h ? h.object.userData : null;
-    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.windring ? { windring: true } : u.sight !== undefined ? { sight: u.sight } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
+    if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.tide !== undefined ? { tide: u.tide } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.windring ? { windring: true } : u.sight !== undefined ? { sight: u.sight } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
   }
@@ -445,7 +454,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.searing ? { searing: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -724,6 +733,8 @@ renderer.domElement.addEventListener("click", e => {
   // (go to it, and set the lantern down in it)
   if (hit.to) { const w = LAMP_WAYS[hit.to], at = w.step(); walkTo(at, () => { if (walker.position.distanceTo(at) < DOOR_NEAR.door && w.open()) goOn(hit.to); }); return; }
   // the slab on its pivot in the east wing's last room: go and stand beside it, then push it a quarter round
+  // a tide wheel in the Tide Halls: go and stand before it, where the wanderer is (on the floor, on the float, on the ledge), then turn it
+  if (hit.tide !== undefined) { const v = ROOMS[inside].room.wheel, at = v.stand(); walkTo(at, () => { if (walker.position.distanceTo(at) < v.near && v.turn()) store(); }); return; }
   if (hit.turn) { const v = ROOMS[inside].room.pivot; walkTo(v.stand, () => { if (walker.position.distanceTo(v.stand) < v.near) { v.push(); store(); } }); return; }
   if (hit.ring !== undefined) {
     const ring = ROOMS[inside].room.rings[hit.ring], room = inside;
@@ -825,7 +836,10 @@ renderer.domElement.addEventListener("click", e => {
     return;
   }
   // the head of the stair in the sea's bed: go to its foot. It is shut, and stays so
-  if (hit.seastair) { walkTo(seaStair.foot); return; }
+  // the head of the stair in the sea's bed: while the lantern's blue light draws the way under its slab, go to it and down
+  // into the Tide Halls; else only to its foot. The ring in the paving before it: go and set the lantern down in it
+  if (hit.seastair) { if (seaWayOpen()) { const at = seaStair.way.step; walkTo(at, () => { if (walker.position.distanceTo(at) < DOOR_NEAR.door && seaWayOpen()) pass(true, "tidestair"); }); } else walkTo(seaStair.foot); return; }
+  if (hit.searing) { if (lantern.held()) reach(seaStair.ring.at, RING.near, () => { if (lantern.held() && underSea()) { lantern.plant(SEA_RING, seaStair.ring.at, true); store(); } }); return; }
   // the stairs on the plain underneath: go to their foot, and up
   if (hit.stairs) { walkTo(under.foot, () => { if (walker.position.distanceTo(under.foot) < 0.6) go(false); }); return; }
   // Ajal's cloak underneath: kneel at its shadow, or, once it is cloth, put it on ("the empty cloak" below)
@@ -929,8 +943,26 @@ const underSea = () => time === "sea" && !below && !inside && !underTower && !ed
 // what the water changes in the picture: far things are lost in it, its surface and its net of light are drawn (sea.js), the
 // sky's clouds and stars are gone and the planet is a pale round (sky.js), the page behind the picture is water and its cast
 // lies over everything (styles.css, .sea), and the lantern's warm flame is out, as is the fire in the bowl under the island
+/* the Tide Halls: the temple under the sea's bed, below the stair in the avenue (world/seastair.js, tidestair.js, tidesill.js,
+   tidekit.js). Its rule is the tide: a wheel raises and lowers the water of a hall, and what floats rises with it.
+   The way in is the Lamp Well's rule, used once outside it: a ring in the paving before the stair's foot takes the lantern's
+   staff (a click on the ring). If the lantern holds the blue flame, its light draws the way under the slab, and the stair is
+   open (seaWayOpen()): a click on the head, or walking into it, takes the wanderer down. The lantern stays above in its ring
+   and holds nobody: the halls are lit by the sea. A click on the lantern takes it again, and the stair is stone once more.
+   Below, each hall is a place like the Lamp Well's rooms (ROOMS, and the ways in LAMP_WAYS): the long stair down, then the
+   Sill. A click on a tide wheel sends the wanderer to the place before the wheel at its own height and turns it: the water
+   goes one level on (hit.tide in the clicks above). Where the wanderer can walk there, how high it stands and how far the
+   hall has sunk under it are the hall's own business (world/tidesill.js): the scene only calls its frame().
+   Nothing harms the wanderer, and a wheel is in reach from every place, so every level of the water can be undone.
+   Saved: the lantern in the ring as lantern.planted with in: SEA_RING (it stands on the plain of the fourth time, in no room,
+   and is drawn in that time only); the water of each hall as tide. With reduced motion the water stands at its new level at once */
+const SEA_RING = "sea";
+const seaPlace = () => (time === "sea" && !below ? SEA_RING : false);
+// the lantern stands in that ring and holds the blue flame: then its light draws the way under the slab, and the stair is open
+const seaWayOpen = () => { const s = lantern.planted(); return underSea() && !!s && s.in === SEA_RING && lantern.blue(); };
 const seaLook = () => {
   const wet = underSea();
+  if (!inside) lantern.seenIn(seaPlace());   // the lantern in the ring before the stair is seen in that time only
   sea.show(wet);
   sky.under(wet);
   lantern.wet(wet);
@@ -961,7 +993,7 @@ const setInside = (which) => {
   document.documentElement.classList.toggle("house", inside === "house" || inside === "attic");   // the cottage's wood behind the picture, downstairs and up
   document.documentElement.dataset.theme = inRock() || nightNow > 0.5 ? "dark" : "light";   // the page's words stand on the dark in the rock
   lantern.inside(inside === "rock");
-  lantern.seenIn(inside);   // a lantern left standing in another room is not drawn
+  lantern.seenIn(inside || seaPlace());   // a lantern left standing in another room is not drawn
   lantern.cut(inside ? ROOMS[inside].room.cut || null : null);   // nor does its light lie where this room has no floor
   seaLook();   // and in the fourth time the water is out on the plain only
   litNow = null;
@@ -1035,6 +1067,9 @@ const LAMP_WAYS = {
   descent: { from: "ascent", into: "well", step: () => longStair.foot.step, at: () => longStair.foot.at, half: () => longStair.foot.half, open: () => true, go: () => longWay(false) },
   // the lift between the well's low gallery and its top one: up from below, and (once it has been up) down from above
   lift: { from: "low", into: "well", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => true, go: () => ride(true) },
+  // the Tide Halls ("the Tide Halls" below): from the foot of the stair down into the Sill. Its halls are lit by the sea
+  // (lit), so nobody needs the lantern there: it stays above, in its ring
+  sill: { from: "tidestair", lit: true, step: () => tideStair.foot.step, at: () => tideStair.foot.at, half: () => tideStair.foot.half, open: () => true },
   drop: { from: "well", into: "low", step: () => lampWell.lift.step, at: () => lampWell.lift.at, half: () => lampWell.lift.half, open: () => lampWell.lift.known(), go: () => ride(false) },
 };
 // the ways through each door: in from the plain to where the picture is dark (in), and out from there back onto the plain (out)
@@ -1047,6 +1082,11 @@ const doorWays = (which) => {
     // in through the open slab west of the torch, to the head of the long stair, and out again to a little before it
     const { x, z } = mountain.slab;
     return { in: [new THREE.Vector3(x, 0, z - PASS.deep)], out: [new THREE.Vector3(x, 0, -WORLD + PASS.out)] };
+  }
+  if (which === "tidestair") {
+    // in under the slab of the stair's head in the sea's bed, sinking as it goes, and out again to before its foot
+    const { step, into, end, rise } = seaStair.way;
+    return { in: [step.clone(), into.clone(), end.clone()], out: [into.clone(), step.clone()], rise };
   }
   if (which === "attic") {
     // up the cottage's stairs to under its ceiling, and (on the attic's side) up out of the opening in its floor
@@ -1271,6 +1311,7 @@ const doorsHere = () => {
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
   // (in the fourth time the sea grass has grown across both of the mountain's ways into the Lamp Well, world/seagrass.js: nobody gets through)
   if (slabOpen() && time !== "sea") doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
+  if (seaWayOpen()) doorOf(seaStair.way.step, seaStair.way.end, DOOR_NEAR.door, () => pass(true, "tidestair"));   // the stair in the sea's bed, while the lantern's blue light draws the way under its slab
   if (!below && time !== "sea") doorOf(new THREE.Vector3(mountain.gate.x, 0, -WORLD), mountain.gate, DOOR_NEAR.door, () => pass(true, "passage"));   // the cleft behind the torch: open in every other time
   if (there("island") && island.fire.isLit()) doorOf(island.fire.step, island.fire.at, DOOR_NEAR.door, () => lift(), island.fire.half);   // the burning bowl under the island: whoever steps to it rises
   if (there("windows") && windows.door && windows.door.isOpen()) doorOf(stoneStep(), windows.door.foot, DOOR_NEAR.door, () => pass(true, "stone"));
@@ -1401,11 +1442,12 @@ const lampLeft = () => { const s = lantern.planted(); return !lampLit() && s && 
 const wakeBeside = () => {
   const s = lantern.planted(), rings = s && ROOMS[s.in] ? ROOMS[s.in].room.rings || [] : [];
   const ring = rings.find(r => Math.hypot(r.at.x - s.x, r.at.z - s.z) < 0.1);
-  return s ? { at: ring ? ring.wake.clone() : new THREE.Vector3(s.x - 1, 0, s.z + 0.6), room: s.in } : null;
+  return s && ROOMS[s.in] ? { at: ring ? ring.wake.clone() : new THREE.Vector3(s.x - 1, 0, s.z + 0.6), room: s.in } : null;
 };
 // With the lantern set down somewhere, the only ways open are those that lead to the room it stands in, and those into a
 // place with a light of its own (lit). into: the place a way leads to
-const mayGo = (into, lit) => { const s = lantern.planted(); return !s || lit || s.in === into || lampLit(); };
+// (a lantern that stands in the ring before the stair in the sea's bed is out on the plain, in no room: it holds nobody)
+const mayGo = (into, lit) => { const s = lantern.planted(); return !s || !ROOMS[s.in] || lit || s.in === into || lampLit(); };
 // out of a room, back the way it came; and on through a doorway into the next (to). Not without the lantern
 const leave = () => (mayGo(ROOMS[inside].under) ? pass(false) : swoon());
 const goOn = (to) => { const w = LAMP_WAYS[to]; return !mayGo(w.into || to, w.lit) ? swoon() : w.go ? w.go() : pass(true, to); };
@@ -2476,6 +2518,7 @@ const store = () => {
   progress.flower = { x: flower.at.x, z: flower.at.z, bloomed: flower.bloomed() };
   // the lantern: carried, or set down in a ring of the Lamp Well (planted: the room and the place); null: it still stands where it was found
   progress.lantern = lantern.held() ? { held: true, blue: lantern.blue(), warm: lantern.warm() } : lantern.planted() ? { held: false, blue: lantern.blue(), warm: lantern.warm(), planted: lantern.planted() } : null;
+  progress.tide = { sill: tideSill.saved() };   // the Tide Halls: where the water of each hall stands, and where in it the wanderer was
   progress.key = key.taken();
   progress.door = cottage.unlocked();
   progress.elder = copy.saved();
@@ -2550,6 +2593,9 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   lampWell.frame(dt, t, inside, walker.position);
   hearth.frame(t);
   longStair.frame(dt, t, walker.position);
+  seaStair.frame(dt, t, seaWayOpen(), lantern.held());
+  tideStair.frame(dt, t, walker.position);
+  tideSill.frame(dt, t, walker.position);
   wallArch.frame(dt, t, inside);
   // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
   // (a room answers true while the wanderer has lost its footing in it: the shadow it stood on is gone. Then the dark has it)
@@ -2590,6 +2636,8 @@ export const debugTools = {
   exposed: (x, z, from) => island.ruins.exposed(x, z, from),   // …and whether a flier there stands on one of the weather stairs out of every wall's lee
   // the Ring of Hours: the time it is in, which sundial the pointer stands in and where its shadow points, how high the ground lies under the wanderer, and what has been done there
   hours: () => { const d = hourRing.dials.find(d => d.isSet()); return { time: hour, pointer: d ? d.name : null, hand: d ? d.hand() : null, ground: +hourGround().toFixed(2), grille: grilleOpen, pod: podHeld, seed: seedSet, bridge: bridgeDown, bar: barLifted, hall: halled, top: topOpen, up: upTop, third: handHeld, dry: poolDry, under: underTower, signs: [...touched], light: lantern.held() ? lantern.light() : null }; },
+  tide: () => ({ sill: tideSill.state(), open: seaWayOpen() }),   // the Tide Halls: the water of each hall and where the wanderer stands in it, and whether the stair in the sea's bed is open
+  seaRing: () => seaStair.ring.at,   // …and where the ring before that stair lies
   inWay: (x, z, r = 3) => inTheWay.filter(o => o.box.minX - r < x && o.box.maxX + r > x && o.box.minZ - r < z && o.box.maxZ + r > z).map(o => o.box),   // the boxes that stand in the walker's way within r of a spot
   isNight: () => nightAim === 1,
   night: (yes) => { nightAim = nightNow = yes ? 1 : 0; },   // at once, without the dusk
@@ -2661,6 +2709,9 @@ export const debugTools = {
       { name: "Lamp Well: the hearth under the floor", ...south(hearth.entry, 0), inside: "hearth" },
       { name: "Lamp Well: the foot of the long stair", x: longStair.foot.landing.x, z: longStair.foot.landing.z, inside: "ascent" },
       { name: "Lamp Well: the head of the long stair", ...south(longStair.entry, 0), inside: "ascent" },
+      { name: "Tide Halls: the head of the stair down (far ahead, under water: the fourth time)", ...south(tideStair.entry, 0), inside: "tidestair" },
+      { name: "Tide Halls: the foot of the stair down", x: tideStair.foot.landing.x, z: tideStair.foot.landing.z, inside: "tidestair" },
+      { name: "Tide Halls: the Sill", ...south(tideSill.entry, 0), inside: "sill" },
       ...windows.stands().map((at, k, all) => ({ name: k < all.length - 1 ? `Stone window ${k + 1}` : "Stone with the door", x: at.x, z: at.z })),
     ];
   },
@@ -2691,6 +2742,7 @@ const frame = (now) => {
   const moving = passing ? passFrame(dt) : riding ? rideFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
   if (!passing && !riding && !soaring && !shafting && !going && !fainting && !paling && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
+  if (inside === "tidestair" && !fainting) walker.position.y = tideStair.high(walker.position);   // and so on the stair down into the Tide Halls (world/tidestair.js)
   if (inside === "ascent" && !fainting) walker.position.y = longStair.high(walker.position);   // on the long stair the wanderer takes the steps, while the hall sinks under it (world/longstair.js)
   if (!moving) lastMove.moved = 0;
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
@@ -2808,6 +2860,8 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "floor", name: "Lamp Well: the floor of the well", time: "now", inside: "floor" },
   { id: "hearth", name: "Lamp Well: the hearth under the floor", time: "now", inside: "hearth" },
   { id: "ascent", name: "Lamp Well: the long stair up to the slab", time: "now", inside: "ascent" },
+  { id: "tidestair", name: "Tide Halls: the stair down from the sea's bed", time: "sea", inside: "tidestair" },
+  { id: "sill", name: "Tide Halls: the Sill", time: "sea", inside: "sill" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
   places: EDITOR_PLACES.map(({ id, name }) => ({ id, name })),

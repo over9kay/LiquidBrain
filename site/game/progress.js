@@ -86,6 +86,12 @@
              was there reads it as not so. null: nothing has been done there yet, and it is now
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
+   tide      the Tide Halls under the sea's bed, { sill }: for each hall { level, dir, on }: at which of its levels the
+             water stands (0 low, 1 half, 2 high), which way the tide wheel last sent it (1 up, -1 down), and where in
+             the hall the wanderer stood when the game was left ("floor", "float" or "ledge"; world/tidesill.js).
+             null: nothing has been turned there yet, the water is low
+             (a lantern set down in the ring before the stair in the sea's bed is saved as lantern.planted with
+             in: "sea": it stands out on the plain of the fourth time, in no room)
    embraces  how often Ajal's embrace has been taken (0 to 3): so many boughs of the dry tree are in leaf.
    cloaks    how often a wanderer has put on Ajal's empty cloak on the plain underneath: from the first time on, the one under
              the dry tree wears a red scarf. It and embraces are the two things a new game keeps from the games before it
@@ -98,7 +104,7 @@
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, tide: null, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
