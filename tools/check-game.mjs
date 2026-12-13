@@ -258,7 +258,7 @@ const flight = async (page) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly = false, motion = false }) => {
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -273,7 +273,11 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
   page.on("pageerror", e => { found.push(`script error: ${e.message}`); giveUp(); });
   page.on("requestfailed", r => found.push(`could not load ${r.url()}`));
   page.on("response", r => { if (r.status() >= 400) found.push(`${r.status()} for ${r.url()}`); });
-  page.on("request", r => { if (!r.url().startsWith("http://localhost") && !/^(data|blob|about):/.test(r.url())) found.push(`asks for something outside the site: ${r.url()}`); });
+  page.on("request", r => {
+    if (/^(data|blob|about):/.test(r.url())) return;
+    if (!r.url().startsWith("http://localhost")) found.push(`asks for something outside the site: ${r.url()}`);
+    else if (!new URL(r.url()).pathname.startsWith(inside)) found.push(`asks for ${new URL(r.url()).pathname}, which is not under ${inside}`);
+  });
   try {
     await page.goto(url, { waitUntil: "load", timeout: WAIT });
     if (ready) await Promise.race([page.waitForFunction(ready, null, { timeout: WAIT }), broken]);
@@ -290,14 +294,11 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
 };
 
 const gameReady = () => document.body.classList.contains("gl-ready") && !document.body.classList.contains("no-gl") && !!document.querySelector("#stage canvas");
-for (const v of VIEWS) await visit({ ...v, url: `${site.url}/${GAME}/`, ready: gameReady });
-// the start page, where a visitor chooses a game: its three pictures must be inked, at desktop and phone size, and an old
-// address with the hidden word behind it (?reset) must still arrive at the game
-const startReady = () => [...document.querySelectorAll("canvas[data-picture]")].length === 3 && [...document.querySelectorAll("canvas[data-picture]")].every(c => c.width > 0 && c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] > 0);
-await visit({ name: "0-start-page", url: `${site.url}/`, ready: startReady });
-await visit({ name: "0-start-page-phone", url: `${site.url}/`, size: PHONE, ready: startReady });
-await visit({ name: "0-start-page-old-address", url: `${site.url}/?reset`, ready: () => document.location.pathname === "/liquidbrain/" && document.body.classList.contains("gl-ready"), shot: false });
+for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
+// on the live site the game answers under a path (liquidbrain.games/liquidbrain/), beside the start page and the other games.
+// There it must ask for nothing outside its own path: a file named from the root ("/game/x.js") would be the start page's
 await visit({ name: "impressum", url: `${site.url}/impressum.html`, shot: false });
+await visit({ name: "0-under-its-path", url: `${site.url}/${GAME}/`, ready: gameReady, inside: `/${GAME}/`, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows
 // (and it must have the field that raises and lowers a thing in the air, the island: the owner moves it there)
 await visit({ name: "8-map-editor", url: `${local.url}/editor/`, ready: () => document.querySelector("#ed-list")?.children.length > 0 && !document.querySelector("#ed-fail")?.textContent.trim() && !!document.querySelector("canvas") && !!document.querySelector("#f-y") });
