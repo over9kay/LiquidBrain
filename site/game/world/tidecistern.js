@@ -26,8 +26,17 @@
    At the Lock's end is the spill. Once it runs, water falls from an
    opening high in this hall's east wall, and the wheels send the
    water one level higher: the float then lies level with the top
-   gallery. The doorway up there (the west wing's) is dark and leads
-   nowhere yet: that hall is not built.
+   gallery. The doorway up there leads into the west wing, the Float
+   Stair (tidefloats.js). Beside it, in the back wall over the top
+   gallery, is the window: a great round opening that looks north
+   into the open sea, at the sea's bed falling away and the
+   mountain's roots. There is nothing to do at it. It is the view.
+
+   A chain hangs from an iron arm high on the west wall down into the
+   basin. It holds the grating in the basin's floor. At the Float
+   Stair's end is the windlass that hauls it: from then on the
+   grating stands lifted in the basin, and the dark under it is open
+   (what lies down there is not built yet).
 
    The lens never follows a height, so the hall does: it sinks by as
    much as the wanderer has risen (`frame`), as the Sill does.
@@ -58,17 +67,28 @@ const SHAFT = { east: 0.85, thick: 0.12, over: 0.8 };   // the shaft the wheels 
 // where the wanderer stands to turn a wheel, each as [east of the shaft, toward you from the galleries' face]: on the
 // floor or on a gallery (behind the wheel), and on the float
 const STAND = { gallery: [1.25, -0.9], float: [-1.3, 1] };
-const DOORS = { mid: 7.6, top: -7.6, step: 0.9 };   // the doorways in the back wall, each how far east of the hall's middle: the east wing's on the middle gallery, the west wing's on the top one; and how far before a doorway the wanderer stands to go through it
+const DOORS = { mid: 7.6, top: -9.2, step: 0.9 };   // the doorways in the back wall, each how far east of the hall's middle: the east wing's on the middle gallery, the west wing's on the top one; and how far before a doorway the wanderer stands to go through it
 const REACH = [1, 2];          // the highest level the water reaches (0 low, 1 half, 2 high): before the spill runs, and once it does
 // the spill, high in the east wall: how far toward you from the galleries' face its opening lies, how high over the top
 // gallery's floor, the opening's width and height, how many strokes of falling water are drawn, and how fast they fall
 const SPOUT = { from: 3.4, over: 1.6, wide: 1.6, tall: 0.9, strokes: 7, pace: 5 };
+// the grating in the basin's floor and its chain: how far east of the hall's middle the grating's middle lies (less than
+// 0: west), how far toward you from the galleries' face it begins, its width (it is square), how many bars it has, how
+// thick they are, how far it swings up once the chain is hauled (radians; its hinge is on the side away from you), how
+// high over the top gallery's floor the iron arm on the west wall holds the chain, and how thick arm and chain are drawn
+const GRATE = { x: -7.1, from: 1.3, wide: 2.4, bars: 5, bar: 0.09, up: 1.35, over: 4.7, arm: 0.16, chain: 0.07 };
+// the window over the top gallery: how far east of the hall's middle its middle lies, how high over the gallery's floor,
+// its radius, the width of its rim of stone, how many stones the rim shows, and how finely its view is cut to the round
+const WINDOW = { x: 4.6, over: 2.75, r: 2, rim: 0.32, stones: 14, cols: 40 };
+// what the window shows, each by day and by night: the open water, the far sea's bed, the bed nearer by, and the
+// mountain's roots; and how strongly the shafts of light from above show
+const VIEW = { sea: "light-dark(#a6dcd4, #41699f)", far: "light-dark(#86c3bd, #375d93)", bed: "light-dark(#5f9f9c, #2a4c7e)", root: "light-dark(#3c6c70, #1c3359)", light: 0.4 };
 const SETTLE = 14;             // how quickly the hall follows a small step up or down; the higher, the quicker
 const FLOORS = ["floor", "mid", "top"];   // what the float lies level with at each level of the water: the floor, the middle gallery, the top one
 
 export const makeTideCistern = (kit) => {
-  const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, hash, door, spill } = kit;
-  const { quad, courses, doorFill, doorSegs, seamInk, firmInk, nearWall, water: makeWater, wheel: makeWheel, float: makeFloat, tide: makeTide } = makeTideKit(kit);
+  const { scene, flat, inkLine, lines, boxEdges, exitLight, editable, editing, reduceMotion, progress, hash, door, spill, chain } = kit;
+  const { quad, solid, courses, doorFill, doorSegs, seamInk, firmInk, nearWall, water: makeWater, wheel: makeWheel, float: makeFloat, tide: makeTide } = makeTideKit(kit);
   const g = new THREE.Group();
   scene.add(g);
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, G = GALLERY.rise, T = GALLERY.thick, f = 0.02;
@@ -107,7 +127,7 @@ export const makeTideCistern = (kit) => {
     for (const x of [x0 + f, x1 - f]) firm.push(x, y + f, face, x, y + f, north, x, y - T, face, x, y, face);
   }
   // the doorways in the back wall: the east wing's on the middle gallery, which leads into the Lock, and the west wing's
-  // on the top one, which leads nowhere yet: the hall behind it is not built
+  // on the top one, which leads into the Float Stair
   const fills = [[DOORS.mid, G], [DOORS.top, 2 * G]].map(([x, y]) => {
     const way = new THREE.Group(), outline = lines(doorSegs(1), inkLine(HALL.carve, 1.8, { over: 0, wob: 0.5, opacity: 0.8 })), fill = doorFill(flat(HALL.dark, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     way.position.set(cx + x, y, north + f * 2);
@@ -117,6 +137,36 @@ export const makeTideCistern = (kit) => {
     return fill;
   });
   fills[0].userData.to = "lock";   // click it to go on
+  fills[1].userData.to = "floats";
+  /* the window over the top gallery: a round opening in the back wall, and what is seen through it. The view is flat
+     shapes cut to the round, one before the other: the open water, the far sea's bed, the mountain's roots coming down
+     from the west, the nearer bed falling away to the east, and a few shafts of light from above */
+  {
+    const W = WINDOW, r = W.r, win = new THREE.Group(), c = (x) => Math.sqrt(Math.max(0, r * r - x * x));
+    // everything between the heights lo(u) and hi(u) (u: -1 at the west edge .. 1 at the east; heights in radii), cut to the round
+    const band = (lo, hi, color, z) => {
+      const pos = [], at = (x) => { const a = Math.max(lo(x / r) * r, -c(x)); return [a, Math.max(a, Math.min(hi(x / r) * r, c(x)))]; };
+      for (let i = 0; i < W.cols; i++) {
+        const xa = -r + i * 2 * r / W.cols, xb = xa + 2 * r / W.cols, [la, ha] = at(xa), [lb, hb] = at(xb);
+        pos.push(xa, la, z, xb, lb, z, xb, hb, z, xa, la, z, xb, hb, z, xa, ha, z);
+      }
+      win.add(solid(pos, color));
+    };
+    const all = () => 2, none = () => -2;
+    band(none, all, VIEW.sea, 0);
+    band(none, (u) => -0.22 + 0.1 * Math.sin(1.3 * u + 0.5) - 0.1 * u, VIEW.far, f);
+    band(none, (u) => 0.9 - 1.15 * (u + 1) + 0.07 * Math.sin(6 * u), VIEW.root, f * 2);
+    band(none, (u) => -0.6 - 0.2 * u + 0.05 * Math.sin(4 * u + 1), VIEW.bed, f * 3);
+    win.add(lines([[0.2, 0.9, -0.05, 0], [0.5, 0.8, 0.3, -0.15], [0.75, 0.55, 0.6, -0.2]].flatMap(([a, b, c2, d]) => [a * r, b * r, f * 4, c2 * r, d * r, f * 4]), inkLine(HALL.water, 2.6, { over: 0, wob: 0.5, opacity: VIEW.light })));
+    // its rim of stone, with the joints between the stones
+    const rim = new THREE.Mesh(new THREE.RingGeometry(r, r + W.rim, 48), flat(HALL.block)), drawn = [];
+    rim.position.z = f * 5;
+    for (const q of [r, r + W.rim]) for (let i = 0; i < 48; i++) { const p = (k) => [Math.cos(k / 48 * Math.PI * 2) * q, Math.sin(k / 48 * Math.PI * 2) * q, f * 6]; drawn.push(...p(i), ...p(i + 1)); }
+    for (let i = 0; i < W.stones; i++) { const a = (i + 0.5) / W.stones * Math.PI * 2; drawn.push(Math.cos(a) * r, Math.sin(a) * r, f * 6, Math.cos(a) * (r + W.rim), Math.sin(a) * (r + W.rim), f * 6); }
+    win.add(rim, lines(drawn, inkLine(HALL.carve, 1.6, { over: 0, wob: 0.4, opacity: 0.7 })));
+    win.position.set(cx + W.x, 2 * G + W.over, north + f * 2);
+    g.add(win);
+  }
   // the spill: an opening high in the east wall. Once the Lock's spill runs, water falls from it to the floor
   const SP = SPOUT, sz0 = face + SP.from, sz1 = sz0 + SP.wide, sy = 2 * G + SP.over, fall = [];
   g.add(quad([[x1 - f * 2, sy, sz1], [x1 - f * 2, sy, sz0], [x1 - f * 2, sy + SP.tall, sz0], [x1 - f * 2, sy + SP.tall, sz1]], flat(HALL.dark, { side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
@@ -148,6 +198,37 @@ export const makeTideCistern = (kit) => {
   const shaftX = fx1 + SHAFT.east, hubs = FLOORS.map((_, n) => n * G + WHEEL.high);
   const wheels = hubs.map((y, i) => { const w = makeWheel(i); w.group.position.set(shaftX, y, face + SHAFT.thick + 0.06); g.add(w.group); return w; });
   g.add(bar(shaftX, SHAFT.thick, 0, hubs[2] + SHAFT.over, SHAFT.thick));
+  /* the grating in the basin's floor, west of the float: a square of iron bars over a dark opening, hinged on the side
+     away from you. A chain holds its near edge: it comes out of the west wall high up, runs along an iron arm and
+     hangs down from the arm's end. Once the windlass at the Float Stair's end is turned (`chain`), the grating
+     stands swung up in the basin */
+  const R = GRATE, rx0 = cx + R.x - R.wide / 2, rx1 = rx0 + R.wide, rz0 = face + R.from, rz1 = rz0 + R.wide, armY = 2 * G + R.over;
+  g.add(quad([[rx0, -B + f, rz1], [rx1, -B + f, rz1], [rx1, -B + f, rz0], [rx0, -B + f, rz0]], flat(HALL.dark, { side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  const grate = new THREE.Group();
+  for (let i = 0; i < R.bars; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(R.bar, R.bar, R.wide), iron); m.position.set(-R.wide / 2 + i * R.wide / (R.bars - 1), 0, R.wide / 2); grate.add(m); }
+  for (const z of [0, R.wide / 2, R.wide]) { const m = new THREE.Mesh(new THREE.BoxGeometry(R.wide + R.bar, R.bar, R.bar), iron); m.position.set(0, 0, z); grate.add(m); }
+  grate.add(lines(boxEdges(-R.wide / 2, R.wide / 2, 0, 0, 0, R.wide), ironInk));
+  grate.position.set((rx0 + rx1) / 2, -B + R.bar, rz0);
+  g.add(grate);
+  // the arm on the west wall, the dark hole the chain comes out of, and the chain along the arm
+  const arm = new THREE.Mesh(new THREE.BoxGeometry((rx0 + rx1) / 2 - x0 + 0.2, R.arm, R.arm), iron), along = new THREE.Mesh(new THREE.BoxGeometry((rx0 + rx1) / 2 - x0, R.chain, R.chain), iron);
+  arm.position.set((x0 + (rx0 + rx1) / 2 + 0.2) / 2, armY, rz1);
+  along.position.set((x0 + (rx0 + rx1) / 2) / 2, armY + R.arm / 2 + R.chain / 2, rz1);
+  g.add(arm, along, quad([[x0 + f * 2, armY - 0.25, rz1 + 0.4], [x0 + f * 2, armY - 0.25, rz1 - 0.4], [x0 + f * 2, armY + 0.55, rz1 - 0.4], [x0 + f * 2, armY + 0.55, rz1 + 0.4]], flat(HALL.dark, { side: THREE.DoubleSide, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+  ironEdges.push(...boxEdges(x0, (rx0 + rx1) / 2 + 0.2, armY - R.arm / 2, armY + R.arm / 2, rz1 - R.arm / 2, rz1 + R.arm / 2));
+  // the chain that hangs from the arm's end to the grating's near edge: drawn one unit long and laid between the two
+  const hung = new THREE.Mesh(new THREE.BoxGeometry(R.chain, 1, R.chain), iron), tip = new THREE.Vector3((rx0 + rx1) / 2, armY, rz1), upright = new THREE.Vector3(0, 1, 0);
+  g.add(hung);
+  let lifted = null;
+  const hang = (is) => {
+    if (is === lifted) return;
+    lifted = is;
+    const swing = is ? R.up : 0, held = new THREE.Vector3(tip.x, -B + R.bar + Math.sin(swing) * R.wide, rz0 + Math.cos(swing) * R.wide), way = tip.clone().sub(held);
+    grate.rotation.x = -swing;
+    hung.scale.y = way.length();
+    hung.position.copy(held).addScaledVector(way, 0.5);
+    hung.quaternion.setFromUnitVectors(upright, way.normalize());
+  };
   g.add(lines(ironEdges, ironInk));
 
   /* ---------- where the wanderer can walk: on the floor round the basin, on the float, or on a gallery ---------- */
@@ -182,6 +263,7 @@ export const makeTideCistern = (kit) => {
     // the spill's water falls from its opening down to the hall's water, or to the floor
     const drop = sy - Math.max(y, 0);
     falls.forEach((l, n) => { l.visible = spill(); l.position.y = sy - (reduceMotion ? n / 3 : (t * SPOUT.pace / drop + n / 3) % 1) * drop; });
+    hang(chain());
     g.position.y = -stood;
   };
   stood = height();
@@ -196,7 +278,7 @@ export const makeTideCistern = (kit) => {
   const spot = ([east, toward]) => new THREE.Vector3(shaftX + east, 0, face + toward);
   return {
     group: g,
-    meshes: [exit.mesh, fills[0], ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, the doorway into the Lock, and the wheels
+    meshes: [exit.mesh, ...fills, ...wheels.map(w => w.hit)],   // what can be clicked here: the way back, the doorways into the Lock and into the Float Stair, and the wheels
     obstacles: blocks,
     dark: true,                      // under the sea's bed: the rock's dark behind the picture, whatever the hour (scene.js)
     box,
@@ -210,8 +292,11 @@ export const makeTideCistern = (kit) => {
     // the doorway on the middle gallery, into the Lock: where the wanderer stands before it, the middle of its foot,
     // half its width, and whether the wanderer is up there to go through it
     midDoor: { step: new THREE.Vector3(cx + DOORS.mid, 0, north + DOORS.step), at: new THREE.Vector3(cx + DOORS.mid, 0, north), half: DOORWAY.wide / 2, isOpen: () => on === "mid" },
-    // the wanderer comes in: from the Lock it stands on the middle gallery, from the Sill on the floor
-    arrive: (mid) => { on = mid ? "mid" : "floor"; stood = height(); lay(); show(); },
+    // the doorway on the top gallery, into the Float Stair: the same of it
+    topDoor: { step: new THREE.Vector3(cx + DOORS.top, 0, north + DOORS.step), at: new THREE.Vector3(cx + DOORS.top, 0, north), half: DOORWAY.wide / 2, isOpen: () => on === "top" },
+    // the wanderer comes in (at: "floor", "mid" or "top"): from the Sill it stands on the floor, from the Lock on the
+    // middle gallery, from the Float Stair on the top one
+    arrive: (at) => { on = at; stood = height(); lay(); show(); },
     // what the saved game keeps of it: the water's level, which way the wheel last sent it, and where the wanderer stands
     saved: () => ({ level: tide.level(), dir: tide.dir(), on }),
     state: () => ({ level: tide.level(), up: tide.up(), moving: tide.moving(), water: +tide.at().toFixed(2), on, high: +stood.toFixed(2) }),   // for the debug window and the checks

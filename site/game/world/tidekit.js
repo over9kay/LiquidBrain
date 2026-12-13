@@ -24,10 +24,10 @@
    A float (float): a slab of pale pumice that lies on the water.
 
    It draws nothing by itself. The halls are parts of their own
-   (tidestair.js, tidesill.js, tidecistern.js); each asks here for
-   its pieces. The
-   rules of the place are in scene.js, "the Tide Halls". With reduced
-   motion nothing sways or drifts.
+   (tidestair.js, tidesill.js, tidecistern.js, tidelock.js,
+   tidefloats.js); each asks here for its pieces. The rules of the
+   place are in scene.js, "the Tide Halls". With reduced motion
+   nothing sways or drifts.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { makeLampKit } from "./lampkit.js";

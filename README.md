@@ -94,6 +94,7 @@ site/                     The website: only this folder is published
       tidesill.js         Tide Halls: the Sill, the first hall, with its tide wheel, its water and its float
       tidecistern.js      Tide Halls: the Cistern, the heart, with its basin, its galleries, its float and a wheel on every gallery
       tidelock.js         Tide Halls: the Lock, the east wing, two chambers with a gate between them, and the spill that feeds the Cistern
+      tidefloats.js       Tide Halls: the Float Stair, the west wing, with its lift, its floats on chains, the gate on its chain and the windlass
       stones.js           The avenue of stones and their light under the pointer
       ground.js           The plain, its marks, and the far ranges
       mountain.js         The mountain in the north, its gate, the torch, the whispers, the slab that is the Lamp Well's way out, and the warm light on its peak
