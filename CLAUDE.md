@@ -42,7 +42,7 @@ Liquid Brain is a small game, an inked plain you walk through. It is one of the 
 
 ## Before a merge
 
-1. Run `npm run check` (after `npm install` once, and `npx playwright install chromium` if no test browser is there). It runs the file check, the linter, the flight check (the wanderer's flight, held to the numbers in `FLIGHT` at the top of `walking.js`) and the game start check: the game at phone and desktop size, by day and by night, the Impressum and the map editor. All four must pass. GitHub runs the same on every pull request (the "Check" workflow).
+1. Run `npm run check` (after `npm install` once, and `npx playwright install chromium` if no test browser is there). It runs the file check, the linter, the flight check (the wanderer's flight, held to the numbers in `FLIGHT` at the top of `walking.js`) and the game start check: the game at phone and desktop size, by day and by night, the game under its path and the map editor. All four must pass. GitHub runs the same on every pull request (the "Check" workflow).
 2. For a visible change, look at it yourself: `npm start` serves the game at http://localhost:8080/ (opening `index.html` directly does not work). `npm run shots` saves pictures of fixed views to `tools/shots/`; show the owner the ones that changed.
 3. If the scene changed, check in the editor (`npm run editor`, http://localhost:4173/editor/) that the new thing is listed.
 4. Update `docs/how-it-works.md` and `README.md` when what they describe has changed.

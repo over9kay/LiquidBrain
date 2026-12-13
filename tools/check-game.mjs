@@ -1,6 +1,6 @@
 /* npm run check:game: open the real game in a hidden browser and make sure it starts.
 
-   It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the Impressum and
+   It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the game under its path and
    the local map editor. A page fails if it reports an error, asks for a file that is missing,
    or (for the game and the editor) never gets as far as drawing. In two views the wanderer also has to fly a stretch
    (the wind's name stands in the slots, and the ground ahead of it is held down): what is only worked out while it flies
@@ -309,7 +309,6 @@ const gameReady = () => document.body.classList.contains("gl-ready") && !documen
 for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
 // on the live site the game answers under a path (liquidbrain.games/liquidbrain/), beside the start page and the other games.
 // There it must ask for nothing outside its own path: a file named from the root ("/game/x.js") would be the start page's
-await visit({ name: "impressum", url: `${site.url}/impressum.html`, shot: false });
 await visit({ name: "0-under-its-path", url: `${site.url}/${GAME}/`, ready: gameReady, inside: `/${GAME}/`, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows
 // (and it must have the field that raises and lowers a thing in the air, the island: the owner moves it there)

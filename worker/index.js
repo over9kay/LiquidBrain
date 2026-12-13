@@ -10,14 +10,16 @@
 
 // the path the game answers at; the same as assets.base_path in wrangler.jsonc and GAME in tools/site.mjs
 const HOME = "/liquidbrain/";
+// the live site's name: its start page holds the Impressum for every game
+const SITE = "liquidbrain.games";
 
 export default {
   fetch(request) {
     const url = new URL(request.url);
     // a file of the game that does not exist (a page that does not exist gets site/404.html from Cloudflare itself)
     if (url.pathname.startsWith(HOME)) return new Response("Not found", { status: 404 });
-    // the Impressum is the start page's; where there is no start page, the game's own copy stands in for it
-    if (url.pathname === "/impressum.html") return Response.redirect(`${url.origin}${HOME}impressum.html`, 302);
+    // the Impressum is the start page's; where there is no start page, the game's link to it leads to the live one
+    if (url.pathname === "/impressum.html" && url.hostname !== SITE) return Response.redirect(`https://${SITE}/impressum.html`, 302);
     return Response.redirect(`${url.origin}${HOME}${url.search}`, 302);
   },
 };
