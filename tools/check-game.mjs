@@ -2,9 +2,9 @@
 
    It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the game under its path and
    the local map editor. A page fails if it reports an error, asks for a file that is missing,
-   or (for the game and the editor) never gets as far as drawing. In two views the wanderer also has to fly a stretch
-   (the wind's name stands in the slots, and the ground ahead of it is held down): what is only worked out while it flies
-   runs there, so an error in it shows here and not first on a visitor's screen.
+   or (for the game and the editor) never gets as far as drawing. In three views the wanderer also has to fly a stretch
+   (the wind's name stands in the slots, or under the sea the word SAIL, and the ground ahead of it is held down): what
+   is only worked out while it flies runs there, so an error in it shows here and not first on a visitor's screen.
 
    With --shots it also saves a picture of each view to tools/shots/, with the motion held
    still so two runs can be compared by eye. The hidden browser draws without a graphics card:
@@ -255,6 +255,11 @@ const VIEWS = [
   { name: "5f3-tide-halls-the-deep-chamber-the-float-gone-up-its-shaft", size: DESKTOP, save: { walker: { x: 414, z: -2013 }, inside: "deep", tide: { sill: { level: 0, dir: -1, on: "floor" }, cistern: { level: 0, dir: -1, on: "floor" }, lock: { level: 0, dir: 1, spill: true, on: "floor" }, floats: { lift: { level: 0, dir: -1 }, stair: { level: 2, dir: 1 }, chain: true, on: "floor" }, deep: { level: 1, dir: 1, risen: false, on: "floor" } }, runes: { lost: { s: "carried" }, slots: [null, null, null, null] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5f4-tide-halls-the-stairs-foot-the-lid-shut-phone", size: PHONE, save: { walker: { x: 421.5, z: -1909.6 }, inside: "tidestair", tide: { sill: { level: 0, dir: -1, on: "floor" }, cistern: { level: 0, dir: -1, on: "floor" }, lock: { level: 0, dir: 1, spill: true, on: "floor" }, floats: { lift: { level: 0, dir: -1 }, stair: { level: 2, dir: 1 }, chain: true, on: "floor" }, deep: { level: 0, dir: 1, risen: false, on: "floor" } }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5f5-tide-halls-the-stairs-foot-come-up-on-the-float", size: DESKTOP, save: { walker: { x: 424.35, z: -1910.5 }, inside: "tidestair", tide: { sill: { level: 0, dir: -1, on: "floor" }, cistern: { level: 0, dir: -1, on: "floor" }, lock: { level: 0, dir: 1, spill: true, on: "floor" }, floats: { lift: { level: 0, dir: -1 }, stair: { level: 2, dir: 1 }, chain: true, on: "floor" }, deep: { level: 1, dir: 1, risen: true, on: "float" } }, runes: { lost: { s: "carried" }, slots: [null, null, null, null] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  // the word of the Tide Halls stands in the slots, under the sea of the fourth time: the wanderer moves through the water up the
+  // avenue (fly: "sail"), once for the picture and once with the motion running, as with the wind's name above
+  { name: "5g1-sail-in-the-slots-under-the-sea", size: DESKTOP, fly: "sail", save: { walker: { x: 0, z: 40 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "5g2-sail-in-motion", size: DESKTOP, fly: "sail", motion: true, shot: false, save: { walker: { x: 0, z: 40 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "5g3-the-winds-name-under-the-sea-lifts-nobody", size: DESKTOP, save: { walker: { x: 0, z: 40 }, runes: { lost: { w: "here" }, slots: ["w", "i", "n", "d"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -274,15 +279,16 @@ const failures = [];
 if (SHOTS) fs.mkdirSync(OUT, { recursive: true });
 
 // a view that flies: hold the ground ahead of the walker down until it has flown a stretch. The pointer stays down, so a picture
-// taken afterwards shows the wanderer under way. Answers what went wrong, or nothing
-const flight = async (page) => {
+// taken afterwards shows the wanderer under way. word: the word that must stand in the slots for it ("wind"; under the sea of
+// the fourth time "sail"). Answers what went wrong, or nothing
+const flight = async (page, word) => {
   const look = () => page.evaluate(async () => {
     const { editorStage: e } = await import("/game/scene.js");
     const at = e.walker.position, seen = at.clone().project(e.camera), picture = e.renderer.domElement.getBoundingClientRect();
     return { x: at.x, z: at.z, left: picture.left + (seen.x + 1) / 2 * picture.width, top: picture.top + (1 - seen.y) / 2 * picture.height, word: e.parts.runes.result.word() };
   });
   const from = await look();
-  if (from.word !== "wind") return "the wind's name does not stand in the slots, so the wanderer would only walk";
+  if (from.word !== word) return `the word "${word}" does not stand in the slots, so the wanderer would only walk`;
   await page.mouse.move(from.left, from.top - FLY.ahead);
   await page.mouse.down();
   for (const until = Date.now() + WAIT; Date.now() < until;) {
@@ -317,7 +323,7 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
     await page.goto(url, { waitUntil: "load", timeout: WAIT });
     if (ready) await Promise.race([page.waitForFunction(ready, null, { timeout: WAIT }), broken]);
     await page.waitForTimeout(SETTLE);
-    const grounded = fly && await flight(page);
+    const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
   } catch (e) {

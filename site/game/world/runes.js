@@ -50,7 +50,7 @@ const LOST = [
 ];
 const FALL = { drop: 0.55, rest: 0.9, socket: 0.6 };            // the w out of the obelisk: the seconds it takes to drop into the sand, how long it lies there before the wanderer has it, and how big it is drawn in the socket (times its size on the sand)
 const CARRY = { size: 0.42, tilt: 0.25 };                         // carried: how small a runestone is drawn on the bedroll, and how it is tilted
-const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"], laja: ["l", "a", "j", "a"] };   // the words the slots know, top to bottom. The last is Ajal's name read from the bottom up: it undoes what his name did
+const WORDS = { wind: ["w", "i", "n", "d"], ajal: ["a", "j", "a", "l"], laja: ["l", "a", "j", "a"], sail: ["s", "a", "i", "l"] };   // the words the slots know, top to bottom. The third is Ajal's name read from the bottom up: it undoes what his name did. The last is the word of the Tide Halls: under the sea of the fourth time it does what the wind's name does in the air
 const DRAG = { out: 0.45, snap: 0.62, low: 0.45, ease: 14, quick: 30, reach: 1.25, least: 20 };   // dragging: how far before the stone's face a lifted runestone is held, how near a slot it must be let go to go in, how low it can be carried, how quickly a stone glides to its place and follows the pointer, how much room around a stone still grabs it (times its size, and at least so many pixels)
 const LIGHT = { color: "light-dark(#fff8e0, #ffe6a8)", face: 0.6, rays: 0.85, time: 1.2 };       // a word that stands: the light on its stones (the stones' own light has this colour), how strong it is on the stones' faces and in the rays beside them, and the seconds it takes to come and go
 
@@ -265,7 +265,7 @@ export const makeRunes = (kit) => {
     lostAt: (key) => stones.find(s => s.key === key).at,   // where a lost runestone stands
     stand: host.stand,                                // where the wanderer stands to look (VIEW in stones.js)
     view: host.view,                                  // what the lens comes close to
-    word,                                             // the word that stands in the slots just now ("wind", "ajal", "laja"), or null
+    word,                                             // the word that stands in the slots just now ("wind", "ajal", "laja", "sail"), or null
     carriedBy: (model) => { carrier = model; for (const s of lostOnes) s.place(); },
     // pick a lost runestone up. The w drops out of the obelisk into the sand first, and lies there a moment (`falling`)
     take: (key) => {

@@ -349,7 +349,8 @@ let markerAge = 9;
         The dial reaches it only with its third hand (TIMES.sea in kit.js has three numbers). The wanderer walks on the sea's
         bed as on land. Where the sky was there is water, far things are lost in it, its surface lies overhead and its net
         of light on the ground (seaLook() below). Nobody stands under the dry tree. There is no wind down there, so nothing
-        flies (not by the wind's word, nor by the small obelisk), and the hearth's warm flame is out: the lantern burns blue
+        flies (not by the wind's word, nor by the small obelisk; only the word SAIL, which the Tide Halls give, lifts the
+        wanderer off the sea's bed there), and the hearth's warm flame is out: the lantern burns blue
         only, and lights no fire bowl. All of that holds out on the plain; in a room, and back in any other time, it is as
         ever. The sea has also washed bare an old paved way from the mountain's gate and, where it ends, the head of a
         stair in the sea's bed (world/seastair.js): both are there in this time only. The stair leads down into the
@@ -549,7 +550,8 @@ addEventListener("pointercancel", liftFinger);
    when asked: click one and the wanderer goes to stand before it, at its left or its right, whichever side it comes from, and the lens comes close. Any click elsewhere but on the
    planet in the sky, or walking off, ends it.
    While the wind's name stands in the slots the wanderer flies instead of walking (FLIGHT in characters.js and walking.js):
-   take a stone out, and it walks again.
+   take a stone out, and it walks again. Under the sea of the fourth time the wind's name does nothing, and the word of
+   the Tide Halls (s, a, i, l) does the same there: the wanderer leaves the sea's bed and moves through the water.
    Ajal's name: once it stands in the slots, Ajal is gone from under the dry tree and a wooden door lies in the ground where
    he stood (world/trapdoor.js). That stays so when the stones are taken out again, until a new game begins, or until his
    name is spelled there from the bottom up (l, a, j, a): then the door is gone and he stands under his tree again */
@@ -564,7 +566,7 @@ let looking = null;         // that stone, while the lens is close to it
 let sighting = null;        // what the player clicked to look at under the dome of the island in the sky (island.sights)
 let dragging = null;        // the pointer that drags a runestone just now
 let draggedAt = -1e9;       // when the last one was let go
-let flightK = progress.inside === "ruins" || (!progress.inside && !(time === "sea" && !below) && ((progress.runes && runes.word() === "wind") || obelisk.near(walker.position))) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once (but not in a room, and not under water)
+let flightK = progress.inside === "ruins" || (!progress.inside && (time === "sea" && !below ? !!progress.runes && runes.word() === "sail" : ((progress.runes && runes.word() === "wind") || obelisk.near(walker.position)))) ? 1 : 0;   // how much the wanderer flies (0..1); a game saved with the word standing, or near the small obelisk that still holds the w, flies at once (but not in a room; and under water only the word of the Tide Halls counts)
 const pointerAt = (e) => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
 const leaveStone = () => { dismissed = true; };
 /* the dial in the rock (world/room.js), once the watch is in it: click it and the wanderer goes to stand beside it, and the lens
@@ -607,8 +609,11 @@ const studyFrame = (dt, moving) => {
   // In a room it walks, and on the way through a door, or down or up the stairs, it lands at once and walks through.
   // Up on the island it always flies: the tall obelisk there holds the wind's name whole ("the Wind Ruins" below)
   const through = !!(passing || going), up = inside === "ruins";
-  // Under water (the fourth time) there is no wind: nothing flies there
-  const aim = (up || !inside) && !through && !underSea() && (up || runes.word() === "wind" || (there("obelisk") && obelisk.near(walker.position))) ? 1 : 0;
+  // Under water (the fourth time) there is no wind: the wind's name and the small obelisk lift nobody there. The word of
+  // the Tide Halls does: with SAIL in the slots the wanderer moves through the water as it flies through the air, its
+  // cloak spread, a little higher over the sea's bed. Out of the water that word does nothing
+  const lifted = underSea() ? runes.word() === "sail" : up || runes.word() === "wind" || (there("obelisk") && obelisk.near(walker.position));
+  const aim = (up || !inside) && !through && lifted ? 1 : 0;
   flightK = reduceMotion ? aim : THREE.MathUtils.clamp(flightK + Math.sign(aim - flightK) * dt / (through ? FLIGHT_LAND : FLIGHT_FADE), 0, 1);
   flyBy(smooth(flightK));
   // Ajal's name in the slots: he is gone from under his tree for good, and a wooden door lies in the ground where he stood
@@ -2837,7 +2842,7 @@ const frame = (now) => {
   // how much it flies, how near its max speed it is, and how far past that, on the way to the hard cap (each 0..1)
   // (on the bowl's warm air it spreads its cloak as a flier does)
   const flying = soaring ? soaring.fly : lifting ? lifting.fly : gliding ? gliding.fly : smooth(flightK), pace = dt > 0 ? lastMove.moved / dt : 0, swift = swiftness(pace), rush = rushOf(pace) * flying;
-  wanderer.fly(flying, swift, rush);
+  wanderer.fly(flying, swift, rush, underSea() ? 1 : 0);   // (under the sea it is water it moves through: the word SAIL)
   climbFrame(dt, moving);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, underSea() ? drift(t) : wind);
   moveBunny(dt, t, walker.position);

@@ -72,6 +72,7 @@ const STRIDE = {
    decided in walking.js and told to fly(), below */
 const FLIGHT = {
   hover: 0.24,           // how high above the ground the tips of its legs float while it stays in one place
+  water: { rise: 1.0, float: 0.09, pace: 0.8 },   // in water (the word SAIL under the sea, told to fly() as `wet`) it floats this much higher over the sea's bed, and rises and sinks further and more slowly, on top of the above
   float: 0.035,          // how far it rises and sinks as it floats…
   pace: 1.5,             // …and how fast
   low: 0.34,             // how much lower it flies once it is under way
@@ -475,7 +476,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   };
   let kneel = 0, reach = 0, lift = 0, armSide = 1, stowed = 1;   // the pose asked for (see kneel and watch, below)
   let climbing = 0, holding = 0;     // how much it climbs (0..1) and how far up it holds what it carries (0..1): see climb and holdUp, below
-  let flight = 0, swift = 0, rush = 0;   // what fly() was told: how much it flies instead of walking (0..1), how near its max speed it is (0..1), and how far past it, toward the hard cap (0..1)
+  let flight = 0, swift = 0, rush = 0, water = 0;   // what fly() was told: how much it flies instead of walking (0..1), how near its max speed it is (0..1), how far past it, toward the hard cap (0..1), and how much it is water it moves through (0..1)
   let spread = 0, pitch = 0, bank = 0; // in flight: how far the cloak is spread (0 = the mantle .. 1 = the sail), how far it tips forward, how far it lies into a curve
   let pace = 0, gain = 0, veer = 0, fast = 0, rushed = 0;   // its speed, how quickly that grows, how quickly it turns, and `swift` and `rush` followed softly
   let open = false;                  // is the cloak a cape just now
@@ -943,7 +944,9 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm * (1 - g);
     const stoop = (0.1 + CLIMB.lean * climbing) * speed * (1 - g) + KNEEL.lean * kneel;   // how far it leans as it walks, climbs, stands or kneels
     // flying it floats: lifted off the ground, rising and sinking slowly; lower once it is under way
-    model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
+    // (in water it floats higher over the sea's bed, and rises and sinks further and more slowly)
+    const buoyed = (FLIGHT.water.rise + Math.sin(t * FLIGHT.water.pace) * FLIGHT.water.float * calm) * water;
+    model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + buoyed + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
     model.rotation.set(stoop + pitch * g, heading, Math.sin(stride) * 0.035 * speed * (1 - g));
     if (g > 0) {
       // in flight it lies into a curve about the way it flies (not about its own leaning body), and it tips about its chest,
@@ -1103,7 +1106,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     // where its hand is just now, on the figure (the turning part that carries the lantern): the lantern's staff is put into it
     hand: (into) => { arm.updateMatrix(); return into.copy(hand.position).applyMatrix4(arm.matrix); },
     // flying: k 0 (it walks) .. 1 (it has left the ground, FLIGHT); fast: how near its max speed it is just now (0..1); past: how far past it, toward the hard cap (0..1)
-    fly: (k, fast = 0, past = 0) => { flight = k; swift = fast; rush = past; },
+    fly: (k, fast = 0, past = 0, wet = 0) => { flight = k; swift = fast; rush = past; water = wet; },
     // the cloak, for the pen (walker.js): the cloak itself, the shape to outline once it is open, and the two holders, one for each outline
     cape: { mesh: cloak, lined, closed: closedLine, open: openLine },
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
