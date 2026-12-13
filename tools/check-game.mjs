@@ -208,12 +208,15 @@ const VIEWS = [
   { name: "5h23-ring-of-hours-long-ago-in-the-room-under-the-tower", size: PHONE, save: { walker: { x: 761.4, z: -1049.4 }, pointer: true, hours: { dial: null, time: "then", dry: true, under: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "5h24-ring-of-hours-now-the-water-house-in-the-sand", size: DESKTOP, save: { walker: { x: 723, z: -1040 }, pointer: true, hours: { dial: null, time: "now", dry: true }, lantern: { held: true, blue: true, warm: true } } },
   // the fourth time: the dial in the rock with its third hand of light, set as the painting shows (short 5, long 1, third 9), and the
-  // plain under water: before the door in the rock, among the avenue's stones by day and at night, and at the start on a phone
+  // plain under water: before the door in the rock, among the avenue's stones by day and at night, and at the start on a phone.
   { name: "5a1-fourth-time-the-dial-with-three-hands", size: DESKTOP, save: { walker: { x: 19.82, z: -1772.65 }, inside: "rock", key: true, door: true, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5a2-fourth-time-the-sea-before-the-door-in-the-rock", size: DESKTOP, save: { walker: { x: 22.4, z: -1746 }, key: true, door: true, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5a3-fourth-time-the-avenue-under-water", size: DESKTOP, save: { walker: { x: 0, z: -60 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5a4-fourth-time-the-avenue-under-water-at-night", size: DESKTOP, save: { walker: { x: 0, z: -60 }, night: true, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5a5-fourth-time-the-start-under-water-phone", size: PHONE, save: { walker: { x: 0, z: -20 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  // what the water did: the cottage at night with its lamp out and sea grass at its foot, and the cleft behind the blue torch grown shut
+  { name: "5a6-fourth-time-the-cottage-under-water-at-night", size: DESKTOP, save: { walker: { x: 217.8, z: -36 }, night: true, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "5a7-fourth-time-the-cleft-behind-the-torch-grown-shut", size: DESKTOP, save: { walker: { x: 0, z: -1744 }, lantern: { held: true, blue: true, warm: true }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

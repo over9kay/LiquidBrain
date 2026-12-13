@@ -18,6 +18,7 @@
      sounds.torch(near)         how near the torch is just now, 0..1 (called every frame)
      sounds.wind(force, inside) how hard the wind blows just now, 0..1, and whether one is inside the rock (called every frame)
      sounds.rush(speed)         how fast the wanderer flies just now: 0 = it walks or stays in one place, 1 = the flight's hard cap (called every frame)
+     sounds.under(yes)          the wanderer is under water (the fourth time): every noise is heard dull, as through water
 
    Nothing sounds until music.js plugs this in: that file owns the sound
    button and the two volume lines; the button and the second line rule
@@ -88,8 +89,14 @@ const WIND = { loud: [0.02, 0.07], pitch: [240, 700], ring: 1.1, turn: 0.7, insi
    ring: how much of a tone it has; turn: seconds it takes to follow the speed */
 const RUSH = { loud: 0.075, swell: 1.4, pitch: [320, 1250], ring: 0.9, turn: 0.3 };
 
+/* under water every noise is dull: only what lies below `cut` (hertz) is let through, where in the air everything up to `open` is;
+   turn: seconds the change takes when the wanderer steps into the water or out of it */
+const DULL = { cut: 520, open: 20000, turn: 0.4 };
+
 // what music.js hands over: the browser's sound, the one line everything here goes out through, and the hiss
 let ctx = null, out = null, hiss = null;
+// what dulls that line under water, and whether the wanderer is under water just now (asked before there is any sound, it is kept for when there is)
+let muffle = null, wet = false;
 // the torch's hush, once it has been heard for the first time; the wind, once it has blown; and the air past a flier, once it has flown
 let bed = null, air = null, draught = null;
 // which foot comes next (-1 left, 1 right)
@@ -267,7 +274,8 @@ const plugSounds = (context) => {
   if (ctx) return;
   ctx = context;
   out = volume(0);
-  out.connect(ctx.destination);
+  muffle = filter("lowpass", wet ? DULL.cut : DULL.open);
+  chain(out, muffle, ctx.destination);
   hiss = ctx.createBuffer(1, Math.ceil(HISS_SECONDS * ctx.sampleRate), ctx.sampleRate);
   const data = hiss.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -280,6 +288,12 @@ const soundLevel = (value, seconds) => {
   out.gain.linearRampToValueAtTime(value, now + seconds);
 };
 
-const sounds = { step, grind, whisper, torch, wind, rush };
+const under = (yes) => {
+  if (yes === wet) return;
+  wet = yes;
+  if (muffle) muffle.frequency.setTargetAtTime(yes ? DULL.cut : DULL.open, ctx.currentTime, DULL.turn / 3);
+};
+
+const sounds = { step, grind, whisper, torch, wind, rush, under };
 
 export { sounds, plugSounds, soundLevel };
