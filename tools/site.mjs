@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // the folder Cloudflare publishes (assets.directory in wrangler.jsonc)
 export const SITE = path.join(REPO, "site");
-// the game's own folder inside the site: its page is site/liquidbrain/index.html and it answers at /liquidbrain/.
-// The page at the site's root is the start page, where a visitor chooses a game
+// the path the game answers at on the live site: liquidbrain.games/liquidbrain/ (assets.base_path and the route in
+// wrangler.jsonc). The files stay at the root of site/; the site's start page is another project (over9kay/liquidbrain-start)
 export const GAME = "liquidbrain";
-// the address the site is live at
-export const LIVE = "https://liquidbrain.games";
+// the address the game is live at
+export const LIVE = `https://liquidbrain.games/${GAME}`;
 // files in the site's folder that are rules for Cloudflare: it reads them and never serves them
 export const RULES = ["_headers", "_redirects"];
 
@@ -54,8 +54,10 @@ export const serve = ({ port = 0, beside = [], debug = false } = {}) => new Prom
   const skip = new Set(ignored());
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
-    let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     const parts = rel.split("/").filter(Boolean);
+    // the game answers at the root here, and under its live path too (/liquidbrain/), as Cloudflare serves it
+    if (parts[0] === GAME) parts.shift();
     const send = (code, text) => { res.writeHead(code, { "content-type": "text/plain; charset=utf-8" }); res.end(text); };
     const extra = beside.includes(parts[0]);
     if (parts.some(p => p === ".." || p.startsWith(".") || (!extra && skip.has(p))) || (parts.length === 1 && RULES.includes(parts[0]))) return send(404, "not found");
@@ -67,7 +69,7 @@ export const serve = ({ port = 0, beside = [], debug = false } = {}) => new Prom
       }
       fs.readFile(file, (e, data) => {
         if (e) return send(404, "not found");
-        if (debug && file === path.join(SITE, GAME, "index.html")) data = withDebug(data);
+        if (debug && file === path.join(SITE, "index.html")) data = withDebug(data);
         res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
         res.end(data);
       });

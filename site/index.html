@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquid Brain</title>
-<meta name="description" content="Small games drawn in ink. Choose one and play it in your browser.">
-<link rel="canonical" href="https://liquidbrain.games/">
+<meta name="description" content="A small game drawn in ink: walk the plain among the old stones, under a ringed planet.">
+<link rel="canonical" href="https://liquidbrain.games/liquidbrain/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Liquid Brain">
-<meta property="og:description" content="Small games drawn in ink. Choose one and play it in your browser.">
-<meta property="og:url" content="https://liquidbrain.games/">
-<meta property="og:image" content="https://liquidbrain.games/share.png">
+<meta property="og:description" content="A small game drawn in ink: walk the plain among the old stones, under a ringed planet.">
+<meta property="og:url" content="https://liquidbrain.games/liquidbrain/">
+<meta property="og:image" content="https://liquidbrain.games/liquidbrain/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A small cloaked figure on a pale plain, an avenue of tall stones leading to a mountain, a ringed planet in a teal sky.">
@@ -18,49 +18,56 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
-<script>
-  // the game used to live at this address. A hidden word behind it (?reset, see game/progress.js) still belongs to the game: pass it on
-  if (location.search) location.replace("liquidbrain/" + location.search);
-</script>
+<!-- the import map must come before anything that loads a module, or older browsers ignore it -->
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
-<body class="start">
+<body class="home">
 
-<header class="start-head">
-  <h1>Liquid Brain</h1>
-  <p>Small games, drawn in ink. Choose one.</p>
+<header class="top">
+  <!-- the control for the music and the world's small noises: a button for both, and a volume line for each. Shown by game/music.js once it can play -->
+  <div class="sound" id="sound" hidden>
+    <button type="button" id="sound-button" aria-pressed="true" aria-label="Sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5H7l4.5-3.7v12.4L7 14.5H3.5z"/>
+        <path class="waves" d="M14.6 9.4c1.3 1.5 1.3 3.7 0 5.2M17.2 6.8c2.9 3 2.9 7.4 0 10.4"/>
+        <path class="mute" d="M15 9.6l4.8 4.8M19.8 9.6L15 14.4"/>
+      </svg>
+    </button>
+    <!-- two lines side by side: how loud the music is, and how loud the world's small noises are -->
+    <div class="vol">
+      <label class="line">
+        <input type="range" id="sound-music" min="0" max="100" step="1" aria-label="Music volume" aria-orientation="vertical">
+        <svg viewBox="0 0 13 13" aria-hidden="true"><path d="M4.6 10V3l5.4-1.2v7"/><circle cx="3.3" cy="10" r="1.3"/><circle cx="8.7" cy="8.8" r="1.3"/></svg>
+      </label>
+      <label class="line">
+        <input type="range" id="sound-effects" min="0" max="100" step="1" aria-label="Sound effects volume" aria-orientation="vertical">
+        <svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1 4.6h6.4a1.7 1.7 0 1 0-1.7-1.7M1 7h10.5M1 9.4h5a1.5 1.5 0 1 1-1.5 1.5"/></svg>
+      </label>
+    </div>
+  </div>
+  <!-- the title leads back to the site's start page, where the other games are. That page and the Impressum belong to
+       another project (over9kay/liquidbrain-start); on the live site they lie one step above this game -->
+  <a class="mark" href="../">Liquid Brain</a>
 </header>
 
-<!-- one panel for each game, like the panels on a page of an album. A game that cannot be played yet is a panel without a link (class soon) -->
-<main class="panels">
-  <a class="panel" href="liquidbrain/">
-    <canvas data-picture="plain" aria-hidden="true"></canvas>
-    <span class="words">
-      <span class="name">Liquid Brain</span>
-      <span class="about">Walk an inked plain among old stones, under a ringed planet.</span>
-      <span class="go">Play</span>
-    </span>
-  </a>
-  <!-- this game lives at an address of its own, outside this site -->
-  <a class="panel" href="https://bennikay.hrastnik-kay.workers.dev/">
-    <canvas data-picture="high" aria-hidden="true"></canvas>
-    <span class="words">
-      <span class="name">Harald gets high</span>
-      <span class="about">A courier bird climbs from one floating island to the next, higher and higher.</span>
-      <span class="go">Play</span>
-    </span>
-  </a>
-  <div class="panel soon">
-    <canvas data-picture="space" aria-hidden="true"></canvas>
-    <span class="words">
-      <span class="name">SpaceZer0</span>
-      <span class="about">A space explorer, still being built.</span>
-      <span class="go">Not playable yet</span>
-    </span>
+<main id="stage" class="stage" aria-label="An inked plain at dusk. Monoliths stand on both sides of a path that leads to a mountain.">
+  <h1 class="sr-only">Liquid Brain</h1>
+  <p class="hint" id="hint">Click the ground to walk, or use W A S D.</p>
+  <div class="tag" id="tag" hidden></div>
+  <div class="nogl">
+    <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
   </div>
 </main>
+<a class="corner" href="../impressum.html">Impressum</a>
+<div class="whiteout" id="whiteout"></div>
+<div class="shade" id="shade"></div>
 
-<footer class="start-foot"><span>© 2026 Liquid Brain</span><a href="impressum.html">Impressum</a></footer>
-
-<script type="module" src="start.js"></script>
+<script type="module" src="game/scene.js"></script>
+<script type="module" src="game/music.js"></script>
+<script>
+  // if the 3D scene couldn't start (old browser, blocked script), say so instead
+  setTimeout(function () { if (!document.body.classList.contains("gl-ready")) document.body.classList.add("no-gl"); }, 6000);
+</script>
+<noscript><style>.nogl{display:flex}</style></noscript>
 </body>
 </html>

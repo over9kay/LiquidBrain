@@ -16,7 +16,6 @@ All colours are tokens in `styles.css`. Each token is a pair written with `light
 
 - **The game** uses the tokens under `:root.home`: a teal sky fading through pale green to warm yellow (`--sky-top`, `--sky-mid`, `--sky-low`), pale sand ground (`--ochre`, `--ochre-dk`), cool blue-grey shade (`--lav`, `--lav-lt`), warm accents (`--peach`, `--rose`), and `--ink` for every line.
 - **The Impressum** keeps the older dusk tones under `:root` (paper, rose, peach, lavender, ochre).
-- **The start page** (where a visitor chooses a game) is a page from the album: paper, the title, and a panel for each game with white gutters between. Each panel is a picture in an ink border of `--line`, inked in code by `start.js` in the game's tokens (flat washes, hatching on the sides away from the light, the sky the only gradient), with the game's name under it in Cormorant. No cards, no rounded corners, no shadows; a panel that leads somewhere gets a second ink line around it under the pointer, and nothing moves. A game that cannot be played yet is a little paler and has no link.
 
 Rules:
 
