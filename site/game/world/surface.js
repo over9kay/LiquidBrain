@@ -2,6 +2,7 @@
    harbour in the air. The marks on the cloth are the marks on the bells.
    Turning back through the silver pool never depends on solving the song. */
 import * as THREE from "three";
+import { makeGangway } from "./gangway.js";
 import { makeSkyWhale } from "./skywhale.js";
 
 /* tweak freely */
@@ -9,6 +10,7 @@ const PLACE = { x: -420, z: -2170 };   // the landing's own little piece of sky,
 const PIER = { x: 9.5, north: -8.5, south: 8.5, edge: 0.6, entry: 5.2, depth: 0.68 }; // half width, ends, margin, arrival, water below
 const SEA = { radius: 2200, lines: 260, reach: 170, pace: 0.26, sway: 0.74 };   // sea, reflections, drift
 const PORT = { x: -2.3, y: 13.95, z: -44, drift: 2.4, pace: 0.18 };   // a whale a little way out to sea
+const DOCK = { x: 1.5, y: 13.72, z: -33.4 };   // the town draws up to the high end of the steps
 const BELLS = [[-5.45, -3.6], [0, -6.5], [5.45, -3.6]];   // the three yokes from west to east
 const NOTE = { height: 2.78, r: 0.78, wide: 2.75, step: 1.65, beat: 0.76, swing: 0.28 }; // bell, touch area, stand, seconds and angle
 export const MELODY = [1, 2, 0];   // painted on the cloth from hoist to tip
@@ -177,6 +179,7 @@ export const makeSurface = (kit) => {
   });
   touch(cloth, "listen", 0, 0.86, 0, 4.65, 1.54, 0.46);
 
+  const gangway = makeGangway(kit, g, touch);
   const whale = makeSkyWhale(kit);
   g.add(whale.group);
   const ear = touch(g, "listen", PORT.x, PORT.y, PORT.z, 29, 11, 4);
@@ -208,8 +211,10 @@ export const makeSurface = (kit) => {
   });
   const post = point(cloth.position.x, cloth.position.z);
   own.push({ box: { minX: post.x - 1.78, maxX: post.x + 1.78, minZ: post.z - 0.08, maxZ: post.z + 0.08 } });
+  const berthAt = new THREE.Vector3(DOCK.x, DOCK.y, DOCK.z);
   let played = -1, age = 0;
-  return { box, own, meshes, entry, dive, open: true, shut: () => true,
+  const gangplank = gangway.foot.clone().add(g.position);
+  return { box, own, meshes, entry, dive, gangway, gangplank, open: true, shut: () => true,
     // On a phone a boat moored just off the west side would be outside the frame.
     downwind: (at) => boat.visible && kit.camera.aspect < MOORING.wide
       ? -MOORING.shift * THREE.MathUtils.smoothstep(g.position.x - at.x, MOORING.in, MOORING.at) : 0,
@@ -220,7 +225,10 @@ export const makeSurface = (kit) => {
       const awake = count === MELODY.length, a = reduceMotion ? 0 : t * PORT.pace;
       gleam.position.x = Math.sin(reduceMotion ? 0 : t * SEA.pace) * SEA.sway;
       whale.group.position.set(PORT.x + Math.sin(a) * PORT.drift, PORT.y + Math.sin(2 * a) * 0.7, PORT.z);
+      const berth = gangway.frame(dt, awake || editing);
+      whale.group.position.lerp(berthAt, THREE.MathUtils.smoothstep(berth, 0, 0.6));
       ear.position.copy(whale.group.position);
+      ear.userData.sounder = awake ? "board" : "listen";
       whale.frame(t, awake);
       boat.visible = editing || awake;
       ferry.userData.off = !boat.visible;

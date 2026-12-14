@@ -86,6 +86,7 @@ In play order (the walkthrough below has every step):
 4. **The Ring of Hours** in the north-east (temple 3): one place in three times, turned by setting the pointer into its sundials; it gives the third clock hand.
 5. **The fourth time**: the third hand on the dial reaches a time when the sea stands over the plain. **The Tide Halls** (temple 4) lie under a stair in the sea's bed, which opens when the lantern with the blue flame is set into the ring before it (the lantern stays up there). Their rule is the tide: wheels raise and lower the water, and floats rise with it. They give the runestone S, and SAIL in the slots moves the wanderer through the water of the fourth time, and nowhere else.
 6. **Above the sea.** Swim up through the shoal in the avenue with SAIL. A town rides on a whale. The bells wake it and call a ferry back to the mountain. The pool leads down even before any bell has sounded. See Above the sea in the technical guide.
+7. **The Silent Harbour.** Board the whale by its hanging stair. The striped southern landing leads back to the roof.
 
 Phase 6 gives each temple a distinct drawing. The room names, puzzle rules and save format stay the same. See the four temples in ink in the technical guide.
 

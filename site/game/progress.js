@@ -25,7 +25,7 @@
              Well under it: the foot of its stair, its top gallery, the east wing's three rooms, the well's lower gallery),
              "arch", "cell", "figure", "frames" or "low" (its west wing: the room with the arch, the cell behind its wall,
              the figure in the wall, the long wall; and the well's low gallery), "ruins" (up on the island in the sky),
-             "surface" (the bell roof above the fourth time), or false out on the plain
+             "surface" (the bell roof above the fourth time), "harbour" (the town carried by the whale), or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), "sea"
              (far ahead, the sea over the plain: only with the third hand, dialHand below), or "ajal" (his hour: the

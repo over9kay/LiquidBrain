@@ -67,6 +67,8 @@ A fossil shell shows the places it remembers in three small pearls of light. Its
 
 Above the sea, the tune can be read on the cloth with the sound off. Bell shapes and matching signs on the cloth carry the order. The current lifts the lens without turning it. With reduced motion the view changes at once, the bells change colour in place and the whale opens its eye without moving its fins. Fish, bubbles, clouds, sails and the water hold still.
 
+On boarding, the steps unfold from the town to the roof. The pennants follow the breeze. With reduced motion the stair appears complete, the pennants hold still and the landing changes at once.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

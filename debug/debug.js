@@ -232,7 +232,8 @@ const makeDebug = () => {
     g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2), ...(place.h === undefined ? {} : { h: place.h }) };   // (h: how high, for a place on the island in the sky that lies under another floor)
     g.inside = place.inside || false;
     if (place.inside) g.below = false;
-    if (place.inside === "surface" || place.current) {
+    if (place.inside === "harbour") g.song = 3;
+    if (place.inside === "surface" || place.inside === "harbour" || place.current) {
       g.time = "sea";
       g.thirdHand = g.dialHand = g.dial = g.gate = g.watch = true;
       g.below = false;
