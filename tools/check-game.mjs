@@ -293,6 +293,10 @@ const VIEWS = [
   { name: "9d-stars", size: PHONE, save: { inside: "harbour", night: true, walker: { x: -560, z: -2252 }, harbour: { scores: 7, region: 3 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "9e-the-worlds", size: DESKTOP, dome: true, save: { inside: "orrery", walker: { x: -720, z: -2296 }, harbour: { scores: 7, charts: 15 }, night: false, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "9e-one-among-many", size: PHONE, save: { inside: "orrery", walker: { x: -720, z: -2296 }, harbour: { scores: 7, charts: 15, seen: true }, night: true, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9f-the-old-road", size: DESKTOP, homeEcho: true, save: { walker: { x: 8, z: 1.5 }, harbour: { scores: 7, charts: 15, seen: true, gift: true }, night: false, song: 3 } },
+  { name: "9f-the-paper-boat", size: PHONE, save: { walker: { x: 8, z: 1.5 }, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 3 }, night: true, song: 3 } },
+  { name: "9f-the-lamp-moth", size: PHONE, save: { walker: { x: 25, z: -1721.5 }, night: false, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 2 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9f-the-little-whale", size: DESKTOP, save: { walker: { x: 737, z: -941.5 }, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 7 }, night: true, song: 3 } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -332,7 +336,7 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, fly = false, motion = false, inside = "/" }) => {
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, homeEcho = false, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -359,6 +363,24 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, she
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    // A real click can start the walk and the answering bell reveals the boat.
+    if (homeEcho) {
+      await page.evaluate(async () => { globalThis.homeTest = (await import("./game/scene.js")).editorStage; });
+      for (const id of ["avenue-west", "avenue-east"]) {
+        const xy = await page.evaluate(id => {
+          const e = globalThis.homeTest;
+          const m = e.parts.homeechoes.result.targets.get(id).hit;
+          const v = m.getWorldPosition(new e.THREE.Vector3()).project(e.camera);
+          return [v.x, v.y];
+        }, id);
+        await page.mouse.click((xy[0] + 1) * size.width / 2, (1 - xy[1]) * size.height / 2);
+        await page.waitForFunction(id => {
+          const e = globalThis.homeTest;
+          return e.walker.position.distanceTo(e.parts.homeechoes.result.targets.get(id).at) < 0.1;
+        }, id, { timeout: WAIT });
+      }
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).harbour.keeps === 1, KEY, { timeout: WAIT });
+    }
     // Lift the moon, then exchange it for the sun. The first engraving lights up.
     if (dome) {
       await page.evaluate(async () => { globalThis.domeTest = (await import("./game/scene.js")).editorStage; });

@@ -108,6 +108,8 @@ Nirodha keeps the original progress and sound keys. Progress stays in the browse
 
 Phase 7 added optional return journeys between three fossil shells. A new game keeps no lit pearls. Older saves still work. The temple entrances, clues and click targets have had a playtest pass. See Discovery and return journeys in the technical guide.
 
+Phase 9 continues beyond the bell roof. A stair leads up to the Silent Harbour. The echo stones, changing skies and four glass charts open the observatory. The rabbit there gives the traveller echoes at three places near the fossil shells. All six steps are described in “The Silent Harbour” in `docs/how-it-works.md`. The current save key remains unchanged. The new fields live together in `progress.harbour`. No local recordings or images are uploaded. Start on the roof or at any new location using the local debug window.
+
 ## Open ends
 
 - The blank stone in the room under the hour tower may become a runestone for a later word; which rune and which word is the owner's to decide.
