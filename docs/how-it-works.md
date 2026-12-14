@@ -203,6 +203,12 @@ Three fossil shells stand beside the first stones, the mountain and the Ring. To
 
 In the Well the footprints show where to stand and a matching cut gives away a frame on the long wall. Only a step in the long stair can now open the slab. Players who already had it keep it. The wind over the west vane carries three leaves back east. After landing on the island a new tap can set off at once. The middle of the bronze wheel and its moving parts count along with the low rim. The stone sight between them can still be clicked. In the Ring the bed carries the pod's shape, the dial takes less of the path and the tower signs lead to the first full step. In the Tide Halls the view takes in more of a raised float, still looking north. The spill wheel and the windlass can be clicked as soon as the way across is level or within a step.
 
+## The Silent Harbour (phase 9)
+
+**9a.** Sound all three bells. The whale draws close and lets down a stair. Touch the steps or the awake whale. The cloth still plays the tune. In the harbour walk south onto the striped landing or touch it to come back. In the map editor the harbour moves as one piece. The local test window also has a landing there.
+
+The room `harbour` is built on its first visit. Its `ensure` returns true on that frame to repaint the new colours for the right time of day. The steps in `world/gangway.js` and the path taken up them use the same curve. During a crossing the last safe place stays in the save. The still version goes straight there. A planet click uses the canvas bounds in both places.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.

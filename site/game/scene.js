@@ -108,6 +108,7 @@ import { progress, returning, save, restart, reset } from "./progress.js";
 import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeShells } from "./world/shells.js";
+import { makeHarbour } from "./world/harbour.js";
 import { makeSurface, MELODY } from "./world/surface.js";
 import { makeUpwell } from "./world/upwell.js";
 import { makeSea } from "./world/sea.js";
@@ -306,6 +307,8 @@ ROOMS.deep = { room: tideDeep, part: "tidedeep", under: "cistern" };
 const upwell = part("upwell", "Places", makeUpwell);   // a current under the sea
 const surface = part("surface", "Above the sea", makeSurface);
 ROOMS.surface = { room: surface, part: "surface" };
+const harbour = part("harbour", "The Silent Harbour", makeHarbour);
+ROOMS.harbour = { room: harbour, part: "harbour" };
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
 let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
@@ -417,7 +420,7 @@ const showParts = () => {
     p.group.visible = underTower ? p === parts.hours || p === parts.lantern   // (in the room under the hour tower only that room is drawn, like a room in the rock: "the Ring of Hours")
       : inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
-  if (inside === "surface") parts.ground.group.visible = parts.air.group.visible = false;
+  if (inside === "surface" || inside === "harbour") parts.ground.group.visible = parts.air.group.visible = false;
   lantern.underneath(below);
   cottage.young(where() === "new");
   mountain.young(where() === "new");
@@ -464,15 +467,16 @@ const pick = (e) => {
   ray.setFromCamera(ndc, camera);
   // in a room there is only the room: its dial (in the rock), the way out, a runestone that lies there, its floor
   if (inside) {
-    const { room: r, part: name } = ROOMS[inside];
-    const hits = ray.intersectObjects([...r.meshes, ...runes.meshes, lantern.mesh], false).filter(h => !h.object.userData.off && (h.point.y > -0.01 || h.object.userData.tide !== undefined) && (r.meshes.includes(h.object) || h.object === lantern.mesh || partOf(h.object) === name));   // (nothing is clicked through the floor: a shadow on a wall goes on under it, out of sight. But a wheel of the Tide Halls that hangs lower than the wanderer stands is in plain sight, its hall being cut open)
+    const { room: chamber, part: name } = ROOMS[inside];
+    const hits = ray.intersectObjects([...chamber.meshes, ...runes.meshes, lantern.mesh], false).filter(h => !h.object.userData.off && (h.point.y > -0.01 || h.object.userData.tide !== undefined) && (chamber.meshes.includes(h.object) || h.object === lantern.mesh || partOf(h.object) === name));   // (nothing is clicked through the floor: a shadow on a wall goes on under it, out of sight. But a wheel of the Tide Halls that hangs lower than the wanderer stands is in plain sight, its hall being cut open)
     // the lantern often stands in line with the doorway its own light throws on the wall: a click there means the doorway
     // Until the lantern is warm the empty bowl cannot answer. A stair seen over its lip still can.
     const beyondBowl = inside === "floor" && !lantern.warm() && !lampWell.bowl.isLit() && hits[0]?.object.userData.bowl
       && hits.find(h => h.object.userData.to === "hearth");
     const h = beyondBowl || (hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0]);
     const u = h ? h.object.userData : null;
-    if (inside === "surface") {
+    if (inside === "surface" || inside === "harbour") {
+      if (u?.port) return { port: u.port };
       if (u && u.sounder !== undefined) return { sounder: u.sounder };
       const pl = sky.planet;
       if (pl && Math.hypot(e.clientX - r.left - pl.x, e.clientY - r.top - pl.y) < pl.r + (touch ? 10 : 2)) return { planet: true };
@@ -733,10 +737,17 @@ const cross = (arrive, rising = false) => {
   crossing = { t: 0, arrive, rising };
 };
 const crossFrame = (dt) => {
-  const c = crossing, first = c.rising ? LISTEN.rise : CROSSING.half;
+  const c = crossing, first = c.stair ? surface.gangway.time : c.rising ? LISTEN.rise : CROSSING.half;
   c.t += dt;
   const k = reduceMotion ? 2 : c.t < first ? c.t / first : Math.min(2, 1 + (c.t - first) / CROSSING.half);
   if (c.rising && k < 1) walker.position.y = upwell.high * smooth(k);
+  if (c.stair && k < 1) {
+    const next = surface.gangway.path(k);
+    lastMove.dx = next.x - walker.position.x;
+    lastMove.dz = next.z - walker.position.z;
+    lastMove.moved = Math.hypot(lastMove.dx, lastMove.dz);
+    walker.position.copy(next);
+  }
   if (k >= 1 && c.arrive) {
     c.arrive();
     c.arrive = null;
@@ -744,10 +755,10 @@ const crossFrame = (dt) => {
     walkTo(walker.position.clone());
     store();
   }
-  const dim = c.rising && k < 1 ? THREE.MathUtils.smoothstep(k, 0.62, 1) : smooth(1 - Math.abs(1 - k));
+  const dim = c.stair && k < 1 ? THREE.MathUtils.smoothstep(k, 0.78, 1) : c.rising && k < 1 ? THREE.MathUtils.smoothstep(k, 0.62, 1) : smooth(1 - Math.abs(1 - k));
   if (shade) shade.style.opacity = dim.toFixed(3);
   if (k === 2) crossing = null;
-  return false;
+  return !!c.stair && k < 1;
 };
 const listen = (index) => {
   const stations = shells.stations, from = stations[index];
@@ -798,7 +809,38 @@ const dive = (ferry) => {
   });
 };
 const playBell = (i) => { sounds.hour(CHIMES[i]); surface.strike(i); };
+// The last safe place is under the ropes until the walker reaches the wharf.
+const board = () => {
+  if (inside !== "surface" || busy() || progress.song !== MELODY.length) return;
+  echo = null;
+  store();
+  sounds.hour("whale");
+  cross(() => {
+    setInside("harbour");
+    walker.position.copy(harbour.entry);
+  });
+  crossing.stair = true;
+};
+const leaveQuay = () => {
+  if (inside !== "harbour" || busy()) return;
+  cross(() => {
+    setInside("surface");
+    walker.position.copy(surface.gangplank);
+    walker.position.z += 1.8;
+  });
+};
+const visitPort = (i) => {
+  if (i === "exit") walkTo(harbour.home.clone(), () => {
+    if (walker.position.distanceTo(harbour.home) < LISTEN.near) leaveQuay();
+  });
+};
 const soundRoof = (i) => {
+  if (i === "board") {
+    walkTo(surface.gangplank.clone(), () => {
+      if (walker.position.distanceTo(surface.gangplank) < LISTEN.near) board();
+    });
+    return;
+  }
   if (i === "listen") {
     echo = { index: 0, left: 0 };
     return;
@@ -819,6 +861,7 @@ const soundRoof = (i) => {
 };
 const roofFrame = (dt) => {
   if (busy() || ending) return;
+  if (inside === "harbour" && walker.position.distanceTo(harbour.home) < LISTEN.step) return leaveQuay();
   if (sailing() && walker.position.distanceTo(upwell.at) < upwell.near) surfacing();
   if (inside !== "surface") return;
   if (walker.position.distanceTo(surface.dive) < LISTEN.step) return dive(false);
@@ -862,6 +905,7 @@ renderer.domElement.addEventListener("click", e => {
   // A fresh tap after landing is deliberate. Keep the guard against a held stick or key.
   if (inside === "ruins" && !steer.way()?.k) { stays = false; rested = 0; }
   if (hit.upwell) { walkTo(upwell.at.clone()); return; }
+  if (hit.port) { visitPort(hit.port); return; }
   if (hit.sounder !== undefined) { soundRoof(hit.sounder); return; }
   if (hit.shell !== undefined) { listen(hit.shell); return; }
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
@@ -1154,6 +1198,12 @@ const inRock = () => inside === "rock" || inside === "passage" || (!!inside && !
 let lensAtOnce = true;      // the place has just changed (the picture is dark): the lens takes its new height at once ("the Lamp Well" below)
 const setInside = (which) => {
   inside = which || false;
+  // A new wash made on a night visit must take the current colours on its first frame.
+  if (inside && ROOMS[inside].room.ensure?.()) {
+    const k = daylight.shown;
+    daylight.shown = -1;
+    if (k >= 0) setNight(k);
+  }
   showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the rooms are not
   sky.show(outdoors());
   for (const m of walkerShadow.userData.meshes) m.visible = outdoors() && !overPlain();   // the sun does not reach into a room (and up on the island the wanderer flies: its shadow is left out there)
@@ -2735,7 +2785,7 @@ const store = () => {
   if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
   // (up on the island also how high it is, h: a floor may lie under another there)
-  if (!passing && !riding && !buoying && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
+  if (!crossing?.arrive && !passing && !riding && !buoying && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
   // a rabbit caught on the run is saved where it was heading, sitting; one that is hopping about, at the spot it keeps to
   const at = bunny.state === "run" && bunny.target ? bunny.target : bunny.spot;
   progress.bunny = bunny.state === "gone" || bunny.state === "enter" ? { state: "gone" } : { state: "sit", x: +at.x.toFixed(2), z: +at.z.toFixed(2) };
@@ -2831,6 +2881,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   shells.frame(t);
   upwell.frame(t, sailing() || !!editorStage.frame);
   surface.frame(dt, t, progress.song);
+  if (inside === "harbour" || editorStage.frame) harbour.frame(t, walker.position);
   seaStair.frame(dt, t, seaWayOpen(), lantern.held());
   tideStair.frame(dt, t, walker.position);
   tideSill.frame(dt, t, walker.position);
@@ -2894,6 +2945,7 @@ export const debugTools = {
       ...shells.stations.map(s => ({ name: "Fossil shell (" + s.id + ")", ...south(s.step, 6) })),
       { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
       { name: "Above the sea (the bell roof)", ...south(surface.entry, 0), inside: "surface" },
+      { name: "The Silent Harbour", ...south(harbour.entry, 0), inside: "harbour" },
       { name: "Rune stone", ...south(runes.stand, 0) },
       { name: "Flower", ...south(flower.at) },
       { name: "Lantern", ...south(lantern.at) },
@@ -3024,7 +3076,7 @@ const frame = (now) => {
 
   lensFrame();
   follow(dt, soaring ? soarEye : walker, moving && !soaring && !lifting && !gliding, lastMove, noticed, soaring || lifting || gliding ? 0 : flying, swift, rush);   // (on the bowl's warm air, and on the way down from the island, the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
-  if (crossing?.rising) camera.position.y += walker.position.y;   // rise with the swimmer, without tipping the view
+  if (crossing?.rising || crossing?.stair) camera.position.y += walker.position.y;   // rise with the swimmer, without tipping the view
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(underSea() ? 0 : wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
@@ -3117,6 +3169,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "cistern", name: "Tide Halls: the Cistern", time: "sea", inside: "cistern" },
   { id: "lock", name: "Tide Halls: the Lock", time: "sea", inside: "lock" },
   { id: "floats", name: "Tide Halls: the Float Stair", time: "sea", inside: "floats" },
+  { id: "harbour", name: "The Silent Harbour", time: "sea", inside: "harbour" },
   { id: "surface", name: "Above the sea: the roof of the three bells", time: "sea", inside: "surface" },
   { id: "deep", name: "Tide Halls: the deep chamber", time: "sea", inside: "deep" },
 ];

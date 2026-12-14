@@ -23,6 +23,7 @@
   - **The Ring of Hours**, that round in the north-east: one place in three times (long ago, now, far ahead), turned by sundials. The watch and a moon on the planet’s ring echo the sundial. Lamps, glowing pods, a dune you can climb and the sounds of the mechanisms help distinguish the three times. A seed set long ago grows into the giant tree that is the way into its tower; at the tower's top lies a third clock hand.
   - **The fourth time**: the third hand set into the dial in the rock reaches a time when the sea stands over the whole plain. The lantern, set in a ring before a stair in the sea's bed, opens **the Tide Halls**, where wheels raise and lower the water and floats rise with it. In their deepest chamber lies the runestone S, and SAIL is the word that moves the wanderer through the water.
   - **Above the sea** the current in the drowned avenue reaches the roof of an old building. Its bells have an answer in the sky. A round pool leads back under the water.
+  - **The Silent Harbour** is reached by the stair that unfolds from the whale. The striped landing at the south end brings you back.
 - A touch on a fossil shell leaves a pearl lit. Find a second one and the two places are a step apart. With three, look at the planet.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
@@ -98,6 +99,9 @@ site/                     The website: only this folder is published
       seagrass.js         The sea grass of that time: tufts at the feet of the stones, the cottage and the trees, and the curtains grown across the mountain's two ways in
       seastair.js         The head of a stair in the sea's bed, under a slab with the wave on it, the old paved way from the mountain's gate that leads to it, and the ring before it: the lantern set down there opens the stair (that time only)
       upwell.js           The shoal in the drowned avenue and its rising current
+      harbour.js          The landing on the back of the whale
+      gangway.js          The folding stair and the path up it
+      dome.js             The observatory seen from the wharf
       surface.js          The open sea, the bell roof, its tune and two ways back
       skywhale.js         The sleeping whale, the towers it carries and the mills that wake with it
       shells.js           The three fossil shells, their pearls, and a visitor with golden wings

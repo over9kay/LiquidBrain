@@ -280,6 +280,8 @@ const VIEWS = [
   { name: "8c-one-note-remembered", size: PHONE, save: { night: true, inside: "surface", song: 1, walker: { x: -420, z: -2174.85 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "8d-the-town-awake", size: DESKTOP, save: { inside: "surface", song: 3, night: true, walker: { x: -425.45, z: -2171.95 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "8e-the-ship-in-motion", size: PHONE, motion: true, shot: false, save: { inside: "surface", song: 3, walker: { x: -420, z: -2164.8 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9a-board-by-the-steps", size: DESKTOP, board: true, save: { inside: "surface", walker: { x: -420, z: -2164.8 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9a-landing-on-the-whale", size: PHONE, save: { inside: "harbour", night: true, walker: { x: -560, z: -2252 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -319,7 +321,7 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, fly = false, motion = false, inside = "/" }) => {
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -346,6 +348,11 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, she
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    // The hanging stair must carry a visitor to the new room even with motion off.
+    if (board) {
+      await page.mouse.click(740, 402);
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).inside === "harbour", KEY, { timeout: WAIT });
+    }
     // The painted sail beside the bubbles should be as good as the current itself.
     if (rise) {
       const point = await page.evaluate(async () => {
