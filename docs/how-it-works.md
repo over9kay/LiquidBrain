@@ -209,6 +209,8 @@ In the Well the footprints show where to stand and a matching cut gives away a f
 
 The room `harbour` is built on its first visit. Its `ensure` returns true on that frame to repaint the new colours for the right time of day. The steps in `world/gangway.js` and the path taken up them use the same curve. During a crossing the last safe place stays in the save. The still version goes straight there. A planet click uses the canvas bounds in both places.
 
+**9b.** From the landing the street runs north to the observatory. You can walk either side of the houses, past the market and out to the rails. The upper windows nearest the walker light up. Return to the wharf to glimpse the figure again. The rows in `world/quarter.js` sink as you walk past them so the roofs cannot cover the wanderer. The left and right buildings have one solid footprint each, with room for a person to pass behind them.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.

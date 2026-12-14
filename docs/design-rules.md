@@ -69,6 +69,8 @@ Above the sea, the tune can be read on the cloth with the sound off. Bell shapes
 
 On boarding, the steps unfold from the town to the roof. The pennants follow the breeze. With reduced motion the stair appears complete, the pennants hold still and the landing changes at once.
 
+In the harbour the windows light one after another as you draw close. The mills and bunting stay in the same pose for reduced motion and a figure round a corner disappears as the walker approaches.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.
