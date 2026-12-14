@@ -52,6 +52,11 @@ const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritA
    [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
    With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
 const HOURS = {
+  // Inside the dome. The glass sings as it leaves a cradle and as it settles.
+  glassUp: [[0, 523, 0.046, 0.05, 0.41], [0.09, 784, 0.037, 0.04, 0.76]],
+  glassDown: [[0, 587, 0.056, 0.03, 0.53], [0.12, 392, 0.045, 0.04, 0.8]],
+  orbit: [[0, 110, 0.082, 0.38, 2.56], [0.32, 220, 0.05, 0.3, 2.2], [0.58, 330, 0.041, 0.35, 2.24], [0.88, 523, 0.06, 0.32, 2.91], [1.32, 784, 0.042, 0.27, 3]],
+  hare: [[0, 659, 0.033, 0.014, 0.38], [0.13, 784, 0.052, 0.02, 0.62], [0.45, 659, 0.028, 0.12, 0.62]],
   // A pair of gulls, hollow wood, distant rain, then two glass tones.
   evening: [[0, 730, 0.036, 0.14, 0.45], [0.26, 540, 0.033, 0.12, 0.41], [0.6, 732, 0.02, 0.08, 0.41]],
   forest: [[0, 240, 0.068, 0.022, 0.6], [0.09, 361, 0.048, 0.016, 0.45], [0.32, 481, 0.062, 0.018, 0.77]],

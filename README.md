@@ -26,6 +26,7 @@
   - **The Silent Harbour** is reached by the stair that unfolds from the whale. Between the market and the mills a silhouette keeps to the side streets. The striped landing at the south end brings you back.
   - **Echoes.** Look for a tablet with two cloaks. Walk from it to a bell, then listen for a second traveller. What one cannot hold alone, the two can.
   - **Four seas.** In the silent town a wheel turns under the dome. Each change of sky opens a different shutter.
+  - **The observatory.** Four planets rest in brass cradles. Look at the engraving beneath each one. The long ears in the sky belong to someone you know.
 - A touch on a fossil shell leaves a pearl lit. Find a second one and the two places are a step apart. With three, look at the planet.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.

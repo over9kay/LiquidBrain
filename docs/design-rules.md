@@ -75,6 +75,8 @@ A string of beads marks the way a traveller actually walked. The second travelle
 
 On the whale, a shape on the helm and the matching open shutter identify the sky. Each change waits until the traveller rests, and with reduced motion it waits for a deliberate turn of the wheel. Draw distant thunder with rain and a forked line. Never flash the screen.
 
+In the observatory each shape is a clue. Lifting a planet shows two arrows. A match lights the engraving below it. The rings and the planets move out of the way to show the little plain. With reduced motion all these changes happen in place in one frame.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

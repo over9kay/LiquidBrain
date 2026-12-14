@@ -59,6 +59,17 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  { label: "Observatory: the four worlds in place", get: p => p.harbour?.seen, set: (p, on) => {
+    const h = p.harbour ||= {};
+    h.orbs = on ? "0123" : "2031";
+    h.seen = on;
+    if (!on) h.gift = false;
+  } },
+  { label: "Observatory: the gift of the rabbit", get: p => p.harbour?.gift, set: (p, on) => {
+    const h = p.harbour ||= {};
+    if (on) { h.seen = true; h.orbs = "0123"; }
+    h.gift = on;
+  } },
   ...["Sunset", "Floating trees", "Storm", "Stars"].flatMap((name, i) => [
     { label: "Whale's course: " + name, get: p => p.harbour?.region === i, set: (p, on) => { (p.harbour ||= {}).region = on ? i : 0; } },
     { label: "Glass chart: " + name, get: p => !!(p.harbour?.charts & (1 << i)), set: (p, on) => {
@@ -250,8 +261,9 @@ const makeDebug = () => {
     g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2), ...(place.h === undefined ? {} : { h: place.h }) };   // (h: how high, for a place on the island in the sky that lies under another floor)
     g.inside = place.inside || false;
     if (place.inside) g.below = false;
-    if (place.inside === "harbour") g.song = 3;
-    if (place.inside === "surface" || place.inside === "harbour" || place.current) {
+    if (place.inside === "orrery") g.harbour = { ...g.harbour, scores: 7, charts: 15 };
+    if (place.inside === "harbour" || place.inside === "orrery") g.song = 3;
+    if (place.inside === "surface" || place.inside === "harbour" || place.inside === "orrery" || place.current) {
       g.time = "sea";
       g.thirdHand = g.dialHand = g.dial = g.gate = g.watch = true;
       g.below = false;

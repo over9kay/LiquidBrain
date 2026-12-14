@@ -109,6 +109,7 @@ import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeShells } from "./world/shells.js";
 import { GAP } from "./world/echostones.js";
+import { makeOrrery } from "./world/orrery.js";
 import { makeHarbour } from "./world/harbour.js";
 import { makeSurface, MELODY } from "./world/surface.js";
 import { makeUpwell } from "./world/upwell.js";
@@ -310,6 +311,8 @@ const surface = part("surface", "Above the sea", makeSurface);
 ROOMS.surface = { room: surface, part: "surface" };
 const harbour = part("harbour", "The Silent Harbour", makeHarbour);
 ROOMS.harbour = { room: harbour, part: "harbour" };
+const orrery = part("orrery", "Observatory", makeOrrery);
+ROOMS.orrery = { room: orrery, part: "orrery" };
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
 let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
@@ -476,6 +479,7 @@ const pick = (e) => {
       && hits.find(h => h.object.userData.to === "hearth");
     const h = beyondBowl || (hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0]);
     const u = h ? h.object.userData : null;
+    if (inside === "orrery" && u?.orrery) return { orrery: u.orrery };
     if (inside === "surface" || inside === "harbour") {
       if (u?.port) return { port: u.port };
       if (u && u.sounder !== undefined) return { sounder: u.sounder };
@@ -960,6 +964,41 @@ const courseFrame = (dt, moving) => {
   portRest = moving ? 0 : portRest + dt;
   if (passageTime >= SKIES.passage && portRest > SKIES.rest && tracing === null) changeCourse();
 };
+/* The four lenses and the three pairs are inlaid in the door. If a pair
+   is missing the tone is low. A missing lens answers in glass. */
+const OBSERVATORY = { reach: 0.85, step: 0.58 };   // the last pace to a planet or to the way out
+const domeReady = (h) => h.seen || (h.scores === 7 && h.charts === 15);
+const admit = () => {
+  const h = progress.harbour;
+  if (!domeReady(h)) {
+    sounds.hour(h.scores === 7 ? "bead" : "bass");
+    return;
+  }
+  sounds.hour("stars");
+  cross(() => {
+    setInside("orrery");
+    walker.position.copy(orrery.entry);
+  });
+};
+const leaveDome = () => {
+  if (inside !== "orrery" || busy()) return;
+  cross(() => {
+    setInside("harbour");
+    walker.position.copy(harbour.helm().spot.get("dome"));
+  });
+};
+const planets = (id) => {
+  const at = orrery.step(id);
+  walkTo(at.clone(), () => {
+    if (busy() || inside !== "orrery" || walker.position.distanceTo(at) > OBSERVATORY.reach) return;
+    if (id === "exit") return leaveDome();
+    const h = progress.harbour, note = orrery.use(id, h);
+    if (!note) return;
+    if (note === "rabbit") h.gift = true;
+    sounds.hour({ lift: "glassUp", swap: "glassDown", match: "lockNote", reveal: "orbit", rabbit: "hare" }[note]);
+    store();
+  });
+};
 const skyCase = (id) => {
   const { spot } = harbour.helm(), h = progress.harbour;
   const lens = id.startsWith("lens") ? Number(id.at(-1)) : -1;
@@ -971,7 +1010,7 @@ const skyCase = (id) => {
     if (busy() || inside !== "harbour" || walker.position.distanceTo(at) > SKIES.near) return;
     if (id === "helm") return changeCourse();
     if (closed) { sounds.hour("bead"); return; }
-    if (id === "dome") { sounds.hour("bass"); return; }
+    if (id === "dome") return admit();
     if (h.region !== lens) return;
     if (h.charts & (1 << lens)) { sounds.hour(SEASONS[lens]); return; }
     h.charts |= 1 << lens;
@@ -1013,6 +1052,7 @@ const soundRoof = (i) => {
 };
 const roofFrame = (dt) => {
   if (busy() || ending) return;
+  if (inside === "orrery" && walker.position.distanceTo(orrery.step("exit")) < OBSERVATORY.step) return leaveDome();
   if (inside === "harbour" && walker.position.distanceTo(harbour.home) < LISTEN.step) return leaveQuay();
   if (sailing() && walker.position.distanceTo(upwell.at) < upwell.near) surfacing();
   if (inside !== "surface") return;
@@ -1057,6 +1097,7 @@ renderer.domElement.addEventListener("click", e => {
   // A fresh tap after landing is deliberate. Keep the guard against a held stick or key.
   if (inside === "ruins" && !steer.way()?.k) { stays = false; rested = 0; }
   if (hit.upwell) { walkTo(upwell.at.clone()); return; }
+  if (hit.orrery) { planets(hit.orrery); return; }
   if (hit.port) { visitPort(hit.port); return; }
   if (hit.sounder !== undefined) { soundRoof(hit.sounder); return; }
   if (hit.shell !== undefined) { listen(hit.shell); return; }
@@ -1736,6 +1777,10 @@ const doorsHere = () => {
     const r = ROOMS[inside].room, at = new THREE.Vector3(r.entry.x, 0, r.box.maxZ);
     if (!r.shut || !r.shut()) doorOf(at, r.wings, DOOR_NEAR.out, leave, r.wide ?? DOOR_NEAR.wide);   // the stone room has no way out until its windows are open
     for (const [to, w] of Object.entries(LAMP_WAYS)) if (w.from === inside && w.open()) doorOf(w.step(), w.at(), DOOR_NEAR.door, () => goOn(to), w.half());   // the ways on into the Lamp Well
+    if (inside === "harbour" && domeReady(progress.harbour)) {
+      const step = harbour.helm().spot.get("dome");
+      doorOf(step, step.clone().setZ(step.z - 1), DOOR_NEAR.door, admit, DOOR_NEAR.wide);
+    }
     if (inside === "house") doorOf(house.stairs.foot, house.stairs.top, DOOR_NEAR.door, () => pass(true, "attic"));   // the stairs up into the attic
     if (inside === "passage") doorOf(passage.opening.step, passage.opening.at, DOOR_NEAR.door, () => pass(true, "far"), passage.opening.half);   // the opening in the hall's far wall
     return list;
@@ -3041,6 +3086,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   shells.frame(t);
   upwell.frame(t, sailing() || !!editorStage.frame);
   surface.frame(dt, t, progress.song);
+  orrery.frame(dt, t, progress.harbour);
   if (inside === "harbour" || editorStage.frame) harbour.frame(t, walker.position, dt, progress.harbour, tracing);
   seaStair.frame(dt, t, seaWayOpen(), lantern.held());
   tideStair.frame(dt, t, walker.position);
@@ -3106,6 +3152,7 @@ export const debugTools = {
       { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
       { name: "Above the sea (the bell roof)", ...south(surface.entry, 0), inside: "surface" },
       { name: "The whale’s helm", ...south(harbour.point(0, -31), 0), inside: "harbour" },
+      { name: "The observatory of little worlds", ...south(orrery.entry, 0), inside: "orrery" },
       { name: "The Silent Harbour", ...south(harbour.entry, 0), inside: "harbour" },
       { name: "Rune stone", ...south(runes.stand, 0) },
       { name: "Flower", ...south(flower.at) },
@@ -3332,6 +3379,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "cistern", name: "Tide Halls: the Cistern", time: "sea", inside: "cistern" },
   { id: "lock", name: "Tide Halls: the Lock", time: "sea", inside: "lock" },
   { id: "floats", name: "Tide Halls: the Float Stair", time: "sea", inside: "floats" },
+  { id: "orrery", name: "The observatory of little worlds", time: "sea", inside: "orrery" },
   { id: "harbour", name: "The Silent Harbour", time: "sea", inside: "harbour" },
   { id: "surface", name: "Above the sea: the roof of the three bells", time: "sea", inside: "surface" },
   { id: "deep", name: "Tide Halls: the deep chamber", time: "sea", inside: "deep" },
