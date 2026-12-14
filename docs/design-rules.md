@@ -71,6 +71,8 @@ On boarding, the steps unfold from the town to the roof. The pennants follow the
 
 In the harbour the windows light one after another as you draw close. The mills and bunting stay in the same pose for reduced motion and a figure round a corner disappears as the walker approaches.
 
+A string of beads marks the way a traveller actually walked. The second traveller wears a translucent cloak. In still mode the full trail and the last pose appear together. The plates, metal and moving parts change colour or position even when sound is off.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

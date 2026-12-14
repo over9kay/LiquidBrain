@@ -24,6 +24,7 @@
   - **The fourth time**: the third hand set into the dial in the rock reaches a time when the sea stands over the whole plain. The lantern, set in a ring before a stair in the sea's bed, opens **the Tide Halls**, where wheels raise and lower the water and floats rise with it. In their deepest chamber lies the runestone S, and SAIL is the word that moves the wanderer through the water.
   - **Above the sea** the current in the drowned avenue reaches the roof of an old building. Its bells have an answer in the sky. A round pool leads back under the water.
   - **The Silent Harbour** is reached by the stair that unfolds from the whale. Between the market and the mills a silhouette keeps to the side streets. The striped landing at the south end brings you back.
+  - **Echoes.** Look for a tablet with two cloaks. Walk from it to a bell, then listen for a second traveller. What one cannot hold alone, the two can.
 - A touch on a fossil shell leaves a pearl lit. Find a second one and the two places are a step apart. With three, look at the planet.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
@@ -100,6 +101,8 @@ site/                     The website: only this folder is published
       seastair.js         The head of a stair in the sea's bed, under a slab with the wave on it, the old paved way from the mountain's gate that leads to it, and the ring before it: the lantern set down there opens the stair (that time only)
       upwell.js           The shoal in the drowned avenue and its rising current
       quarter.js          Crooked houses, market, mills and the figure in the street
+      memory.js           A replay of the wanderer's own walk
+      echostones.js       The gate, falling span and two bell towers
       harbour.js          The landing on the back of the whale
       gangway.js          The folding stair and the path up it
       dome.js             The observatory seen from the wharf
