@@ -195,6 +195,14 @@ The drawings belong to the rooms the editor already knows. Moving a room carries
 - **6c, Ring of Hours.** `hourtrim.js` draws a bronze sun. Look for its position against the gate in the garden, the drift and the roots. Glazed tiles and roots carry the same shapes through the three times.
 - **6d, Tide Halls.** `tidereef.js` draws a drowned city, red fans and long bell-shaped swimmers in the arched windows. In each hall the list passed to `makeReef` gives the foot of an opening, its radius, the height before it curves and which wall holds it. `PILOTS.deep` sets how much water a shoal needs. `NET` in `tidekit.js` sets the gaps and drift of the connected light on a flooded floor.
 
+## Discovery and return journeys (phase 7)
+
+Three fossil shells stand beside the first stones, the mountain and the Ring. Touch one to hear it. Each new shore adds a gold pearl to all three shells. Touch an old shell to cross to the next shore already heard. With all three, the direction follows the planet. Day goes from the avenue to the mountain to the Ring and back. Night runs the other way. A little gold moth comes to each shell when the circle is complete.
+
+`world/shells.js` holds the stations in travel order and grows a spiral from `SHELL.turns`. A shell can be moved in the editor. Its landing lies a step to one side so the visitor can see the three pearls. `listen` in scene.js records their names under `shells` and `crossFrame` changes the place while the picture is dark. Reduced motion goes straight to the new shore. Earlier saves have no shells lit. The local test window has each shell among its places and story ticks. The shells do not reach the plain underneath.
+
+In the Well the footprints show where to stand and a matching cut gives away a frame on the long wall. Only a step in the long stair can now open the slab. Players who already had it keep it. The wind over the west vane carries three leaves back east. After landing on the island a new tap can set off at once. The middle of the bronze wheel and its moving parts count along with the low rim. The stone sight between them can still be clicked. In the Ring the bed carries the pod's shape, the dial takes less of the path and the tower signs lead to the first full step. In the Tide Halls the view takes in more of a raised float, still looking north. The spill wheel and the windlass can be clicked as soon as the way across is level or within a step.
+
 ## Picking up the work
 
 For whoever starts on this project without having seen what came before (December 2026).

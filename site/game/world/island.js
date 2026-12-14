@@ -613,7 +613,7 @@ export const makeIsland = (kit) => {
   const ruins = {
     open: true,          // under the open sky
     over: true,          // …and over the plain, which is seen far below it (scene.js lets the world sink under the wanderer)
-    meshes: [...vanes.map(v => v.mesh), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh), courtBowl.mesh, flue.above.mesh, windRing.mesh, windRing.pointer, ...sights.map(s => s.mesh)], obstacles: [], own, level,
+    meshes: [...winds.vanes.flatMap(v => [v.mesh, ...v.surfaces]), shaft.meshes.door, shaft.meshes.trap, ...liftBowls.map(b => b.mesh), courtBowl.mesh, flue.above.mesh, windRing.mesh, ...ring.surfaces, windRing.pointer, ...sights.map(s => s.mesh)], obstacles: [], own, level,
     box: { minX: Math.min(...reach.map(p => p.x)) - AROUND, maxX: Math.max(...reach.map(p => p.x)) + AROUND, minZ: Math.min(...reach.map(p => p.z)) - AROUND, maxZ: Math.max(...reach.map(p => p.z)) + AROUND },
     entry: new THREE.Vector3(head.x, 0, head.z), wings: new THREE.Vector3(head.x, 0, head.z),
     shut: () => true,    // no door leads out of it: the way down is over its edge

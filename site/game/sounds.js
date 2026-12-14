@@ -52,6 +52,9 @@ const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritA
    [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
    With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
 const HOURS = {
+  // An empty shell rings first. A second answers a fifth above it from the other shore.
+  shell: [[0, 330, 0.052, 0.022, 1.25], [0.11, 660, 0.027, 0.045, 1.3]],
+  answer: [[0, 495, 0.045, 0.04, 1.5], [0.18, 990, 0.017, 0.08, 1.67]],
   // the stem snaps, the dry seeds rattle in the pod
   pod: [[0, 3400, 0.09, 0.003, 0.06, 1.4], [0.05, 1650, 0.09, 0.009, 0.12, 3], [0.105, 2200, 0.065, 0.01, 0.13, 3]],
   // the pod settles into the bed and earth brushes over it

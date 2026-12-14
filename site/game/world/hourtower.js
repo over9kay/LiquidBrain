@@ -174,6 +174,9 @@ export const layTower = (looks, makeHourDial) => {
      inside (from outside world/hourgarden.js draws the tower whole) ---------- */
   const then = looks.then, within = then.when((state) => state.within), low = then.when((state) => !state.up), S = STAIRS, inner = r0 - WELL, mid = r0 - WELL / 2, landing = FLOOR + S.rise;
   const turnOf = (x, z) => (THREE.MathUtils.radToDeg(Math.atan2(z, x)) + 360) % 360;   // which way a spot lies from the middle, in degrees
+  // A click on a sign from the middle floor leads to the first full step. At the foot
+  // the walker was still on the middle floor and every further click led to the same spot.
+  const firstStep = then.rad(S.up[0] + (S.up[1] - S.up[0]) / S.steps[1]);
   const climb = (a, [from, to], low, high) => low + (high - low) * THREE.MathUtils.clamp((a - from) / (to - from), 0, 1);
   low.height((x, z) => {
     const r = Math.hypot(x, z);
@@ -341,7 +344,7 @@ export const layTower = (looks, makeHourDial) => {
     wheel: { stand: then.world(W.stand[0], 0, W.stand[1]) },   // where the wanderer stands to turn the wheel that lets the drawbridge down
     doorway: then.world(0, 0, hinge + D.long + 2),             // a place before the drawbridge's far end, and one on the landing before the top door (for the debug window)
     landing: then.world(0, 0, -(inner + 0.55)),
-    stair: then.world(Math.cos(rad((S.down[1] + S.up[0]) / 2)) * mid, 0, Math.sin(rad((S.down[1] + S.up[0]) / 2)) * mid),   // the foot of the stair that leads up to that landing, in the west of the middle floor
+    stair: then.world(Math.cos(firstStep) * mid, 0, Math.sin(firstStep) * mid),
     high: { landing, chamber: C.high },   // how high the landing before the top door lies, and the hour chamber's floor
     // the four signs over the top door: the order they are to be touched in, and light(names) lights the plates of those signs
     signs: { order: ORDER, light: (names) => { for (const name of Object.keys(plates)) plates[name].visible = names.includes(name); } },

@@ -5,8 +5,9 @@
    On the back wall the outline of a cloaked figure is cut, twice as
    tall as the wanderer and standing in the floor to its knees. One
    ring lies in the floor, off to the west, and a line is cut from it
-   across the floor to the figure's foot. The
-   ring is deep: the staff goes down into it, and the lantern hangs no
+   across the floor to the figure's foot. A pair of worn soles shows
+   on one tick of the line in the lantern's light.
+   The ring is deep: the staff goes down into it, and the lantern hangs no
    higher than the wanderer's knee. So whoever stands between the
    lantern and the wall throws a shadow up the wall, and the nearer
    the lantern, the taller the shadow.
@@ -43,6 +44,7 @@ const FIT = { grown: 0.4, side: 0.9, hold: 0.7, time: 1.4 };
 const SHADE = { strength: 0.5, least: 0.8, most: 6 };   // the shadow on the wall: how dark it is, how far north of the flame the wanderer must stand to throw one (units), and how many times grown it is drawn at most
 const OUTLINE = { pen: 1.9, cut: 0.5, lit: 1 };      // the outline: its pen, how strongly it shows as cut stone, and when it lights
 const LINE = { ticks: 1, wide: 0.2, ink: 0.35 };     // the line in the floor from the ring to the wall: a tick across it every so many units (one of them is where the shadow fills the outline), how wide a tick is, how strongly it shows
+const SOLES = { apart: 0.48, wide: 0.22, long: 0.62, pen: 1.65, ink: 0.82 };   // the two worn places in the floor: spacing, width, length and the pen that catches their edges
 const STEP = 0.9;                // how far before the figure the wanderer stands to go through it
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -73,6 +75,18 @@ export const makeWallFigure = (kit) => {
   const line = [ringX + ux * 0.9, 0.03, fromZ + uz * 0.9, fx - ux * 0.1, 0.03, north - uz * 0.1];
   for (let d = (long / GROWN) % LINE.ticks + LINE.ticks; d < long - 0.5; d += LINE.ticks) line.push(ringX + ux * d + uz * LINE.wide, 0.03, fromZ + uz * d - ux * LINE.wide, ringX + ux * d - uz * LINE.wide, 0.03, fromZ + uz * d + ux * LINE.wide);
   g.add(lines(line, inkLine(STONE.carve, 1.5, { over: 0, wob: 0.4, opacity: LINE.ink })));
+  // Where many pairs of feet have stood, turned toward the wall. Measure along the same ray as the ticks.
+  const prints = [], S = SOLES;
+  for (const sign of [-1, 1]) {
+    const sole = (across, along) => {
+      const u = long / GROWN + along * S.long, v = sign * (S.apart / 2 + across * S.wide);
+      return [ringX + ux * u - uz * v, 0.036, fromZ + uz * u + ux * v];
+    };
+    const edge = [sole(-0.4, -0.5), sole(-0.48, 0.26), sole(-0.2, 0.48), sole(0.35, 0.48), sole(0.6, 0.24), sole(0.28, -0.5)];
+    edge.forEach((p, i) => prints.push(...p, ...edge[(i + 1) % edge.length]));
+  }
+  const wear = lines(prints, inkLine(STONE.drawn, S.pen, { over: 0, wob: 0.2, opacity: S.ink }));
+  g.add(wear);
 
   /* ---------- the figure: its outline on the wall, the shadow that fills it, and the doorway it becomes ---------- */
   // the wanderer's whole outline, as a flat shape with the middle of its foot at 0, 0
@@ -135,6 +149,7 @@ export const makeWallFigure = (kit) => {
       exit.frame(t);
       seams.lit(here ? lantern.light().power : 0);
       ring.frame(t, here && !set);
+      wear.visible = set && !opened;
       // the wanderer's shadow on the wall, while the lantern stands in the ring and the wanderer north of its flame
       const F = lantern.lamps[0].at, ahead = set && walker ? F.z - walker.z : 0;
       let fits = false;

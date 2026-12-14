@@ -74,7 +74,7 @@ const TREES = { at: [[35.5, -15], [41.5, -15.5], [47, -14.5], [46.5, -8.5], [35,
 // the one tall tree: where it stands, its trunk (thickness, height), its crown (width, height), the seed pods that
 // hang under the crown (how many, how far out, how big), and where the wanderer stands to take one (from the trunk: east, south)
 const TALL = { at: [38.5, -9.5], trunk: [0.55, 6.6], crown: [3.4, 3.1], pods: [5, 2.3, 0.2], stand: [0.3, 2.1] };
-const POD = "light-dark(#c9743a, #dc9150)";   // a seed pod, by day and by night: the same as on the wanderer's bedroll (characters.js)
+export const POD = "light-dark(#c9743a, #dc9150)";   // a seed pod, by day and by night: the same as on the wanderer's bedroll (characters.js)
 // what is left of the trees now: [x, z, how tall, how far it leans (radians)]; the first is the tall tree
 const DEAD = [[38.5, -9.5, 5.6, 0.14], [35.5, -15, 1.6, -0.3], [46.5, -8.5, 2.1, 0.25], [44.5, -4.5, 1.3, -0.2]];
 const LATCH = [1.4, 0.9];   // where the wanderer stands at the grille, on either side: how far from the wall's middle line, and (inside) how close to there it must come for the latch to be lifted

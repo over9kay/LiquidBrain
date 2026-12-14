@@ -235,7 +235,7 @@ export const makeTideLock = (kit) => {
   // which wheels are at hand: the sluice wheels of the gate from the float once it is off the floor and at rest, and from
   // the ledge; the spill's from the ledge
   const atGate = () => on === "ledge" || (on === "float" && !moving() && !down());
-  const stand = (i) => (i < TIDES ? spot(shaftX, STAND.tide[on]) : i < TIDES + 2 ? spot(sluiceX, on === "floor" || (on === "float" && down()) ? STAND.sluice.under : STAND.sluice[on]) : on === "ledge" ? spot(spillX, S.stand, north) : null);
+  const stand = (i) => (i < TIDES ? spot(shaftX, STAND.tide[on]) : i < TIDES + 2 ? spot(sluiceX, on === "floor" || (on === "float" && down()) ? STAND.sluice.under : STAND.sluice[on]) : on === "ledge" || (on === "float" && up()) ? spot(spillX, S.stand, north) : null);
   const turn = (i) => {
     if (moving()) return false;
     if (i < TIDES) {

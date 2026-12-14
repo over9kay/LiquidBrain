@@ -66,6 +66,12 @@ export const BRIDGE = { wide: 2.1, thick: 0.4, over: 0.3, time: 2.8 };   // a br
 // pointed head reaches (it is taller than the lantern's flame hangs, so that its shadow on a wall is taller still), the width
 // of each of its two piers, how thick it is, and how much stone lies over its head
 export const ARCH = { wide: 1.44, tall: 3.04, peak: 0.6, pier: 0.42, deep: 0.5, over: 0.5 };
+// The cut of the keystone above the opening. The last room of the west wing has its exact impression in a frame.
+export const keyCut = (z) => {
+  const h = ARCH.tall + ARCH.peak, w = 0.12, rise = 0.18;
+  const points = [[0, h, z], [-w, h + rise, z], [0, h + 2 * rise, z], [w, h + rise, z]];
+  return points.flatMap((p, i) => [...p, ...points[(i + 1) % points.length]]);
+};
 // the shadow it throws on a wall: how strongly it shows while the lantern is carried (the stone's shadow and the opening in
 // it), how strongly the stone's shadow shows once the lantern stands still (the opening is then a doorway, quite dark), its
 // outline's pen, and how much wider or narrower than a doorway (DOORWAY) the opening's shadow may be and still be one
@@ -322,8 +328,7 @@ export const makeLampKit = (kit) => {
   const outlineSegs = (pts, z = 0) => { const segs = []; for (let i = 1; i < pts.length; i++) segs.push(pts[i - 1][0], pts[i - 1][1], z, pts[i][0], pts[i][1], z); return segs; };
   // The cut of the keystone and the pairs of joints under it repeat in the shadow when it opens.
   const archCuts = (z) => {
-    const h = ARCH.tall + ARCH.peak, w = ARCH.wide / 2;
-    const segs = outlineSegs([[0, h], [-0.12, h + 0.18], [0, h + 0.36], [0.12, h + 0.18], [0, h]], z);
+    const w = ARCH.wide / 2, segs = keyCut(z);
     for (const s of [-1, 1]) for (const y of [ARCH.tall - 0.1, ARCH.tall - 0.23, 0.42, 0.29]) segs.push(s * w, y, z, s * (w + ARCH.pier), y, z);
     return segs;
   };

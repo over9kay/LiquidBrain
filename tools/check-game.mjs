@@ -273,6 +273,8 @@ const VIEWS = [
   { name: "6b-mills-in-motion", size: DESKTOP, motion: true, save: { walker: { x: -12, z: -154.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6c-grove-at-night", size: PHONE, save: { night: true, walker: { x: 756.6, z: -957.6 }, pointer: true, hours: { dial: true, time: "ahead" }, lantern: { held: true, blue: true, warm: true } } },
   { name: "6d-shoal-in-motion", size: DESKTOP, motion: true, save: { walker: { x: 421.75, z: -1933.7 }, inside: "sill", tide: { sill: { level: 1, dir: 1, on: "floor" } }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "7a-fossil-at-night", size: PHONE, shell: true, save: { walker: { x: 13.77, z: 10 }, night: true, shells: { avenue: true, rock: true, hours: true } } },
+  { name: "7b-pearls-by-the-mountain", size: DESKTOP, motion: true, save: { walker: { x: 13.37, z: -1716 }, shells: { avenue: true, rock: true } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -312,7 +314,7 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly = false, motion = false, inside = "/" }) => {
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -339,6 +341,18 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, fly
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    // This phone view starts by three lit pearls. At night the next stop is the Ring.
+    if (shell) {
+      await page.mouse.click(144, 489);
+      const shore = await page.evaluate(async () => {
+        const d = (await import("./game/scene.js")).debugTools;
+        return d.places().find(p => p.name === "Fossil shell (hours)");
+      });
+      await page.waitForFunction(({ key, shore }) => {
+        const at = JSON.parse(localStorage.getItem(key)).walker;
+        return Math.abs(at.x - shore.x) < 1 && Math.abs(at.z - shore.z + 6) < 1;
+      }, { key: KEY, shore }, { timeout: WAIT });
+    }
   } catch (e) {
     found.push(`did not start: ${e.message.split("\n")[0]}`);
   }

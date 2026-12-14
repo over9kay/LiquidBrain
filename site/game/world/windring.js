@@ -92,7 +92,7 @@ export const layRing = ({ body, at, dome }) => {
 /* what is drawn apart from the rock: the ring on its spokes and its axle, which turn, and the pointer on the rib's
    crown. kit: the shared helpers; high: the island's group for what hangs in the sky; fineInk: the island's fine pen;
    dome: as for layRing; taken: has the pointer been taken already.
-   Gives back: mesh (what a click on the ring hits), pointer (what a click on the pointer hits), face (the way the
+   Gives back: mesh (the generous spot at the foot), surfaces (the wheel itself), pointer (what a click on the pointer hits), face (the way the
    ring's upper side looks, of length 1), angle() (how far the
    ring has turned, in radians, ever growing), rim(a, into) (the place on the band, on the island, that lay at the low
    point `a` radians of turning ago: where whoever stepped on then is now), take() (the pointer is gone from the rib)
@@ -145,6 +145,10 @@ export const makeRing = ({ kit, high, fineInk, dome, taken }) => {
     spin.add(new THREE.Mesh(sail, cloth));
     drawn.push(...edges(sail));
   }
+  // The wheel's metal and cloth all lead to the same ride. Leave the openings
+  // between the spokes clear for a click on the stones beyond the wheel.
+  const surfaces = [axle, ...spin.children];
+  for (const piece of surfaces) piece.userData.windring = true;
   spin.add(lines(drawn, fineInk, { sub: 0.2 }));
   // what a click on the ring hits: its low side, a flat round as wide as the band there, not drawn
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(R.wide * 1.6, 12).rotateX(-Math.PI / 2));
@@ -171,7 +175,7 @@ export const makeRing = ({ kit, high, fineInk, dome, taken }) => {
 
   let turned = 0;
   return {
-    mesh, pointer: hit,
+    mesh, surfaces, pointer: hit,
     face: L.up.clone(),
     angle: () => turned,
     rim: (ago, into) => into.copy(L.mid).addScaledVector(L.low, R.r * Math.cos(ago)).addScaledVector(L.side, R.r * Math.sin(ago)),
