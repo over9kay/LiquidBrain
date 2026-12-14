@@ -52,6 +52,13 @@ const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritA
    [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
    With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
 const HOURS = {
+  // The roof. Three bells and a much lower answer from the town above them.
+  lowBell: [[0, 294, 0.068, 0.007, 1.7], [0, 605, 0.032, 0.012, 0.9], [0, 1470, 0.016, 0.004, 0.52]],
+  midBell: [[0, 392, 0.067, 0.007, 1.7], [0, 806, 0.028, 0.012, 0.9], [0, 1960, 0.015, 0.004, 0.52]],
+  highBell: [[0, 494, 0.059, 0.007, 1.7], [0, 1018, 0.026, 0.012, 0.9], [0, 2470, 0.012, 0.004, 0.52]],
+  whale: [[0.38, 98, 0.088, 0.64, 3.28], [0.57, 196, 0.05, 0.6, 2.94], [0.92, 293, 0.032, 0.83, 2.45]],
+  current: [[0, 460, 0.13, 0.22, 0.77, 0.86], [0.2, 880, 0.049, 0.28, 0.68, 0.61]],
+
   // An empty shell rings first. A second answers a fifth above it from the other shore.
   shell: [[0, 330, 0.052, 0.022, 1.25], [0.11, 660, 0.027, 0.045, 1.3]],
   answer: [[0, 495, 0.045, 0.04, 1.5], [0.18, 990, 0.017, 0.08, 1.67]],

@@ -59,6 +59,7 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  { label: "Above the sea: all three bells sounded and the whale awake", get: p => p.song === 3, set: (p, on) => { p.song = on ? 3 : 0; } },
   ...["avenue", "rock", "hours"].map(id => ({ label: "Fossil shell heard by the " + id, get: p => !!p.shells?.[id], set: (p, on) => { p.shells = { ...p.shells, [id]: on }; } })),
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
   { label: "Lantern holds the blue flame", get: p => !!(p.lantern && p.lantern.blue), set: (p, on) => { p.lantern = on ? { held: true, blue: true } : p.lantern ? { held: true } : null; } },
@@ -231,6 +232,12 @@ const makeDebug = () => {
     g.walker = { x: +place.x.toFixed(2), z: +place.z.toFixed(2), ...(place.h === undefined ? {} : { h: place.h }) };   // (h: how high, for a place on the island in the sky that lies under another floor)
     g.inside = place.inside || false;
     if (place.inside) g.below = false;
+    if (place.inside === "surface" || place.current) {
+      g.time = "sea";
+      g.thirdHand = g.dialHand = g.dial = g.gate = g.watch = true;
+      g.below = false;
+      g.runes = { lost: { ...g.runes?.lost, s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] };
+    }
     if (place.inside === "rock") g.gate = true;
     if (place.inside === "stone") g.windows = 3;
     if (place.inside === "house" || place.inside === "attic") { g.key = g.door = true; g.elder = g.elder || { d: 0, done: false }; }

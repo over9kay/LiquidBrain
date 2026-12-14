@@ -203,6 +203,16 @@ Three fossil shells stand beside the first stones, the mountain and the Ring. To
 
 In the Well the footprints show where to stand and a matching cut gives away a frame on the long wall. Only a step in the long stair can now open the slab. Players who already had it keep it. The wind over the west vane carries three leaves back east. After landing on the island a new tap can set off at once. The middle of the bronze wheel and its moving parts count along with the low rim. The stone sight between them can still be clicked. In the Ring the bed carries the pod's shape, the dial takes less of the path and the tower signs lead to the first full step. In the Tide Halls the view takes in more of a raised float, still looking north. The spill wheel and the windlass can be clicked as soon as the way across is level or within a step.
 
+## Above the sea (phase 8)
+
+In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.
+
+On the roof a town lies asleep on a flying whale. Touch the cloth or the whale to hear the tune and see the answering bells. Read the marks along the cloth from the post to the split end. Ring the diamond, triangle and circle in order. Each right bell colours a mark on the cloth. If a wrong note starts the tune, it counts as its first note. Sounding all three opens the whale’s eye, sets the mills turning and brings the ferry. From then on the bells can be played freely. The pool on the near side always leads back under the water, just outside the rising current. Walk into it or tap it. Take the little boat on the left to reach the mountain instead. Day and night can still be changed on the roof.
+
+- `world/upwell.js` draws the column and the sign. `PLACE` sets its place and `WELL` its reach and height. Only SAIL gives it a touch target. In scene.js `roofFrame` checks the water and the word, and `crossFrame` takes the lens up with the swimmer. During the crossing the saved place stays on the last safe side. The roof is an open room with its own floor, sky and sea. The old plain is out of sight.
+- `world/surface.js` draws the roof and looks after the notes, the clue, the pool and the ferry. `BELLS` lays out the bells west to east. `MELODY` gives the notes in order, counted from zero, and draws the same order on the cloth. `soundRoof` in scene.js plays them. The strokes in sounds.js use the existing effects volume. `world/skywhale.js` shapes the whale, its fins and the town. `PORT` in surface.js sets the height and drift.
+- The place `surface` is saved like a room. `song` remembers the length played correctly (zero for older games, three once the whale is awake). Resetting the game clears it and the shells. In the editor, look for Rising current in the drowned avenue in the fourth time and the bell roof under Above the sea. Both can move. The local test window has both places and a story tick for the awakened whale.
+
 ## Picking up the work
 
 For whoever starts on this project without having seen what came before (December 2026).

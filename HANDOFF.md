@@ -85,6 +85,7 @@ In play order (the walkthrough below has every step):
 3. **The Wind Ruins** on the island in the sky (temple 2): reached on the warm air of a bowl that the warm flame lights; it gives the sundial's pointer, and a stone ring up there looks at the round in the north-east.
 4. **The Ring of Hours** in the north-east (temple 3): one place in three times, turned by setting the pointer into its sundials; it gives the third clock hand.
 5. **The fourth time**: the third hand on the dial reaches a time when the sea stands over the plain. **The Tide Halls** (temple 4) lie under a stair in the sea's bed, which opens when the lantern with the blue flame is set into the ring before it (the lantern stays up there). Their rule is the tide: wheels raise and lower the water, and floats rise with it. They give the runestone S, and SAIL in the slots moves the wanderer through the water of the fourth time, and nowhere else.
+6. **Above the sea.** Swim up through the shoal in the avenue with SAIL. A town rides on a whale. The bells wake it and call a ferry back to the mountain. The pool leads down even before any bell has sounded. See Above the sea in the technical guide.
 
 Phase 6 gives each temple a distinct drawing. The room names, puzzle rules and save format stay the same. See the four temples in ink in the technical guide.
 
@@ -102,13 +103,12 @@ Each plan has an "Open calls" table: what is still Claude's proposal and not yet
 
 ## Recent changes
 
-Nirodha keeps the original progress and sound keys. Progress stays in the browser on each origin. The old subdomain's /nirodha/ path still opens the game with saves kept there. The game has the reversed plain, the returning copy, the lantern’s shade, the trees at his hour and the newly built cottage and torch posts. In the Ring, check the sundial against the watch and the planet. The first dune can be crossed on foot. The new sounds obey the effects volume. No new save fields.
+Nirodha keeps the original progress and sound keys. Progress stays in the browser on each origin. The old subdomain's /nirodha/ path still opens the game with saves kept there. The game has the reversed plain, the returning copy, the lantern’s shade, the trees at his hour and the newly built cottage and torch posts. In the Ring, check the sundial against the watch and the planet. The first dune can be crossed on foot. The new sounds obey the effects volume. The shells and the bell tune have their own fields. Older games begin with those two discoveries still ahead.
 
 Phase 7 added optional return journeys between three fossil shells. A new game keeps no lit pearls. Older saves still work. The temple entrances, clues and click targets have had a playtest pass. See Discovery and return journeys in the technical guide.
 
 ## Open ends
 
-- **What lies above the sea's surface** in the fourth time, and anything SAIL is to reach up there, is unplanned. The owner has not asked for a next plan yet. Ask before building.
 - The blank stone in the room under the hour tower may become a runestone for a later word; which rune and which word is the owner's to decide.
 - The dial room behind the door in the rock: whether the dial should be larger and whether the room leads anywhere is open.
 - Distance walked and play time are saved for later mechanics and must never be shown.

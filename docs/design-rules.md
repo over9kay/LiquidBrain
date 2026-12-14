@@ -65,6 +65,8 @@ In the four temples, keep moving details close to their source. The old bronze, 
 
 A fossil shell shows the places it remembers in three small pearls of light. Its visitor holds its wings open for reduced motion. The wind at the last vane is drawn with three drifting leaves. With reduced motion they hang in the direction of travel.
 
+Above the sea, the tune can be read on the cloth with the sound off. Bell shapes and matching signs on the cloth carry the order. The current lifts the lens without turning it. With reduced motion the view changes at once, the bells change colour in place and the whale opens its eye without moving its fins. Fish, bubbles, clouds, sails and the water hold still.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.
