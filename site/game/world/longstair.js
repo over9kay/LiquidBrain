@@ -22,10 +22,10 @@
    plain, before the mountain's wall (world/mountain.js). From then on
    the temple is entered from there too.
 
-   It is bare: plain shapes and the joints of the stone, to judge the
-   place by. It follows the well.
+   It follows the well.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { windingStair } from "./lampworks.js";
 import { STONE, DOORWAY, WAY, WARM, NEAR_VEIL, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -110,6 +110,7 @@ export const makeLongStair = (kit) => {
     }
   }
   const seams = seamInk();
+  windingStair(kit, g, north, x0, STEPS, H);
 
   /* ---------- the doorway at the foot, in the back wall: the way down to the top gallery, with the Great Lamp's light in it ---------- */
   const way = new THREE.Group();

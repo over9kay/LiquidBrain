@@ -186,6 +186,15 @@ When a new view is worth a picture (a new thing in the world), add a line to `VI
 - The Datenschutz text in the start page's `impressum.html` says nothing is loaded from outside the site. Change that text (in `over9kay/liquidbrain-start`) if this ever changes.
 - If the site becomes commercial (selling), the Impressum needs a full postal address (§ 5 ECG).
 
+## The four temples in ink (phase 6)
+
+The drawings belong to the rooms the editor already knows. Moving a room carries its details with it. No drawing here changes a floor, adds a click target or needs a new save field.
+
+- **6a, Lamp Well.** `lampworks.js` supplies the masonry, bronze gear teeth, shafts and inscriptions. Worn brass is the builders' work. The brighter lines still mark what the lantern throws and what it can carry.
+- **6b, Wind Ruins.** `windgardens.js` puts gardens and broken spiral stairs under the hanging stones. The large sails read the same gusts as the weather stairs. The two vanes still control the gate.
+- **6c, Ring of Hours.** `hourtrim.js` draws a bronze sun. Look for its position against the gate in the garden, the drift and the roots. Glazed tiles and roots carry the same shapes through the three times.
+- **6d, Tide Halls.** `tidereef.js` draws a drowned city, red fans and long bell-shaped swimmers in the arched windows. In each hall the list passed to `makeReef` gives the foot of an opening, its radius, the height before it curves and which wall holds it. `PILOTS.deep` sets how much water a shoal needs. `NET` in `tidekit.js` sets the gaps and drift of the connected light on a flooded floor.
+
 ## Picking up the work
 
 For whoever starts on this project without having seen what came before (December 2026).

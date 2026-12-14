@@ -31,6 +31,7 @@
    judge the place by. With reduced motion the water stands at its
    new level at once, and the float with it.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { DOORWAY } from "./lampkit.js";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
@@ -59,6 +60,10 @@ export const makeTideSill = (kit) => {
   const cx = door.at.x + AWAY.east, south = door.at.z - AWAY.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, L = LEDGE.tall, f = 0.02;
   const x0 = cx - hw, x1 = cx + hw, face = north + LEDGE.deep, zw = south - 0.3, near = south + (editing ? 0 : ROOM.apron);
   editable({ id: "tide-sill", label: "Tide Halls: the Sill (it follows the stair down)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    [cx - 3.65, L + 0.62, north, 1.94, 2.45],
+    [x0, 1.05, face + 4.1, 2.22, 4.6, 1], [x1, 1.05, face + 4.1, 2.22, 4.6, -1]
+  ]);
 
   /* ---------- the hall: its floor, the ledge along its back, the walls, and the joints of the blocks ---------- */
   const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both);
@@ -182,6 +187,7 @@ export const makeTideSill = (kit) => {
       stood = reduceMotion || (on === "float" && !down()) || Math.abs(high - stood) > 1 ? high : stood + (high - stood) * (1 - Math.exp(-dt * SETTLE));
       show();
       pool.frame(t);
+      reef(t);
       exit.frame(t);
     },
   };

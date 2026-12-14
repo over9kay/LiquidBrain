@@ -86,7 +86,7 @@ In play order (the walkthrough below has every step):
 4. **The Ring of Hours** in the north-east (temple 3): one place in three times, turned by setting the pointer into its sundials; it gives the third clock hand.
 5. **The fourth time**: the third hand on the dial reaches a time when the sea stands over the plain. **The Tide Halls** (temple 4) lie under a stair in the sea's bed, which opens when the lantern with the blue flame is set into the ring before it (the lantern stays up there). Their rule is the tide: wheels raise and lower the water, and floats rise with it. They give the runestone S, and SAIL in the slots moves the wanderer through the water of the fourth time, and nowhere else.
 
-All of it is on `main` and live. The temples are built **bare** (plain shapes to judge the layout by); drawing them properly is a natural next phase, but nobody has asked for it yet.
+Phase 6 gives each temple a distinct drawing. The room names, puzzle rules and save format stay the same. See the four temples in ink in the technical guide.
 
 ## The plans and the walkthrough (outside the repository)
 

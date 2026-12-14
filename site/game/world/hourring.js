@@ -162,7 +162,7 @@ export const makeHourRing = (kit) => {
     };
     // a stretch of round wall, kerb or rim: from one direction to another (degrees), its radius, thickness and height,
     // and its two materials (pale, shaded). y: how high over the ground it hangs; blocks: false if it can be walked
-    // under; piece: in pieces of how many degrees (a low thing need not sink in small pieces)
+    // under; piece: in pieces of how many degrees (a low thing need not sink in small pieces); trim: a glazed band
     const arc = (from, to, r, thick, tall, mats, more = {}) => {
       const piece = more.piece || PIECE;
       for (let a = from; a < to - 1e-6; a += piece) {
@@ -170,6 +170,10 @@ export const makeHourRing = (kit) => {
         const n = Math.max(1, Math.ceil(rad(b - a) * r / STEP)), pt = (k, rr) => { const t = rad(a + (b - a) * k / n); return [Math.cos(t) * rr, Math.sin(t) * rr]; };
         const s = new THREE.Group();
         s.add(new THREE.Mesh(geo, mats), lines(edges(geo), firm));
+        if (more.trim) {
+          const band = sector(rad(a), rad(b), r0 - 0.06, r1 + 0.06, 0.5, (more.y || 0) + tall - 0.84);
+          s.add(new THREE.Mesh(band, more.trim), lines(edges(band), firm));
+        }
         finish(s, [pt(0, r0), pt(n, r0), pt(n, r1), pt(n / 2, r1), pt(0, r1)], tall, { ...more, boxes: Array.from({ length: n }, (_, k) => [pt(k, r0), pt(k + 1, r0), pt(k + 1, r1), pt(k, r1)]) });
       }
     };

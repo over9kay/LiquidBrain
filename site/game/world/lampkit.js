@@ -59,6 +59,7 @@ export const WAY = { color: "light-dark(#5f6a98, #4c5888)", wide: 2.5, spread: 1
 // carry (units), how strongly it lies on a floor, how strongly the slab over a gap shows while it carries, and while it does not
 // (the lantern is carried, or the shadow is too thin or too short)
 export const SHADOW = { reach: 12, carries: 1.4, floor: 0.5, firm: 0.95, loose: 0.3 };
+const CROSSING = { pitch: 0.42, inset: 0.14, size: 0.13 };   // the paired hatch along the walkable part of a shadow: spacing, distance from either edge and stroke size
 export const PRESS = { size: 1.4, rise: 0.07, near: 0.8 };   // a slab in the floor that gives under a step: its size, how far it stands out of the floor until then, and how near its middle a step counts
 export const BRIDGE = { wide: 2.1, thick: 0.4, over: 0.3, time: 2.8 };   // a bridge of stone that such a slab sends out: its width, its thickness, how far it rests on the near side, and the seconds it takes to slide out
 // an arch that stands free in a room: the width of its opening, the height of the opening's sides and how much higher its
@@ -230,7 +231,18 @@ export const makeLampKit = (kit) => {
         if (set && p && q && Math.min(p[1], q[1]) - Math.max(p[0], q[0]) >= SHADOW.carries) carries[i] = [Math.max(p[0], q[0]), Math.min(p[1], q[1])];
         o.mat.opacity = carries[i] ? SHADOW.firm : SHADOW.loose;
         o.ink.opacity = carries[i] ? 0.95 : 0;
-        if (carries[i]) { const segs = []; poly.forEach((c, j) => { const d = poly[(j + 1) % poly.length]; segs.push(c[0], 0, c[1], d[0], 0, d[1]); }); pen.setSegs(o.rim, segs); }
+        if (carries[i]) {
+          const segs = [], C = CROSSING;
+          poly.forEach((c, j) => { const d = poly[(j + 1) % poly.length]; segs.push(c[0], 0, c[1], d[0], 0, d[1]); });
+          // Two rows of short strokes run straight onto the far bank, clear of the parts too narrow to carry.
+          const start = a ? b.minZ : b.minX, end = a ? b.maxZ : b.maxX;
+          const at = (u, v) => a ? [v, 0, u] : [u, 0, v];
+          for (const sign of [-1, 1]) {
+            const v = carries[i][sign < 0 ? 0 : 1] - sign * C.inset;
+            for (let u = start + C.inset; u < end - C.size; u += C.pitch) segs.push(...at(u, v), ...at(u + C.size, v - sign * C.size));
+          }
+          pen.setSegs(o.rim, segs);
+        }
       });
     };
     return { cast, carries };
@@ -308,6 +320,13 @@ export const makeLampKit = (kit) => {
   const archOuter = () => { const w = ARCH.wide / 2 + ARCH.pier, A = ARCH; return [[-w, 0], [-w, A.tall + 0.1], [0, A.tall + A.peak + A.over], [w, A.tall + 0.1], [w, 0]]; };
   const archInner = () => { const w = ARCH.wide / 2, A = ARCH; return [[-w, 0], [-w, A.tall], [0, A.tall + A.peak], [w, A.tall], [w, 0]]; };
   const outlineSegs = (pts, z = 0) => { const segs = []; for (let i = 1; i < pts.length; i++) segs.push(pts[i - 1][0], pts[i - 1][1], z, pts[i][0], pts[i][1], z); return segs; };
+  // The cut of the keystone and the pairs of joints under it repeat in the shadow when it opens.
+  const archCuts = (z) => {
+    const h = ARCH.tall + ARCH.peak, w = ARCH.wide / 2;
+    const segs = outlineSegs([[0, h], [-0.12, h + 0.18], [0, h + 0.36], [0.12, h + 0.18], [0, h]], z);
+    for (const s of [-1, 1]) for (const y of [ARCH.tall - 0.1, ARCH.tall - 0.23, 0.42, 0.29]) segs.push(s * w, y, z, s * (w + ARCH.pier), y, z);
+    return segs;
+  };
   const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
   // the arch itself: cut stone, its opening toward you. Returns its group (the middle of its foot at the group's own 0, 0, 0)
   // and what a click on it hits
@@ -317,7 +336,7 @@ export const makeLampKit = (kit) => {
     const body = new THREE.Mesh(new THREE.ExtrudeGeometry(stone, { depth: ARCH.deep, bevelEnabled: false }), [flat(STONE.block), flat(STONE.side)]);
     body.position.z = -ARCH.deep / 2;
     const front = ARCH.deep / 2 + 0.02;
-    group.add(body, lines([...outlineSegs(archOuter(), front), ...outlineSegs(archInner(), front)], inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
+    group.add(body, lines([...outlineSegs(archOuter(), front), ...outlineSegs(archInner(), front), ...archCuts(front)], inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
     return { group, body };
   };
   // where the arch is in the walker's way: its two piers (the opening between them can be walked through). at: [x, z]
@@ -341,7 +360,7 @@ export const makeLampKit = (kit) => {
     const group = new THREE.Group(), hole = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(archInner())), holeMat);
     const ink = inkLine(warm ? WARM.light : STONE.drawn, ARCH_SHADE.pen, { over: 0, wob: 0.4, opacity: 0 });
     ink.clippingPlanes = keep;
-    const rim = lines(outlineSegs(archInner(), 0.01), ink);
+    const rim = lines([...outlineSegs(archInner(), 0.01), ...archCuts(0.01)], ink);
     hole.userData.past = true;   // clicked even where the lantern stands before it ("pick" in scene.js)
     group.add(new THREE.Mesh(new THREE.ShapeGeometry(stone), stoneMat), hole, rim);
     group.visible = false;

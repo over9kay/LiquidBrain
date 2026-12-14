@@ -61,6 +61,8 @@ Rules:
 
 On the plain underneath, wind strokes retrace their paths and smoke curls into the cottage chimney. The copy backs up the steps. With reduced motion the smoke and the copy hold still. The moon that marks the time of the Ring moves only when the time changes for a visitor using reduced motion. The title uses the mountain gate’s thin paper edge in the Ring too, where a stem can pass behind it.
 
+In the four temples, keep moving details close to their source. The old bronze, windmills and plants belong to the architecture. A shoal follows the depth of its own pool and the long swimmers stay behind their own glass. In reduced motion the sails and sea life hold a pose and the water still answers a turn of the wheel.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

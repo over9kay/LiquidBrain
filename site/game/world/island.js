@@ -58,6 +58,7 @@ import { layDome, makeDome } from "./winddome.js";
 import { layRing, makeRing } from "./windring.js";
 import { layDial, makeDial } from "./winddial.js";
 import { laySight } from "./sightring.js";
+import { makeWindGardens } from "./windgardens.js";
 
 /* tweak freely */
 const HOME = { x: -14, z: -380 };   // the middle of the island, over the first stretch of the avenue
@@ -357,6 +358,7 @@ export const makeIsland = (kit) => {
   const ring = makeRing({ kit, high, fineInk, dome: { x: DOME.x, z: DOME.z, top: TOP + DOME.drum }, taken: !!progress.pointer });
   const gate = makeCourt({ kit, high, makeBody, mats, fineInk, firmInk, flame: makeFlame, spark: makeSpark, top: TOP, court, open: !!(progress.ruins && progress.ruins.gate), lit: !!(progress.ruins && progress.ruins.court) });
   const lifts = makeWeather({ kit, high, flame: makeFlame, spark: makeSpark, fineInk, bowls: weather.bowls, lit: (i) => !!(progress.ruins && progress.ruins[`lift${i + 1}`]) });
+  const gardens = makeWindGardens({ kit, high, top: TOP, dome: DOME, columns: COLUMNS, slabs, stair: STAIR, pieces, arch: ARCH, plan: PLAN });
   // the wind's name down the obelisk's south face: cut in ink, and once more over that in the light of a word that stands
   const nameSegs = [];
   [..."wind"].forEach((letter, n) => nameSegs.push(...runeSegs(letter, MARKER.x, TOP + NAME.top - n * NAME.pitch, NAME.size, MARKER.z + MARKER.wide / 2 + 0.03)));
@@ -647,6 +649,7 @@ export const makeIsland = (kit) => {
     gate.frame(dt, t, camera.position);
     ring.frame(dt);
     g.worldToLocal(eye.copy(camera.position));
+    gardens(dt, gust, eye);
     // from far away it is pale and its lines are faint; walking up to it, it gains its colour
     const near = 1 - smooth((Math.hypot(eye.x, eye.z) - AIR.near) / (AIR.far - AIR.near)), air = AIR.most * (1 - near), now = `${quick.toFixed(3)} ${air.toFixed(3)}`;
     if (now !== painted) {

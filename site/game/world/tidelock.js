@@ -39,6 +39,7 @@
    stone, to judge the place by. With reduced motion the water stands
    at its new level at once, and gates and slabs with it.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
 
@@ -82,6 +83,10 @@ export const makeTideLock = (kit) => {
   const wx0 = cx + WALL.x - WALL.thick / 2, wx1 = wx0 + WALL.thick, wallTop = L + WALL.over, sluiceX = wx0 - SHAFT.wall;
   const P = PAD, fx1 = sluiceX - SHAFT.pad, fx0 = fx1 - P.wide, px = (fx0 + fx1) / 2, fz0 = face + P.gap, fz1 = fz0 + P.deep, shaftX = fx0 - SHAFT.pad;
   editable({ id: "tide-lock", label: "Tide Halls: the Lock (it follows the Cistern)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    [cx - 8.3, L + 0.6, north, 2.02, 2.4], [cx + 5.85, L + 0.6, north, 1.26, 2.9],
+    [x0, 0.8, face + 4, 2.3, 5, 1]
+  ]);
 
   /* ---------- the hall: its floor, the ledge along its back, the walls, the wall between the chambers ---------- */
   const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both), deep = flat(HALL.deep, both);
@@ -291,6 +296,7 @@ export const makeTideLock = (kit) => {
       show(t);
       pool.frame(t);
       held.frame(t);
+      reef(t);
       exit.frame(t);
     },
   };

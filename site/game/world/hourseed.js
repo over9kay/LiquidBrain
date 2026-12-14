@@ -26,6 +26,7 @@
 import * as THREE from "three";
 import { EARTH, GREEN } from "./hourgarden.js";
 import { TRUNK, GAP, EYE } from "./hourgrove.js";
+import { TILE, cornice, frond } from "./hourtrim.js";
 
 /* tweak freely. Places are measured from the middle of the round (x east, z south) */
 // the bed: where its middle lies, how wide (east to west) and how long it is, and how far east of it the wanderer
@@ -83,6 +84,17 @@ export const laySeed = (looks, top) => {
   const cx = -lean - Math.cos(a) * G.curl, cy = high - Math.sin(a) * G.curl;
   const curl = new THREE.TorusGeometry(G.curl, G.thick[1], 8, 30, Math.PI * G.turn).rotateZ(a).translate(cx, cy, 0);
   const giant = grown.stand(bx, bz, 0, [[trunk, bark, false], [curl, bark, false]], square(G.thick[0]), cy + G.curl);
+  // The end turns back below the broken top, cradling it from underneath.
+  const end = a + Math.PI * G.turn, cradle = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(Math.cos(end) * G.curl, Math.sin(end) * G.curl, 0),
+    new THREE.Vector3(-7.6, -7.5, 0),
+    new THREE.Vector3(-3.1, -7.2, 0),
+    new THREE.Vector3(4.5, -4.8, 0),
+  ]);
+  const fork = new THREE.TubeGeometry(cradle, 18, G.thick[1] * 0.81, 8).translate(cx, cy, 0);
+  giant.add(new THREE.Mesh(fork, bark));
+  frond(grown, giant, -lean * 0.53, high * 0.53, G.thick[1], 1, 2.2);
+  frond(grown, giant, -lean * 0.8, high * 0.8, G.thick[1], 1, 1.36);
   // the trunk's two sides and the curl's two bows, as the lens sees them
   const side = (k) => [k * G.thick[0], 0, 0, -lean + k * G.thick[1] * Math.cos(a), high + k * G.thick[1] * Math.sin(a), 0];
   const bow = (r) => Array.from({ length: 30 }, (_, i) => { const p = (j) => { const t = a + Math.PI * G.turn * j / 30; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r, 0]; }; return [...p(i), ...p(i + 1)]; }).flat();
@@ -136,9 +148,14 @@ export const laySeed = (looks, top) => {
   const H = HELD, turn = Math.PI / H.sides, lift = -(H.wall + H.roof) / 2;
   const held = [
     [new THREE.CylinderGeometry(P.tower, P.tower, H.wall, H.sides, 1).rotateY(turn).translate(0, lift + H.wall / 2, 0).rotateZ(H.tip), [stone[1], stone[0], stone[1]]],
-    [new THREE.ConeGeometry(P.tower + H.eave, H.roof, H.sides, 1).rotateY(turn).translate(0, lift + H.wall + H.roof / 2, 0).rotateZ(H.tip), stone[1]],
+    [new THREE.ConeGeometry(P.tower + H.eave, H.roof, H.sides, 1).rotateY(turn).translate(0, lift + H.wall + H.roof / 2, 0).rotateZ(H.tip), shaded(TILE)],
   ].map(([geo, mat]) => [geo.translate(0, cy, 0), mat]);
-  grown.stand(bx + cx, bz, 0, held, square(P.tower), H.wall + H.roof, { y: cy + lift, blocks: false });
+  const roof = grown.stand(bx + cx, bz, 0, held, square(P.tower), H.wall + H.roof, { y: cy + lift, blocks: false });
+  const trim = new THREE.Group();
+  trim.position.y = cy;
+  trim.rotation.z = H.tip;
+  roof.add(trim);
+  cornice(grown, trim, P.tower, lift + H.wall, H);
 
   return {
     stand: then.world(bx + bw / 2 + BED.stand, 0, bz),          // where the wanderer stands to set the seed in: east of the bed

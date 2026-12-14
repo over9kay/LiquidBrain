@@ -17,7 +17,7 @@
 - Under a dry tree in the south stands Ajal, a dark hooded figure with an empty face and one clock hand that shows the real hour. Click him when you stand before him and the game ends in his embrace; a new one begins, and the tree has grown a third of its leaves.
 - At his hour, dry trees with silent figures spread along the road. Beneath the plain, smoke returns to the chimney, the copy walks backwards into the open cottage and the lantern casts shade. In the new avenue the cottage is freshly built and a pair of posts frames the torch.
 - Before the front left stone stand three small stones with runes. The others are hidden in the world. Click the stone and the view comes close; drag the runestones into its four slots. Spell the wind's name there and the wanderer flies instead of walking: it spreads its cloak like a hang glider, leans forward, pulls away to five times its walking speed within three seconds, and from there gets a little faster still for as long as it keeps flying, up to eight times. Sand is kicked up behind it, and at great speed the air shows as thin pen strokes. Under the sea of the fourth time there is no wind and that name does nothing; there the word of the Tide Halls, s, a, i, l, lifts the wanderer off the sea's bed, and it moves through the water as it flies through the air.
-- Behind the blue torch a dark passage leads through the mountain to the quarry on its far side. Four temples follow one another, each a place with a rule of its own, each giving what reaches the next. They are built bare for now: plain stone shapes to walk through.
+- Behind the blue torch a dark passage leads through the mountain to the quarry on its far side. Four temples follow one another, each a place with a rule of its own, each giving what reaches the next.
   - **The Lamp Well**, under the quarry: the lantern's shadows are solid there and carry the wanderer over gaps. At its bottom burns a warm flame; the lantern takes it, and the way out comes up by the torch.
   - **The Wind Ruins**, on the island that hangs in the sky over the avenue: the warm flame lights the cold bowl under it, whose warm air lifts a flier up. Vanes, a gate, a broken dome and a bronze ring lead to a sundial's pointer, and a stone ring that looks at a round in the sand far in the north-east.
   - **The Ring of Hours**, that round in the north-east: one place in three times (long ago, now, far ahead), turned by sundials. The watch and a moon on the planet’s ring echo the sundial. Lamps, glowing pods, a dune you can climb and the sounds of the mechanisms help distinguish the three times. A seed set long ago grows into the giant tree that is the way into its tower; at the tower's top lies a third clock hand.
@@ -95,6 +95,7 @@ site/                     The website: only this folder is published
       sea.js              The water that stands over the plain in the fourth time: its surface seen from below, and the net of light on the ground
       seagrass.js         The sea grass of that time: tufts at the feet of the stones, the cottage and the trees, and the curtains grown across the mountain's two ways in
       seastair.js         The head of a stair in the sea's bed, under a slab with the wave on it, the old paved way from the mountain's gate that leads to it, and the ring before it: the lantern set down there opens the stair (that time only)
+      tidereef.js         The drowned city, bell swimmers, fans and shoals in the Tide Halls
       tidekit.js          What the halls of the Tide Halls share: their colours, the water of a hall, a tide wheel, a sluice wheel, a float
       tidestair.js        Tide Halls: the long stair down from the sea's bed, and at its foot the mouth of the deep chamber's float shaft
       tidesill.js         Tide Halls: the Sill, the first hall, with its tide wheel, its water and its float
@@ -124,12 +125,14 @@ site/                     The website: only this folder is published
       attic.js            The attic up the cottage's stairs, and the mirror with the black figure in it
       passage.js          The dark passage behind the blue torch, and the hall with the opening at its end
       farside.js          The far side of the mountain, out through that opening: the quarry the avenue's stones were cut from
+      windgardens.js      Gardens and spiral stairs beneath the Wind Ruins, and the mills that turn with the gusts
       island.js           The island of ruins that hangs in the sky over the avenue, its shadow on the sand, the bowl under it whose warm air carries the wanderer up, and the floors a flier finds up there
       windcourt.js        The court of winds on that island: a ring of standing stones, a wind rose cut in the floor, a bowl under a lid, and the gate at the foot of the dome, which the two vanes open
       winddome.js         The high terrace on that island and what is left of the dome on it: the north wall with its breach, the last standing rib, and the well of the shaft that leads up from the gate
       windring.js         The great bronze ring under that dome, which turns like a wheel and carries the wanderer up to the last standing rib, and the sundial's pointer on that rib's crown
       winddial.js         The sundial in the terrace's floor, its three stones with the three pictures of one tower, and the relief on the wall that still stands
       sightring.js        The stone ring on the terrace's north rim, which looks at the round in the sand far in the north-east, and the tongue of stone beside it, the way on
+      hourtrim.js         The bronze sun in three times and the trim of the garden and grove
       hourring.js         The Ring of Hours, far in the north-east: one place in three times. The plan they share, the tools each is built with, and showing one of them
       hourgarden.js       The Ring of Hours long ago: the walled garden, its open gate, the ring of water, the pool and the whole tower
       hourdunes.js        The Ring of Hours now: under sand, the gate choked, a dune over the wall, the tower's stump
@@ -144,6 +147,7 @@ site/                     The website: only this folder is published
       windvane.js         The great vanes on the island's outermost stones (a stone sail on a post, which swings into the wind), and the small wind plates that lift when a gust comes
       chainwalk.js        The way back underneath that island: a stair of slabs on chains from the last lee stone, the stairwell under the court, and the trapdoor it opens
       weatherstairs.js    The weather stairs west of that island: a wall across the wind on each of five stones, and the two bowls whose warm air lifts to the next stone
+      lampworks.js        The Lamp Well’s carved stone, bronze machinery and script
       lampkit.js          What the rooms of the Lamp Well share: their stone, their doorways, the floor ring for the lantern, the shadow that carries, the stone bridge, the standing arch and its shadow on a wall, the warm flame and its spark, and the lasting shadows of the Great Lamp once it burns
       lampdoor.js         The foot of the stair in the quarry, and the door only the lantern's light draws
       lampwell.js         The Lamp Well's shaft with the Great Lamp, seen from its three galleries and from its floor, the ladder between the upper two, the lift from the lowest to the top, the stair in its wall from the floor to the lowest, the bowl on its floor whose warm air lifts the wanderer up to light the Great Lamp, and the doorway its light then throws on the top gallery

@@ -2,7 +2,7 @@
    FIRST GAP — the first room of the Lamp Well's east wing, where the
    lantern's shadow is first walked on.
 
-   A bare room of cut blocks. Across its floor, from wall to wall,
+   A vaulted room of cut blocks. Across its floor, from wall to wall,
    runs a black gap, too wide to step over. On the near side stands a
    short stone, and a few steps before it a ring is let into the
    floor. A small plate beside the ring shows a staff standing in a
@@ -27,10 +27,10 @@
 
    The doorway in the back wall leads on into the wing's next room
    (world/tworings.js). The pale patch on the floor is the way back
-   to the well. It is bare: plain shapes and the joints of the stone,
-   to judge the room by. It follows the well.
+   to the well. It follows the well.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -116,6 +116,7 @@ export const makeFirstGap = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "east");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
 

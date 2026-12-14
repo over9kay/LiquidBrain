@@ -30,6 +30,7 @@ const VANE = { post: 9, thick: 0.9, cap: 0.9, sail: { out: 6.6, low: 1.9, top: 8
 // sway: how much it trembles while it is lifted (degrees)
 const PLATE = { post: [3.4, 0.3], arm: 1.2, plate: [1.5, 1.1, 0.16], most: 72, ease: 5, sway: 4 };
 const REDRAW = 0.4;   // a vane's outline is worked out anew when the lens has moved this far (and all the while it turns)
+const INSET = { in: 0.17, out: 0.81, gap: 0.03 };   // the warm inlay in both faces of the great stone sails
 
 /* build them. kit: the shared helpers; high: the island's group for what hangs in the sky; body: the island's rock, for
    what never moves; makeBody: a drawing of its own for what does; mats: the island's three tones; fineInk, firmInk: its
@@ -39,7 +40,7 @@ const REDRAW = 0.4;   // a vane's outline is worked out anew when the lens has m
    (gust: how hard it blows, 0..1; eye: where the lens stands in the world) and blocks (what stands in the
    walker's way, each [x, z, width, depth, the height of the floor it stands on]) */
 export const makeVanes = ({ kit, high, body, makeBody, mats, fineInk, firmInk, at, vanes: places, plates: spots, turned }) => {
-  const { pen, lines, reduceMotion } = kit;
+  const { pen, lines, flat, reduceMotion } = kit;
   const V = VANE, S = V.sail, blocks = [];
 
   const vanes = places.map(({ name, x, z, top }) => {
@@ -56,6 +57,16 @@ export const makeVanes = ({ kit, high, body, makeBody, mats, fineInk, firmInk, a
     own.add(new THREE.ExtrudeGeometry(shape, { depth: S.thick, bevelEnabled: false }).translate(0, 0, -S.thick / 2), null, false);
     const made = own.finish();
     made.geos.forEach((geo, i) => { const m = new THREE.Mesh(geo, mats[i]); m.frustumCulled = false; swing.add(m); });
+    // The stone echoes the little triangular marks on the court's wind rose.
+    const gold = flat("peach", { side: THREE.DoubleSide });
+    for (const side of [-1, 1]) {
+      const z = side * (S.thick / 2 + INSET.gap), inset = new THREE.BufferGeometry();
+      const points = [S.out * INSET.in, S.low + (S.tip - S.low) * INSET.in * 2, z, S.out * INSET.out, S.tip + 0.16, z,
+        S.out * INSET.in, S.top - (S.top - S.tip) * INSET.in * 1.7, z];
+      inset.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+      swing.add(new THREE.Mesh(inset, gold));
+      made.inner.push(...new THREE.EdgesGeometry(inset).attributes.position.array);
+    }
     const firm = lines([], firmInk, { sub: 0.2, byPlace: true });
     swing.add(lines(made.inner, fineInk, { sub: 0.2 }), firm);
     // what a click on it hits: something as big as the vane, not drawn
