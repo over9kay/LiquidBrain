@@ -169,6 +169,7 @@ export const makeAjal = (kit) => {
     bark.userData.ajal = true;
     g.add(bark, lines(edges, inkLine("ink", TREE.edge, { over: 0, wob: 0.6 })), lines(twigs, inkLine("ink", TREE.twig, { over: 0, wob: 0.4, taper: 0.82 })),
       lines(fine, inkLine("ink", TREE.fine, { over: 0.02, wob: 0.6, breaks: 0.3, opacity: 0.8 })));
+    const bare = g.children.slice();   // the trees of his hour share this drawing, without the leaves that remember past embraces
 
     // the sprigs: at each bud two or three leaves, and on some a small blossom. They wait, too small to see, until their bough's turn
     const leafFill = flat(LEAF, { side: THREE.DoubleSide }), petalFill = flat("rose", { side: THREE.DoubleSide }), heartFill = flat("peach", { side: THREE.DoubleSide }), leafInk = inkLine("ink", TREE.leaf, { over: 0, wob: 0.3 });
@@ -217,7 +218,7 @@ export const makeAjal = (kit) => {
     clip(g);
     sinks(g, DRY.z + 0.4, [sh, ...boughs.map(b => b.shadow)]);   // it rises out of the ground as the lens passes it, and goes back in, instead of jumping in and out of the picture
     return {
-      g, meshes: [bark],
+      g, bare, meshes: [bark],
       box: { minX: DRY.x - foot * at.sx, maxX: DRY.x + foot * at.sx, minZ: DRY.z - 0.4, maxZ: DRY.z + 0.4 },
       bloomed,   // how many of its three boughs are in leaf
       // in the time when the avenue was new the tree is young: every bough is in leaf, however many embraces there were.

@@ -212,7 +212,7 @@ const WATCH = {
   chain: 0.15,             // how long the chain is that it hangs on
   pack: [-0.25, 1.14, -0.53],   // where the chain is tied to the bedroll
   swing: 0.3,              // how far it swings with each step, in radians
-  hour: -0.044, minute: -Math.PI / 6,   // its hands stand still at five past twelve (radians, clockwise is negative)
+  hour: -0.044, minute: -Math.PI / 6,   // outside the Ring of Hours the hands stand at five past twelve (radians, clockwise is negative)
 };
 const WATCH_CASE = "light-dark(#d9a93f, #e0b455)";   // brass, like the key in the sand
 const WATCH_FACE = "light-dark(#fdfcfa, #f1ecdf)";   // its pale face
@@ -454,13 +454,17 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const watchFace = add(new THREE.Mesh(new THREE.CylinderGeometry(W * 0.78, W * 0.78, W * 0.1, 18), dial), fob);
   watchFace.rotation.x = Math.PI / 2;
   watchFace.position.set(0, low, W * 0.27);
+  // The face stays pale at night, so use the same dark as the rock's hollow for both hands.
+  const hands = [], handInk = flat("rock-dark");
+  let localHour = null;
   for (const [long, turn] of [[0.42, WATCH.hour], [0.66, WATCH.minute]]) {
     const pin = new THREE.Group();
     pin.position.set(0, low, W * 0.34);
     pin.rotation.z = turn;
-    const finger = add(new THREE.Mesh(new THREE.BoxGeometry(W * 0.13, W * long, W * 0.04), ink), pin);
+    const finger = add(new THREE.Mesh(new THREE.BoxGeometry(W * 0.19, W * long, W * 0.04), handInk), pin);
     finger.position.y = W * long / 2;
     fob.add(pin);
+    hands.push(pin);
   }
 
   let heading = 0.5, stride = 0, speed = 0, idle = 0;
@@ -1091,7 +1095,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     }
   };
 
-  return { group, model, solids, materials: [...materials, roll, leather, brass, dial], update, setHeading: h => { heading = h; },
+  return { group, model, solids, materials: [...materials, roll, leather, brass, dial, handInk], update, setHeading: h => { heading = h; },
     // how far along its step it is (what it carries swings by this)
     stride: () => stride,
     // turn toward a heading, k of the way (0..1)
@@ -1111,6 +1115,13 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     cape: { mesh: cloak, lined, closed: closedLine, open: openLine },
     // the pocket watch: shown or not; away: 0 = it hangs from the hand, 1 = it hangs on the bedroll
     watch: (shown, away = 1) => { fob.visible = shown; stowed = away; },
+    // In the Ring of Hours both hands meet and point to the stone of the time the place is in.
+    hour: (mark) => {
+      if (mark === localHour) return;
+      localHour = mark;
+      hands[0].rotation.z = mark === null ? WATCH.hour : -mark;
+      hands[1].rotation.z = mark === null ? WATCH.minute : -mark;
+    },
     // the pointer of a sundial on the bedroll: shown or not
     pointer: (shown) => { tucked.visible = shown; },
     // a seed pod under the bedroll: shown or not

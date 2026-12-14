@@ -38,6 +38,7 @@ const BRAKE = 23;         // how hard a flier slows down as it comes in to land,
 const TAKEOFF = 1.6;      // the seconds it takes to leave the ground and to come down again (as the wanderer does, scene.js)
 const TOUCH = { wide: 0.7, tall: 2.3 };   // what the pointer hits: a round this wide (its radius) and this tall around him
 const OVER = 2.45;        // how high above the ground the three dots float
+const RETURN = { near: 24, walk: 12 };   // underneath: how close the observer comes to the steps, and how far the copy backs up before reaching them
 
 const smooth = (k) => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
@@ -120,9 +121,9 @@ export const makeCopy = (kit) => {
   let state = saved ? (saved.done ? "gone" : "walking") : "inside", d = saved && Number.isFinite(saved.d) ? THREE.MathUtils.clamp(saved.d, 0, whole) : 0, waited = 0;
   let pace = 0, aloft = 0, flyK = 0, walking = 0, nightK = 0;   // how fast he goes; for how long he has flown without a break; how much he flies (0..1) and walks (0..1); how much it is night
   const before = new THREE.Vector3(), now = new THREE.Vector3(), top = new THREE.Vector3();
-  const stand = (t) => {
-    place(d, g.position);
-    place(Math.min(whole, d + 0.5), now);
+  const stand = (t, along = d) => {
+    place(along, g.position);
+    place(Math.min(whole, along + 0.5), now);
     figureOf.setHeading(Math.atan2(now.x - g.position.x, now.z - g.position.z));
     figureOf.update(0, t, false, 0, 0, 0, wind);
   };
@@ -163,6 +164,31 @@ export const makeCopy = (kit) => {
     return moved > 0;
   };
 
+  // Underneath, only the first stretch of the journey plays back. Wait for the visitor so the copy has not
+  // already vanished while the cottage is far out of sight. His progress and the door in the rock belong upstairs.
+  let back = null;   // how much of the way back remains (null before the replay, zero once he has gone inside)
+  const retrace = (dt, t, watcher) => {
+    if (back === null) {
+      g.visible = false;
+      if (!cottage.unlocked() || cottage.opened() < 1 || watcher.distanceTo(foot) > RETURN.near || watcher.z < foot.z) return false;
+      if (!has) dress(carrying());
+      g.visible = true;
+      back = upTo[out.length - 1] + (reduceMotion ? 0 : RETURN.walk);
+      figureOf.fly(0, 0, 0);
+      stand(t, back);
+    }
+    if (reduceMotion || back === 0) return false;
+    before.copy(g.position);
+    back = Math.max(0, back - SPEED * dt);
+    place(back, g.position);
+    // Keep his face turned away from the door and wind back the stride against the ground.
+    const dx = before.x - g.position.x, dz = before.z - g.position.z;
+    figureOf.update(dt, -t, true, dx, dz, -Math.hypot(dx, dz), wind);
+    g.visible = back > 0;
+    return g.visible;
+  };
+  let underneath = false;
+
   return {
     mesh,          // what the pointer hits (userData.copy)
     at: g.position,   // where he is just now
@@ -171,15 +197,21 @@ export const makeCopy = (kit) => {
     // for the saved game: null while he has not come out
     saved: () => (state === "inside" ? null : { d: +d.toFixed(1), done: state === "gone", ...has }),
     // every frame
-    frame: (dt, t) => {
-      const moved = move(dt, t);
+    frame: (dt, t, watcher = null) => {
+      if (underneath && !watcher) {
+        back = null;
+        g.visible = state === "walking";
+        if (g.visible) stand(t);
+      }
+      underneath = !!watcher;
+      const moved = watcher ? retrace(dt, t, watcher) : move(dt, t);
       walking += ((moved ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
       mesh.userData.off = !g.visible;
       top.set(g.position.x, OVER, g.position.z);
       // his lantern burns at night like the wanderer's, swings with his step and is lowered like a lance when he flies; its
       // light lies on the ground under it and on his own side. (It shows nothing hidden: only the wanderer's own lantern does)
       lamp.g.visible = g.visible && !!has && has.lantern;
-      const flame = lamp.frame(dt, t, figureOf.model, nightK, false, walking, figureOf.stride(), smooth(flyK), swiftness(pace));
+      const flame = lamp.frame(dt, t, figureOf.model, nightK, false, walking, figureOf.stride(), watcher ? 0 : smooth(flyK), watcher ? 0 : swiftness(pace));
       ownLamp.at.set(flame.x, flame.y, flame.z, lamp.g.visible ? nightK * LAMP_SHADE : 0);
     },
   };

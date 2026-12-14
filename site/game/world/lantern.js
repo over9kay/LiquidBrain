@@ -270,7 +270,9 @@ export const makeLantern = (kit) => {
     mesh.scale.set(SET_HIT, 1, SET_HIT);
   };
   if (planted) standThere();
-  const burns = () => (indoors || blue ? 1 : nightK);   // how much it burns just now: at night, inside the rock whatever the hour, and always once it holds the blue flame
+  // The turned-over plain makes a light pool dark and the shadows in it pale. Only a carried lantern throws shade there.
+  let below = false;
+  const burns = () => (below ? +held : indoors || blue ? 1 : nightK);
   const warmColor = lamp.color.clone(), blueColor = new THREE.Color(token(BLUE.light, "dark"));
 
   // the spark that carries the torch's flame over to the lantern: a small blue star that arcs from the one to the other
@@ -322,6 +324,7 @@ export const makeLantern = (kit) => {
     // catch the hearth's warm flame the same way (from: the flame in its niche). From then on it can light a fire bowl
     warm: () => warm,
     wet: (yes) => { wet = yes; },   // under water or not (scene.js, "the times")
+    underneath: (yes) => { below = yes; },   // the plain underneath turns the lantern's light into shade
     warmUp: (from, done) => { if (warm || kindling) return; if (reduceMotion) { warm = true; done(); return; } kindling = { t: 0, from: from.clone(), done, warm: true }; },
     aloft: (yes) => { aloft = yes; drawn.floor(!yes); },   // carried through the air over a depth, it throws no shadows and lays no light on any floor
     floor: (yes) => drawn.floor(yes),   // …except where a floor does lie under it after all (up on the island in the sky, scene.js)
@@ -334,9 +337,11 @@ export const makeLantern = (kit) => {
     night: (k) => { nightK = k; },
     // every frame: what the one who carries it does just now is handed on to the drawing (frame() in makeLamp, above)
     frame: (dt, t, walking = 0, stride = 0, flying = 0, swift = 0) => {
-      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, blue ? 1 : 0, raised, hand, warm && !wet ? 1 : 0));
+      // The blue pool would be pale under the inverted sky. Draw the same shade for either flame, keeping both for the climb back.
+      const cold = blue && !below;
+      spot.copy(drawn.frame(dt, t, held ? carrier : null, burns(), indoors, walking, stride, flying, swift, cold ? 1 : 0, raised, hand, cold && warm && !wet ? 1 : 0));
       lamp.at.copy(spot);
-      lamp.color.copy(blue ? blueColor : warmColor);
+      lamp.color.copy(cold ? blueColor : warmColor);
       if (kindling) {
         // the blue flame drips over from the bowl, bowing out a little, and goes into the lantern
         const k = Math.min(1, (kindling.t += dt) / KINDLE.time), e = k * k * (3 - 2 * k), star = kindling.warm ? warmSpark : spark;

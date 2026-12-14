@@ -33,6 +33,7 @@ const DOOR_OPEN = 1.95;         // how far the door swings out when it is unlock
 const DOOR_TIME = 2.2;         // seconds it takes to swing open
 const SMOKE_WIND = [0.6, 1.7];   // the smoke leans with the wind: this many times SMOKE.lean in still air, and in the hardest gust
 const BLOCK = 1.2;               // turned on the map, the house is stood in for by boxes no bigger than this for the walker to go round (see `blocks` below)
+const NEW = { wall: "rose", end: "peach", tin: "lav", trim: "lav-lt", board: 0.16 };   // the fresh timber, gable, roof, pale trim and width of its boards
 const SMOKE = { height: 5.2, lean: 1.5, curl: 0.4, waves: 1.7, speed: 0.45, strength: 0.85, pieces: [[0, 0.4], [0.47, 0.74], [0.82, 1]] };
 
 export const makeCottage = (kit) => {
@@ -144,12 +145,39 @@ export const makeCottage = (kit) => {
     const glow = new THREE.Float32BufferAttribute(glassRole.flatMap(() => [paper.r, paper.g, paper.b]), 3);
     glass.geometry.setAttribute("color", glow);
     g.add(glass);
+    // When the avenue was new, the fence stood straight, with two whole rails. The cottage's fresh
+    // timber and folded tin follow the same walls, windows and door, even when turned in the editor.
+    const newEdges = segs.slice(), newFine = fine.slice();
+    for (let i = 0; i < 4; i++) {
+      const x = x1 + 0.3 + i * 0.35, z = z1 - 0.2 - i * 0.6;
+      newEdges.push(x, 0, z, x, 1.5, z);
+    }
+    for (const y of [0.45, 1.15]) newEdges.push(x1 + 0.3, y, z1 - 0.2, x1 + 1.35, y, z1 - 2);
+    for (let y = BASE + 0.42; y < WALL - 0.1; y += 0.42) newFine.push(x1 + 0.03, y, z0, x1 + 0.03, y, z1);
+    const fresh = new THREE.Group(), trim = flat(NEW.trim), end = flat(NEW.end);
+    const boarding = (a, b, low, high, back, front) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(b - a, high - low, front - back), trim);
+      board.position.set((a + b) / 2, (low + high) / 2, (back + front) / 2);
+      fresh.add(board);
+      newEdges.push(...boxEdges(a, b, low, high, back, front));
+    };
+    // Whitewashed corner boards, a fascia below the eaves and a cap along the ridge.
+    const w = NEW.board;
+    for (const x of [x0, x1]) boarding(x - w / 2, x + w / 2, BASE, WALL, z1 - w / 2, z1 + w / 2);
+    boarding(ex0, ex1, WALL - w, WALL, ez1 - w, ez1);
+    boarding(ex0, ex1, ry - w, ry + w / 2, -w, w);
+    const oldWall = wood.material, oldRoof = roof.material;
+    const newWall = [shaded("lav-lt"), end, end, oldWall[3], flat(NEW.wall), end], newRoof = [shaded(NEW.end), flat(NEW.tin)];
+    fresh.visible = false;
+    g.add(fresh);
     // a broken fence section leaning on the right side
     for (let i = 0; i < 4; i++) segs.push(x1 + 0.3 + i * 0.35, 0, z1 - 0.2 - i * 0.6, x1 + 0.05 + i * 0.35, 1.5, z1 - 0.5 - i * 0.6);
     segs.push(x1 + 0.2, 0.4, z1 - 0.25, x1 + 1.3, 0.4, z1 - 2.1, x1 + 0.15, 1.1, z1 - 0.4, x1 + 1.2, 1.1, z1 - 2.3);
-    g.add(lines(segs, inkLine("ink")), lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 })), lines(frames, inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));   // window bars and frames stay dark at night, to stand against the lamplight
+    const outline = lines(segs, inkLine("ink")), planks = lines(fine, inkLine("ink", 0.9, { over: 0.03, wob: 0.8, breaks: 0.45 }));
+    g.add(outline, planks, lines(frames, inkLine(SHADE_INK, 1.5, { over: 0.04, wob: 0.6 })));   // window bars and frames stay dark at night, to stand against the lamplight
 
     clip(g);
+    for (const mat of [...newWall, ...newRoof]) mat.clippingPlanes = oldWall[0].clippingPlanes;
     // the light on the ground is not cut by the lens (the ground never is): it fades out as the lens comes up to the front wall,
     // so none of it is left lying before a house that has been cut away
     const spillMat = new THREE.MeshBasicMaterial({ color: SPILL, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -230,6 +258,14 @@ export const makeCottage = (kit) => {
     sinks(g, southStep, [shadow], 4);
     return {
       meshes: [wood, stone, roof, chimney, ...steps],
+      young(yes) {
+        if (fresh.visible === yes) return;
+        fresh.visible = yes;
+        wood.material = yes ? newWall : oldWall;
+        roof.material = yes ? newRoof : oldRoof;
+        pen.setSegs(outline, yes ? newEdges : segs);
+        pen.setSegs(planks, yes ? newFine : fine);
+      },
       box: { minX: Math.min(...feet.map(p => p.x)), maxX: Math.max(...feet.map(p => p.x)), minZ: Math.min(...feet.map(p => p.z)), maxZ: Math.max(...feet.map(p => p.z)) },
       blocks,   // …and what the walker goes round: the same, closer to the house when it is turned on the map
       top: world(x0 - 5, 5.6, z1),     // its note hangs in the open sky beside the house: over the roof it would lie on the planet
@@ -255,13 +291,11 @@ export const makeCottage = (kit) => {
           for (let i = 0; i < glow.count; i++) { const c = tone[glassRole[i]]; glow.setXYZ(i, c.r, c.g, c.b); }
           glow.needsUpdate = true;
         }
-        if (lit > 0.01 && !smoke) lightUp();
-        if (smoke) { smokeMat.opacity = lit * SMOKE.strength; smoke.visible = lit > 0.01; }
       },
       // the sea stands over the house (the fourth time, scene.js seaLook): its lamp is out and no smoke rises
       drown(yes) { if (yes !== drowned) { drowned = yes; this.night(nightK); } },
       // every frame: the light on the ground follows the dusk and the lens, and the smoke curls (it stands still for those who asked for less motion)
-      frame: (t) => {
+      frame: (t, below = false) => {
         if (doorK !== doorAim) {
           doorK = reduceMotion ? doorAim : Math.min(doorAim, doorK + Math.max(0, t - (doorT ?? t)) / DOOR_TIME);
           const k = smooth(doorK);
@@ -271,11 +305,16 @@ export const makeCottage = (kit) => {
         const shows = lit * dark * smooth((pen.shared.uPenCut.value - southStep) / 4);
         spillMat.opacity = SPILL_STRENGTH * shows;
         spill.visible = shows > 0.004;
+        // Underneath, smoke curls down into the chimney even though the windows are dark.
+        const smoking = below ? 1 : lit;
+        if (smoking > 0.01 && !smoke) lightUp();
         if (!smoke) return;
+        smokeMat.opacity = smoking * SMOKE.strength;
+        smoke.visible = smoking > 0.01;
         rimMat.opacity = 0.8 * shows;
         rim.visible = spill.visible;
         // the smoke only moves while it is in the picture
-        if (smoke.visible && smokeSeen && !reduceMotion && smokeH.length) { smokeSeen = false; curl(t); }
+        if (smoke.visible && smokeSeen && !reduceMotion && smokeH.length) { smokeSeen = false; curl(below ? -t : t); }
       },
     };
   })();

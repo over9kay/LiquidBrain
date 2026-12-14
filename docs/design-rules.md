@@ -59,6 +59,8 @@ Rules:
 - With `prefers-reduced-motion` nothing drifts, flickers or pulses: the planet, its ring, the clouds and the sun stand still, the flame and its light hold one size, the flower and the smoke stand still, the air stands still (dust, fog and motes hang where they are, the wind's lines are left out, tufts and cloak lean a little and hold), Ajal's face and sleeve do not glide (and in his embrace the wanderer's lines fade where they are), the whispers only fade in place, the lens and the runestones are simply where they belong, and a flying wanderer floats at one height, tips forward by one fixed amount while it is under way, holds its cape, its scarf and its legs in one pose each, kicks up no sand and leaves no strokes in the air, and the lens neither opens wider nor falls behind (the flight's speeds are the same). **Every new animation must have a still version for this setting.**
 - The 404 page is still, like a printed page. No fade-in on scroll, no parallax, no hover animations.
 
+On the plain underneath, wind strokes retrace their paths and smoke curls into the cottage chimney. The copy backs up the steps. With reduced motion the smoke and the copy hold still. The moon that marks the time of the Ring moves only when the time changes for a visitor using reduced motion. The title uses the mountain gate’s thin paper edge in the Ring too, where a stem can pass behind it.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

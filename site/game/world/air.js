@@ -292,7 +292,7 @@ export const makeAir = (kit) => {
   const windLines = reduceMotion ? [] : Array.from({ length: LINES.count }, (_, n) => windLine(n));
   let nextLine = 0;
   let calm = false;   // under water (the fourth time) no wind blows: no line sets out
-  const moveLines = (dt, t, look) => {
+  const moveLines = (dt, t, look, backwards) => {
     for (const [n, l] of windLines.entries()) {
       if (l.since < 0) {
         // waiting: it sets out when a gust is blowing, one line at a time
@@ -307,7 +307,8 @@ export const makeAir = (kit) => {
       }
       l.since += dt / l.lasts;
       if (l.since >= 1) { l.since = -1; l.mesh.visible = false; continue; }
-      const way = l.since * (LINES.span * 1.3);
+      // Underneath, each stroke retraces its way. Its lifetime and the wait for the next gust still count forward.
+      const way = (backwards ? 1 - l.since : l.since) * (LINES.span * 1.3);
       l.mesh.position.set(l.x + wind.x * way, l.y, l.z + wind.z * way);
       l.mesh.material.opacity = LINES.strength * Math.sin(Math.PI * l.since) ** 1.5;
     }
@@ -322,12 +323,12 @@ export const makeAir = (kit) => {
 
   return {
     // every frame (dt: seconds since the last one, t: seconds since the page opened; look: the spot on the ground the lens looks at)
-    frame: (dt, t, look) => {
+    frame: (dt, t, look, backwards = false) => {
       air.uGone.value = wind.gone;
       dustMat.uniforms.uAt.value.set(look.x, 0, look.z - DUST.ahead);
       fogMat.uniforms.uAt.value.set(look.x, 0, kit.camera.position.z - FOG.from - FOG.box[1] / 2);
       if ((checkIn -= dt) <= 0) { checkIn = LAMP_CHECK; deal(); }
-      moveLines(dt, t, look);
+      moveLines(dt, t, look, backwards);
     },
     // k: 0 day .. 1 night. The fog thickens and the motes come out
     night,

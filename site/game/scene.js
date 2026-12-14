@@ -121,6 +121,7 @@ import { makeGround } from "./world/ground.js";
 import { makeMountain } from "./world/mountain.js";
 import { makeCottage } from "./world/cottage.js";
 import { makeAjal } from "./world/ajal.js";
+import { makeHourTrees } from "./world/hourtrees.js";
 import { makeRabbitAndTree } from "./world/rabbit.js";
 import { makeFlower } from "./world/flower.js";
 import { makeAir } from "./world/air.js";
@@ -314,6 +315,7 @@ let underTower = !!(progress.hours && progress.hours.under);    // the wanderer 
 const island = part("island", "Places", makeIsland, () => ({ far: hourRing }));   // island.js: the island of ruins that hangs in the sky over the avenue, its shadow, the bowl under it, and the floors a flier finds up there
 ROOMS.ruins = { get room() { return island.ruins; }, part: "island", outside: true };   // up on the island: a place like a room, but its part is the same rock that is seen from the plain, and the plain is seen from it ("the Wind Ruins" below)
 part("start", "Places", () => null);   // nothing to draw: where a new game starts (see settle)
+const hourTrees = part("hourtrees", "Places", makeHourTrees, () => ({ tree: south.dryTree, door: mountain.door }));
 // where a new game starts, and where the flower stands when nobody has been here before: a few steps from the start
 const startAt = () => { const at = placed("start"); return { x: at.dx, z: lens.start + at.dz }; };
 const flowerHome = () => { const s = startAt(), at = placed("flower"); return { x: +(s.x + 2.4 + at.dx).toFixed(2), z: +(s.z - 3.5 + at.dz).toFixed(2) }; };
@@ -343,8 +345,8 @@ let markerAge = 9;
         takes the place of "stones"). The dry tree is young: all its boughs are in leaf. Nobody stands under it yet, and there
         is no door in the ground. The key and its plate are not lost yet, nobody has cut the small dial into the stone's foot,
         and no copy of the wanderer is on its way. The cottage stands, shut: its key does not turn there.
-   ajal: his hour, the hour it really is where the visitor sits (the hand in his face shows it). Up here it is the plain of now;
-        what it changes is underneath: Ajal's cloak there is cloth ("the empty cloak" below).
+   ajal: his hour, the hour it really is where the visitor sits (the hand in his face shows it). Dry trees stand across the
+        plain, a dark figure beneath each. Underneath, Ajal's cloak is cloth ("the empty cloak" below).
    sea:  the fourth time, far ahead: the sea stands over the whole plain, higher than the avenue's tall stones (world/sea.js).
         The dial reaches it only with its third hand (TIMES.sea in kit.js has three numbers). The wanderer walks on the sea's
         bed as on land. Where the sky was there is water, far things are lost in it, its surface lies overhead and its net
@@ -359,12 +361,12 @@ let markerAge = 9;
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
-  now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair"],
-  sea: ["newstones", "underside", "cloak", "flower"],
-  below: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair"],
+  now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair", "hourtrees"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair", "hourtrees"],
+  sea: ["newstones", "underside", "cloak", "flower", "hourtrees"],
+  below: ["stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "hourtrees"],
 };
-AWAY.ajal = AWAY.now;
+AWAY.ajal = AWAY.now.filter(name => name !== "hourtrees");
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
 const there = (name) => !AWAY[where()].includes(name);
 // what stands in the walker's way. The list is filled anew when the time changes: another avenue stands then, and some things are not there
@@ -379,6 +381,7 @@ const applyTime = () => {
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("hours")) inTheWay.push(...hourRing.obstacles());   // what stands in the Ring of Hours in the time it is in, and the sundial before its gate
   if (there("ajal")) inTheWay.push(dryTree, ajal);
+  if (there("hourtrees")) inTheWay.push(...hourTrees.obstacles);
   if (there("underside")) inTheWay.push(under);
   if (there("trapdoor")) inTheWay.push(trapdoor);
   if (there("seastair")) inTheWay.push(seaStair);
@@ -406,6 +409,10 @@ const showParts = () => {
     p.group.visible = underTower ? p === parts.hours || p === parts.lantern   // (in the room under the hour tower only that room is drawn, like a room in the rock: "the Ring of Hours")
       : inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
+  lantern.underneath(below);
+  cottage.young(where() === "new");
+  mountain.young(where() === "new");
+  hourTrees.shadows(parts.hourtrees.group.visible);
 };
 // the part a thing belongs to (null: none, it hangs on the wanderer or stands by itself)
 const partOf = (o) => { for (; o; o = o.parent) for (const p of Object.values(parts)) if (p.group === o) return p.name; return null; };
@@ -2341,11 +2348,11 @@ const showHours = () => {
 const setHour = (look) => { hour = look; showHours(); store(); };
 const setPointer = (d) => { d.set(true); d.lit(hour); wanderer.pointer(false); hourArmed = false; sounds.grind(); store(); };   // (nothing turns before the wanderer has taken a step with the pointer in)
 const takePointer = (d) => { d.set(false); d.lit(hour); wanderer.pointer(true); store(); };
-const openGrille = () => { grilleOpen = true; showHours(); sounds.grind(false); store(); };
-const takePod = () => { podHeld = true; wanderer.pod(true); store(); };
-const setSeed = () => { podHeld = false; seedSet = true; wanderer.pod(false); showHours(); store(); };
+const openGrille = () => { grilleOpen = true; showHours(); sounds.hour("latch"); store(); };
+const takePod = () => { podHeld = true; wanderer.pod(true); sounds.hour("pod"); store(); };
+const setSeed = () => { podHeld = false; seedSet = true; wanderer.pod(false); showHours(); sounds.hour("seed"); store(); };
 const lowerBridge = () => { bridgeDown = true; showHours(); hourRing.tower.fall(); sounds.grind(); store(); };
-const liftBar = () => { barLifted = true; showHours(); sounds.grind(false); store(); };
+const liftBar = () => { barLifted = true; showHours(); sounds.hour("bar"); store(); };
 // a sign over the tower's top door is touched: the right one in its turn stays lit, and the fourth opens the door; a
 // wrong one is lit for a moment, then all of them go dark (hoursFrame())
 const touchSign = (name) => {
@@ -2353,12 +2360,13 @@ const touchSign = (name) => {
   const signs = hourRing.tower.signs, right = signs.order[touched.length] === name;
   touched = [...touched, name];
   signs.light(touched);
+  sounds.hour(name);
   if (!right) { missed = HOURS.miss; return; }
   if (touched.length === signs.order.length) { topOpen = true; touched = []; opened = HOURS.opens; showHours(); sounds.grind(); store(); }
 };
-const takeHand = () => { handHeld = true; wanderer.thirdHand(true); showHours(); store(); };
+const takeHand = () => { handHeld = true; wanderer.thirdHand(true); showHours(); sounds.hour("hand"); store(); };
 // the sluice wheel in the water house is turned: the pool runs dry through the runnel, and stays dry long ago
-const drainPool = () => { poolDry = true; showHours(); hourRing.water.run(); sounds.grind(); store(); };
+const drainPool = () => { poolDry = true; showHours(); hourRing.water.run(); sounds.hour("sluice"); store(); };
 // in the room under the tower nothing of the plain is drawn, the sun lays no shadow, and the rock's dark stands behind
 // the picture, as in the rooms in the rock
 const underLook = () => {
@@ -2649,8 +2657,10 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
     for (const sh of s.shadows) sh.visible = gone < 0.5;
   }
   pen.setCut(nearClip.constant);   // the stones are not cut: one that comes this close sinks into the ground whole
-  setSun(...sunAt(sunTime, Math.max(0, daylight.shown)));
-  setWind(dt, t);
+  // Underneath, the shadows, the dust and the waves in the grass run back. The player's clock still goes forward.
+  const direction = below ? -1 : 1;
+  setSun(...sunAt(direction * sunTime, Math.max(0, daylight.shown)));
+  setWind(direction * dt, direction * t);
   land.update(look.x, look.z);
   sea.frame(look.x, look.z, t);
   if (underSea()) seaGrass.frame(t);
@@ -2661,10 +2671,15 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   v3.normalize().multiplyScalar(-land.MESA_Z).add(camera.position).setY(0).project(camera);
   stage.style.setProperty("--horizon", `${THREE.MathUtils.clamp((1 - v3.y) / 2 * 100, 0, 100).toFixed(2)}%`);
 
+  // Inside the Ring, the watch and the planet echo the position of its sundials.
+  const mark = !inside && !underTower && !below && there("hours") ? hourRing.mark(walker.position) : null;
+  wanderer.hour(mark);
+  sky.hour(mark);
+  document.documentElement.classList.toggle("at-ring", mark !== null);
   sky.frame(t, quiet, dt, !planetReady());   // the planet goes faint while it rests (see "the planet's answer")
   avenue.frame(t);
-  newAvenue.frame(t);
-  if (cottage.frame) cottage.frame(t);
+  newAvenue.frame(direction * t);
+  if (cottage.frame) cottage.frame(t, below);
   flower.frame(dt, t);
   mountain.frame(t, now, !!inside);   // no whispers reach into a room
   room.frame(dt, t);
@@ -2693,7 +2708,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   floorLight();
   south.frame(dt);
   cloak.frame(dt);
-  air.frame(dt, t, look);
+  air.frame(dt, t, look, below);
   wake.frame(dt, flying, swift, rush, !!inside || high > 0);   // no sand lies in a room, nor in the sky
   lantern.frame(dt, t, walking, stride, flying, swift);
   key.frame(t);
@@ -2704,7 +2719,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   runeClues.frame();
   timeClue.frame();
   keyPlate.frame();
-  copy.frame(dt, t);
+  copy.frame(dt, t, below ? walker.position : null);
   windows.frame(dt, t);
   trunkFrame(t);
 };
@@ -2927,6 +2942,7 @@ document.body.classList.add("gl-ready");
 const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether it is the plain underneath, whether it is the room behind the door in the rock
   { id: "now", name: "The plain, now", time: "now" },
   { id: "new", name: "The plain when the avenue was new", time: "new" },
+  { id: "ajal", name: "The plain at Ajal's hour (the dry trees)", time: "ajal" },
   { id: "hours-then", name: "The plain, with the Ring of Hours long ago (the garden)", time: "now", hours: "then" },
   { id: "hours-ahead", name: "The plain, with the Ring of Hours far ahead (the grove)", time: "now", hours: "ahead" },
   { id: "sea", name: "The plain far ahead, under water (the fourth time; drawn dry here)", time: "sea" },

@@ -11,9 +11,8 @@
    round of the dry pool, and where the young trees stood there are a
    few dead trunks.
 
-   Built bare (world/hourring.js gives the tools): plain shapes, to
-   judge the layout by. The dune has no height yet; it is drawn on
-   the ground and walked over like any sand.
+   The low dune west of the gate rises over the fallen wall, a way
+   into the round even before the wanderer has turned its first dial.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 
@@ -26,9 +25,9 @@ const WALLS = [[-6, 20, 4.2], [20, 30, 2.2], [44, 60, 2.8], [60, 84.6, 4.6], [95
 // the gate: how thick its two posts are and how tall each still stands (east, west), and the sand that chokes it
 // between them: how wide, how deep and how tall that heap is
 const GATE = { post: 3.2, tall: [6, 4.4], heap: [9.4, 5, 3.3] };
-// the dune that has gone over the wall west of the gate: at which direction it lies, how wide and how long it is
-// (across the wall), and how many bowed lines are drawn across it
-const DUNE = { at: 111, wide: 17, long: 30, lines: 5 };
+// the dune west of the gate: direction, width, length across the wall, height at the crest and number of bowed lines.
+// Its outer foot stays just inside the rim where the Ring of Hours gives way to the flat plain.
+const DUNE = { at: 111, wide: 17, long: 21, high: 2.4, lines: 5 };
 // the tower's stump (world/hourtower.js draws it): how wide the sand is heaped round its foot
 const STUMP = { heap: 15 };
 // the dead trunks where the young trees stood: [x, z, how tall, how far it leans (radians)]
@@ -43,14 +42,22 @@ export const layDunes = (b) => {
   /* ---------- the sand: the darker round along the wall, the heap round the stump, the dune over the wall, and their lines ---------- */
   b.floor(new THREE.RingGeometry(P.r - BAND / 2, P.r + BAND / 2, 96), sand);
   b.floor(new THREE.CircleGeometry(STUMP.heap, 32), sand);
-  const a = rad(DUNE.at), dx = Math.cos(a), dz = Math.sin(a);
-  b.floor(new THREE.CircleGeometry(1, 40).scale(DUNE.long / 2, DUNE.wide / 2, 1), sand, 1, dx * P.r, dz * P.r, -a);
+  const a = rad(DUNE.at), dx = Math.cos(a), dz = Math.sin(a), along = DUNE.long / 2, across = DUNE.wide / 2;
+  const crest = P.rim - along;
+  // Use one smooth rise for the wanderer's feet and for the drawing. It meets level ground on all sides.
+  const high = (u, v) => DUNE.high * Math.max(0, 1 - u * u - v * v) ** 2;
+  b.height((x, z) => high((x * dx + z * dz - crest) / along, (z * dx - x * dz) / across));
+  const over = (u, v, lift) => [dx * (crest + along * u) - dz * across * v, high(u, v) + lift, dz * (crest + along * u) + dx * across * v];
+  const dune = new THREE.RingGeometry(0, 1, 48, 16), points = dune.attributes.position;
+  for (let i = 0; i < points.count; i++) points.setXYZ(i, ...over(points.getX(i), -points.getY(i), 0.015));
+  dune.computeVertexNormals();
+  b.group.add(new THREE.Mesh(dune, kit.figure("ochre")));
   const strokes = [...b.round(P.r - BAND / 2, 1), ...b.round(P.r + BAND / 2, 2), ...b.round(STUMP.heap, 3), ...b.round(P.pool, 4).filter((_, i) => i % 2 === 0)];
   for (const [x, z, long, bow] of DRIFTS) strokes.push(Array.from({ length: 9 }, (_, i) => { const u = i / 8 - 0.5; return [x + u * long, 0.03, z + bow * (1 - 4 * u * u)]; }));
   // the dune's lines lie across the wall's line, each bowed the way the wind laid it
   for (let i = 0; i < DUNE.lines; i++) {
-    const along = (i / (DUNE.lines - 1) - 0.5) * DUNE.long * 0.8, half = DUNE.wide * 0.42 * Math.sqrt(1 - (along / (DUNE.long / 2)) ** 2);
-    strokes.push(Array.from({ length: 9 }, (_, j) => { const u = j / 8 * 2 - 1, out = P.r + along + 1.6 * (1 - u * u); return [dx * out - dz * u * half, 0.04, dz * out + dx * u * half]; }));
+    const u = (i / (DUNE.lines - 1) - 0.5) * 1.5, half = 0.86 * Math.sqrt(1 - u * u);
+    strokes.push(Array.from({ length: 25 }, (_, j) => { const t = j / 12 - 1; return over(u + 0.09 * (1 - t * t), t * half, 0.045); }));
   }
   b.draw(strokes, b.fine);
 

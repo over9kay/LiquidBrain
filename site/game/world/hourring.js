@@ -49,6 +49,7 @@ import { layTower } from "./hourtower.js";
 import { layHall } from "./hourhall.js";
 import { layWater } from "./hourwater.js";
 import { layUnder } from "./hourunder.js";
+import { WARM } from "./lampkit.js";
 
 /* tweak freely */
 const PLACE = { id: "hour-ring", label: "The Ring of Hours (the round in the sand)", at: [760, -1050] };   // where its middle lies on the plain
@@ -64,6 +65,8 @@ const DETAIL = 420;    // from further away than this the small things of the pl
 const STEP = 3.4;      // along a round thing the walker is stopped by one box for every so many units
 const FACET = 2.5;     // and a round wall is drawn with one flat face for every so many units
 const TALLEST = 40;    // how tall the tallest thing in it is (the tower long ago): the room the map editor gives the place
+// the warm light on the paving under a lamp: the strength of the wash and the broken rim by night, and the number of dashes in half a round
+const LAMP = { wash: 0.32, rim: 0.72, dashes: 12 };
 export const LOOKS = ["then", "now", "ahead"];   // the three times, as the saved game names them: long ago, now, far ahead
 
 /* a piece of round wall as one shape: from the angle a0 to a1 (radians), between the radii r0 and r1, standing from the
@@ -106,6 +109,10 @@ export const makeHourRing = (kit) => {
   const world = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld);
   const rad = THREE.MathUtils.degToRad;
   const firm = inkLine("ink", 1.8, OUTLINE);
+  const light = flat(WARM.light, { transparent: true, depthWrite: false, polygonOffset: false, opacity: 0 });
+  const rim = inkLine(WARM.heart, 1.3, { ...FINE, opacity: 0 });
+  const lamps = [];
+  let dark = 0;
   const edges = (geo) => [...new THREE.EdgesGeometry(geo, 20).attributes.position.array];
 
   /* ---------- the tools a look is built with. Whatever is built with them belongs to that look alone ---------- */
@@ -190,6 +197,18 @@ export const makeHourRing = (kit) => {
       small.add(l);
       return l;
     };
+    // At night a lamp lays a warm patch on the ground. Draw only the part inside the walls, from
+    // 'start' through 'span' degrees counterclockwise from east (the plane's second axis points north).
+    const lamplight = (at, x, z, r, start, span) => {
+      const count = Math.round(LAMP.dashes * span / 180), step = rad(span) / count;
+      lamps.push({ at, reach: r, color: light.color, power: () => group.visible ? dark : 0 });
+      floor(new THREE.CircleGeometry(r, count * 3, rad(start), rad(span)), light, 4, x, z).renderOrder = -0.75;   // between the sun's shadow and the lamp's
+      const point = (a) => [x + r * Math.cos(a), 0.035, z - r * Math.sin(a)];
+      draw(Array.from({ length: count }, (_, i) => {
+        const a = rad(start) + i * step;
+        return [point(a), point(a + step / 3), point(a + 2 * step / 3)];
+      }), rim);
+    };
     // a round on the ground drawn in strokes with gaps between them, by a hand that wavers a little
     const round = (r, seed, y = 0.03) => {
       const strokes = [], h = (i, k) => kit.hash(i, seed, k);
@@ -209,7 +228,7 @@ export const makeHourRing = (kit) => {
     // things that are there only at some times of this look: when(state) says whether (state: see show() below)
     let parts = 0;
     const when = (test) => builder(`${name} ${++parts}`, (state) => on(state) && test(state), sunless);
-    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, shut, height, hit, when, floor, ground, draw, round, world };
+    return { kit, plan: P, group: small, rad, firm, fine: inkLine("ink", 1.3, FINE), edges, stand, arc, block, shut, height, hit, when, floor, ground, draw, lamplight, round, world };
   };
 
   /* ---------- what is there in every time, the three looks, and what lies in them ---------- */
@@ -271,6 +290,13 @@ export const makeHourRing = (kit) => {
     inside: world(0, 0, P.r * 0.6),         // a place inside it, on the way from the gate to the middle (for the debug window)
     show,                                   // show a state: { look, grille, seed, within, bridge, hall, bar, top, up, hand, dry, under }
     shown: () => state.look,
+    lamps,
+    night: (k) => { dark = k; light.opacity = LAMP.wash * k; rim.opacity = LAMP.rim * k; },
+    // The local time reaches to the landing in front of the gate. Outside it the planet and watch are their old selves.
+    mark: ({ x, z }) => {
+      g.worldToLocal(spot.set(x, 0, z));
+      return Math.hypot(spot.x, spot.z) <= P.lands ? gateDial.mark(state.look) : null;
+    },
     dials,                                  // its sundials (world/hourdial.js): before the gate, on the orchard's terrace, on the tower's middle floor, in the hall of marks
     tower,                                  // the tower: its middle floor, its wheel and its drawbridge, its top door and the hour chamber (world/hourtower.js)
     orchard,                                // the orchard: its grille, its tall tree (world/hourorchard.js)

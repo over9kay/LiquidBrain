@@ -55,6 +55,7 @@ export const PLASTER = { lit: "light-dark(#fff8e0, #ffe6a8)", worn: "light-dark(
 // the lamps that burn long ago: where they stand, a lamp's post (thickness, height), its flame (width, height), and the
 // short rays over the flame (how many, how long)
 const LAMPS = { at: [[-7.8, -50], [7.8, -50], [-8.6, -41], [8.6, -41]], post: [0.2, 2.7], flame: [0.2, 0.42], rays: [3, 0.3] };
+const REACH = 4.2;   // how far the light reaches across the paving by night
 // what still stands of the walls now, out of the sand, and far ahead, between the roots: for each side the stretches
 // [from, to, how tall] (north and south: along x; east and west: along z). Now the stretch behind the painting stands
 // just over its lowest band. Far ahead the north wall has a gap: the way in
@@ -183,6 +184,10 @@ export const layHall = (looks, makeHourDial) => {
     const over = [];
     for (let i = 0; i < rays; i++) { const lean = (i - (rays - 1) / 2) * 0.6, y = tall + 0.35 + fh * 2; over.push(Math.sin(lean) * 0.25, y, 0, Math.sin(lean) * (0.25 + long), y + Math.cos(lean) * long, 0); }
     lamp.add(kit.lines(over, then.firm));
+    // The pair by the painting stand in the corners. The other pair shine across the hall toward the dial.
+    const edge = x < 0 ? inner.west : inner.east, at = then.world(x, tall + fh, z);
+    if (z - inner.north < REACH) within.lamplight(at, edge, inner.north, REACH, x < 0 ? 270 : 180, 90);
+    else within.lamplight(at, edge, z, REACH, x < 0 ? -90 : 90, 180);
   }
 
   /* ---------- now: the worn walls with no way in, the sand in the doorway, and what is left of the painting ---------- */

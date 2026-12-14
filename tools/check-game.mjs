@@ -260,6 +260,15 @@ const VIEWS = [
   { name: "5g1-sail-in-the-slots-under-the-sea", size: DESKTOP, fly: "sail", save: { walker: { x: 0, z: 40 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5g2-sail-in-motion", size: DESKTOP, fly: "sail", motion: true, shot: false, save: { walker: { x: 0, z: 40 }, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "5g3-the-winds-name-under-the-sea-lifts-nobody", size: DESKTOP, save: { walker: { x: 0, z: 40 }, runes: { lost: { w: "here" }, slots: ["w", "i", "n", "d"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  // His hour above, his copy beneath, and the light on the two sides of the world.
+  { name: "5i1-hour-trees", size: DESKTOP, save: { time: "ajal", walker: { x: 0, z: 26 } } },
+  { name: "5i2-hour-trees-phone", size: PHONE, save: { time: "ajal", night: true, walker: { x: 0, z: 26 } } },
+  { name: "5i3-return-to-cottage", size: DESKTOP, save: { below: true, door: true, walker: { x: 214, z: -27 }, elder: { d: 134, done: true, lantern: true }, lantern: { held: true } } },
+  { name: "5i4-return-in-motion", size: PHONE, motion: true, shot: false, save: { below: true, door: true, walker: { x: 214, z: -27 }, elder: { d: 134, done: false }, lantern: { held: true, blue: true } } },
+  { name: "5i5-young-cottage", size: DESKTOP, save: { time: "new", walker: { x: 221, z: -35 } } },
+  { name: "5i6-new-posts", size: DESKTOP, save: { time: "new", walker: { x: 0, z: -1746 }, night: true } },
+  { name: "5i7-dune-crest", size: DESKTOP, save: { walker: { x: 736, z: -987.45 }, hours: { time: "now" }, watch: true } },
+  { name: "5i8-pods-at-night", size: PHONE, save: { walker: { x: 756.6, z: -957.6 }, watch: true, night: true, hours: { time: "ahead" } } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

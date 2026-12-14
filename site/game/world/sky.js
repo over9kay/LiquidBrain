@@ -61,6 +61,7 @@ const ANSWER = { time: 1.3, fade: 0.5, still: 0.9, at: 1.16, width: 3.2, pieces:
 const UNDER_WATER = 0.72;  // seen from under water (the fourth time) the planet's face has gone over this far to the water's colour (0 = not at all, 1 = it is gone)
 const REST_INK = 0.3;      // while the planet rests and takes no click, its own lines are this faint (1 = as always)
 const PLANET_AT = 5400;    // how far away the planet is drawn: behind the mountain and the far ranges from anywhere on the plain, before the clouds
+const BEAD = { size: 0.075, pen: 1.5 };   // the bead on the near side of the planet's ring over the Ring of Hours, in planet radii and pixels
 const FAR = 5800;          // how far away the clouds and stars are drawn: behind all the land from anywhere on the plain, just inside the lens's reach (6000)
 
 export const makeSky = (kit) => {
@@ -123,6 +124,14 @@ export const makeSky = (kit) => {
   for (let i = 1; i < ringArr.length; i += 3) ringArr[i] -= 0.06;   // the line itself carries ringPoint's lift
   setSegs(ring, ringArr);
   ring.position.y = 0.06;
+  // Over the Ring of Hours a little moon sits on the near half of the ring. It leans with the
+  // ring but holds its place over the same stone of the sundial until the time changes.
+  const bead = new THREE.Mesh(new THREE.CircleGeometry(BEAD.size, 16), kit.flat("paper"));
+  const border = lines(circleSegs(BEAD.size, BEAD.size, 16), inkLine("ink", BEAD.pen, SKY));
+  bead.add(border);
+  bead.visible = false;
+  ring.add(bead);
+  let hour = null;
   const turnRing = (spin, tilt) => {
     ring.rotation.z = tilt;
     for (let i = 0; i < DASH_N; i++) {
@@ -148,7 +157,7 @@ export const makeSky = (kit) => {
     setSegs(answerLine, answerArr);
   };
   let answerAt = -1;   // seconds since the planet was clicked (-1: no answer is showing)
-  const planetInk = [rim.material, ring.material, dashes.material];   // the planet's own outline, its ring and the ring's dashes
+  const planetInk = [rim.material, ring.material, dashes.material, border.material];   // the planet's own outline, its ring and the ring's dashes
   let restNow = 0;     // how far the planet has gone to rest (0 awake .. 1 at rest)
   sky.add(planet);
 
@@ -297,6 +306,15 @@ export const makeSky = (kit) => {
   const api = {
     // inside the mountain (world/room.js) there is no sky: the whole backdrop is put away, and brought back on the way out
     show: (yes) => { sky.visible = yes; },
+    hour: (mark) => {
+      if (mark === hour) return;
+      hour = mark;
+      bead.visible = mark !== null;
+      if (bead.visible) {
+        const [x, y, z] = ringPoint(mark - Math.PI / 2, 1.95, 0.27, 0);
+        bead.position.set(x, y - ring.position.y, z + BEAD.size);
+      }
+    },
     // seen from under water (the fourth time, world/sea.js): no clouds and no stars, and the planet is a pale round in the water
     under: (yes) => { far.visible = !yes; planetU.uSunk.value = yes ? UNDER_WATER : 0; },
     far,   // the clouds and the stars (the map editor, whose camera looks down, puts them away)
