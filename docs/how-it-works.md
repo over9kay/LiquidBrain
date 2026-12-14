@@ -219,6 +219,10 @@ The room `harbour` is built on its first visit. Its `ensure` returns true on tha
 
 `world/memory.js` saves steps relative to the tablet. It caps the pauses and thins long paths. The room keeps one recording in `harbour.trace` and the three catches in `harbour.scores` (bits 1, 2 and 4). The save keeps the echo holding the final note after a reload. The gate and planks use the actual obstacle list. The alleys remain passable from either direction. `world/echostones.js` places them, and `streetFrame` checks both figures and records each solution.
 
+**9d.** The whale's route covers a golden sunset, the floating forest, the storm and the sea of stars. Each has its own sound. It takes 78 seconds to reach the next sky. The whale waits if a walk is being recorded or the player is moving. With reduced motion you alone choose when to go. Touch the wheel before the observatory to call the next sea at any time.
+
+The four shutters show the sun, a tree, lightning and a star. Go to the open one for a piece of glass for the observatory. A closed one leads back to the wheel. The door shows the four lenses above three smaller marks for the paired mechanisms. `harbour.region` and `harbour.charts` remember the current reach and recovered glass. Look in `world/voyage.js` for the distant scenery and `world/helm.js` for the wheel and cases. The dome remains closed until both rows are complete.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.

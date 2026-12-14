@@ -940,7 +940,47 @@ const streetFrame = (dt, t) => {
     pairMade(row);
   }
 };
+/* Four seas pass in order. A turn of the helm can call the next one early.
+   Nobody travelling the arcades has to race a closing shutter. */
+const SEASONS = ["evening", "forest", "storm", "stars"];
+const SKIES = { passage: 78, rest: 2, near: 1.1 };  // seconds to a new horizon, rest before a crossing, reach
+let passageTime = 0, portRest = 0;
+const changeCourse = () => {
+  if (inside !== "harbour" || busy()) return;
+  const h = progress.harbour;
+  passageTime = portRest = 0;
+  cross(() => {
+    h.region = (h.region + 1) % SEASONS.length;
+    sounds.hour(SEASONS[h.region]);
+  });
+};
+const courseFrame = (dt, moving) => {
+  if (inside !== "harbour" || busy() || reduceMotion || document.hidden) return;
+  passageTime += dt;
+  portRest = moving ? 0 : portRest + dt;
+  if (passageTime >= SKIES.passage && portRest > SKIES.rest && tracing === null) changeCourse();
+};
+const skyCase = (id) => {
+  const { spot } = harbour.helm(), h = progress.harbour;
+  const lens = id.startsWith("lens") ? Number(id.at(-1)) : -1;
+  const closed = lens >= 0 && lens !== h.region;
+  const at = spot.get(closed ? "helm" : id);
+  if (!at) return;
+  passageTime = 0;
+  walkTo(at.clone(), () => {
+    if (busy() || inside !== "harbour" || walker.position.distanceTo(at) > SKIES.near) return;
+    if (id === "helm") return changeCourse();
+    if (closed) { sounds.hour("bead"); return; }
+    if (id === "dome") { sounds.hour("bass"); return; }
+    if (h.region !== lens) return;
+    if (h.charts & (1 << lens)) { sounds.hour(SEASONS[lens]); return; }
+    h.charts |= 1 << lens;
+    sounds.hour(h.charts === 15 ? "twoVoices" : "lockNote");
+    store();
+  });
+};
 const visitPort = (i) => {
+  if (harbour.helm().spot.has(i)) return skyCase(i);
   if (i !== "exit") return tapStone(i);
   if (i === "exit") walkTo(harbour.home.clone(), () => {
     if (walker.position.distanceTo(harbour.home) < LISTEN.near) leaveQuay();
@@ -3065,6 +3105,7 @@ export const debugTools = {
       ...shells.stations.map(s => ({ name: "Fossil shell (" + s.id + ")", ...south(s.step, 6) })),
       { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
       { name: "Above the sea (the bell roof)", ...south(surface.entry, 0), inside: "surface" },
+      { name: "The whale’s helm", ...south(harbour.point(0, -31), 0), inside: "harbour" },
       { name: "The Silent Harbour", ...south(harbour.entry, 0), inside: "harbour" },
       { name: "Rune stone", ...south(runes.stand, 0) },
       { name: "Flower", ...south(flower.at) },
@@ -3185,6 +3226,7 @@ const frame = (now) => {
   cloakFrame(dt);
   roofFrame(dt);
   streetFrame(dt, t);
+  courseFrame(dt, moving);
   doorFrame();
   kindleFrame();
   warmFrame();

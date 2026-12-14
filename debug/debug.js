@@ -59,6 +59,13 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  ...["Sunset", "Floating trees", "Storm", "Stars"].flatMap((name, i) => [
+    { label: "Whale's course: " + name, get: p => p.harbour?.region === i, set: (p, on) => { (p.harbour ||= {}).region = on ? i : 0; } },
+    { label: "Glass chart: " + name, get: p => !!(p.harbour?.charts & (1 << i)), set: (p, on) => {
+      const h = p.harbour ||= {};
+      h.charts = on ? h.charts | (1 << i) : h.charts & ~(1 << i);
+    } },
+  ]),
   ...["Market gate", "Falling span", "Duet in the two towers"].map((name, i) => ({
     label: "Silent Harbour: " + name,
     get: p => !!(p.harbour?.scores & (1 << i)),

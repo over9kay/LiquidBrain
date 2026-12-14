@@ -52,6 +52,11 @@ const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritA
    [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
    With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
 const HOURS = {
+  // A pair of gulls, hollow wood, distant rain, then two glass tones.
+  evening: [[0, 730, 0.036, 0.14, 0.45], [0.26, 540, 0.033, 0.12, 0.41], [0.6, 732, 0.02, 0.08, 0.41]],
+  forest: [[0, 240, 0.068, 0.022, 0.6], [0.09, 361, 0.048, 0.016, 0.45], [0.32, 481, 0.062, 0.018, 0.77]],
+  storm: [[0, 106, 0.17, 0.22, 1.72, 0.93], [0.16, 2150, 0.046, 0.29, 1.83, 0.42]],
+  stars: [[0, 881, 0.048, 0.18, 2.62], [0.29, 1320, 0.034, 0.13, 2.8]],
   // A stamped bead, an answering pair, the two peals of the tower duet.
   bead: [[0, 586, 0.046, 0.01, 0.48], [0.11, 881, 0.029, 0.04, 0.52]],
   bass: [[0, 220, 0.076, 0.027, 1.4], [0.04, 660, 0.032, 0.12, 0.95]],
