@@ -25,7 +25,8 @@
              Well under it: the foot of its stair, its top gallery, the east wing's three rooms, the well's lower gallery),
              "arch", "cell", "figure", "frames" or "low" (its west wing: the room with the arch, the cell behind its wall,
              the figure in the wall, the long wall; and the well's low gallery), "ruins" (up on the island in the sky),
-             "surface" (the bell roof above the fourth time), "harbour" (the town carried by the whale), or false out on the plain
+             "surface" (the bell roof above the fourth time), "harbour" (the town carried by the whale),
+             "orrery" (its observatory), or false out on the plain
    dial      true once the pocket watch has been set into the dial in that room: the dial's two hands can be turned
    time      the time the dial is set to, and so the time the plain is in: "now", "new" (when the avenue was new), "sea"
              (far ahead, the sea over the plain: only with the third hand, dialHand below), or "ajal" (his hour: the
@@ -86,7 +87,8 @@
              was there reads it as not so. null: nothing has been done there yet, and it is now
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
-   harbour   paired mechanisms in the town, and the walk the last stone heard, current sky and four glass charts
+   harbour   paired mechanisms in the town, and the walk the last stone heard, current sky, four glass charts,
+             the order of the four little worlds and the gift of the rabbit
    song      how many bells of the surface tune have sounded in order. At three, the whale is awake for good
    shells    the fossil shells heard on the plain, by name (avenue, rock and hours). null until the first is touched
    tide      the Tide Halls under the sea's bed, { sill, cistern, lock, floats, deep }: for each hall { level, dir, on }: at which
@@ -121,7 +123,7 @@ import { goodTrail } from "./world/memory.js";
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, tide: null, shells: null, song: 0, harbour: { scores: 0, trace: null, region: 0, charts: 0 }, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, tide: null, shells: null, song: 0, harbour: { scores: 0, trace: null, region: 0, charts: 0, orbs: "2031", seen: false, gift: false }, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
@@ -157,6 +159,10 @@ const load = () => {
     if (!Number.isInteger(h.scores) || h.scores < 0 || h.scores > 7) h.scores = 0;
     if (!Number.isInteger(h.region) || h.region < 0 || h.region > 3) h.region = 0;
     if (!Number.isInteger(h.charts) || h.charts < 0 || h.charts > 15) h.charts = 0;
+    if (typeof h.orbs !== "string" || h.orbs.length !== 4 || h.orbs.split("").sort().join("") !== "0123") h.orbs = "2031";
+    h.seen = h.seen === true || h.orbs === "0123";
+    if (h.seen) h.orbs = "0123";
+    h.gift = h.seen && h.gift === true;
     const r = h.trace;
     if (!r || ![0, 1, 2].includes(r.row) || ![-1, 1].includes(r.side) || (r.row === 1 && r.side === 1) || !goodTrail(r.path)) h.trace = null;
     return p;

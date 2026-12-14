@@ -82,7 +82,15 @@ export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point
   const door = hit("dome", 0, -44.13, 2.92, 4.37, 1.32);
   const sockets = C.x.map((_, i) => round(group, (i - 1.5) * 0.6, 2.58, -44.21, 0.162, DAY));
   const catches = [-1, 0, 1].map(s => round(group, s * 0.72, 1.46, -44.23, 0.22, SEA));
-  let position = 0, first = true;
+  // As the cases sink into their pedestals, the last seven points of
+  // light trace an arch and the star at the top points to the way in.
+  const path = [-1.32, 0.06, 0, -1.32, 2.71, 0, 1.32, 0.06, 0, 1.32, 2.71, 0];
+  const curve = i => [1.32 * Math.cos(i * Math.PI / 24), 2.71 + 1.32 * Math.sin(i * Math.PI / 24), 0];
+  for (let i = 0; i < 24; i++) path.push(...curve(i), ...curve(i + 1));
+  const welcome = hang(group, lines(path, gold), 0, 0, -44.12);
+  const star = round(welcome, 0, 3.34, 0, 0.43, SEA);
+  glyph(star, 3, 0.48);
+  let position = 0, first = true, opening = 0;
   const reveal = (m, mesh, n) => {
     const size = editing ? 1 : THREE.MathUtils.smoothstep(n, -PEN.cut, -0.5);
     m.visible = size > 0;
@@ -91,6 +99,10 @@ export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point
   };
   return { spot, frame: (dt, t, z, h) => {
     const sky = h.region, still = first || reduceMotion;
+    const ready = h.seen || (h.charts === 15 && h.scores === 7);
+    opening = still ? Number(ready) : THREE.MathUtils.clamp(opening + dt / PEN.fall * (ready ? 1 : -1), 0, 1);
+    welcome.visible = ready;
+    door.scale.set(ready ? 2 : 1, ready ? 2.4 : 1, 1);
     const turnTo = (sky + 4) % 4;
     if (still) position = turnTo;
     else {
@@ -111,6 +123,8 @@ export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point
       c.rim.visible = !lit;
       c.rim.scale.setScalar(reduceMotion ? 1 : 0.95 + 0.04 * Math.sin(t * 3.2));
       reveal(c.house, c.m, z - C.z);
+      c.house.position.y = -opening * (C.height - 0.38);
+      if (ready) c.m.userData.off = true;
     }
     for (let i = 0; i < catches.length; i++) catches[i].material = coat(h.scores & (1 << i) ? DAY : SEA);
     door.userData.off = false;

@@ -223,6 +223,10 @@ The room `harbour` is built on its first visit. Its `ensure` returns true on tha
 
 The four shutters show the sun, a tree, lightning and a star. Go to the open one for a piece of glass for the observatory. A closed one leads back to the wheel. The door shows the four lenses above three smaller marks for the paired mechanisms. `harbour.region` and `harbour.charts` remember the current reach and recovered glass. Look in `world/voyage.js` for the distant scenery and `world/helm.js` for the wheel and cases. The dome remains closed until both rows are complete.
 
+**9e.** After all seven lights, the cupboards sink and a bright arch opens in the dome. Inside, lift a world and touch a second one to exchange them. The cradle feet carry the order. The sun, ring, moon and star are numbered from zero in `harbour.orbs`. The string starts at `2031` and each exchange is saved. The choice of a single planet lasts only until you leave.
+
+When the order is `0123`, `harbour.seen` remembers the opening of the sphere. The avenue and its mountain turn out to be one small world among others. Touch the rabbit beneath them for the mark of two cloaks (`harbour.gift`). The stair behind the traveller leads back to the harbour. The room, its worlds and their drawings are in `world/orrery.js`. Look for `planets` in `scene.js` for the walk and the notes.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.
