@@ -108,6 +108,8 @@ import { progress, returning, save, restart, reset } from "./progress.js";
 import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeShells } from "./world/shells.js";
+import { makeSurface, MELODY } from "./world/surface.js";
+import { makeUpwell } from "./world/upwell.js";
 import { makeSea } from "./world/sea.js";
 import { makeSeaGrass } from "./world/seagrass.js";
 import { makeSeaStair } from "./world/seastair.js";
@@ -301,6 +303,9 @@ ROOMS.cistern = { room: tideCistern, part: "tidecistern", under: "sill" };
 ROOMS.lock = { room: tideLock, part: "tidelock", under: "cistern" };
 ROOMS.floats = { room: tideFloats, part: "tidefloats", under: "cistern" };
 ROOMS.deep = { room: tideDeep, part: "tidedeep", under: "cistern" };
+const upwell = part("upwell", "Places", makeUpwell);   // a current under the sea
+const surface = part("surface", "Above the sea", makeSurface);
+ROOMS.surface = { room: surface, part: "surface" };
 const clueBowl = part("cluebowl", "Places", makeClueBowl, () => ({ slab: mountain.slab }));   // cluebowl.js: the cold bowl outside the slab west of the torch, with the picture on its foot that points to the island
 const hourRing = part("hours", "Places", makeHourRing);   // hourring.js: the Ring of Hours, the great round far in the north-east which the stone ring on the island looks at: one place in three times, with its sundial before the gate
 let hour = hourRing.shown();   // the time the Ring of Hours is in: "then" (long ago), "now" or "ahead" (far ahead); see "the Ring of Hours" below
@@ -363,10 +368,10 @@ let markerAge = 9;
    every time. The time is saved with the game. With reduced motion nothing differs: the change happens out of sight, in the room */
 const EMBRACES = 3;         // the tree is in full leaf after this many embraces ("meeting Ajal" below); more of them change nothing further
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
-  now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair", "hourtrees"],
-  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair", "hourtrees"],
+  now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
+  new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
   sea: ["newstones", "underside", "cloak", "flower", "hourtrees"],
-  below: ["shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "hourtrees"],
+  below: ["shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
 };
 AWAY.ajal = AWAY.now.filter(name => name !== "hourtrees");
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -412,6 +417,7 @@ const showParts = () => {
     p.group.visible = underTower ? p === parts.hours || p === parts.lantern   // (in the room under the hour tower only that room is drawn, like a room in the rock: "the Ring of Hours")
       : inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
+  if (inside === "surface") parts.ground.group.visible = parts.air.group.visible = false;
   lantern.underneath(below);
   cottage.young(where() === "new");
   mountain.young(where() === "new");
@@ -447,7 +453,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [upwell.hit, upwell.sign, ...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -466,6 +472,11 @@ const pick = (e) => {
       && hits.find(h => h.object.userData.to === "hearth");
     const h = beyondBowl || (hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0]);
     const u = h ? h.object.userData : null;
+    if (inside === "surface") {
+      if (u && u.sounder !== undefined) return { sounder: u.sounder };
+      const pl = sky.planet;
+      if (pl && Math.hypot(e.clientX - r.left - pl.x, e.clientY - r.top - pl.y) < pl.r + (touch ? 10 : 2)) return { planet: true };
+    }
     if (h) return u.rune ? { rune: u.rune } : u.lantern ? { lantern: true } : u.ring !== undefined ? { ring: u.ring } : u.to ? { to: u.to } : u.turn ? { turn: true } : u.bar ? { bar: true } : u.push ? { push: true } : u.capstan !== undefined ? { capstan: u.capstan } : u.tide !== undefined ? { tide: u.tide } : u.hearth ? { hearth: true } : u.bowl ? { bowl: true } : u.vane ? { vane: u.vane } : u.shaft ? { shaft: u.shaft } : u.liftbowl !== undefined ? { liftbowl: u.liftbowl } : u.courtbowl ? { courtbowl: true } : u.windring ? { windring: true } : u.sight !== undefined ? { sight: u.sight } : u.dial ? { dial: true } : u.up ? { up: true } : u.far ? { far: true } : u.pane !== undefined ? { pane: u.pane } : { way: true };
     const pt = ray.ray.intersectPlane(groundPlane, new THREE.Vector3());
     return pt ? { ground: pt } : null;
@@ -489,7 +500,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
-    return u.shell !== undefined ? { shell: u.shell } : u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.searing ? { searing: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
+    return u.upwell ? { upwell: true } : u.shell !== undefined ? { shell: u.shell } : u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.searing ? { searing: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
   const pl = sky.planet;
@@ -715,14 +726,17 @@ const steerFrame = (now) => {
    planet changes the direction. Each first touch is just a discovery. */
 const CROSSING = { half: 0.39, near: 0.9 };   // seconds to dip to dark, and how near a shell's lip to listen
 let crossing = null;
-const cross = (arrive) => {
+const cross = (arrive, rising = false) => {
   held = null;
   hideTag();
   walkTo(walker.position.clone());
-  crossing = { t: 0, arrive };
+  crossing = { t: 0, arrive, rising };
 };
 const crossFrame = (dt) => {
-  const c = crossing, k = reduceMotion ? 2 : Math.min(2, (c.t += dt) / CROSSING.half);
+  const c = crossing, first = c.rising ? LISTEN.rise : CROSSING.half;
+  c.t += dt;
+  const k = reduceMotion ? 2 : c.t < first ? c.t / first : Math.min(2, 1 + (c.t - first) / CROSSING.half);
+  if (c.rising && k < 1) walker.position.y = upwell.high * smooth(k);
   if (k >= 1 && c.arrive) {
     c.arrive();
     c.arrive = null;
@@ -730,7 +744,8 @@ const crossFrame = (dt) => {
     walkTo(walker.position.clone());
     store();
   }
-  if (shade) shade.style.opacity = smooth(1 - Math.abs(1 - k)).toFixed(3);
+  const dim = c.rising && k < 1 ? THREE.MathUtils.smoothstep(k, 0.62, 1) : smooth(1 - Math.abs(1 - k));
+  if (shade) shade.style.opacity = dim.toFixed(3);
   if (k === 2) crossing = null;
   return false;
 };
@@ -753,6 +768,65 @@ const listen = (index) => {
       break;
     }
   });
+};
+
+/* Through the fourth time's water. Follow the fish over the current or touch
+   the picture to go up. The pool in the roof is always a way back down. */
+const CHIMES = ["lowBell", "midBell", "highBell"];   // from west to east
+const LISTEN = { beat: 0.94, rise: 1.65, near: 0.84, step: 0.98 };   // seconds per bell and for the ascent, reach and pool radius
+let echo = null;
+const sailing = () => underSea() && runes.word() === "sail";
+const surfacing = () => {
+  if (!sailing() || crossing) return;
+  sounds.hour("current");
+  cross(() => {
+    setInside("surface");
+    walker.position.copy(surface.entry);
+    flightK = 0;
+    flyBy(0);
+  }, true);
+};
+const dive = (ferry) => {
+  if (inside !== "surface" || crossing || (ferry && progress.song !== MELODY.length)) return;
+  echo = null;
+  sounds.hour("current");
+  cross(() => {
+    setInside(false);
+    walker.position.copy(ferry ? shells.stations[1].step : upwell.out);
+    flightK = sailing() ? 1 : 0;
+    flyBy(flightK);
+  });
+};
+const playBell = (i) => { sounds.hour(CHIMES[i]); surface.strike(i); };
+const soundRoof = (i) => {
+  if (i === "listen") {
+    echo = { index: 0, left: 0 };
+    return;
+  }
+  const at = surface.step(i);
+  walkTo(at.clone(), () => {
+    if (busy() || inside !== "surface" || walker.position.distanceTo(at) > LISTEN.near) return;
+    if (i === "dive" || i === "ferry") { dive(i === "ferry"); return; }
+    echo = null;
+    playBell(i);
+    const n = progress.song;
+    if (n === MELODY.length) return;
+    // A wrong note that starts the tune is already the first note of another try.
+    progress.song = i === MELODY[n] ? n + 1 : i === MELODY[0] ? 1 : 0;
+    if (progress.song === MELODY.length) sounds.hour("whale");
+    store();
+  });
+};
+const roofFrame = (dt) => {
+  if (busy() || ending) return;
+  if (sailing() && walker.position.distanceTo(upwell.at) < upwell.near) surfacing();
+  if (inside !== "surface") return;
+  if (walker.position.distanceTo(surface.dive) < LISTEN.step) return dive(false);
+  if (echo && (echo.left -= dt) <= 0) {
+    playBell(MELODY[echo.index++]);
+    echo.left = LISTEN.beat;
+    if (echo.index === MELODY.length) echo = null;
+  }
 };
 
 const FLOWER_NEAR = 0.95;   // how close the walker comes to the flower
@@ -787,6 +861,8 @@ renderer.domElement.addEventListener("click", e => {
   hint.classList.add("gone");
   // A fresh tap after landing is deliberate. Keep the guard against a held stick or key.
   if (inside === "ruins" && !steer.way()?.k) { stays = false; rested = 0; }
+  if (hit.upwell) { walkTo(upwell.at.clone()); return; }
+  if (hit.sounder !== undefined) { soundRoof(hit.sounder); return; }
   if (hit.shell !== undefined) { listen(hit.shell); return; }
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
@@ -1613,7 +1689,7 @@ const lensFrame = () => {
   const lift = r && r.wheel && r.state ? r.state() : null;
   const raised = lift?.on === "float" && lift.high > 0.5;
   lookDown(r && r.down ? r.down(walker.position, high) : raised ? LANDING_VIEW : 0, lensAtOnce);
-  lookAside(gliding && gliding.far ? 1 : r && r.downwind && !lifting && !gliding ? r.downwind(walker.position, high) : 0, lensAtOnce);   // (the island in the sky, out east: "the Wind Ruins")
+  lookAside(gliding && gliding.far ? 1 : r && r.downwind && !lifting && !gliding ? r.downwind(walker.position, high) : 0, lensAtOnce);   // the crossings in the Wind Ruins and the boat on a narrow screen
   lensAtOnce = false;
 };
 
@@ -2753,6 +2829,8 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   // The stair's drawing is a child of a hidden room. A step at the same x out on the plain must never open the slab.
   if (inside === "ascent" || editorStage.frame) longStair.frame(dt, t, walker.position);
   shells.frame(t);
+  upwell.frame(t, sailing() || !!editorStage.frame);
+  surface.frame(dt, t, progress.song);
   seaStair.frame(dt, t, seaWayOpen(), lantern.held());
   tideStair.frame(dt, t, walker.position);
   tideSill.frame(dt, t, walker.position);
@@ -2814,6 +2892,8 @@ export const debugTools = {
     return [
       { name: "Start", ...startAt() },
       ...shells.stations.map(s => ({ name: "Fossil shell (" + s.id + ")", ...south(s.step, 6) })),
+      { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
+      { name: "Above the sea (the bell roof)", ...south(surface.entry, 0), inside: "surface" },
       { name: "Rune stone", ...south(runes.stand, 0) },
       { name: "Flower", ...south(flower.at) },
       { name: "Lantern", ...south(lantern.at) },
@@ -2931,6 +3011,7 @@ const frame = (now) => {
   meetFrame(dt);
   touchFrame(dt);
   cloakFrame(dt);
+  roofFrame(dt);
   doorFrame();
   kindleFrame();
   warmFrame();
@@ -2943,6 +3024,7 @@ const frame = (now) => {
 
   lensFrame();
   follow(dt, soaring ? soarEye : walker, moving && !soaring && !lifting && !gliding, lastMove, noticed, soaring || lifting || gliding ? 0 : flying, swift, rush);   // (on the bowl's warm air, and on the way down from the island, the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
+  if (crossing?.rising) camera.position.y += walker.position.y;   // rise with the swimmer, without tipping the view
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(underSea() ? 0 : wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
@@ -3035,6 +3117,7 @@ const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether
   { id: "cistern", name: "Tide Halls: the Cistern", time: "sea", inside: "cistern" },
   { id: "lock", name: "Tide Halls: the Lock", time: "sea", inside: "lock" },
   { id: "floats", name: "Tide Halls: the Float Stair", time: "sea", inside: "floats" },
+  { id: "surface", name: "Above the sea: the roof of the three bells", time: "sea", inside: "surface" },
   { id: "deep", name: "Tide Halls: the deep chamber", time: "sea", inside: "deep" },
 ];
 Object.assign(editorStage, { THREE, scene, camera, renderer, pen, kit, parts, layout, walker, nearClip, look,
