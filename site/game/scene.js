@@ -108,6 +108,7 @@ import { progress, returning, save, restart, reset } from "./progress.js";
 import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
 import { makeShells } from "./world/shells.js";
+import { GAP } from "./world/echostones.js";
 import { makeHarbour } from "./world/harbour.js";
 import { makeSurface, MELODY } from "./world/surface.js";
 import { makeUpwell } from "./world/upwell.js";
@@ -829,7 +830,118 @@ const leaveQuay = () => {
     walker.position.z += 1.8;
   });
 };
+/* Three echo stones remember walks across the deck. A replay holds its
+   final note indefinitely. Only a deliberate touch of the stone erases it. */
+const PAIR = { pad: 1.04, fork: 1.06, repeat: 1.1, bridge: 0.6 };  // contact radii and distance from the edge
+let tracing = null, answering = 0, onSpan = false, ringing = null;
+const musicSide = side => side < 0 ? "lowBell" : "highBell";
+const localDeck = () => ({ x: walker.position.x - harbour.origin.x, z: walker.position.z - harbour.origin.z });
+const markTrail = (i) => {
+  const { courts, memory } = harbour.stones();
+  tracing = i;
+  ringing = null;
+  answering = 0;
+  // A cancelled walk or a reload keeps the last complete voice.
+  onSpan = false;
+  memory.begin(0, courts[i].start);
+  sounds.hour("bead");
+  store();
+};
+const pairMade = (i) => {
+  const h = progress.harbour;
+  if (h.scores & (1 << i)) return;
+  h.scores |= 1 << i;
+  sounds.hour(i === 2 ? "twoVoices" : "lockNote");
+  store();
+};
+const returnVoice = (i, b) => {
+  const h = progress.harbour, stones = harbour.stones(), row = stones.courts[i];
+  const { memory } = stones;
+  b.age = 0;
+  sounds.hour(musicSide(b.side));
+  if (tracing === i) {
+    const { x, z } = localDeck();
+    const path = memory.finish(x, z);
+    h.trace = { row: i, side: b.side, path };
+    tracing = null;
+    answering = 0;
+    ringing = b;
+    store();
+  } else if (h.trace?.row === i && b.side === h.trace.side) {
+    memory.play(0, row.start, h.trace.path);
+    ringing = b;
+    answering = 0;
+  }
+};
+const tapStone = (id) => {
+  const stones = harbour.stones(), at = stones.spots.get(id);
+  if (!at) return;
+  const visit = (target, act) => walkTo(target.clone(), () => {
+    if (busy() || inside !== "harbour" || walker.position.distanceTo(target) > PAIR.repeat) return;
+    act();
+  });
+  const bell = stones.controls.find(b => b.name === id);
+  const i = stones.courts.findIndex(row => row.bells.includes(bell));
+  const chime = id === "low" || id === "high";
+  const which = chime ? 2 : i;
+  if (id.startsWith("stone")) return visit(at, () => markTrail(Number(id.at(-1))));
+  const go = () => visit(at, () => { if (bell) returnVoice(i, bell); });
+  // A direct tap from the bell must lead over the boards, not cut across a corner.
+  const lip = GAP.z + GAP.d / 2;
+  if (id === "pin" && localDeck().z >= lip && progress.harbour.trace?.row === 1) {
+    visit(harbour.point(GAP.x, lip + PAIR.bridge), go);
+  } else if (which >= 0 && tracing !== which && (tracing !== null || progress.harbour.trace?.row !== which)) {
+    // Following the first bell also leads a newcomer over its memory stone.
+    visit(stones.spots.get("stone" + which), () => { markTrail(which); go(); });
+  } else go();
+};
+const streetFrame = (dt, t) => {
+  if (inside !== "harbour" || busy()) return;
+  const stones = harbour.stones(), { memory, courts } = stones, h = progress.harbour;
+  const { x, z } = localDeck();
+  if (tracing !== null) memory.sample(x, z, dt);
+  memory.frame(dt, t);
+  const shadow = memory.ghost.position;
+  if (ringing && memory.settled()) {
+    ringing.age = 0;
+    sounds.hour(musicSide(ringing.side));
+    ringing = null;
+  }
+  // The two inlaid chimes must both sound, one under each cloak.
+  for (const [j, fork] of courts[2].forks.entries()) {
+    const bit = 1 << j, f = fork.position;
+    if (tracing === null && h.trace?.row === 2 && !(answering & bit)) {
+      const by = (u, v) => Math.hypot(u - f.x, v - f.z) < PAIR.fork;
+      const itsSide = h.trace.side === (j ? 1 : -1);
+      const old = h.trace.path.some(([u, v]) => by(u, v + courts[2].start));
+      if (itsSide ? by(shadow.x, shadow.z) || (memory.settled() && old) : by(x, z)) {
+        answering |= bit;
+        sounds.hour(j ? "treble" : "bass");
+      }
+    }
+    stones.light(j, (h.scores & 4) || (answering & bit));
+  }
+  if (!h.trace || !memory.settled()) return;
+  const { row, side } = h.trace;
+  if (row === 1) {
+    // Catch the span from above. Taking a back street to the far bank cannot latch it.
+    const lip = GAP.z + GAP.d / 2;
+    if (stones.lowered() && z > lip - PAIR.bridge && z <= lip && Math.abs(x - GAP.x) < GAP.w / 2) onSpan = true;
+    if (onSpan && Math.hypot(x - GAP.x, z - stones.pinZ) < PAIR.pad) pairMade(1);
+    if (z > lip || Math.abs(x - GAP.x) > GAP.w / 2 + PAIR.bridge) onSpan = false;
+    return;
+  }
+  const other = courts[row].bells.find(b => b.side !== side);
+  const pad = other.pad.position;
+  if (Math.hypot(x - pad.x, z - pad.z) < PAIR.pad && (!row || answering === 3)) {
+    if (!(h.scores & (1 << row))) {
+      for (const bell of courts[row].bells) bell.age = 0;
+    }
+    pairMade(row);
+  }
+};
 const visitPort = (i) => {
+  if (i !== "exit") return tapStone(i);
   if (i === "exit") walkTo(harbour.home.clone(), () => {
     if (walker.position.distanceTo(harbour.home) < LISTEN.near) leaveQuay();
   });
@@ -1203,6 +1315,14 @@ const setInside = (which) => {
     const k = daylight.shown;
     daylight.shown = -1;
     if (k >= 0) setNight(k);
+  }
+  if (inside === "harbour") {
+    const { memory, courts } = harbour.stones(), trace = progress.harbour.trace;
+    tracing = ringing = null;
+    answering = 0;
+    onSpan = false;
+    memory.clear();
+    if (trace) memory.play(0, courts[trace.row].start, trace.path, true);
   }
   showParts();   // only the room, and the lantern that is carried into it, are drawn inside; out on the plain the rooms are not
   sky.show(outdoors());
@@ -2881,7 +3001,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   shells.frame(t);
   upwell.frame(t, sailing() || !!editorStage.frame);
   surface.frame(dt, t, progress.song);
-  if (inside === "harbour" || editorStage.frame) harbour.frame(t, walker.position);
+  if (inside === "harbour" || editorStage.frame) harbour.frame(t, walker.position, dt, progress.harbour, tracing);
   seaStair.frame(dt, t, seaWayOpen(), lantern.held());
   tideStair.frame(dt, t, walker.position);
   tideSill.frame(dt, t, walker.position);
@@ -3064,6 +3184,7 @@ const frame = (now) => {
   touchFrame(dt);
   cloakFrame(dt);
   roofFrame(dt);
+  streetFrame(dt, t);
   doorFrame();
   kindleFrame();
   warmFrame();

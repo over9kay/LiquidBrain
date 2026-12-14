@@ -52,6 +52,12 @@ const GRIND = { loud: 0.4, lasts: 0.7, catches: 45, high: 800, grit: 0.25, gritA
    [seconds from the start, pitch in hertz, loudness, seconds to rise, seconds to fade, narrowness].
    With a narrowness the stroke is hiss let through at that pitch. Without one it is a clear tone. */
 const HOURS = {
+  // A stamped bead, an answering pair, the two peals of the tower duet.
+  bead: [[0, 586, 0.046, 0.01, 0.48], [0.11, 881, 0.029, 0.04, 0.52]],
+  bass: [[0, 220, 0.076, 0.027, 1.4], [0.04, 660, 0.032, 0.12, 0.95]],
+  treble: [[0, 554, 0.07, 0.027, 1.3], [0.07, 1107, 0.026, 0.09, 0.67]],
+  lockNote: [[0, 147, 0.074, 0.06, 1.02], [0.24, 294, 0.064, 0.037, 1.2], [0.28, 441, 0.035, 0.08, 1.29]],
+  twoVoices: [[0, 294, 0.064, 0.03, 1.9], [0.04, 494, 0.053, 0.05, 2.2], [0.42, 392, 0.05, 0.02, 2], [0.52, 588, 0.046, 0.04, 2.4]],
   // The roof. Three bells and a much lower answer from the town above them.
   lowBell: [[0, 294, 0.068, 0.007, 1.7], [0, 605, 0.032, 0.012, 0.9], [0, 1470, 0.016, 0.004, 0.52]],
   midBell: [[0, 392, 0.067, 0.007, 1.7], [0, 806, 0.028, 0.012, 0.9], [0, 1960, 0.015, 0.004, 0.52]],

@@ -211,6 +211,14 @@ The room `harbour` is built on its first visit. Its `ensure` returns true on tha
 
 **9b.** From the landing the street runs north to the observatory. You can walk either side of the houses, past the market and out to the rails. The upper windows nearest the walker light up. Return to the wharf to glimpse the figure again. The rows in `world/quarter.js` sink as you walk past them so the roofs cannot cover the wanderer. The left and right buildings have one solid footprint each, with room for a person to pass behind them.
 
+**9c.** Touch the stone bearing two cloaks. Walk a route and ring a bell. The pale traveller repeats that walk, rings the same bell and stays there. The bell also leads you across the tablet if you approach it first. To record again, touch a tablet. The previous walk remains in the save until you ring the next bell. To hear the same part alone again, touch the echo's bell.
+
+1. In the market, leave an echo at one bell. Stand on the other plate. The grille sinks into the paving.
+2. Ring the low bell by the mill. Wait until the echo holds the bridge, cross the planks to the circle on the far side and latch the span. You can also walk round by the shops. Only a crossing of the bridge sets the catch.
+3. At the two towers, start at the carved stone. Walk over one little inlaid note to the bell marked with the same shape. Once the echo plays its part, take the other path, stepping on the second note before ringing the other bell.
+
+`world/memory.js` saves steps relative to the tablet. It caps the pauses and thins long paths. The room keeps one recording in `harbour.trace` and the three catches in `harbour.scores` (bits 1, 2 and 4). The save keeps the echo holding the final note after a reload. The gate and planks use the actual obstacle list. The alleys remain passable from either direction. `world/echostones.js` places them, and `streetFrame` checks both figures and records each solution.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.

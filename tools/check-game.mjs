@@ -284,6 +284,9 @@ const VIEWS = [
   { name: "9a-landing-on-the-whale", size: PHONE, save: { inside: "harbour", night: true, walker: { x: -560, z: -2252 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "9b-the-empty-market", size: DESKTOP, save: { inside: "harbour", walker: { x: -570, z: -2264 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "9b-the-watchers-lane", size: PHONE,  motion: true, shot: false, save: { inside: "harbour", night: true, walker: { x: -560, z: -2271 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9c-two-travellers", size: DESKTOP, pair: true, save: { inside: "harbour", walker: { x: -560, z: -2256 }, harbour: { scores: 0, trace: { row: 0, side: -1, path: [[0, 0, 0], [-2, -2, 0.4], [-4.25, -4.58, 0.42]] } }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9c-a-falling-span", size: PHONE, save: { inside: "harbour", walker: { x: -560, z: -2268 }, harbour: { scores: 1 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
+  { name: "9c-the-two-towers", size: DESKTOP, save: { night: true, inside: "harbour", walker: { x: -560, z: -2279 }, harbour: { scores: 3 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];
@@ -323,7 +326,7 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, fly = false, motion = false, inside = "/" }) => {
+const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -350,6 +353,17 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, she
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    // The voice is restored from a save. Only the walker needs to cross to the east.
+    if (pair) {
+      const bell = await page.evaluate(async () => {
+        const { editorStage: e } = await import("./game/scene.js");
+        const m = e.parts.harbour.result.meshes.find(o => o.userData.port === "bell0e");
+        const v = m.getWorldPosition(new e.THREE.Vector3()).project(e.camera);
+        return { x: v.x, y: v.y };
+      });
+      await page.mouse.click((bell.x + 1) * size.width / 2, (1 - bell.y) * size.height / 2);
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).harbour.scores === 1, KEY, { timeout: WAIT });
+    }
     // The hanging stair must carry a visitor to the new room even with motion off.
     if (board) {
       await page.mouse.click(740, 402);

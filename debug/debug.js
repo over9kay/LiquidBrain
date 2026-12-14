@@ -59,6 +59,17 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  ...["Market gate", "Falling span", "Duet in the two towers"].map((name, i) => ({
+    label: "Silent Harbour: " + name,
+    get: p => !!(p.harbour?.scores & (1 << i)),
+    set: (p, on) => {
+      const h = p.harbour ||= {};
+      h.scores = on ? h.scores | (1 << i) : h.scores & ~(1 << i);
+      if (!on) h.trace = null;
+    },
+  })),
+  { label: "Silent Harbour: a voice at the market bell", get: p => !!p.harbour?.trace,
+    set: (p, on) => { (p.harbour ||= {}).trace = on ? { row: 0, side: -1, path: [[0, 0, 0], [-2, -2, 0.44], [-4.25, -4.58, 0.44]] } : null; } },
   { label: "Above the sea: all three bells sounded and the whale awake", get: p => p.song === 3, set: (p, on) => { p.song = on ? 3 : 0; } },
   ...["avenue", "rock", "hours"].map(id => ({ label: "Fossil shell heard by the " + id, get: p => !!p.shells?.[id], set: (p, on) => { p.shells = { ...p.shells, [id]: on }; } })),
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },

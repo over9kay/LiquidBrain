@@ -1,11 +1,13 @@
 /* The landing on the back of the whale. Its two pennants and the hanging
    steps mark the way down. Only build the town when someone visits it. */
 import * as THREE from "three";
+import { makeEchoStones, GAP } from "./echostones.js";
 import { makeQuarter } from "./quarter.js";
 import { makeDome } from "./dome.js";
 
 const PLACE = { x: -560, z: -2260 };    // the whole harbour moves as one in the editor
 const DECK = { width: 16, south: 14, north: -44, in: 8, home: 12.6 };   // half width, ends, arrival and descent
+const WHARF = { low: 2, full: 7 };   // the flags dip as the deck passes out of view
 const BRASS = "light-dark(#d18a4d, #f8c677)";   // the gold on the whale's harness
 
 export const makeHarbour = (kit) => {
@@ -21,7 +23,7 @@ export const makeHarbour = (kit) => {
   const entry = point(0, D.in), home = point(0, D.home);
   const meshes = [], own = [], flags = [];
   const block = (x, z, width, length) => own.push({ box: bounds(x, z, width, length) });
-  let quarter;
+  let quarter, stones;
   let built = false;
   const ensure = () => {
     if (built) return false;
@@ -48,9 +50,17 @@ export const makeHarbour = (kit) => {
     quarter = makeQuarter(kit, g, block);
     const sea = solid(new THREE.PlaneGeometry(4600, 4600), 0, -26, 0, coat("sea-wash"));
     sea.rotation.x = -Math.PI / 2;
-    timber(0, -0.64, mid, 2 * w + 1, 1.26, depth + 1, "ochre");
+    // Four pieces leave an actual opening above the sea.
+    const plank = (l, r, back, front) => timber((l + r) / 2, -0.64, (back + front) / 2, r - l, 1.26, front - back, "ochre");
+    const a = GAP.z - GAP.d / 2, b = GAP.z + GAP.d / 2;
+    plank(-w - 0.5, w + 0.5, D.north - 0.5, a);
+    plank(-w - 0.5, w + 0.5, b, D.south + 0.5);
+    plank(-w - 0.5, GAP.x - GAP.w / 2, a, b);
+    plank(GAP.x + GAP.w / 2, w + 0.5, a, b);
+    stones = makeEchoStones(kit, g, { solid, timber, coat, point, bounds, meshes, own, block });
     const joints = [];
     for (let z = D.north; z <= D.south; z++) {
+      if (z > a && z < b + 1) continue;
       joints.push(-w, 0.009, z, w, 0.009, z);
       for (let x = -w + (z % 2 ? 2 : 5); x < w; x += 6) joints.push(x, 0.009, z, x, 0.009, z - 1);
     }
@@ -64,7 +74,7 @@ export const makeHarbour = (kit) => {
       }
       { // The pennants flank the descent. Keep the market sightline clear.
         const z = D.home, x = s * 2.35;
-        timber(x, 2.45, z, 0.16, 5, 0.16, "ochre-dk");
+        const post = timber(x, 2.45, z, 0.16, 5, 0.16, "ochre-dk");
         timber(x, 0.32, z, 0.56, 0.65, 0.56, "lav-lt");
         block(x, z, 0.5, 0.5);
         const pts = [[0, 0], [1.86, -0.1], [1.28, -0.57], [1.9, -1.05], [0, -1.19]];
@@ -73,7 +83,7 @@ export const makeHarbour = (kit) => {
         const hoop = lines(circleSegs(0.31, 0.31, 20), inkLine(BRASS, 2.3));
         hoop.position.set(0.61, -0.58, 0.02);
         flag.add(hoop);
-        flags.push(flag);
+        flags.push({ post, flag });
       }
     }
     g.add(lines(ropes, edge));
@@ -90,11 +100,20 @@ export const makeHarbour = (kit) => {
     return true;
   };
   if (kit.editing) ensure();
-  return { box, own, meshes, entry, home, ensure, point, open: true, shut: () => true,
-    frame: (t, walker) => {
+  return { box, own, meshes, entry, home, ensure, point, origin: g.position, stones: () => stones, open: true, shut: () => true,
+    frame: (t, walker, dt, state, active) => {
       if (!built || !scene.visible) return;
       quarter.frame(t, walker.x - g.position.x, walker.z - g.position.z);
-      for (let i = 0; i < flags.length; i++) flags[i].rotation.y = reduceMotion ? 0.3 : 0.31 + Math.sin(t * 1.75 + i) * 0.21;
+      stones.draw(dt, { z: walker.z - g.position.z }, state, active);
+      const k = kit.editing ? 1 : THREE.MathUtils.smoothstep(walker.z - g.position.z, WHARF.low, WHARF.full);
+      for (const [i, { post, flag }] of flags.entries()) {
+        post.scale.y = k;
+        post.position.y = k * 2.45;
+        flag.visible = post.visible = k > 0;
+        flag.scale.y = k;
+        flag.position.y = k * 4.86;
+        flag.rotation.y = reduceMotion ? 0.3 : 0.31 + Math.sin(t * 1.75 + i) * 0.21;
+      }
     },
   };
 };
