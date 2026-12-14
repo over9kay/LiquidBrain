@@ -1,10 +1,11 @@
 /* The landing on the back of the whale. Its two pennants and the hanging
    steps mark the way down. Only build the town when someone visits it. */
 import * as THREE from "three";
+import { makeQuarter } from "./quarter.js";
 import { makeDome } from "./dome.js";
 
 const PLACE = { x: -560, z: -2260 };    // the whole harbour moves as one in the editor
-const DECK = { width: 16, south: 14, north: -5, in: 8, home: 12.6 };   // half width, ends, arrival and descent
+const DECK = { width: 16, south: 14, north: -44, in: 8, home: 12.6 };   // half width, ends, arrival and descent
 const BRASS = "light-dark(#d18a4d, #f8c677)";   // the gold on the whale's harness
 
 export const makeHarbour = (kit) => {
@@ -20,6 +21,7 @@ export const makeHarbour = (kit) => {
   const entry = point(0, D.in), home = point(0, D.home);
   const meshes = [], own = [], flags = [];
   const block = (x, z, width, length) => own.push({ box: bounds(x, z, width, length) });
+  let quarter;
   let built = false;
   const ensure = () => {
     if (built) return false;
@@ -43,6 +45,7 @@ export const makeHarbour = (kit) => {
       return m;
     };
     makeDome(kit, g, D.north - 6.5);
+    quarter = makeQuarter(kit, g, block);
     const sea = solid(new THREE.PlaneGeometry(4600, 4600), 0, -26, 0, coat("sea-wash"));
     sea.rotation.x = -Math.PI / 2;
     timber(0, -0.64, mid, 2 * w + 1, 1.26, depth + 1, "ochre");
@@ -59,8 +62,8 @@ export const makeHarbour = (kit) => {
         timber(s * w, 0.7, z, 0.35, 1.4, 0.35, "lav-lt");
         if (z !== D.south) ropes.push(s * w, 1.1, z, s * w, 0.86, z + 2, s * w, 0.86, z + 2, s * w, 1.1, z + 4);
       }
-      for (const z of [D.home, 2]) {
-        const x = s * (z === D.home ? 2.35 : 5.2);
+      { // The pennants flank the descent. Keep the market sightline clear.
+        const z = D.home, x = s * 2.35;
         timber(x, 2.45, z, 0.16, 5, 0.16, "ochre-dk");
         timber(x, 0.32, z, 0.56, 0.65, 0.56, "lav-lt");
         block(x, z, 0.5, 0.5);
@@ -88,8 +91,9 @@ export const makeHarbour = (kit) => {
   };
   if (kit.editing) ensure();
   return { box, own, meshes, entry, home, ensure, point, open: true, shut: () => true,
-    frame: (t) => {
+    frame: (t, walker) => {
       if (!built || !scene.visible) return;
+      quarter.frame(t, walker.x - g.position.x, walker.z - g.position.z);
       for (let i = 0; i < flags.length; i++) flags[i].rotation.y = reduceMotion ? 0.3 : 0.31 + Math.sin(t * 1.75 + i) * 0.21;
     },
   };
