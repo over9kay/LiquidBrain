@@ -3,8 +3,8 @@
    only the lantern's light can draw.
 
    The stair that is cut into the quarry's floor (world/farside.js)
-   comes down into a small bare chamber of cut blocks. Its back wall
-   is bare stone: no door, no mark. But carry the lantern toward it
+   comes down into a vaulted chamber of cut blocks. In the middle of
+   its back wall is bare stone. But carry the lantern toward it
    and a door draws itself on the wall in the lantern's light, line by
    line, from its left foot over its pointed head to its right foot;
    and when the line is whole, the stone inside it is gone and the
@@ -19,6 +19,7 @@
    nothing else is drawn (scene.js, "the rooms").
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, DOORWAY, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -67,6 +68,7 @@ export const makeLampDoor = (kit) => {
   // the way back: the day falling down the stair. Click it, or walk into it, to go back up into the quarry
   const exit = exitLight({ cx, z: south - 0.3, wide: UP.wide, long: UP.long, spread: UP.spread, color: UP.color, strength: UP.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "entrance");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [{ x: cx, wide: UP.wide }], tall: H, apron: near - south }));   // where the wall on your side stands
 
   return {

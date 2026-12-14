@@ -29,6 +29,7 @@
    place are in scene.js, "the Tide Halls". With reduced motion
    nothing sways or drifts.
 ------------------------------------------------------------------- */
+import { pilots } from "./tidereef.js";
 import * as THREE from "three";
 import { makeLampKit } from "./lampkit.js";
 
@@ -62,10 +63,8 @@ export const WATER = { wash: 0.26, pane: 0.3, top: 0.14, pen: 2.3, ink: 0.95 };
 // the strokes of light on the surface. each: one stroke to this many square units; long: the shortest and the longest;
 // pen, ink: their line; sway: how far they swing to and fro, and pace: how fast
 export const STROKES = { each: 7, long: [0.8, 2.6], pen: 1.5, ink: 0.7, sway: 0.25, pace: 0.6 };
-// the net of light on a floor the water covers. each: one ring to this many square units; size: the smallest and the
-// largest; corners: each ring is drawn with this many; uneven: how far it is pulled out of round; pen, ink: its line;
-// drift: how far the net slides over the floor, and pace: how fast; from: how deep the water must stand for it to show
-export const NET = { each: 3.2, size: [0.45, 1.1], corners: 12, uneven: 0.26, pen: 1.0, ink: 0.45, drift: 0.3, pace: 0.4, from: 0.3 };
+// The net of light on a submerged floor. Cell spacing, pen, opacity, drift and the depth at which it shows.
+const NET = { size: 2.3, pen: 1.2, ink: 0.4, drift: 0.19, pace: 0.4, from: 0.3 };
 // a tide wheel. r: its radius; thick: its rim; spokes: how many; high: how high over the floor its hub hangs; turn: how
 // far round it goes for one level (turns); hit: how much room a click on it has (a square this wide); near: how near
 // the place before it the wanderer must stand to turn it; wedge: the size of the mark over it, and how far over the rim
@@ -117,29 +116,38 @@ export const makeTideKit = (kit) => {
     }
     const strokes = lines(strokeSegs, inkLine(HALL.water, S.pen, { over: 0.2, wob: 0.6, opacity: S.ink }));
     top.add(strokes);
-    // the net of light on the floor: pale rings pulled a little out of round, as on the sea's bed (world/sea.js)
-    const N = NET, netSegs = [];
-    for (let n = 0; n < Math.round(wide * deep / N.each); n++) {
-      const r = N.size[0] + hash(n, 1, 67) * (N.size[1] - N.size[0]), cx = x0 + r + hash(n, 2, 67) * (wide - 2 * r), cz = north + r + hash(n, 3, 67) * (deep - 2 * r);
-      const lean = hash(n, 4, 67) * Math.PI * 2, bulge = hash(n, 5, 67) * Math.PI * 2;
-      const at = (c) => { const a = (c % N.corners) / N.corners * Math.PI * 2, q = r * (1 + N.uneven * (Math.sin(a * 2 + lean) + Math.sin(a * 3 + bulge)) * 0.5); return [cx + Math.cos(a) * q, cz + Math.sin(a) * q * 0.8]; };
-      for (let c = 0; c < N.corners; c++) { const p = at(c), q = at(c + 1); netSegs.push(p[0], 0.04, p[1], q[0], 0.04, q[1]); }
+    // Sunlight refracted by the ripples. Three neighbours share each knot in this irregular net.
+    const N = NET, netSegs = [], cols = Math.max(2, Math.round(wide / N.size)), rows = Math.max(2, Math.round(deep / N.size));
+    const knot = (i, j, right) => {
+      const u = i + (right ? 0.64 : 0.32) + 0.28 * (hash(i, j, 67) - 0.5);
+      const v = j + (right ? 0.75 : 0.25) + 0.36 * (hash(j, i, 69) - 0.5);
+      return [x0 + N.drift + u * (wide - 2 * N.drift) / cols, 0.036, north + N.drift + v * (deep - 2 * N.drift) / rows];
+    };
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const a = knot(i, j, false), b = knot(i, j, true);
+      netSegs.push(...a, ...b);
+      if (j) netSegs.push(...a, ...knot(i, j - 1, true));
+      if (i) netSegs.push(...a, ...knot(i - 1, j, true));
     }
     const net = lines(netSegs, inkLine(HALL.water, N.pen, { over: 0, wob: 0.5, opacity: N.ink }));
     net.renderOrder = -0.7;   // on the floor, under the lines of everything that stands on it
     g.add(walls, top, net);
+    const swim = floor && wide > 5 && deep > 5 ? pilots(kit, HALL, g, x0, x1, south - 2.2) : null;
     const set = (y, lid = true) => {
       walls.visible = y > 0.02;
       top.visible = lid && y > 0.02;
       net.visible = floor && y > N.from;
       walls.scale.y = Math.max(y, 0.001);
       top.position.y = y;
+      if (swim && reduceMotion) swim(y, 0);
     };
     set(0);
     return {
       group: g, set,
       frame: (t) => {
-        if (reduceMotion || !top.visible) return;
+        if (reduceMotion) return;
+        if (swim) swim(top.position.y, t);
+        if (!top.visible) return;
         strokes.position.x = Math.sin(t * S.pace) * S.sway;
         net.position.set(Math.sin(t * N.pace) * N.drift, 0, Math.sin(t * N.pace * 0.8 + 1.3) * N.drift);
       },

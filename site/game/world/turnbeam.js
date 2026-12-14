@@ -32,10 +32,10 @@
 
    The doorway in the back wall leads on into the wing's second room
    (world/twohands.js). The pale patch on the floor is the way back
-   to the well's low gallery. It is bare: plain shapes and the joints
-   of the stone, to judge the room by. It follows the well.
+   to the well's low gallery. It follows the well.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
 import { FLAME_OUT, FLAME_HIGH } from "./lantern.js";
 
@@ -184,6 +184,7 @@ export const makeTurnBeam = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "north");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
 

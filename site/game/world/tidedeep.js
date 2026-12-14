@@ -35,6 +35,7 @@
    place by. With reduced motion the water stands at its new level at
    once, and the float with it.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
 import { runeSegs } from "./runes.js";
@@ -85,6 +86,9 @@ export const makeTideDeep = (kit) => {
   const cx = gate.x + PLACE.east, south = gate.z - PLACE.north, north = south - ROOM.deep, hw = ROOM.wide / 2, H = ROOM.tall, f = 0.02;
   const x0 = cx - hw, x1 = cx + hw, zw = south - 0.3, near = south + (editing ? 0 : ROOM.apron), ex = cx + ENTRY.x;
   editable({ id: "tide-deep", label: "Tide Halls: the deep chamber (under the Cistern)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    [x0, 0.56, north + 4.1, 1.8, 3.12, 1], [x1, 0.56, north + 4.1, 1.8, 3.12, -1]
+  ]);
 
   /* ---------- the hall: its floor, its walls, and the joints of the blocks ---------- */
   const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both), deep = flat(HALL.deep, both);
@@ -239,6 +243,7 @@ export const makeTideDeep = (kit) => {
       show();
       pool.frame(t);
       well.frame(t);
+      reef(t);
       exit.frame(t);
     },
   };

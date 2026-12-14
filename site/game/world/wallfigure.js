@@ -19,11 +19,11 @@
    The rules are in scene.js, "the Lamp Well". This file draws the
    room, reckons the shadow on the wall, and opens the figure.
 
-   The pale patch on the floor is the way back to the cell. It is
-   bare: plain shapes and the joints of the stone, to judge the room
-   by. It follows the cell behind the arch's wall.
+   The pale patch on the floor is the way back to the cell.
+   It follows the cell behind the arch's wall.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, makeLampKit } from "./lampkit.js";
 import { FLAME_HIGH, FLAME_OUT } from "./lantern.js";
 
@@ -110,6 +110,7 @@ export const makeWallFigure = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "west");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink));
 

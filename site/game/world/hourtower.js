@@ -47,6 +47,7 @@
 import * as THREE from "three";
 import { TOWER as PICTURE } from "./winddial.js";
 import { SIGNS, ORDER, PLASTER } from "./hourhall.js";
+import { stump } from "./hourtrim.js";
 
 /* tweak freely. Directions round the tower are in degrees: 0 east, 90 south (toward the lens), 180 west, 270 north */
 const FLOOR = 7;       // how high the middle floor lies
@@ -80,6 +81,7 @@ const WHEEL = { at: [-0.55, 2.75], r: 0.5, thick: 0.07, spokes: 4, stand: [0.25,
 // thickness, how many seconds it takes to come down, and how tall the piece is that is drawn of it from inside while
 // it is still up (the rest is cut away like the wall, or it would hide the doorway)
 export const BRIDGE = { wide: 3.4, long: 14.1, thick: 0.14, falls: 2.4, stub: 0.45 };
+const PLANKS = 14;   // the cross boards visible between the two long rails of the drawbridge
 // the hour chamber, the tower's open top. high: how high its floor lies; parapet: how tall the low wall round it is
 // in its north half, kerb: and in its south half, toward the lens (a taller one hid the floor behind it); lies: how
 // high over the floor the dark shapes drawn on it lie (lower, and the lantern's light on the floor covers them);
@@ -153,6 +155,7 @@ export const layTower = (looks, makeHourDial) => {
   const open = (b, look, seed) => {
     const [north, ragged] = STANDS[look];
     const s = b.stand(0, 0, 0, [[shell(north, ragged, seed), stone]], round, north, { blocks: false, floor });
+    stump(b, s, r1 * Math.cos(Math.PI / SIDES), look === "ahead");
     const ground = new THREE.Mesh(new THREE.CircleGeometry(r0 + 0.02, SIDES).rotateX(-Math.PI / 2).rotateY(Math.PI / SIDES).translate(0, FLOOR, 0), flat(STONE[look]));
     s.add(ground);
     // (in many short pieces: the walker is stopped by upright boxes, and a long bowed piece's box would reach far in over the floor)
@@ -244,9 +247,18 @@ export const layTower = (looks, makeHourDial) => {
   const D = BRIDGE, hinge = r1 + 0.1, board = (tall) => new THREE.BoxGeometry(D.wide, tall, D.thick).translate(0, tall / 2, hinge + D.thick / 2);
   const faces = [stone[1], stone[1], stone[0], stone[1], stone[0], stone[1]];
   const lay = (b, geo) => { const m = new THREE.Group(); m.add(new THREE.Mesh(geo, faces), kit.lines(b.edges(geo), b.firm)); b.group.add(m); return m; };
-  lay(then.when((state) => !state.bridge && !state.within), board(D.long));
+  const raised = lay(then.when((state) => !state.bridge && !state.within), board(D.long));
   lay(within.when((state) => !state.bridge), board(D.stub));
   const down = then.when((state) => state.bridge), deck = lay(down, new THREE.BoxGeometry(D.wide, D.thick, D.long).translate(0, D.thick / 2 + 0.02, D.long / 2));
+  // Read as a bridge even while it stands on end. The boards turn with the deck as it falls.
+  const edge = D.wide / 2 - 0.27, seams = (at) => {
+    const marks = [];
+    for (const x of [-edge, edge]) marks.push(...at(x, 0), ...at(x, D.long));
+    for (let i = 1; i < PLANKS; i++) marks.push(...at(-edge, D.long * i / PLANKS), ...at(edge, D.long * i / PLANKS));
+    return kit.lines(marks, then.fine);
+  };
+  raised.add(seams((x, u) => [x, u, hinge + D.thick + 0.02]));
+  deck.add(seams((x, u) => [x, D.thick + 0.04, u]));
   deck.position.z = hinge;   // (it turns about its foot: upright it stands before the doorway, lying it reaches over the pool's rim)
   down.shut(D.wide / 2, r1 - 0.1, D.wide / 2 + RAIL, hinge + D.long);
   down.shut(-D.wide / 2 - RAIL, r1 - 0.1, -D.wide / 2, hinge + D.long);

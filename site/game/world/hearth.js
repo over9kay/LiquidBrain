@@ -15,10 +15,10 @@
    lit (scene.js, "the Lamp Well").
 
    The pale patch on the floor is the way back up to the well's floor.
-   It is bare: plain shapes and the joints of the stone, to judge the
-   room by. It follows the well.
+   It follows the well.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { sanctuary } from "./lampworks.js";
 import { STONE, WAY, WARM, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -94,6 +94,7 @@ export const makeHearth = (kit) => {
   outline.position.z = f;
   niche.add(hollow, outline);
   g.add(niche);
+  sanctuary(kit, g, round, ROOM, open, cx, back, N);
   const fire = makeFlame(FIRE.tall);
   fire.group.position.set(cx, N.high + 0.03, back + 0.08);
   g.add(fire.group);

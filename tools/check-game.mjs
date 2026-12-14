@@ -269,6 +269,10 @@ const VIEWS = [
   { name: "5i6-new-posts", size: DESKTOP, save: { time: "new", walker: { x: 0, z: -1746 }, night: true } },
   { name: "5i7-dune-crest", size: DESKTOP, save: { walker: { x: 736, z: -987.45 }, hours: { time: "now" }, watch: true } },
   { name: "5i8-pods-at-night", size: PHONE, save: { walker: { x: 756.6, z: -957.6 }, watch: true, night: true, hours: { time: "ahead" } } },
+  { name: "6a-shaft-at-night", size: PHONE, save: { night: true, walker: { x: -3, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
+  { name: "6b-mills-in-motion", size: DESKTOP, motion: true, save: { walker: { x: -12, z: -154.65 }, inside: "ruins", ruins: { bowl: true }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "6c-grove-at-night", size: PHONE, save: { night: true, walker: { x: 756.6, z: -957.6 }, pointer: true, hours: { dial: true, time: "ahead" }, lantern: { held: true, blue: true, warm: true } } },
+  { name: "6d-shoal-in-motion", size: DESKTOP, motion: true, save: { walker: { x: 421.75, z: -1933.7 }, inside: "sill", tide: { sill: { level: 1, dir: 1, on: "floor" } }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "6-phone-day", size: PHONE, save: {} },
   { name: "7-phone-night", size: PHONE, save: null },
 ];

@@ -22,10 +22,10 @@
    and opens the third frame.
 
    The pale patch on the floor is the way back to the figure in the
-   wall. It is bare: plain shapes and the joints of the stone, to
-   judge the room by. It follows the room of the figure.
+   wall. It follows the room of the figure.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, ARCH, makeLampKit } from "./lampkit.js";
 import { FLAME_OUT } from "./lantern.js";
 
@@ -123,6 +123,7 @@ export const makeLongWall = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "west");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, firmInk));
 

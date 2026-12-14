@@ -43,6 +43,7 @@
    judge the place by. With reduced motion the water stands at its
    new level at once, and floats, block and chains with it.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
 
@@ -95,6 +96,9 @@ export const makeTideFloats = (kit) => {
   const pitch = S.wide + P.gap, lex = wwx - S.floats * pitch, face = north + LANDING.deep, LAND = W + (S.floats + 1) * S.rise;
   const caps = Array.from({ length: S.floats }, (_, k) => W + (k + 1) * S.rise);   // how high the top of each float is held, from the weir on
   editable({ id: "tide-floats", label: "Tide Halls: the Float Stair (it follows the Cistern)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    ...[-10.8, -4.95, 1, 7.35, 12.42].map((off, i) => [cx + off, i ? 5.88 : 6, north, 1.76, i ? 2.94 : 2.4])
+  ]);
 
   /* ---------- the hall: its floor, the walls, the weir between the chambers, the landing at the west end ---------- */
   const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both);
@@ -311,6 +315,7 @@ export const makeTideFloats = (kit) => {
       show();
       poolA.frame(time);
       poolB.frame(time);
+      reef(time);
       exit.frame(time);
     },
   };

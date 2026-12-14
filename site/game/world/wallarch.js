@@ -31,10 +31,10 @@
    shadow is on the wall for good, in the lamp's warm light.
 
    The pale patch on the room's floor is the way back to the well's
-   lower gallery. It is bare: plain shapes and the joints of the
-   stone, to judge the room by. It follows the well.
+   lower gallery. It follows the well.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -83,6 +83,7 @@ export const makeWallArch = (kit) => {
       into.add(quad([[x + s * w, 0, near], [x + s * w, 0, z1], [x + s * w, tall, z1], [x + s * w, tall, near]], side));
       joints.push(x + s * w, f, z0, x + s * w, f, z1, x + s * w, 0, z1 + f, x + s * w, tall, z1 + f, ...courses([x + s * w, z0], [x + s * w, z1], tall, { out: [-s * f, 0], seed: 2 }));
     }
+    vault(kit, into, x, z1, z0, w, tall, "west");
     return joints;
   };
   // a doorway in a wall that faces south, with the middle of its foot at x, z: its fill (what a click hits) and its outline

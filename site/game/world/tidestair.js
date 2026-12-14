@@ -34,6 +34,7 @@
    judge the place by. Nothing here moves by itself. With reduced
    motion the float is at its place at once.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { DOORWAY } from "./lampkit.js";
 import { HALL, WAY, WHEEL, FLOAT, NEAR_VEIL, makeTideKit } from "./tidekit.js";
@@ -81,6 +82,10 @@ export const makeTideStair = (kit) => {
   const fx = gate.x + PLACE.east, south = gate.z - PLACE.north, north = south - ROOM.deep, east = fx + ROOM.foot / 2 + SHAFT.room, x0 = fx - ROOM.foot / 2;
   const x1 = x0 - (n - 1) * T, west = x1 - ROOM.head, hx = west + HEAD.door, near = south + (editing ? 0 : ROOM.apron);
   editable({ id: "tide-stair", label: "Tide Halls: the stair down from the sea's bed", x: (east + west) / 2, z: (north + south) / 2, rot: 0, size: [east - west, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    [hx, RISE + 0.65, north, 1.64, 2.42],
+    ...[4, 10, 16, 22].map(k => [x0 - (k - 0.5) * T, k * r + 1, north, 1.52, 1.88])
+  ]);
   const span = (k) => (k === 0 ? [x0, east] : k === n ? [west, x1] : [x0 - k * T, x0 - (k - 1) * T]);   // from where to where (west, east) level k reaches
   // how high the floor is at x, level by level; how high the wanderer stands there (let down onto the next tread as it
   // comes to an edge); how far the hall has risen when the wanderer is there (evenly, a line through the treads'
@@ -232,6 +237,7 @@ export const makeTideStair = (kit) => {
       onFloat = lift.up() && inMouth(walker);
       jerk = Math.max(0, jerk - dt);
       showShaft();
+      reef(t);
       exit.frame(t);
     },
   };

@@ -22,11 +22,11 @@
    lies there for good, in the lamp's warm light: over the gap while
    the slab stands broadside.
 
-   The pale patch on the floor is the way back to the two rings. It is
-   bare: plain shapes and the joints of the stone, to judge the room
-   by. It follows the room of the two rings.
+   The pale patch on the floor is the way back to the two rings.
+   It follows the room of the two rings.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -134,6 +134,7 @@ export const makeTurnSlab = (kit) => {
 
   const exit = exitLight({ cx, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "east");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [cx], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
 

@@ -46,6 +46,8 @@ const POINTER = { at: [16.1, 17.2], leans: 46.8, long: 1.7, tall: 1.3, thick: 0.
 const BRONZE = "light-dark(#d9a93f, #e0b455)";    // bronze, the colour of the watch and the key
 const BRONZE_DK = "light-dark(#b98a2e, #a8843a)";   // …and its sides, which lie in their own shade
 const CUT = 0.03;   // how far over the stone a drawn line lies, so that it is not lost in it
+const ETCH = { count: 36, major: 3, deep: 0.42, short: 0.2 };   // twelve long hour marks between the finer cuts on each face of the band
+const CLOTH = { from: 0.28, to: 0.92, end: 0.77, reach: 0.39 };   // the sail of a spoke, in shares of the radius inside the band
 
 // how the ring lies, worked out once: its middle, the way to its low point (low), the way its near side runs (side), its
 // axis (up), each as a direction in the dome's own space
@@ -123,11 +125,25 @@ export const makeRing = ({ kit, high, fineInk, dome, taken }) => {
     const a = (i / 56) * Math.PI * 2, b = ((i + 1) / 56) * Math.PI * 2;
     drawn.push(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(b) * r, y, Math.sin(b) * r);
   }
+  for (let i = 0; i < ETCH.count; i++) {
+    const a = i / ETCH.count * Math.PI * 2, outside = R.r + half;
+    const inside = outside - R.wide * (i % ETCH.major ? ETCH.short : ETCH.deep);
+    for (const y of [-th - CUT, th + CUT]) drawn.push(outside * Math.cos(a), y, outside * Math.sin(a), inside * Math.cos(a), y, inside * Math.sin(a));
+  }
+  // The same fabric as the windmills. The spokes catch the wind well
+  // inside the rim, leaving its full width clear for the ride.
+  const cloth = flat("peach", { side: THREE.DoubleSide });
   for (let i = 0; i < F.spokes; i++) {
     const a = (i / F.spokes) * Math.PI * 2 + 0.4, long = R.r - half - F.hub[0];
     const spoke = new THREE.BoxGeometry(long, F.spoke[1], F.spoke[0]).translate(F.hub[0] + long / 2, 0, 0).rotateY(a);
     spin.add(new THREE.Mesh(spoke, bronze));
     drawn.push(...edges(spoke));
+    const r = R.r - half, point = (u, w) => [u * r, 0, F.spoke[0] / 2 + w * r];
+    const sail = new THREE.BufferGeometry();
+    sail.setAttribute("position", new THREE.Float32BufferAttribute([...point(CLOTH.from, 0), ...point(CLOTH.to, 0), ...point(CLOTH.end, CLOTH.reach)], 3));
+    sail.rotateY(a);
+    spin.add(new THREE.Mesh(sail, cloth));
+    drawn.push(...edges(sail));
   }
   spin.add(lines(drawn, fineInk, { sub: 0.2 }));
   // what a click on the ring hits: its low side, a flat round as wide as the band there, not drawn

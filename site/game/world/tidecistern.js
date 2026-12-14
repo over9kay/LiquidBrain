@@ -49,6 +49,7 @@
    place by. With reduced motion the water stands at its new level at
    once, and the float with it.
 ------------------------------------------------------------------- */
+import { makeReef } from "./tidereef.js";
 import * as THREE from "three";
 import { DOORWAY } from "./lampkit.js";
 import { HALL, WAY, TIDE, WHEEL, FLOAT, makeTideKit } from "./tidekit.js";
@@ -104,6 +105,11 @@ export const makeTideCistern = (kit) => {
   const P = PAD, px = cx + P.x, fx0 = px - P.wide / 2, fx1 = px + P.wide / 2, fz0 = face + P.gap, fz1 = fz0 + P.deep;
   const bx0 = x0 + POOL.west, bx1 = fx1 + POOL.east, bz1 = face + POOL.deep, B = POOL.drawn;
   editable({ id: "tide-cistern", label: "Tide Halls: the Cistern (it follows the Sill)", x: cx, z: (south + north) / 2, rot: 0, size: [ROOM.wide, H, ROOM.deep], can: "" });   // lists it in the local map editor
+  const reef = makeReef(kit, HALL, g, [
+    [cx + 3.4, 0.48, north, 1.16, 2.1], [cx + 7.5, 0.48, north, 1.16, 2.1],
+    [cx - 8.25, G + 0.52, north, 1.22, 2.05],
+    [x0, 1.1, face + 4, 2.65, 8.3, 1], [x1, 1.1, face + 7.7, 2.04, 5.8, -1]
+  ]);
 
   /* ---------- the hall: its floor round the basin, the walls, the two galleries, and the joints of the blocks ---------- */
   const both = { side: THREE.DoubleSide }, floor = flat(HALL.floor, both), side = flat(HALL.side, both), back = flat(HALL.back, both), deep = flat(HALL.deep, both);
@@ -339,6 +345,7 @@ export const makeTideCistern = (kit) => {
       show(t);
       basin.frame(t);
       pool.frame(t);
+      reef(t);
       exit.frame(t);
     },
   };

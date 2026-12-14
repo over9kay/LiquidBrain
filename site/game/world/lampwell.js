@@ -72,10 +72,11 @@
    that the wanderer's floor is the ground there as everywhere
    (`frame`).
 
-   It is bare: plain shapes and the joints of the stone, to judge the
-   place by. It lies north of the foot of the stair and follows it.
+   The suspended lamp has a bronze cage. Above the rows of galleries
+   are the old winding wheels. The whole shaft follows the quarry.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { lanternFrame, shaftWorks } from "./lampworks.js";
 import { STONE, DOORWAY, WAY, WARM, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -255,6 +256,7 @@ export const makeLampWell = (kit) => {
     }
   }
   g.add(solid(ledge.top, STONE.floor), solid(ledge.face, STONE.back));
+  shaftWorks(kit, g, round, SHAFT, LEDGES, DOORS);
 
   /* ---------- the Great Lamp on its chain, the light from far above, and the glint at the bottom ---------- */
   const lamp = new THREE.Group(), A = LAMP, glass = flat(STONE.dark), metal = flat(STONE.block), lampLines = [];
@@ -266,6 +268,7 @@ export const makeLampWell = (kit) => {
   const point = new THREE.Mesh(new THREE.CylinderGeometry(A.wide[1] * 1.1, 0.05, A.point, A.sides), metal);
   point.position.y = -A.point / 2;
   lamp.add(body, cap, point);
+  lanternFrame(kit, lamp, A);
   // its frame: a bar down every corner, a band round its middle, and the rims of its cap and its foot
   const corner = (i, r, y) => { const a = (i / A.sides) * Math.PI * 2; return [Math.sin(a) * r * 1.01, y, Math.cos(a) * r * 1.01]; };
   for (let i = 0; i < A.sides; i++) {

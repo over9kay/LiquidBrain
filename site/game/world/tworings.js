@@ -23,11 +23,11 @@
    Once the Great Lamp burns (world/lampwell.js) both shadows lie
    over their gaps for good, in the lamp's warm light.
 
-   The pale patch on the floor is the way back to the first gap. It
-   is bare: plain shapes and the joints of the stone, to judge the
-   room by. It follows the first gap.
+   The pale patch on the floor is the way back to the first gap.
+   It follows the first gap.
 ------------------------------------------------------------------- */
 import * as THREE from "three";
+import { vault } from "./lampworks.js";
 import { STONE, WAY, DOORWAY, makeLampKit } from "./lampkit.js";
 
 /* tweak freely */
@@ -134,6 +134,7 @@ export const makeTwoRings = (kit) => {
 
   const ex = cx + ENTRY, exit = exitLight({ cx: ex, z: south - 0.3, wide: WAY.wide, long: WAY.long, spread: WAY.spread, color: WAY.color, strength: WAY.strength });
   g.add(exit.group);
+  vault(kit, g, cx, north, south, hw, H, "east");
   g.add(nearWall({ x0: cx - hw, x1: cx + hw, z: south - 0.3, doors: [ex], tall: H, apron: near - south }));   // where the wall on your side stands
   g.add(lines(joints, seams.ink), lines(firm, inkLine(STONE.carve, 1.6, { over: 0.02, wob: 0.6, opacity: 0.6 })));
 
