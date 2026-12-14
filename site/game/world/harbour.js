@@ -2,6 +2,8 @@
    steps mark the way down. Only build the town when someone visits it. */
 import * as THREE from "three";
 import { makeEchoStones, GAP } from "./echostones.js";
+import { makeVoyage } from "./voyage.js";
+import { makeHelm } from "./helm.js";
 import { makeQuarter } from "./quarter.js";
 import { makeDome } from "./dome.js";
 
@@ -23,7 +25,7 @@ export const makeHarbour = (kit) => {
   const entry = point(0, D.in), home = point(0, D.home);
   const meshes = [], own = [], flags = [];
   const block = (x, z, width, length) => own.push({ box: bounds(x, z, width, length) });
-  let quarter, stones;
+  let quarter, stones, voyage, helm;
   let built = false;
   const ensure = () => {
     if (built) return false;
@@ -48,8 +50,8 @@ export const makeHarbour = (kit) => {
     };
     makeDome(kit, g, D.north - 6.5);
     quarter = makeQuarter(kit, g, block);
-    const sea = solid(new THREE.PlaneGeometry(4600, 4600), 0, -26, 0, coat("sea-wash"));
-    sea.rotation.x = -Math.PI / 2;
+    voyage = makeVoyage(kit, g);
+    helm = makeHelm(kit, g, { solid, coat, timber, meshes, block, point });
     // Four pieces leave an actual opening above the sea.
     const plank = (l, r, back, front) => timber((l + r) / 2, -0.64, (back + front) / 2, r - l, 1.26, front - back, "ochre");
     const a = GAP.z - GAP.d / 2, b = GAP.z + GAP.d / 2;
@@ -100,10 +102,13 @@ export const makeHarbour = (kit) => {
     return true;
   };
   if (kit.editing) ensure();
-  return { box, own, meshes, entry, home, ensure, point, origin: g.position, stones: () => stones, open: true, shut: () => true,
+  return { box, own, meshes, entry, home, ensure, point, origin: g.position, stones: () => stones, helm: () => helm, open: true, shut: () => true,
     frame: (t, walker, dt, state, active) => {
       if (!built || !scene.visible) return;
-      quarter.frame(t, walker.x - g.position.x, walker.z - g.position.z);
+      const x = walker.x - g.position.x, z = walker.z - g.position.z;
+      quarter.frame(t, x, z);
+      voyage.frame(t, x, z, state.region);
+      helm.frame(dt, t, z, state);
       stones.draw(dt, { z: walker.z - g.position.z }, state, active);
       const k = kit.editing ? 1 : THREE.MathUtils.smoothstep(walker.z - g.position.z, WHARF.low, WHARF.full);
       for (const [i, { post, flag }] of flags.entries()) {

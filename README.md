@@ -25,6 +25,7 @@
   - **Above the sea** the current in the drowned avenue reaches the roof of an old building. Its bells have an answer in the sky. A round pool leads back under the water.
   - **The Silent Harbour** is reached by the stair that unfolds from the whale. Between the market and the mills a silhouette keeps to the side streets. The striped landing at the south end brings you back.
   - **Echoes.** Look for a tablet with two cloaks. Walk from it to a bell, then listen for a second traveller. What one cannot hold alone, the two can.
+  - **Four seas.** In the silent town a wheel turns under the dome. Each change of sky opens a different shutter.
 - A touch on a fossil shell leaves a pearl lit. Find a second one and the two places are a step apart. With three, look at the planet.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
@@ -103,6 +104,8 @@ site/                     The website: only this folder is published
       quarter.js          Crooked houses, market, mills and the figure in the street
       memory.js           A replay of the wanderer's own walk
       echostones.js       The gate, falling span and two bell towers
+      helm.js             The wheel, shutters and the lenses for the dome
+      voyage.js           Four changing skies above the whale
       harbour.js          The landing on the back of the whale
       gangway.js          The folding stair and the path up it
       dome.js             The observatory seen from the wharf

@@ -73,6 +73,8 @@ In the harbour the windows light one after another as you draw close. The mills 
 
 A string of beads marks the way a traveller actually walked. The second traveller wears a translucent cloak. In still mode the full trail and the last pose appear together. The plates, metal and moving parts change colour or position even when sound is off.
 
+On the whale, a shape on the helm and the matching open shutter identify the sky. Each change waits until the traveller rests, and with reduced motion it waits for a deliberate turn of the wheel. Draw distant thunder with rain and a forked line. Never flash the screen.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.
