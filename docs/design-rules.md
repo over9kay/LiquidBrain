@@ -63,6 +63,8 @@ On the plain underneath, wind strokes retrace their paths and smoke curls into t
 
 In the four temples, keep moving details close to their source. The old bronze, windmills and plants belong to the architecture. A shoal follows the depth of its own pool and the long swimmers stay behind their own glass. In reduced motion the sails and sea life hold a pose and the water still answers a turn of the wheel.
 
+A fossil shell shows the places it remembers in three small pearls of light. Its visitor holds its wings open for reduced motion. The wind at the last vane is drawn with three drifting leaves. With reduced motion they hang in the direction of travel.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

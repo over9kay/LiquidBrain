@@ -256,7 +256,7 @@ export const makeTideFloats = (kit) => {
   // the weir: whoever turns it from there is carried down); the windlass from the landing
   const atWeir = () => on === "weir" || (on === "float" && up()) || (on === "row" && joined()) || (on === "land" && through());
   const stand = (i) => (i === LOW ? (on === "floor" ? spot(shaftX + STAND.floor[0], STAND.floor[1]) : on === "float" && down() ? spot(shaftX + STAND.float[0], STAND.float[1]) : null)
-    : i === HAUL ? (on === "land" ? spot(windX + N.stand[0], N.stand[1]) : null)
+    : i === HAUL ? (on === "land" || ((on === "row" || on === "weir") && through()) ? spot(windX + N.stand[0], N.stand[1]) : null)
     : i === LIFT && on === "float" && up() ? spot(ax0 + OVER.lift, OVER.stand)
     : atWeir() ? spot(wmid, OVER.stand) : null);
   const turn = (i) => {

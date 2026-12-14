@@ -104,6 +104,8 @@ Each plan has an "Open calls" table: what is still Claude's proposal and not yet
 
 Nirodha keeps the original progress and sound keys. Progress stays in the browser on each origin. The old subdomain's /nirodha/ path still opens the game with saves kept there. The game has the reversed plain, the returning copy, the lantern’s shade, the trees at his hour and the newly built cottage and torch posts. In the Ring, check the sundial against the watch and the planet. The first dune can be crossed on foot. The new sounds obey the effects volume. No new save fields.
 
+Phase 7 added optional return journeys between three fossil shells. A new game keeps no lit pearls. Older saves still work. The temple entrances, clues and click targets have had a playtest pass. See Discovery and return journeys in the technical guide.
+
 ## Open ends
 
 - **What lies above the sea's surface** in the fourth time, and anything SAIL is to reach up there, is unplanned. The owner has not asked for a next plan yet. Ask before building.

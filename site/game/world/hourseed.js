@@ -25,6 +25,7 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { EARTH, GREEN } from "./hourgarden.js";
+import { POD } from "./hourorchard.js";
 import { TRUNK, GAP, EYE } from "./hourgrove.js";
 import { TILE, cornice, frond } from "./hourtrim.js";
 
@@ -32,6 +33,7 @@ import { TILE, cornice, frond } from "./hourtrim.js";
 // the bed: where its middle lies, how wide (east to west) and how long it is, and how far east of it the wanderer
 // stands to set the seed
 const BED = { at: [24.5, 0], size: [5, 6], stand: 0.9 };
+const TAG = { wide: 1.15, tall: 1.46, up: 1.58, pod: 0.19 };   // the clay plant label: width, height, centre above the earth and half the width of the painted pod
 const SAPLING = { tall: 1.1, thick: 0.07, leaf: [0.22, 0.5] };   // the sapling: its stem, and its two leaves (width, length)
 const DEAD = { tall: 8.5, thick: 0.5, lean: 0.32 };              // the dead trunk now: how tall, how thick at its foot, how far it leans toward the tower (radians)
 // the giant far ahead. top: where its trunk ends, measured from its foot (how far toward the tower, how high);
@@ -66,6 +68,21 @@ export const laySeed = (looks, top) => {
   const bed = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.5, bd).translate(bx, 0.25, bz));
   bed.visible = false;
   then.hit(bed, "hourbed");
+  // Only this bed carries a label. The same orange pod hangs in the orchard and on the
+  // bedroll. A small hollow in the earth closes when the sapling breaks through.
+  const M = TAG, face = new THREE.BoxGeometry(M.wide, M.tall, 0.12).translate(0, M.up, 0);
+  const tag = then.stand(bx - bw * 0.25, bz - bd * 0.33, 0, [
+    [new THREE.BoxGeometry(0.13, M.up, 0.12).translate(0, M.up / 2, -0.07), stone[1]],
+    [face, flat("peach")],
+  ], square(0.15), M.up + M.tall / 2, { small: true, blocks: false });
+  const pod = new THREE.CircleGeometry(M.pod, 16).scale(1, 2, 1).translate(0, M.up - 0.07, 0.08);
+  tag.add(new THREE.Mesh(pod, flat(POD)), kit.lines([...then.edges(pod), 0, M.up + M.pod * 2 - 0.07, 0.09, 0, M.up + 0.55, 0.09], then.fine));
+  const label = new THREE.Mesh(face);
+  label.visible = false;
+  tag.add(label);
+  then.hit(label, "hourbed");
+  const empty = then.when((state) => !state.seed);
+  empty.floor(new THREE.CircleGeometry(0.56, 20), empty.ground("rock-dark"), 2, bx, bz);
   const S = SAPLING, leaf = new THREE.ConeGeometry(S.leaf[0], S.leaf[1], 5).translate(0, S.leaf[1] / 2, 0);
   then.when((state) => state.seed).stand(bx, bz, 0, [
     [new THREE.CylinderGeometry(S.thick * 0.7, S.thick, S.tall, 5).translate(0, S.tall / 2, 0), stone[1]],

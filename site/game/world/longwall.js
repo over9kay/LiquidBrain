@@ -3,7 +3,8 @@
    shadow's doorway is moved along a wall.
 
    A wide room with a long back wall. In the lantern's light three
-   thin frames show on that wall, each as big as a doorway. Before the
+   thin frames show on that wall, each as big as a doorway. One has
+   a cut above its point matching the arch's keystone. Before the
    wall an arch stands on a rail in the floor, and in the middle of
    the room is a ring. Set the lantern down in the ring and the arch's
    shadow is a doorway on the wall, as in the wing's first room. Click
@@ -26,8 +27,8 @@
 ------------------------------------------------------------------- */
 import * as THREE from "three";
 import { vault } from "./lampworks.js";
-import { STONE, WAY, DOORWAY, ARCH, makeLampKit } from "./lampkit.js";
-import { FLAME_OUT } from "./lantern.js";
+import { STONE, WAY, DOORWAY, ARCH, keyCut, makeLampKit } from "./lampkit.js";
+import { FLAME_OUT, FLAME_HIGH } from "./lantern.js";
 
 /* tweak freely */
 const AWAY = { east: 0, north: 36 };   // where the room lies from the doorway that leads to it: its middle this far east, and its open side this far north (the rock between is not drawn)
@@ -87,6 +88,11 @@ export const makeLongWall = (kit) => {
   const grown = (ringZ - FLAME_OUT - north) / (ringZ - FLAME_OUT - railZ), frames = R.stops.map(x => ringX + x * grown);
   const frameInk = inkLine(STONE.drawn, FRAME.pen, { over: 0, wob: 0.4, opacity: FRAME.dark });
   frames.forEach((x) => { const o = lines(doorSegs(1), frameInk); o.position.set(x, 0, north + f * 3); g.add(o); });
+  // The cut above the stair is the arch's own mark grown about the flame, as its shadow will be.
+  const notch = lines(keyCut(0), frameInk);
+  notch.position.set(frames[OPENS], FLAME_HIGH * (1 - grown), north + f * 3);
+  notch.scale.set(grown, grown, 1);
+  g.add(notch);
   const shadow = archShadow(g, { wall: north, from: cx - hw, to: cx + hw });
   const openX = frames[OPENS], way = new THREE.Group(), mouthMat = flat(STONE.dark, { transparent: true, opacity: 0, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), mouth = doorFill(mouthMat);
   way.position.set(openX, 0, north + f * 2);

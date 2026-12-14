@@ -59,6 +59,7 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  ...["avenue", "rock", "hours"].map(id => ({ label: "Fossil shell heard by the " + id, get: p => !!p.shells?.[id], set: (p, on) => { p.shells = { ...p.shells, [id]: on }; } })),
   { label: "Lantern picked up", get: p => !!(p.lantern && p.lantern.held), set: (p, on) => { p.lantern = on ? { held: true } : null; } },
   { label: "Lantern holds the blue flame", get: p => !!(p.lantern && p.lantern.blue), set: (p, on) => { p.lantern = on ? { held: true, blue: true } : p.lantern ? { held: true } : null; } },
   { label: "Lantern holds the hearth's warm flame too (blue heart, warm rim)", get: p => !!(p.lantern && p.lantern.warm), set: (p, on) => { p.lantern = on ? { held: true, blue: true, warm: true } : p.lantern ? { held: true, blue: !!p.lantern.blue } : null; } },
