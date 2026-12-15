@@ -88,7 +88,7 @@
    thirdHand the third hand has been taken from the great dial in that tower's hour chamber: it is carried across the
              bedroll, a tool for what comes after the three temples
    harbour   paired mechanisms in the town, and the walk the last stone heard, current sky, four glass charts,
-             the order of the four little worlds and the gift of the rabbit
+             the order of the four little worlds, the gift of the rabbit and three home duets
    song      how many bells of the surface tune have sounded in order. At three, the whale is awake for good
    shells    the fossil shells heard on the plain, by name (avenue, rock and hours). null until the first is touched
    tide      the Tide Halls under the sea's bed, { sill, cistern, lock, floats, deep }: for each hall { level, dir, on }: at which
@@ -123,7 +123,7 @@ import { goodTrail } from "./world/memory.js";
 const KEY = "liquidbrain.progress.v1";
 const RESET_WORD = "reset";   // liquidbrain.games/?reset forgets the saved game before it loads (see below)
 
-const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, tide: null, shells: null, song: 0, harbour: { scores: 0, trace: null, region: 0, charts: 0, orbs: "2031", seen: false, gift: false }, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
+const fresh = () => ({ walker: null, bunny: null, night: true, flower: null, lantern: null, key: false, door: false, elder: null, gate: false, watch: false, inside: false, dial: false, dialHand: false, dialThird: 0, time: "now", below: false, runes: null, cellar: null, windows: 0, panes: 0, well: null, ruins: null, pointer: false, thirdHand: false, hours: null, tide: null, shells: null, song: 0, harbour: { scores: 0, trace: null, region: 0, charts: 0, orbs: "2031", seen: false, gift: false, keeps: 0 }, embraces: 0, cloaks: 0, distance: 0, playtime: 0 });
 
 /* start over from nothing, as on a very first visit: everything is forgotten, the tree's leaves and the red scarf too.
    Used by the three-finger hold on a touch screen (reset.js), the debug window, and the ?reset link below */
@@ -163,6 +163,7 @@ const load = () => {
     h.seen = h.seen === true || h.orbs === "0123";
     if (h.seen) h.orbs = "0123";
     h.gift = h.seen && h.gift === true;
+    if (!Number.isInteger(h.keeps) || h.keeps < 0 || h.keeps > 7) h.keeps = 0;
     const r = h.trace;
     if (!r || ![0, 1, 2].includes(r.row) || ![-1, 1].includes(r.side) || (r.row === 1 && r.side === 1) || !goodTrail(r.path)) h.trace = null;
     return p;

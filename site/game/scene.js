@@ -107,6 +107,7 @@ import { layout } from "./layout.js";
 import { progress, returning, save, restart, reset } from "./progress.js";
 import { makeReset } from "./reset.js";
 import { makeSky } from "./world/sky.js";
+import { makeHomeEchoes } from "./world/homeechoes.js";
 import { makeShells } from "./world/shells.js";
 import { GAP } from "./world/echostones.js";
 import { makeOrrery } from "./world/orrery.js";
@@ -229,6 +230,7 @@ const flameClue = part("flameclue", "Places", makeFlameClue, () => ({ torch: mou
 /* ---------- the wilted flower near the start (flower.js) ---------- */
 const flower = part("flower", "Places", makeFlower);
 const flora = part("flora", "Plants", makeFlora);   // flora.js: trees, cactus, ferns, grass and flowers in a few clusters
+const homeEchoes = part("homeechoes", "Echoes on the plain", makeHomeEchoes);
 const shells = part("shells", "Places", makeShells);   // three fossil shells on the plain
 const seaStair = part("seastair", "Places", makeSeaStair, () => ({ gate: mountain.gate }));   // seastair.js: the head of the stair in the sea's bed and the paved way to it, in the fourth time
 const seaGrass = part("seagrass", "Plants", makeSeaGrass, () => ({ boxes: [...avenue.obstacles, tree, ...cottage.blocks, dryTree].map(o => o.box),
@@ -378,7 +380,7 @@ const AWAY = {   // the parts that are not there in a time, or on the plain unde
   now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
   new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
   sea: ["newstones", "underside", "cloak", "flower", "hourtrees"],
-  below: ["shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
+  below: ["homeechoes", "shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
 };
 AWAY.ajal = AWAY.now.filter(name => name !== "hourtrees");
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -460,7 +462,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [upwell.hit, upwell.sign, ...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [upwell.hit, upwell.sign, ...homeEchoes.meshes, ...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -509,6 +511,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
+    if (u.homeEcho) return { homeEcho: u.homeEcho };
     return u.upwell ? { upwell: true } : u.shell !== undefined ? { shell: u.shell } : u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.searing ? { searing: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
   // the planet hangs in the sky behind everything: the pointer is on it when nothing stands in front
@@ -784,6 +787,85 @@ const listen = (index) => {
       break;
     }
   });
+};
+
+/* The rabbit's gift comes home. Remember one walk at a time, keeping
+   the harbour's last complete recording separate. A touched star holds
+   its note as long as this duet lasts. No one has to beat a clock. */
+const PLAIN_DUET = { contact: 0.96, forget: 20, listen: 1.15 };    // feet on a note, range of the echo, reach on a walk
+let duet = null;
+const onPlain = () => progress.harbour.gift && !inside && !below && !underTower && !high && !editorStage.frame;
+const beginDuet = site => {
+  const { stone } = site;
+  homeEchoes.origin.copy(site.group.position);
+  homeEchoes.memory().begin(stone.x, stone.z);
+  duet = { site, voice: null, notes: new Set(), on: null, heard: false };
+  sounds.hour("bead");
+};
+const visitEcho = id => {
+  if (!onPlain()) return;
+  const target = homeEchoes.targets.get(id);
+  if (!target || target.hit.userData.off) return;
+  const site = homeEchoes.sites[target.index];
+  const walk = (item, then) => walkTo(item.at.clone(), () => {
+    if (busy() || !onPlain() || walker.position.distanceTo(item.at) > PLAIN_DUET.listen) return;
+    then();
+  });
+  // Each floating picture leads to the next shore, even in the sea.
+  // Arrive far enough back to see the next carving before stepping on it.
+  if (target === site.prize) {
+    walk(site.stone, () => {
+      const shores = homeEchoes.sites;
+      const next = shores[(site.index + shores.length - 1) % shores.length];
+      sounds.hour("orbit");
+      cross(() => { walker.position.copy(next.landing); sounds.hour("answer"); });
+    });
+    return;
+  }
+  if (target === site.stone || site !== duet?.site) {
+    walk(site.stone, () => {
+      beginDuet(site);
+      if (target !== site.stone) walkTo(target.at.clone());
+    });
+  } else walkTo(target.at.clone());
+};
+const duetFrame = (dt) => {
+  if (!duet) return;
+  const { site, notes } = duet, { bells, stars } = site;
+  const p = walker.position, origin = site.group.position, memory = homeEchoes.memory();
+  if (!onPlain() || p.distanceTo(origin) > PLAIN_DUET.forget) {
+    memory.clear();
+    duet = null;
+    return;
+  }
+  if (busy()) return;
+  const x = p.x - origin.x, z = p.z - origin.z;
+  const near = item => Math.hypot(p.x - item.at.x, p.z - item.at.z) < PLAIN_DUET.contact;
+  memory.sample(x, z, dt);
+  for (const star of stars) if (!notes.has(star) && near(star)) {
+    notes.add(star);
+    sounds.hour("glassUp");
+  }
+  const bell = bells.find(near);
+  if (bell && bell !== duet.on) {
+    if (memory.recording()) {
+      duet.voice = bell;
+      memory.finish(x, z);
+    }
+    sounds.hour(musicSide(bell.x));
+  }
+  duet.on = bell;
+  if (!memory.settled()) return;
+  if (!duet.heard) {
+    duet.heard = true;
+    sounds.hour(musicSide(duet.voice.x));
+  }
+  if (!bell || bell === duet.voice || notes.size !== stars.length) return;
+  progress.harbour.keeps |= 1 << site.index;
+  sounds.hour(progress.harbour.keeps === 7 ? "homeChord" : "twoVoices");
+  store();
+  memory.clear();
+  duet = null;
 };
 
 /* Through the fourth time's water. Follow the fish over the current or touch
@@ -1100,6 +1182,7 @@ renderer.domElement.addEventListener("click", e => {
   if (hit.orrery) { planets(hit.orrery); return; }
   if (hit.port) { visitPort(hit.port); return; }
   if (hit.sounder !== undefined) { soundRoof(hit.sounder); return; }
+  if (hit.homeEcho) { visitEcho(hit.homeEcho); return; }
   if (hit.shell !== undefined) { listen(hit.shell); return; }
   // the planet turns day into night and night into day, and answers (below); while the day turns and it rests, a click does nothing
   if (hit.planet) { if (planetReady()) { nightAim = nightAim ? 0 : 1; restFor = REST; sky.answer(); hail = { t: 0, right: sky.planet.x >= stage.clientWidth / 2 }; } return; }
@@ -1392,7 +1475,7 @@ let lensAtOnce = true;      // the place has just changed (the picture is dark):
 const setInside = (which) => {
   inside = which || false;
   // A new wash made on a night visit must take the current colours on its first frame.
-  if (inside && ROOMS[inside].room.ensure?.()) {
+  if (inside ? ROOMS[inside].room.ensure?.() : progress.harbour.gift && homeEchoes.ensure()) {
     const k = daylight.shown;
     daylight.shown = -1;
     if (k >= 0) setNight(k);
@@ -3084,6 +3167,7 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   // The stair's drawing is a child of a hidden room. A step at the same x out on the plain must never open the slab.
   if (inside === "ascent" || editorStage.frame) longStair.frame(dt, t, walker.position);
   shells.frame(t);
+  homeEchoes.frame(dt, t, walker.position, onPlain(), duet);
   upwell.frame(t, sailing() || !!editorStage.frame);
   surface.frame(dt, t, progress.song);
   orrery.frame(dt, t, progress.harbour);
@@ -3148,6 +3232,7 @@ export const debugTools = {
     const old = clue.box;
     return [
       { name: "Start", ...startAt() },
+      ...homeEchoes.sites.map(s => ({ name: s.name + " echo", ...south(s.landing, 0), keepsake: true })),
       ...shells.stations.map(s => ({ name: "Fossil shell (" + s.id + ")", ...south(s.step, 6) })),
       { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
       { name: "Above the sea (the bell roof)", ...south(surface.entry, 0), inside: "surface" },
@@ -3274,6 +3359,7 @@ const frame = (now) => {
   roofFrame(dt);
   streetFrame(dt, t);
   courseFrame(dt, moving);
+  duetFrame(dt);
   doorFrame();
   kindleFrame();
   warmFrame();

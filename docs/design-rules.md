@@ -77,6 +77,8 @@ On the whale, a shape on the helm and the matching open shutter identify the sky
 
 In the observatory each shape is a clue. Lifting a planet shows two arrows. A match lights the engraving below it. The rings and the planets move out of the way to show the little plain. With reduced motion all these changes happen in place in one frame.
 
+Back on the plain the paired cloaks always mean the start of a recording. A star can be lit by either traveller and stays lit until the duet ends. The picture revealed by each duet is also the way to the next place. In the still version show it at its full size at once.
+
 ## Words
 
 - Short, plain and calm. No marketing language, no exclamation marks, no emojis.

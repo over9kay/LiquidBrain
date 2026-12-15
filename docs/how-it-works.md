@@ -227,6 +227,14 @@ The four shutters show the sun, a tree, lightning and a star. Go to the open one
 
 When the order is `0123`, `harbour.seen` remembers the opening of the sphere. The avenue and its mountain turn out to be one small world among others. Touch the rabbit beneath them for the mark of two cloaks (`harbour.gift`). The stair behind the traveller leads back to the harbour. The room, its worlds and their drawings are in `world/orrery.js`. Look for `planets` in `scene.js` for the walk and the notes.
 
+**9f.** Touch the rabbit, go back down the stair, cross the harbour and take the little ferry on the roof. Look to the right of the shell by the mountain. The other carvings are north of the first shell and to the left of the one outside the Ring of Hours. They stay near the shells across all four times, including under water. The drawings are in `world/homeechoes.js` and `world/keepsakes.js`.
+
+Walk from the two cloaks to either bell. The echo will hold that side for as long as it takes. Walk to the other bell, passing through any little four-pointed stars along the way. A star stays lit for both voices. Touching a bell or a star first will take you to the start of the walk. Touch the two cloaks to start again. Going away or reloading clears this short performance. The last full walk on the whale is kept separately.
+
+When both bells and all the stars are lit, a picture rises. Touch the picture to go to the next carving. The lamp moth goes to the first stones, the paper boat to the Ring and the little whale to the mountain. The three pearls beneath each picture show which ones have appeared. The three bits of `harbour.keeps` remember the boat, moth and whale, in that order. This route has no effect on the fossil shells, the dial or the word on the first stone.
+
+Local testing. The debug window offers the harbour, its helm, the observatory and all three carvings. Going to a carving gives the traveller the gift for that visit and its saved game. Under Flags you can return a puzzle to its first state. The map editor moves the harbour and the observatory as rooms. The carvings are three separate pieces of the plain.
+
 ## Above the sea (phase 8)
 
 In the fourth time, spell SAIL on the first stone. Look north along the avenue. A split-tailed shoal follows a column of bubbles toward the disc shown in the deep chamber. Swim into the circle or touch the current to rise to the roof of a drowned building. The word alone still lets the wanderer swim anywhere in the sea. WIND does not catch in water.
