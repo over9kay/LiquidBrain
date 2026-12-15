@@ -67,7 +67,7 @@ const WAY_DARK = "light-dark(#46527c, #262b4c)";   // the dark of the opening, f
 const WAY = { wide: 3.4, spread: 1.2, long: 3.4, strength: 0.55 };   // that dark patch (exitLight in kit.js): its width, how much wider it gets, how far it reaches out, how strong it is
 
 export const makeFarSide = (kit) => {
-  const { scene, flat, shaded, inkLine, lines, boxEdges, hash, exitLight, nearWall, editable, editing, hall } = kit;
+  const { scene, flat, shaded, cast, inkLine, lines, boxEdges, hash, exitLight, nearWall, editable, editing, hall } = kit;
   const g = new THREE.Group();
   scene.add(g);
   const cx = hall.x, south = hall.z - AWAY, north = south - QUARRY.deep, hw = QUARRY.half;
@@ -82,6 +82,7 @@ export const makeFarSide = (kit) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts.flat()), 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mat);
     if (order !== undefined) m.renderOrder = order;
     g.add(m);
@@ -103,6 +104,7 @@ export const makeFarSide = (kit) => {
     return m;
   };
   const top = flat(TOP), lit = flat(FACE), shade = shaded(FACE);
+  const faces = [shade, lit, top, top, lit, shade];
   // the tools' marks: short slanting strokes in rows across a face (from a to b along the ground, up to its height)
   const marks = (ax, az, bx, bz, h, seed, out) => {
     const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, s = MARKS.long;
@@ -131,7 +133,9 @@ export const makeFarSide = (kit) => {
   }
 
   /* ---------- the pits, the stones that were never freed, and the one that was ---------- */
-  const pit = flat(PIT, { ...both, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), wall = shaded(FACE, { ...both, polygonOffsetFactor: -2, polygonOffsetUnits: -3 });
+  const pit = flat(PIT, { ...both, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  // The recessed face is painted flat on the floor, so its upward normal cannot tell the pen it lies in shade.
+  const wall = kit.pen.hatch(flat(FACE, { ...both, polygonOffsetFactor: -2, polygonOffsetUnits: -3 }), { tone: kit.SHADOW_PEN.tone });
   for (const [x, d, w, l] of PITS) {
     const [px, pz] = at(x, d), x0 = px - w / 2, x1 = px + w / 2, z0 = pz + l / 2, z1 = pz - l / 2;
     quad([[x0, 0.025, z0], [x1, 0.025, z0], [x1, 0.025, z1], [x0, 0.025, z1]], pit, -0.78);
@@ -139,18 +143,23 @@ export const makeFarSide = (kit) => {
     edges.push(x0, 0.03, z1 + PIT_WALL.deep, x1, 0.03, z1 + PIT_WALL.deep);
     edges.push(x0, 0.03, z0, x1, 0.03, z0, x1, 0.03, z0, x1, 0.03, z1, x1, 0.03, z1, x0, 0.03, z1, x0, 0.03, z1, x0, 0.03, z0);
     // the shadow under its south lip, where it drops away from you
-    for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7; fine.push(x0 + w * u, 0.03, z1 + PIT_LIP, x0 + w * u + 0.15, 0.03, z1 + 0.04); }
+    for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7; fine.push(x0 + w * u, 0.03, z0 - PIT_LIP, x0 + w * u + 0.15, 0.03, z0 - 0.04); }
   }
+  // Only the three stones out on the floor have room for a moving shadow. The posts straddle the stair.
+  const stone = (x0, x1, y0, y1, z0, z1) => {
+    block(x0, x1, y0, y1, z0, z1, faces);
+    g.add(cast([y0, y1].flatMap(y => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]])));
+  };
   const obstacles = [];
   for (const [x, d, w, h, t] of HELD) {
     const [px, pz] = at(x, d);
-    block(px - w / 2, px + w / 2, 0, h, pz - t / 2, pz + t / 2, [lit, shade, top, top, lit, lit]);
+    stone(px - w / 2, px + w / 2, 0, h, pz - t / 2, pz + t / 2);
     // the groove cut round its foot, all the way down, but not under it
     edges.push(...boxEdges(px - w / 2 - CUT, px + w / 2 + CUT, 0.03, 0.03, pz - t / 2 - CUT, pz + t / 2 + CUT));
     obstacles.push({ box: { minX: px - w / 2 - CUT, maxX: px + w / 2 + CUT, minZ: pz - t / 2 - CUT, maxZ: pz + t / 2 + CUT } });
   }
   const L = LYING, [lx, lz] = at(L.x, L.d), y0 = L.lift, wood = flat(WOOD);
-  block(lx - L.wide / 2, lx + L.wide / 2, y0, y0 + L.thick, lz - L.long / 2, lz + L.long / 2, [lit, shade, top, top, lit, lit]);
+  stone(lx - L.wide / 2, lx + L.wide / 2, y0, y0 + L.thick, lz - L.long / 2, lz + L.long / 2);
   for (const r of L.rollers) {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(L.roller, L.roller, L.wide + 0.8, 10), wood);
     log.rotation.z = Math.PI / 2;
@@ -191,16 +200,17 @@ export const makeFarSide = (kit) => {
   const P = POSTS, pw = P.wide / 2, hw2 = P.head[0] / 2, headTop = P.tall + P.head[1];
   for (const s of [-1, 1]) {
     const px = cx + s * P.aside, pz = north + pw;
-    block(px - pw, px + pw, 0, P.tall, pz - pw, pz + pw, [lit, shade, top, top, lit, lit]);
-    block(px - hw2, px + hw2, P.tall, headTop, pz - hw2, pz + hw2, [lit, shade, top, top, lit, lit]);
+    block(px - pw, px + pw, 0, P.tall, pz - pw, pz + pw, faces);
+    block(px - hw2, px + hw2, P.tall, headTop, pz - hw2, pz + hw2, faces);
     obstacles.push({ box: { minX: px - pw, maxX: px + pw, minZ: pz - pw, maxZ: pz + pw } });
     if (s < 0) {
-      // the cap: four faces up to a point, the west one in the shade
+      // the cap: four faces up to a point, the east one in the shade
       const tip = [px, headTop + P.cap, pz], c = [[px - hw2, headTop, pz + hw2], [px + hw2, headTop, pz + hw2], [px + hw2, headTop, pz - hw2], [px - hw2, headTop, pz - hw2]];
       for (let i = 0; i < 4; i++) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.Float32BufferAttribute([...c[i], ...c[(i + 1) % 4], ...tip], 3));
-        g.add(new THREE.Mesh(geo, i === 3 ? shade : lit));
+        geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, i === 1 ? shade : lit));
         edges.push(...c[i], ...tip);
       }
     } else {

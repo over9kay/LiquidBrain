@@ -19,8 +19,13 @@ const CLOAK = {
   rows: 16, around: 32,   // how finely it is built, from the shoulders down and around
   blown: 0.26,            // how far the hardest gust carries the hem, in units
   trail: 0.19,            // how far the hem trails behind while walking
-  step: 0.018,            // how far the hem swings from side to side with each step
-  follow: 4.5,            // how quickly a stretch of cloth follows the one above it (lower = softer and later)
+  step: 0.037,            // how far the hem swings from side to side with each step
+  follow: 15,             // response rate of the cloth near the collar, per second
+  drag: 0.76,              // damping ratio of the suspended hem
+  lift: 0.33,              // lifting of the hem where wind or a knee pushes it out
+  curl: 0.08,              // sideways sweep of the hem as the body turns
+  pleats: 6, depth: 0.043,  // broad pleats that fan from the shoulders and open with each step
+  bend: 0.84,              // how far the broad shading follows the folds
   lags: 5,                // into how many stretches it is cut for that, from the shoulders to the hem
   pressed: 0.4,           // the side the wind presses against the body gives way only this much; the far side swings out in full
   billow: 0.3,            // how far the far side also fills with air, as a share of how far the hem is carried
@@ -35,7 +40,7 @@ const SCARF = {
   lift: 2.3,              // how strongly the hardest gust lifts it (1 = as strongly as its weight pulls it down)
   trail: 1.1,             // how strongly walking streams it out behind
   rise: 0.5,              // walking also takes this much of its weight off it, so it streams out over the bedroll
-  follow: 7,              // how quickly each piece follows the one before it (lower = softer and later)
+  follow: 14,              // how quickly each piece follows the one before it (lower = softer and later)
   wave: [0.05, 0.42, 0.22],   // the wave that runs along it: how wide in still air, how much wider in the hardest gust, how much wider while walking
   pace: 3.4,              // how quickly that wave runs (higher = quicker)
   ripple: 1.2,            // how much of that wave goes up and down the ribbon while it streams out
@@ -60,10 +65,16 @@ const STILL_AIR = { x: 1, z: 0, force: 0 };
 
 /* the walk. The legs stay what they are, two sticks of ink that taper to a point, with no feet; each now bends at a knee */
 const STRIDE = {
-  swing: 0.72,   // how far each leg swings forward and back from the hip, in radians. This sets the length of a step, and the steps
-                 // are counted off against the ground walked, so the leg that carries the figure never slides. How many steps
-                 // a second that makes follows from how fast the figure is moved (WALK_SPEED in walking.js: about three and a half)
-  knee: 0.8,     // how far the knee bends while the leg is brought forward, in radians
+  swing: 0.72,   // nominal half swing in radians, used to set step length. Distance walked sets cadence.
+                 // The actual reach is a little shorter as the knee bends to cushion each handover.
+  hip: 0.1,      // how far either leg is set from the middle
+  roll: 0.94,    // soften the handover at the ends of the planted stroke
+  give: 0.052, flex: 0.006,   // bend under the weight at midstep, clearance at full reach
+  clear: 0.128,  // height of the returning tip
+  lean: 0.082, sway: 0.022,   // forward lean and weight over the supporting leg
+  lift: 0.43,    // how much of the body's dip the neck absorbs
+  full: 2.7,     // speed in units per second at which the whole stride is used
+  settle: 12,    // rate at which a step blends into a standstill
   thigh: 0.5,    // how much of the leg is above the knee (0..1)
 };
 /* flying. With the wind's name spelled the wanderer leaves the ground. Staying in one place it floats upright, its cloak open
@@ -80,6 +91,7 @@ const FLIGHT = {
   under: [0.3, 1.5],     // under way: slower than the first it stays in one place, from the second on the cloak is spread in full (units a second)
   faces: [0.2, 0.8],     // …and it faces its way: turned further from it than the first it keeps the cloak about it, from the second on the cloak is spread in full (1 = it faces its way exactly, 0 = it stands sideways to it)
   spread: [6, 3.2],      // how quickly it spreads the cloak as it sets off, and folds it again as it stops (per second)
+  tip: 0.15, slip: 0.09, // lift and sweep of the free corner in a bank
   lean: [0.5, 0.68],     // how far it tips forward: just under way, and at its max speed (radians)
   heave: 0.03,           // picking up speed tips it further forward and braking rears it up: by this many radians for each unit a second it gains or loses in a second…
   heaveMost: 0.22,       // …and never by more than this
@@ -203,7 +215,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 /* kneeling down and reaching into something (the hollow trunk), and the pocket watch that is found there */
 const KNEEL = { drop: 0.4, lean: 0.12, legs: [0.98, 1.12], nod: 0.32 };   // kneeling: how far the figure comes down, how far it bends forward (radians), how far each leg folds back, how far the head bows
 /* climbing steps or stairs: the leg brought forward is lifted higher and its knee bent further, and the body leans into the climb */
-const CLIMB = { thigh: 0.45, knee: 0.7, lean: 0.12 };   // at a full climb: how much further the thigh is raised as the leg comes forward, how much further the knee bends then (both radians, on top of the walk), how much more it leans forward
+const CLIMB = { thigh: 0.13, knee: 0.18, lean: 0.12 };   // at a full climb: extra clearance in units, extra knee bend in radians, how much more it leans forward
 /* holding up what it carries, high above its head (the lantern to the blue torch's flame): the arm on the lantern's side */
 const HOLD = { aim: -3, out: 0.1 };   // which way the arm points then (radians, 0 = hanging down, -pi straight up), and how far out to its own side
 const ARM = { long: 0.85, thick: 0.05, hand: 0.058, at: [0.17, 1.32, 0.1], into: -1.3, up: -1.95, out: -0.4 };   // the arm that comes out from under the cloak: its length, half its thickness, the hand, where the shoulder is, which way it points when it reaches in and when it holds something up (radians, 0 = hanging down), and how far it points away from the body to its own side (less than 0: across the front of the body)
@@ -262,12 +274,14 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
 
   // legs: two thin sticks of ink that taper to a point, poking out from under the cloak. Each swings from the hip
   // and bends at the knee; the stick is cut in two there, and both halves keep the one taper
-  const STEP = 2 * LEG * Math.sin(STRIDE.swing);   // the ground one step covers: from the leg's furthest reach forward to its furthest back
+  const STEP = 2 * LEG * Math.sin(STRIDE.swing);   // ground covered in one step
+  const reachAtStep = STEP / Math.PI * Math.asin(STRIDE.roll) / STRIDE.roll;
+  const dropAtStep = LEG - Math.sqrt(LEG * LEG - reachAtStep * reachAtStep) + STRIDE.flex;
   const THIGH = LEG * STRIDE.thigh, SHIN = LEG - THIGH, KNEE_THICK = 0.05 + (0.007 - 0.05) * STRIDE.thigh;
   const knees = [];
   const legs = [-1, 1].map(side => {
     const hip = new THREE.Group();
-    hip.position.set(0.1 * side, LEG, 0);
+    hip.position.set(STRIDE.hip * side, LEG, 0);
     const thigh = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, KNEE_THICK, THIGH, 6), ink), hip);
     thigh.position.y = -THIGH / 2;
     const knee = new THREE.Group();
@@ -275,6 +289,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     hip.add(knee);
     knees.push(knee);
     const shin = add(new THREE.Mesh(new THREE.CylinderGeometry(KNEE_THICK, 0.007, SHIN, 6), ink), knee);
+    shin.name = "shin";
     shin.position.y = -SHIN / 2;
     hip.rotation.z = 0.05 * side;   // a touch closer together at the feet
     model.add(hip);
@@ -377,9 +392,32 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   model.add(ribbonEdge);
   const spine = Array.from({ length: N + 1 }, () => new THREE.Vector3());   // the ribbon's middle line, from the knot to its end
   const pull = Array.from({ length: N }, () => new THREE.Vector3());        // what tugs at each piece just now: wind and walking, each piece a little later than the one before
-  const sway = Array.from({ length: CLOAK.lags }, () => ({ x: 0, z: 0 }));  // how far the cloak is carried, from the shoulders (first) to the hem (last)
+  const sway = Array.from({ length: CLOAK.lags }, () => ({ x: 0, z: 0, vx: 0, vz: 0 }));  // how far the cloak is carried, from the shoulders (first) to the hem (last)
   const lying = new Float32Array(N + 1).fill(1);   // how much each point of the ribbon lies on the cloak (1) or hangs free (0)
   let settled = false;   // the first frame puts cloth and ribbon where they come to rest, with nothing to catch up on
+  // A turn leaves the free end briefly pointing along the old path.
+  // Change to the body's new coordinates before applying any forces.
+  let clothFacing = 0;
+  const carry = (p, angle) => {
+    const c = Math.cos(angle), s = Math.sin(angle), x = p.x;
+    p.x = c * x - s * p.z;
+    p.z = s * x + c * p.z;
+    if (p.vx === undefined) return;
+    const vx = p.vx;
+    p.vx = c * vx - s * p.vz;
+    p.vz = s * vx + c * p.vz;
+  };
+  // Solve the damped spring over the elapsed time. The hem hangs free
+  // longer than the shoulders and settles just past its resting place.
+  const hang = (p, x, z, rate, dt) => {
+    const decay = rate * CLOAK.drag, w = Math.sqrt(rate * rate - decay * decay);
+    const damp = Math.exp(-dt * decay), c = Math.cos(w * dt) * damp, s = Math.sin(w * dt) * damp / w;
+    const u = p.x - x, v = p.z - z;
+    p.x = x + (c + decay * s) * u + s * p.vx;
+    p.z = z + (c + decay * s) * v + s * p.vz;
+    p.vx = (c - decay * s) * p.vx - rate * rate * s * u;
+    p.vz = (c - decay * s) * p.vz - rate * rate * s * v;
+  };
   // a bedroll strapped across the back
   const bed = add(new THREE.Mesh(new THREE.CapsuleGeometry(BEDROLL.thick, BEDROLL.long, 3, 10), roll));
   bed.rotation.z = Math.PI / 2;
@@ -550,10 +588,13 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const capeAt = (u, down, into, out = null) => {
     const s = shape, side = Math.abs(u), far = down * hem(u);
     const past = ease((far - CAPE.hand) / (EDGE - CAPE.hand)) * side * side;   // beyond where the hands hold it, toward the points of the wings
-    const turn = u * (s.fan - s.sweep * past) / s.sin, c = Math.cos(turn), sn = Math.sin(turn);
+    // The corner outside the turn catches more air than the inside one.
+    // Keep the edge at the hand fixed and let only the free point twist.
+    const tip = u * past * bank;
+    const turn = u * (s.fan - s.sweep * past + tip * FLIGHT.slip) / s.sin, c = Math.cos(turn), sn = Math.sin(turn);
     const ey = c * s.by, ez = c * s.bz, nx = s.cos * sn, ny = s.cos * ey - s.sin * s.ay, nz = s.cos * ez - s.sin * s.az;
     const belly = s.billow * Math.sin(Math.PI * side) * down * Math.sqrt(down);
-    into.set(far * s.sin * sn + nx * belly, CAPE.neck[1] + far * (s.cos * s.ay + s.sin * ey) + ny * belly - s.droop * past, CAPE.neck[2] + far * (s.cos * s.az + s.sin * ez) + nz * belly);
+    into.set(far * s.sin * sn + nx * belly, CAPE.neck[1] + far * (s.cos * s.ay + s.sin * ey) + ny * belly - s.droop * past + tip * FLIGHT.tip, CAPE.neck[2] + far * (s.cos * s.az + s.sin * ez) + nz * belly);
     if (out) out.set(nx, ny, nz);
     return into;
   };
@@ -608,7 +649,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   };
   /* one frame of the cape's cloth in the air (CLOTH). The cloak's points have just been laid out where they belong in the cape;
      here those that are free are carried by the air instead. g: how much the figure flies (0..1); stir: how hard the eddies tug (0..1) */
-  const drape = (dt, g, stir, air) => {
+  const drape = (dt, g, stir, air, sail) => {
     const S = sheet, P = cloakGeo.attributes.position.array, F = cloakGeo.attributes.normal.array, at = S.at, by = S.by, now = S.now;
     cloak.updateWorldMatrix(true, false);
     const M = world.copy(cloak.matrixWorld).elements;
@@ -623,8 +664,9 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     if (!S.live || Math.hypot(S.to[top] - S.from[top], S.to[top + 1] - S.from[top + 1], S.to[top + 2] - S.from[top + 2]) > CLOTH.jump) { at.set(S.to); S.from.set(S.to); by.fill(0); S.live = true; }
     const steps = THREE.MathUtils.clamp(Math.ceil(dt / CLOTH.step - 1e-6), 1, CLOTH.most), h = dt / steps, settle = 1 - Math.exp(-CLOTH.rest * h);
     const windX = air.x * air.force * CLOTH.wind, windZ = air.z * air.force * CLOTH.wind, tug = CLOTH.gust * stir, [w0, w1] = CLOTH.waves, own = (1 - CLOTH.late) / steps;
+    const beats = dt * Math.PI * 2 * mix(CLOTH.beat[0], CLOTH.beat[1], fast * sail);
     for (let s = 1; s <= steps; s++) {
-      const f = s / steps, beat = S.beat;
+      const f = s / steps, beat = S.beat + f * beats;
       for (let v = 0; v < COUNT; v++) {
         const k = v * 3;
         const tx = now[k] = S.from[k] + (S.to[k] - S.from[k]) * f, ty = now[k + 1] = S.from[k + 1] + (S.to[k + 1] - S.from[k + 1]) * f, tz = now[k + 2] = S.from[k + 2] + (S.to[k + 2] - S.from[k + 2]) * f;
@@ -690,6 +732,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
         by[k] = (at[k] - S.was[k]) / h; by[k + 1] = (at[k + 1] - S.was[k + 1]) / h; by[k + 2] = (at[k + 2] - S.was[k + 2]) / h;
       }
     }
+    S.beat += beats;
     S.from.set(S.to);
     // and back onto the figure
     const B = world.invert().elements;
@@ -715,8 +758,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     cloakGeo.computeVertexNormals();
     // the air carries the cloth (with reduced motion it simply is where it belongs)
     if (!reduceMotion && dt > 0) {
-      sheet.beat += dt * Math.PI * 2 * mix(CLOTH.beat[0], CLOTH.beat[1], fast * sail);
-      drape(dt, g, stir, air);
+      drape(dt, g, stir, air, sail);
     }
     lineCape();
     lightRim(g);
@@ -899,13 +941,13 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     const g = flight * (1 - Math.max(kneel, reach));   // kneeling or reaching for something, it stands on the ground like anyone
     const was = heading;
     if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * (9 + (FLIGHT.turn - 9) * g)));
-    speed += ((moving ? 1 : 0) - speed) * (1 - Math.exp(-dt * 8));
+    const stepping = moving && dt > 0 ? ease(Math.abs(moved) / dt / STRIDE.full) : 0;
+    speed += (stepping - speed) * (1 - Math.exp(-dt * STRIDE.settle));
     stride += moved * Math.PI / STEP * (1 - g);   // in the air it takes no steps
     idle = moving ? 0 : idle + dt;
     const calm = reduceMotion ? 0 : 1;
     // the wind as the figure feels it: from its own left or right (wx) and from behind or ahead (wz), whichever way it faces
     const wx = (air.x * Math.cos(heading) - air.z * Math.sin(heading)) * air.force, wz = (air.x * Math.sin(heading) + air.z * Math.cos(heading)) * air.force;
-    const swing = Math.sin(stride) * STRIDE.swing * speed * (1 - g);
     // in flight: how fast it goes, how quickly that grows and how quickly it turns (each followed softly, so one uneven frame does not show)
     if (dt > 0) {
       const now = moved / dt, soft = 1 - Math.exp(-dt * FLIGHT.notes[0]);
@@ -922,36 +964,53 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     const under = moving ? ease((pace - FLIGHT.under[0]) / (FLIGHT.under[1] - FLIGHT.under[0])) * ease((facing - FLIGHT.faces[0]) / (FLIGHT.faces[1] - FLIGHT.faces[0])) : 0;
     spread += (under - spread) * (1 - Math.exp(-dt * FLIGHT.spread[under > spread ? 0 : 1]));
     const sail = ease(spread);
-    const heave = THREE.MathUtils.clamp(gain * FLIGHT.heave, -FLIGHT.heaveMost, FLIGHT.heaveMost);
+    const heave = FLIGHT.heaveMost * Math.tanh(gain * FLIGHT.heave / FLIGHT.heaveMost) * calm;
     pitch += ((reduceMotion ? FLIGHT.still : mix(FLIGHT.lean[0], FLIGHT.lean[1], fast) + FLIGHT.rush.lean * rushed + heave) * sail - pitch) * (1 - Math.exp(-dt * FLIGHT.tips));
-    bank += (THREE.MathUtils.clamp(-veer * pace * FLIGHT.bank, -FLIGHT.bankMost, FLIGHT.bankMost) * sail * calm - bank) * (1 - Math.exp(-dt * FLIGHT.banks));
+    bank += (FLIGHT.bankMost * Math.tanh(-veer * pace * FLIGHT.bank / FLIGHT.bankMost) * sail * calm - bank) * (1 - Math.exp(-dt * FLIGHT.banks));
     // its legs in flight (TRAIL): each is pulled to where it belongs like a weight on a spring, so it follows the body late and swings out
-    const fling = THREE.MathUtils.clamp(gain * TRAIL.drag, -TRAIL.dragMost, TRAIL.dragMost) * sail;
+    const fling = TRAIL.dragMost * Math.tanh(gain * TRAIL.drag / TRAIL.dragMost) * sail * calm;
     trail.forEach((leg, i) => {
       const to = pitch + mix(TRAIL.hang[i], TRAIL.back[i] + TRAIL.more * fast + FLIGHT.rush.legs * rushed, sail) + fling;
       if (reduceMotion || !settled) { leg.at = to; leg.by = 0; return; }
-      leg.by += ((to - leg.at) * TRAIL.spring - leg.by * TRAIL.damp[i]) * dt;
-      leg.at += leg.by * dt;
+      const steps = Math.max(1, Math.ceil(dt / CLOTH.step)), h = dt / steps;
+      for (let j = 0; j < steps; j++) {
+        leg.by += ((to - leg.at) * TRAIL.spring - leg.by * TRAIL.damp[i]) * h;
+        leg.at += leg.by * h;
+      }
     });
     const back = (i) => (trail[i].at - pitch) * g, bent = (i) => mix(TRAIL.knee[i][0], TRAIL.knee[i][1], sail) * g;
-    // climbing, the leg that is brought forward is raised higher, onto the next step (less than 0 is forward)
-    const up = climbing * speed * (1 - kneel) * (1 - g), raised = (i) => -CLIMB.thigh * up * Math.max(0, (i ? 1 : -1) * Math.cos(stride));
-    legs[0].rotation.x = swing + back(0) + (KNEEL.legs[0] - swing) * kneel + raised(0);
-    legs[1].rotation.x = -swing + back(1) + (KNEEL.legs[1] + swing) * kneel + raised(1);
-    // the knee bends while its leg is brought forward and is straight while the leg carries the weight
-    const bend = Math.cos(stride) * STRIDE.knee * (1 + CLIMB.knee / STRIDE.knee * climbing) * speed * (1 - kneel) * (1 - g);
-    knees[0].rotation.x = Math.max(0, -bend) + bent(0);
-    knees[1].rotation.x = Math.max(0, bend) + bent(1);
-    // weight: the body comes down as the legs spread, so the leg that carries it stays on the ground, and rises as they pass
-    // each other; a little side to side, leaning into the walk; breathing when still
-    const bob = -LEG * (1 - Math.cos(swing));
+    // The leg in contact with the ground travels backwards at walking
+    // speed. Round off that stroke at each end. The other tip follows a
+    // low arc, with zero vertical speed both lifting and touching down.
+    const phase = Math.sin(stride), acrossStep = Math.cos(stride);
+    const weight = speed * (1 - g) * (1 - kneel);
+    const span = STEP / Math.PI * Math.asin(phase * STRIDE.roll) / STRIDE.roll * weight;
+    const height = LEG - mix(STRIDE.give, dropAtStep, phase * phase) * weight * weight;
+    const bob = height - LEG * Math.cos(STRIDE.lean * weight);
+    const stoop = (STRIDE.lean + CLIMB.lean * climbing) * weight + KNEEL.lean * kneel;
+    const rock = STRIDE.sway * acrossStep * weight * weight * calm;
+    for (let i = 0; i < legs.length; i++) {
+      const side = i ? 1 : -1;
+      const through = Math.max(0, side * acrossStep);
+      // Solve the two ink strokes from the hip to the tip. A little
+      // flex in the supporting knee carries the head through each step.
+      const rise = through * through * weight * (STRIDE.clear + CLIMB.thigh * climbing);
+      const down = height - rise + side * STRIDE.hip * Math.sin(rock);
+      const forward = span * side;
+      const cosine = (down * down + forward * forward - THIGH * THIGH - SHIN * SHIN) / (2 * THIGH * SHIN);
+      const joint = Math.acos(THREE.MathUtils.clamp(cosine, -1, 1));
+      const fold = Math.atan2(SHIN * Math.sin(joint), THIGH + SHIN * Math.cos(joint));
+      const highStep = climbing * through * through * weight;
+      legs[i].rotation.x = -Math.atan2(forward, down) - fold - STRIDE.lean * weight - CLIMB.knee * highStep * 0.5
+        + back(i) + KNEEL.legs[i] * kneel;
+      knees[i].rotation.x = joint + CLIMB.knee * highStep + bent(i);
+    }
     const breath = Math.sin(t * 1.7) * 0.012 * (1 - speed) * calm * (1 - g);
-    const stoop = (0.1 + CLIMB.lean * climbing) * speed * (1 - g) + KNEEL.lean * kneel;   // how far it leans as it walks, climbs, stands or kneels
     // flying it floats: lifted off the ground, rising and sinking slowly; lower once it is under way
     // (in water it floats higher over the sea's bed, and rises and sinks further and more slowly)
     const buoyed = (FLIGHT.water.rise + Math.sin(t * FLIGHT.water.pace) * FLIGHT.water.float * calm) * water;
     model.position.set(0, bob - KNEEL.drop * kneel + (FLIGHT.hover + buoyed + Math.sin(t * FLIGHT.pace) * FLIGHT.float * calm - (FLIGHT.low + FLIGHT.rush.low * rushed * calm) * sail) * g, 0);
-    model.rotation.set(stoop + pitch * g, heading, Math.sin(stride) * 0.035 * speed * (1 - g));
+    model.rotation.set(stoop + pitch * g, heading, rock);
     if (g > 0) {
       // in flight it lies into a curve about the way it flies (not about its own leaning body), and it tips about its chest,
       // not about its feet: the chest stays where the figure is, the head goes forward and the legs back
@@ -962,10 +1021,15 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
     }
     cloak.scale.set(1 + breath, 1 + breath * 1.5, 1 + breath);
     // the cloak (CLOAK): wind and walking carry the hem; each stretch of cloth follows the one above it a little later
-    const aimX = wx * CLOAK.blown, aimZ = wz * CLOAK.blown - CLOAK.trail * speed;
+    const delta = settled && calm ? turnToward(clothFacing, heading, 1) - clothFacing : 0;
+    clothFacing = heading;
+    const sweep = -calm * Math.tanh(veer * 0.27) * CLOAK.curl * speed;
+    const aimX = wx * CLOAK.blown + sweep, aimZ = wz * CLOAK.blown - CLOAK.trail * speed;
     sway.forEach((w, j) => {
-      const to = j ? sway[j - 1] : { x: aimX, z: aimZ }, k = settled && calm ? 1 - Math.exp(-dt * CLOAK.follow * (j ? 1 : 2)) : 1;
-      w.x += (to.x - w.x) * k; w.z += (to.z - w.z) * k;
+      const f = j / (sway.length - 1);
+      if (!settled || !calm) { w.x = aimX; w.z = aimZ; return; }
+      carry(w, delta * f);
+      hang(w, aimX, aimZ, CLOAK.follow / (1 + f * f), dt);
     });
     const deep = calm * (CLOAK.folds[0] + CLOAK.folds[1] * air.force + CLOAK.folds[2] * speed), step = calm * Math.sin(stride) * CLOAK.step * speed;
     /* where a point of the cloth is carried to. r, y: where it hangs in still air (how far from the middle, how high);
@@ -976,39 +1040,65 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
       const sx = sway[j].x + (sway[j + 1].x - sway[j].x) * u, sz = sway[j].z + (sway[j + 1].z - sway[j].z) * u, far = Math.hypot(sx, sz);
       const nx = Math.sin(a), nz = Math.cos(a), lee = far > 1e-5 ? (sx * nx + sz * nz) / far : 0;   // 1: the side the cloth is carried toward; -1: the side pressed against the body
       const share = CLOAK.pressed + (1 - CLOAK.pressed) * (lee * 0.5 + 0.5);
-      const fold = deep * (Math.sin(a * 3 + down * 4 - t * CLOAK.pace) * 0.6 + Math.sin(a * 2 - down * 3 - t * CLOAK.pace * 0.63 + 1.7) * 0.4) + far * CLOAK.billow * Math.max(0, lee);
-      return [nx * r + k * (sx * share + step + nx * fold), nz * r + k * (sz * share + nz * fold)];
+      const pleat = Math.cos(CLOAK.pleats * a + down * (sweep * 6 + 0.46 * weight * phase * calm));
+      const crease = CLOAK.depth * down * (0.32 - pleat * pleat * (0.5 + 0.5 * pleat));
+      const fold = crease + deep * (Math.sin(a * 3 + down * 4 - t * CLOAK.pace) * 0.6 + Math.sin(a * 2 - down * 3 - t * CLOAK.pace * 0.63 + 1.7) * 0.4) + far * CLOAK.billow * Math.max(0, lee);
+      // The forward fold travels from the knee down to the hem, a
+      // fraction of a beat behind the leg. The shoulders stay pinned.
+      const ankle = calm * Math.sin(stride - 0.82 * down) * weight;
+      const knee = nz > 0 ? nz * Math.max(0, -nx * ankle) * 0.098 : 0;
+      const sideways = step * Math.cos(down) - Math.cos(stride) * down * CLOAK.step * weight * calm;
+      return [nx * r + k * (sx * share + sideways + nx * fold), nz * r + k * (sz * share + nz * fold + knee)];
     };
     const pos = cloakGeo.attributes.position.array, level = Math.sin(stoop) * LEVEL;
     for (let i = 0; i < pos.length; i += 3) {
-      const [x, z] = cloth(Math.hypot(rest[i], rest[i + 2]), rest[i + 1], Math.atan2(rest[i], rest[i + 2]));
+      const r = Math.hypot(rest[i], rest[i + 2]);
+      const [x, z] = cloth(r, rest[i + 1], Math.atan2(rest[i], rest[i + 2]));
       // the cloth hangs from the shoulders, so the hem stays level when the figure leans
       const down = (TOP - rest[i + 1]) / (TOP - HEM);
-      pos[i] = x; pos[i + 1] = rest[i + 1] + down * down * z * level; pos[i + 2] = z;
+      const lift = Math.max(0, Math.hypot(x, z) - r) * CLOAK.lift * calm;
+      pos[i] = x; pos[i + 1] = rest[i + 1] + down * down * (z * level + lift); pos[i + 2] = z;
     }
     cloakGeo.attributes.position.needsUpdate = true;
     // in flight the cloak is a cape (CAPE); the body and the arms under it show, and the pen outlines it as a sheet of cloth
     const stir = mix(mix(CLOTH.calm, CLOTH.stirs[0], air.force), mix(CLOTH.stirs[1], 1, fast), sail);   // how hard the eddies in the air tug at cape and scarf (0..1)
     if (g > 0) spreadCape(dt, g, sail, stir, air);
-    else if (open) { cloakGeo.attributes.normal.array.set(round); cloakGeo.attributes.normal.needsUpdate = true; sheet.live = false; }
+    else {
+      sheet.live = false;
+      // Light follows the large folds. Use both neighbours on the
+      // closed seam so it never looks like a slit down the front.
+      const normal = cloakGeo.attributes.normal;
+      for (let col = 0; col < COLS; col++) for (let row = 0; row < ROWS; row++) {
+        const i = col * ROWS + row, ring = COLS - 1;
+        const left = ((col + ring - 1) % ring) * ROWS + row, right = ((col + 1) % ring) * ROWS + row;
+        v1.fromArray(pos, right * 3).sub(v2.fromArray(pos, left * 3));
+        v2.fromArray(pos, (row < ROWS - 1 ? i + 1 : i) * 3).sub(v3.fromArray(pos, (row ? i - 1 : i) * 3));
+        v1.cross(v2).normalize();
+        v2.fromArray(round, i * 3).lerp(v1, CLOAK.bend).normalize();
+        normal.setXYZ(i, v2.x, v2.y, v2.z);
+      }
+      normal.needsUpdate = true;
+    }
     open = g > 0;
     closedLine.visible = !open;
     openLine.visible = rim.visible = torso.visible = open;
     for (const w of wings) w.pivot.visible = open;
     // the head: nods with each step; when you stand a while it looks around
     const look = kneel > 0 ? 0 : idle > 2.5 ? Math.sin((idle - 2.5) * 0.7) * 0.7 * Math.min(1, (idle - 2.5) / 1.5) * calm : 0;
-    headPivot.rotation.y += (look - headPivot.rotation.y) * (1 - Math.exp(-dt * 4));
-    headPivot.rotation.x = (0.06 * speed + Math.sin(stride * 2) * 0.03 * speed) * (1 - g) + KNEEL.nod * kneel * (1 - lift) - FLIGHT.head * pitch * g;   // flying, it lifts its head to look ahead
-    headPivot.position.y = 1.6 + breath * 2;
+    const lead = calm * Math.tanh(veer * 0.17) * (0.13 + 0.1 * g) * (1 - kneel);
+    headPivot.rotation.y += (look + lead - headPivot.rotation.y) * (1 - Math.exp(-dt * 4));
+    headPivot.rotation.x = (0.048 + Math.sin(stride * 2 - 0.46) * 0.017 * calm) * weight + KNEEL.nod * kneel * (1 - lift) - FLIGHT.head * pitch * g;   // flying, it lifts its head to look ahead
+    headPivot.position.y = 1.6 + breath * 2 - (bob + STRIDE.give * weight * weight) * STRIDE.lift;
     // the scarf's tail (SCARF): every piece is pulled down by its weight and tugged by wind and walking, each a little later
     // than the one before it, and a slow wave runs along it. Then it is laid on top of whatever it would sink into
     bed.position.y = BEDROLL.at[1] - bob * 0.15;   // the roll is a moment late in following the body down and up
     const gust = Math.sqrt(air.force) * SCARF.lift;   // a light wind hardly lifts it; a gust takes it up
-    const tugX = wx * gust, tugZ = wz * gust - SCARF.trail * speed;
+    const tugX = wx * gust + sweep * 3, tugZ = wz * gust - SCARF.trail * speed;
     const wide = calm * (SCARF.wave[0] + SCARF.wave[1] * air.force + SCARF.wave[2] * speed), L = SCARF.long / N;
     spine[0].copy(knot.position);
     for (let i = 0; i < N; i++) {
       const to = i ? pull[i - 1] : pull[0], k = settled && calm ? 1 - Math.exp(-dt * SCARF.follow) : 1, p = pull[i];
+      carry(p, delta * (i + 1) / N);
       if (i) { p.x += (to.x - p.x) * k; p.z += (to.z - p.z) * k; } else { p.x += (tugX - p.x) * k; p.z += (tugZ - p.z) * k; }
       const along = (i + 1) / N, w1 = Math.sin(t * SCARF.pace - i * 0.75) * wide * along, w2 = Math.sin(t * SCARF.pace * 0.77 - i * 0.6 + 1.3) * wide * along * 0.6;
       // the wave swings across the ribbon (w1) and a little away from the body (w2); where the ribbon streams out, it also runs up and down it

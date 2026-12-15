@@ -19,11 +19,12 @@ const SKY = { height: 5.85, z: -5.76, rise: 1.34, reach: 96 };   // the flying p
 const GOLD = "light-dark(#ffcc65, #ffdb78)";   // a voice heard
 const SEA = "light-dark(#356978, #315374)";    // blue lacquer
 const JADE = "light-dark(#62b3aa, #609caa)";   // the inlay on the bells
+const RIM = 0.06;    // half the thickness of a sign, seen edge-on by the sun
 const TAU = Math.PI * 2;
 
 export const makeHomeEchoes = (kit) => {
   const { put, scene, lines, inkLine, flat, circleSegs, editing, reduceMotion, progress } = kit;
-  const meshes = [], targets = new Map(), N = NOTE;
+  const meshes = [], shadows = [], targets = new Map(), N = NOTE;
   const sites = SITES.map(({ x, z, key, name }, index) => {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
@@ -64,6 +65,24 @@ export const makeHomeEchoes = (kit) => {
     const ink = inkLine("ink", 1.68, { wob: 0.25, over: 0 });
     const light = inkLine(GOLD, 2.22, { wob: 0.12, over: 0 });
     const pale = inkLine("ochre", 1.84, { over: 0 });
+    // On the plain the lantern can throw these shadows too. Keep each stem
+    // separate from its sign so the open space underneath stays bright.
+    const wash = kit.pen.hatch(flat("ochre-dk", { ...kit.SHADOW_FILL, clippingPlanes: [kit.nearClip] }), kit.SHADOW_PEN);
+    const cast = (group, face, owner = face) => {
+      const { x, y, z } = face.position.clone().add(group.position), r = face.geometry.parameters.radius;
+      const lay = pts => {
+        const shadow = kit.cast(pts, { mat: wash, flat: [x, z] });
+        scene.add(shadow);
+        shadows.push({ group, owner, shadow });
+      };
+      const rim = [];
+      for (let i = 0; i < 12; i++) {
+        const a = i * TAU / 12;
+        for (const d of [-RIM, RIM]) rim.push([x + r * Math.cos(a), y + r * Math.sin(a), z + d]);
+      }
+      lay(rim);
+      if (y - r > RIM) lay([0, y - r].flatMap(h => [[x - RIM, h, z + RIM], [x + RIM, h, z - RIM]]));
+    };
     const add = (g, m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
     const rim = (p, r, pen, z = 0.024) => add(p, lines(circleSegs(r, r, 40), pen), 0, 0, z);
     const disc = (g, x, y, z, r, name) => {
@@ -88,6 +107,7 @@ export const makeHomeEchoes = (kit) => {
       const { group: g, stone, bells, stars, index } = site;
       stone.lamp = floor(g, 0, stone.z, 1.39);
       const slate = site.slate = disc(g, 0, 1.1, stone.z - 1.16, 1.08, SEA);
+      cast(g, slate);
       rim(slate, 0.96, light);
       for (const s of [-1, 1]) {
         const mark = [-0.27, 0, 0, -0.07, 0.58, 0, 0.07, 0.58, 0, 0.27, 0, 0, 0.27, 0, 0, -0.27, 0, 0];
@@ -97,6 +117,7 @@ export const makeHomeEchoes = (kit) => {
         const x = bell.x, z = bell.z - 1.06;
         bell.lamp = floor(g, x, bell.z, 1.23);
         const halo = disc(g, x, N.height, z, 1.18, SEA);
+        cast(g, halo);
         rim(halo, 1.05, light);
         const note = disc(halo, 0, -0.57, 0.085, 0.155, GOLD);
         const body = shape(halo, [[-0.8, -0.49], [-0.56, -0.19], [-0.48, 0.38], [-0.22, 0.65], [0.22, 0.65],
@@ -127,6 +148,7 @@ export const makeHomeEchoes = (kit) => {
         star.sign = new THREE.Group();
         star.sign.add(disk, lines([star.x, 0.12, star.z, star.x, STAR.high - 0.71, star.z], ink));
         g.add(star.sign);
+        cast(g, disk, star.sign);
       }
       const sky = add(g, new THREE.Group(), 0, SKY.height, SKY.z);
       sky.rotation.x = -0.09;
@@ -174,6 +196,12 @@ export const makeHomeEchoes = (kit) => {
       sky.scale.setScalar(k);
       sky.position.y = SKY.height - (1 - k) * 1.2;
       site.picture.frame(t);
+    }
+    for (const { group, owner, shadow } of shadows) {
+      const show = group.visible && owner.visible;
+      if (show === shadow.visible) continue;
+      shadow.visible = show;
+      kit.putAway(shadow, !show);
     }
   };
   return { sites, meshes, targets, ensure, frame, memory: () => memory, origin: trail.position };

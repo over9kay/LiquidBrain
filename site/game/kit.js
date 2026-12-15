@@ -63,13 +63,15 @@ const token = (name, scheme = "light") => {
   probe.style.color = name.startsWith("#") || name.includes("(") ? name : `var(--${name})`;
   return getComputedStyle(probe).color;
 };
+const daylight = { shown: -1, quick: 0 };   // last wash and the faster blend for ink at dusk
 const tint = (mat, name) => {
   const e = { mat, day: new THREE.Color(token(name, "light")), night: new THREE.Color(token(name, "dark")) };
   // ink turns from dark to light at night; blending it slowly would make every line fade out at dusk,
   // so colours that swap from dark to light (or back) change quickly in the middle of the dusk instead
   e.swap = Math.abs(e.day.getHSL({}).l - e.night.getHSL({}).l) > 0.45;
   tinted.push(e);
-  mat.color.copy(e.day);
+  // A window or a lantern can light long after dusk has finished.
+  mat.color.lerpColors(e.day, e.night, e.swap ? daylight.quick : Math.max(0, daylight.shown));
   return mat;
 };
 
@@ -96,7 +98,7 @@ scene.add(camera);
    (the scene's fog) and the pen's lines grow faint (pen.setMurk). murk(near, far, lines): from how far off that begins, where
    it is complete, and how much of a line it takes away there (0..1); murk(null): the air is clear again. The fog is always
    there, endlessly far away while the air is clear, so that no material has to be built anew when the water comes */
-const MURK_OFF = 1e9;       // "endlessly far away"
+const MURK_OFF = 1e6;       // well beyond the lens, with room for a distinct far edge in single precision
 const murkTone = tint({ color: new THREE.Color() }, "sea-far");   // the water's colour far off, by day and by night
 scene.fog = new THREE.Fog(0xffffff, MURK_OFF, MURK_OFF + 1);
 scene.fog.color = murkTone.color;
@@ -299,11 +301,12 @@ const lanternShadows = (() => {
 // where a room stands alone in the dark its floor is all the ground there is: the lantern's shadows end with it, as its light does
 // (lantern.cut in world/lantern.js). planes: what is cut away lies behind any one of them; null: nothing is, again. A shadow
 // that the lens's near plane already cuts keeps that plane
-const lanternShadeCut = (planes) => {
+const lanternShadeCut = (planes, any = true, dark = false) => {
+  rockFloor = dark;
   for (const m of new Set([lanternShadows.material, ...lanternFigures.flatMap(f => f.meshes.map(s => s.material))])) {
     if (m.userData.uncut === undefined) m.userData.uncut = m.clippingPlanes;
     m.clippingPlanes = planes ? [...(m.userData.uncut || []), ...planes] : m.userData.uncut;
-    m.clipIntersection = false;
+    m.clipIntersection = !!planes && !any;
     m.needsUpdate = true;
   }
 };
@@ -320,12 +323,22 @@ const lanternCast = (pts, { flat: root = null, front = null, shows = null } = {}
   lanternCasters.push(c);
   return c;
 };
+// A daytime trip underground still puts a dark shadow on the slate.
+const slate = tint({ color: new THREE.Color() }, "rock-dark");
+const sand = tint({ color: new THREE.Color() }, "ochre-dk");
+let rockFloor = false;
 /* every frame, from the lantern (world/lantern.js): at: where its light is; power: how brightly it burns, 0..1 (0 by day, and
    where it throws no shadows); reach: how far its light lies on the ground */
 const lanternLight = (at, power, reach) => {
   pen.setLantern(at, power, reach);
   const on = power > 0.01, near = reach * 1.1;
-  for (const f of lanternFigures) { const shows = on && Math.hypot(f.home.x - at.x, f.home.z - at.z) < near + 3; for (const m of f.meshes) m.visible = shows; }
+  const shade = rockFloor ? slate.color : sand.color;
+  lanternShadows.material.color.copy(shade);
+  for (const f of lanternFigures) {
+    const shows = on && Math.hypot(f.home.x - at.x, f.home.z - at.z) < near + 3;
+    if (shows && f.meshes.length) f.meshes[0].material.color.copy(shade);
+    for (const m of f.meshes) m.visible = shows;
+  }
   lanternShadows.visible = on;
   if (!on) return;
   const pos = lanternShadows.geometry.attributes.position, org = lanternShadows.geometry.attributes.penOrigin, y = pen.shared.uPenSun.value.y + pen.LANTERN_LIFT, drop = at.y - y;
@@ -537,12 +550,11 @@ const part = (name, title, make, more = null) => { parts[name] = { name, title, 
 const smooth = k => { k = THREE.MathUtils.clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const SKY_VARS = ["sky-top", "sky-mid", "sky-low", "ochre", "sea-top", "sea-far", "sea-wash"];   // (the last three: the water that stands where the sky was in the fourth time, styles.css)
 const skyDay = SKY_VARS.map(n => token(n, "light")), skyNight = SKY_VARS.map(n => token(n, "dark"));
-const daylight = { shown: -1 };   // the night that is painted just now (-1: nothing yet, paint whatever comes)
 const setNight = (k) => {
   k = Math.round(k * 200) / 200;          // only repaint when it visibly changes
   if (k === daylight.shown) return;
   daylight.shown = k;
-  const quick = smooth((k - 0.4) / 0.2);
+  const quick = daylight.quick = smooth((k - 0.4) / 0.2);
   for (const e of tinted) e.mat.color.lerpColors(e.day, e.night, e.swap ? quick : k);
   pen.setNight(k, quick);
   // the sky gradient behind the canvas is CSS: blend its colours the same way

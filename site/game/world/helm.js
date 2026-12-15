@@ -10,7 +10,7 @@ const CHART = { x: [-6.1, -2.22, 2.22, 6.1], z: -39.88, width: 2.68, height: 3.5
 const PEN = { cut: 2.45, turns: 0.88, fall: 0.73 };  // distance to the foreground, seconds to turn and slide
 const TAU = Math.PI * 2;
 
-export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point }) => {
+export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point, cast }) => {
   const { lines, inkLine, circleSegs, reduceMotion, editing } = kit;
   const edge = inkLine("ink", 1.64, { over: 0, wob: 0.2 });
   const gold = inkLine(DAY, 2.2, { over: 0, wob: 0.22 });
@@ -58,6 +58,8 @@ export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point
   const boss = round(pivot, 0, W.y, 0.61, 0.62, SEA);
   const faces = symbols.map(pts => hang(boss, lines(pts, gold), 0, 0, 0.03));
   for (const f of faces) f.scale.setScalar(0.65);
+  cast(pivot, pivot.children.filter(c => c !== wheel));
+  cast(wheel);
   block(W.x, W.z, 1.52, 0.79);
   const turn = hit("helm", W.x, W.z + 0.36, 3.44, 3.62, 1.48);
   const cases = C.x.map((x, i) => {
@@ -75,6 +77,8 @@ export const makeHelm = (kit, group, { solid, coat, timber, meshes, block, point
     const seal = round(shutter, 0, -1.42, 0.11, 0.69, SEA);
     glyph(seal, i, 0.68);
     const lock = round(house, 0, 3.98, 0.02, 0.38, "lav");
+    cast(house, house.children.filter(c => c !== shutter));
+    cast(shutter);
     const m = hit("lens" + i, x, C.z, 2.87, 4.2, C.gap);
     block(x, C.z, 2.8, 0.75);
     return { house, m, glass, shutter, lock, rim, k: 0 };

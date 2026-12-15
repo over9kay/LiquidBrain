@@ -290,6 +290,12 @@ const HATCH_VERT = `
 const HATCH_FRAG_PARS = `
   uniform sampler2D tPenHatch;
   uniform vec3 uPenInk, uPenL;
+  #if defined(PEN_SHADOW) || defined(PEN_LANTERN)
+  uniform vec4 uPenDeck, uPenGap;
+  bool onBoard(vec2 p, vec4 bounds) {
+    return all(greaterThanEqual(p, bounds.xy)) && all(lessThanEqual(p, bounds.zw));
+  }
+  #endif
   uniform vec2 uPenRes;
   uniform float uPenDpr, uPenNight, uPenTone, uPenAngle, uPenFade, uPenScale, uPenShade;
   varying vec3 vPenWP, vPenWN, vPenAnchor;
@@ -322,7 +328,7 @@ const HATCH_FRAG = `
     #endif
     vec3 penN = normalize(vPenWN) * (gl_FrontFacing ? 1.0 : -1.0);
     float penLit = dot(penN, uPenL);
-    float penShade = smoothstep(0.03, -0.03, penLit);               // lit or not: two flat tones, never a gradient
+    float penShade = 1.0 - smoothstep(-0.03, 0.03, penLit);               // lit or not: two flat tones, never a gradient
     #ifdef PEN_ROUND
     // on a round figure the line between the two tones is one pixel wide however gently the surface turns (the wanderer's
     // spread cloak is all but flat: measured the other way, the line would be a broad blur there)
@@ -349,6 +355,13 @@ const HATCH_FRAG = `
     vec3 penOn = clamp((penD - vec3(0.30, 0.54, 0.78)) / penE + 0.5, 0.0, 1.0);   // a mark is either drawn or not
     float penInk = max(max(penOn.r * penH.r, penOn.g * penH.g), penOn.b * penH.b);
     diffuseColor.rgb = mix(diffuseColor.rgb, uPenInk, penInk * 0.92);
+    #endif
+    #if defined(PEN_SHADOW) || defined(PEN_LANTERN)
+    // A shadow follows its caster only as far as the planking.
+    if (uPenDeck.z > uPenDeck.x) {
+      vec2 deckPoint = vPenLand.xy / vPenLand.z;
+      if (!onBoard(deckPoint, uPenDeck) || onBoard(deckPoint, uPenGap)) discard;
+    }
     #endif
     #ifdef PEN_SHADOW
     diffuseColor.a *= uPenShade;           // cast shadows pale together when the sun is low
@@ -382,10 +395,11 @@ export const createPen = (renderer) => {
     tPenHatch: { value: makeHatch(renderer) },
     uPenCut: { value: 1e9 }, uPenQuick: { value: 0 },
     uPenLit: { value: -1 }, uPenLitK: { value: 0 }, uPenLitColor: { value: new THREE.Color("#fff3cf") },
+    uPenDeck: { value: new THREE.Vector4() }, uPenGap: { value: new THREE.Vector4() },
     uPenSun: { value: new THREE.Vector3(0.6, 0.02, 0.3) }, uPenShade: { value: 1 }, uPenGlow: { value: 0 },
     uPenWind: { value: new THREE.Vector4(1, 0, 0, 0) },
     uPenLantern: { value: new THREE.Vector4(0, 3, 0, 0) }, uPenPool: { value: 5 },
-    uPenMurk: { value: new THREE.Vector3(1e9, 1e9 + 1, 0) },
+    uPenMurk: { value: new THREE.Vector3(1e6, 1e6 + 1, 0) },
   };
 
   /* ---------- strokes ---------- */
@@ -555,6 +569,7 @@ export const createPen = (renderer) => {
       Object.assign(sh.uniforms, {
         tPenHatch: shared.tPenHatch, uPenInk: shared.uPenInk, uPenL: shared.uPenL, uPenRes: shared.uPenRes, uPenDpr: shared.uPenDpr, uPenNight: shared.uPenNight,
         uPenCut: shared.uPenCut, uPenQuick: shared.uPenQuick, uPenLit: shared.uPenLit, uPenLitK: shared.uPenLitK, uPenLitColor: shared.uPenLitColor,
+        uPenDeck: shared.uPenDeck, uPenGap: shared.uPenGap,
         uPenSun: shared.uPenSun, uPenShade: shared.uPenShade, uPenHome: { value: home || new THREE.Vector3() },
         uPenGlow: shared.uPenGlow, uPenLantern: shared.uPenLantern, uPenPool: shared.uPenPool, uPenLampAt: { value: lamp ? lamp.at : new THREE.Vector4() }, uPenLampColor: { value: lamp ? lamp.color : new THREE.Color() },
         uPenTone: { value: tone }, uPenAngle: { value: angle }, uPenFade: { value: fade }, uPenScale: { value: 2.1 * scale / 512 },
@@ -576,6 +591,16 @@ export const createPen = (renderer) => {
   // things whose front lies beyond z (toward the lens) have sunk away; they start to sink a little before it
   const setCut = (z) => { shared.uPenCut.value = z; };
   // where the sun stands: x, z: how far it carries a shadow per unit of height; shade: how dark cast shadows are (0..1)
+  const setDeck = (box, edge, height, hole, origin) => {
+    const deck = shared.uPenDeck.value, gap = shared.uPenGap.value;
+    if (box) deck.set(box.minX - edge, box.minZ - edge, box.maxX + edge, box.maxZ + edge);
+    else deck.setScalar(0);
+    if (hole) {
+      const x = origin.x + hole.x, z = origin.z + hole.z;
+      gap.set(x - hole.w / 2, z - hole.d / 2, x + hole.w / 2, z + hole.d / 2);
+    } else gap.set(1, 1, -1, -1);
+    shared.uPenSun.value.y = height;
+  };
   const setSun = (x, z, shade = 1) => { shared.uPenSun.value.x = x; shared.uPenSun.value.z = z; shared.uPenShade.value = shade; };
   /* a flat-colour material whose shape bends with the wind exactly as strokes made with the same sway do (a leaf and its outline).
      The shape's points must be given where they stand in the world, as the strokes' are */
@@ -601,5 +626,5 @@ export const createPen = (renderer) => {
   // light up thing number id by k (0..1); -1 for none
   const light = (id, k) => { shared.uPenLit.value = id; shared.uPenLitK.value = k; };
 
-  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setGlow, setWind, setLantern, setMurk, round, light, LANTERN_LIFT };
+  return { ink, hatchInk, shared, strokeMat, strokes, setSegs, shell, hatch, sway, setSize, setNight, setCut, setSun, setDeck, setGlow, setWind, setLantern, setMurk, round, light, LANTERN_LIFT };
 };

@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { makeGangway } from "./gangway.js";
 import { makeSkyWhale } from "./skywhale.js";
+import { makeDeckShade } from "./deckshade.js";
 
 /* tweak freely */
 const PLACE = { x: -420, z: -2170 };   // the landing's own little piece of sky, away from the interiors
@@ -27,6 +28,7 @@ export const makeSurface = (kit) => {
   const g = new THREE.Group(), P = PIER, B = NOTE, A = BOAT;
   g.position.set(PLACE.x, 0, PLACE.z);
   scene.add(g);
+  const { cast, wall } = makeDeckShade(kit, g);
   const materials = new Map(), edge = inkLine("ink", 1.7, { over: 0, wob: 0.32 }), fine = inkLine("ink", 1.18, { over: 0.01, wob: 0.35, opacity: 0.7 });
   const pale = inkLine("sea-wash", 1.75, { over: 0, wob: 0.3 });
   const coat = (name) => {
@@ -39,16 +41,15 @@ export const makeSurface = (kit) => {
     parent.add(m);
     return m;
   };
-  const block = (parent, x, y, z, w, h, d, sun, dark = "lav") => {
-    const a = coat(sun), b = coat(dark);
-    const m = make(parent, new THREE.BoxGeometry(w, h, d), [b, a, a, b, a, b], x, y, z);
+  const block = (parent, x, y, z, w, h, d, sun) => {
+    const a = coat(sun);
+    const m = make(parent, new THREE.BoxGeometry(w, h, d), [wall, a, a, wall, a, wall], x, y, z);
     m.add(lines(boxEdges(-w / 2, w / 2, -h / 2, h / 2, -d / 2, d / 2), edge));
     return m;
   };
-  const sheet = (parent, points, color, z, outline = true) => {
+  const sheet = (parent, points, color, z) => {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
     const m = make(parent, new THREE.ShapeGeometry(shape), coat(color), 0, 0, z);
-    if (!outline) return m;
     const segs = [];
     for (let i = 0; i < points.length; i++) segs.push(...points[i], 0.014, ...points[(i + 1) % points.length], 0.014);
     m.add(lines(segs, edge));
@@ -113,13 +114,16 @@ export const makeSurface = (kit) => {
     for (let x = -P.x + (i % 2 ? 2 : 4); x < P.x; x += 4) joints.push(x, 0.005, z, x, 0.005, z + (P.south - P.north) / 8);
   }
   g.add(lines(joints, inkLine("ochre-dk", 1.3, { over: 0, wob: 0.55, breaks: 0.15 })));
+  const posts = [];
   for (const side of [-1, 1]) {
     block(g, side * (P.x - 0.36), 0.04, 0, 0.68, 0.12, 17, "lav-lt");
     for (const z of [-8, -0.8, 6.7]) {
-      block(g, side * 9, 0.62, z, 0.76, 1.26, 0.76, "lav-lt");
-      block(g, side * 9, 1.26, z, 0.94, 0.19, 0.94, "peach");
+      posts.push(block(g, side * 9, 0.62, z, 0.76, 1.26, 0.76, "lav-lt"));
+      posts.push(block(g, side * 9, 1.26, z, 0.94, 0.19, 0.94, "peach"));
     }
   }
+
+  cast(g, posts);
 
   /* Circle, diamond and sail. Each note has a distinct silhouette, pitch and height. */
   const sign = (parent, i, x, y, z, r) => {
@@ -138,6 +142,7 @@ export const makeSurface = (kit) => {
     }
     block(b, 0, y + 0.67, 0, 3.04, 0.32, 0.56, "lav-lt");
     sheet(b, [[-1.6, y + 0.83], [0, y + 1.52], [1.6, y + 0.83]], "rose", 0.29);
+    cast(b);
     const bell = new THREE.Group();
     bell.position.y = y + 0.51;
     b.add(bell);
@@ -150,16 +155,7 @@ export const makeSurface = (kit) => {
     make(bell, new THREE.SphereGeometry(0.23, 12, 8), coat("ochre-dk"), 0, -2.04, 0);
     sign(bell, i, 0, -1.12, 0.68, 0.31);
     touch(b, i, 0, y - 0.57, 0, B.wide, y + 0.3, 0.92);
-    // Each arch casts a long, narrow opening cut out of its own shadow.
-    const hatch = [];
-    for (const foot of [-1.2, 1.2]) {
-      const strip = sheet(b, [[foot - 0.19, 0], [foot + 0.19, 0], [foot + 1.73, 1], [foot + 1.35, 1]], "ochre-dk", 0, false);
-      strip.rotation.x = -Math.PI / 2;
-      strip.position.y = 0.013;
-      for (let j = 0; j < 5; j++) hatch.push(foot + j * 0.3 - 0.1, 0.022, -j * 0.2, foot + j * 0.3 + 0.24, 0.022, -j * 0.2 - 0.09);
-    }
-    b.add(lines(hatch, fine));
-    pool(b, 1.35, 0.018, -0.86, 0.74, 0.27, "ochre-dk");
+    cast(bell);
     return { bell, metal };
   });
 
@@ -178,6 +174,7 @@ export const makeSurface = (kit) => {
     return bead;
   });
   touch(cloth, "listen", 0, 0.86, 0, 4.65, 1.54, 0.46);
+  cast(cloth);
 
   const gangway = makeGangway(kit, g, touch);
   const whale = makeSkyWhale(kit);
@@ -192,13 +189,14 @@ export const makeSurface = (kit) => {
   boat.position.set(A.x, -P.depth, A.z);
   boat.rotation.y = -0.84;
   g.add(boat);
-  boat.visible = editing || kit.progress.song === MELODY.length;
   sheet(boat, [[-1.6, 0.6], [1.92, 0.86], [1.17, 0], [-0.86, 0]], "rose", 0);
   block(boat, 0, 2.38, 0, 0.13, 4.75, 0.14, "ochre-dk");
   sheet(boat, [[0.08, 4.61], [2.23, 1.16], [0.08, 0.92]], "ochre", 0.1);
   sheet(boat, [[-0.09, 3.87], [-1.46, 0.91], [-0.09, 0.9]], "peach", 0.1);
   sheet(boat, [[0.52, 1.34], [0.52, 1.97], [0.82, 2.37], [1.12, 1.97], [1.12, 1.34]], "lav", 0.14);
   const ferry = touch(boat, "ferry", 0, 2, 0, 3.48, 4.6, 1);
+  cast(boat);
+  boat.visible = editing || kit.progress.song === MELODY.length;
   ferry.userData.off = !boat.visible;
 
   put(g, "bell-roof", { label: "The roof of the three bells", size: [P.x * 2, 5, P.south - P.north], can: "move" });
