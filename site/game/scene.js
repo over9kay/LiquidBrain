@@ -100,6 +100,11 @@ import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nea
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose, lookDown, lookAside } from "./lens.js";
 import { makeWalker } from "./walker.js";
+import { makeTitle } from "./title.js";
+import { makeSanctum, makeThreshold } from "./world/sanctum.js";
+import { makePilgrims } from "./world/pilgrims.js";
+import { makeEncounter } from "./encounter.js";
+import { NAMES, ALL, RIBBONS, hasGift, speak, tie, readStone } from "./tales.js";
 import { makeActions } from "./actions.js";
 import { makeSteer } from "./steer.js";
 import { makeUnravel } from "./unravel.js";
@@ -172,6 +177,7 @@ import { makeUnderside } from "./world/underside.js";
 import { makeCloak } from "./world/cloak.js";
 import { makeWake } from "./world/wake.js";
 
+let title = null;   // the world clock waits for Begin or Continue
 const tag = document.getElementById("tag");
 const hint = document.getElementById("hint");
 const touch = matchMedia("(pointer: coarse)").matches;
@@ -260,8 +266,15 @@ const stoneRoom = part("stoneroom", "Places", makeStoneRoom, () => ({ door: wind
 ROOMS.stone = { room: stoneRoom, part: "stoneroom" };
 const farSide = part("farside", "Places", makeFarSide, () => ({ hall: passage.opening.at }));   // farside.js: the quarry on the far side of the mountain, out through the hall's far opening
 ROOMS.far = { room: farSide, part: "farside", under: "passage" };   // going back from there is going into the hall
-/* ---------- the Lamp Well, the temple under the quarry (lampdoor.js, lampwell.js, firstgap.js, tworings.js, turnslab.js, wallarch.js, wallfigure.js, longwall.js, turnbeam.js, twohands.js, hearth.js, longstair.js; what they share is in lampkit.js).
-   Each room is a part and a place of its own, entered from the one before it ("the Lamp Well" below) ---------- */
+/* ---------- the temple garden and the four roads that lead back to it ---------- */
+const sanctum = part("sanctum", "Four roads home", makeSanctum);
+const threshold = part("threshold", "Four roads home", makeThreshold);
+ROOMS.sanctum = { room: sanctum, part: "sanctum" };
+const pilgrims = part("pilgrims", "Four roads home", makePilgrims, () => ({ sanctum, threshold, tree, obelisk, farSide, runes, bunny, key, lantern }));
+sanctum.meshes.push(...pilgrims.inRoom("sanctum"));
+farSide.meshes.push(...pilgrims.inRoom("far"));
+/* ---------- the Lamp Well, the temple under the quarry. Each room is a part and a place of its own,
+   entered from the one before it ("the Lamp Well" below) ---------- */
 const lampDoor = part("lampdoor", "The Lamp Well", makeLampDoor, () => ({ stair: farSide.stair, lantern }));   // the foot of the stair in the quarry, and the door the lantern's light draws
 const lampWell = part("lampwell", "The Lamp Well", makeLampWell, () => ({ door: lampDoor.door, lantern }));    // the shaft with the Great Lamp, seen from its top gallery
 const firstGap = part("firstgap", "The Lamp Well", makeFirstGap, () => ({ door: lampWell.east, lantern }));    // the east wing's first room: a gap, and the shadow that carries over it
@@ -380,8 +393,8 @@ const EMBRACES = 3;         // the tree is in full leaf after this many embraces
 const AWAY = {   // the parts that are not there in a time, or on the plain underneath (by the names they are built under, above)
   now: ["newstones", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
   new: ["stones", "key", "keyplate", "timeclue", "copy", "windows", "trapdoor", "underside", "cloak", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
-  sea: ["newstones", "underside", "cloak", "flower", "hourtrees"],
-  below: ["homeechoes", "shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
+  sea: ["pilgrims", "threshold", "newstones", "underside", "cloak", "flower", "hourtrees"],
+  below: ["pilgrims", "threshold", "homeechoes", "shells", "stones", "key", "keyplate", "timeclue", "windows", "trapdoor", "ajal", "sky", "obelisk", "island", "hours", "sea", "seagrass", "seastair", "upwell", "hourtrees"],
 };
 AWAY.ajal = AWAY.now.filter(name => name !== "hourtrees");
 const where = () => (below ? "below" : time);   // underneath there are no times: it is one place, whatever the dial says
@@ -394,6 +407,7 @@ const applyTime = () => {
   dryTree.young(time === "new");
   inTheWay.length = 0;
   inTheWay.push(...rows().obstacles, tree, ...cottage.blocks, clue, flameClue, clueBowl, ...runeClues.obstacles, ...flora.obstacles, ...house.obstacles, ...attic.obstacles, ...passage.obstacles, ...farSide.obstacles, ...lampWell.obstacles, ...firstGap.obstacles, ...twoRings.obstacles, ...turnSlab.obstacles, ...wallArch.obstacles, ...longWall.obstacles, ...turnBeam.obstacles, ...twoHands.obstacles, ...hearth.obstacles, ...longStair.obstacles, ...tideStair.obstacles, ...tideDeep.obstacles, ...tideSill.obstacles, ...tideCistern.obstacles, ...tideLock.obstacles, ...tideFloats.obstacles);   // the cottage's stove, table and stairs, the passage's rock and pillars, the quarry's stones and the Lamp Well's gaps and arches lie off the plain, in their rooms
+  if (there("threshold")) inTheWay.push(...threshold.obstacles, ...pilgrims.obstacles);
   if (there("obelisk")) inTheWay.push(obelisk);
   if (there("island")) inTheWay.push(island);   // the bowl under it
   if (there("hours")) inTheWay.push(...hourRing.obstacles());   // what stands in the Ring of Hours in the time it is in, and the sundial before its gate
@@ -428,6 +442,10 @@ const showParts = () => {
       : inside && !overPlain() ? p === parts[ROOMS[inside].part] || p === parts.lantern || (outdoors() && OPEN_AIR.includes(p.name)) : (editorStage.frame || !aRoom(p)) && !away;
   }
   if (inside === "surface" || inside === "harbour") parts.ground.group.visible = parts.air.group.visible = false;
+  if (inside === "sanctum") {
+    parts.ground.group.visible = parts.air.group.visible = false;
+  }
+  if (inside === "sanctum" || inside === "far") parts.pilgrims.group.visible = true;
   lantern.underneath(below);
   cottage.young(where() === "new");
   mountain.young(where() === "new");
@@ -463,7 +481,7 @@ const startInside = () => {
 const ray = new THREE.Raycaster(), ray2 = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const meshes = [upwell.hit, upwell.sign, ...homeEchoes.meshes, ...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
+const meshes = [...threshold.meshes, ...pilgrims.inRoom(false), upwell.hit, upwell.sign, ...homeEchoes.meshes, ...shells.meshes, under.mesh, ...cloak.meshes, tree.mesh, flower.mesh, lantern.mesh, key.mesh, copy.mesh, ...runes.meshes, trapdoor.mesh, seaStair.mesh, seaStair.ring.hit, room.doorway, mountain.slabway, island.fire.mesh, ...hourRing.meshes, ...cottage.meshes, ...dryTree.meshes, ...ajal.meshes];
 // how far a block of stone has sunk into the ground (0 = stands, 1 = gone), as pen.js draws it (PEN_SINK)
 const sunk = (front) => { const g = THREE.MathUtils.clamp((front - nearClip.constant) / 2.5 + 1, 0, 1); return g * g * (3 - 2 * g); };
 // where a word over a thing floats: over its top as drawn (a sinking stone is lower than its shape)
@@ -482,6 +500,7 @@ const pick = (e) => {
       && hits.find(h => h.object.userData.to === "hearth");
     const h = beyondBowl || (hits[0] && hits[0].object === lantern.mesh ? hits.find(h => h.object.userData.past) || hits[0] : hits[0]);
     const u = h ? h.object.userData : null;
+    if (u?.story || u?.sanctum) return u;
     if (inside === "orrery" && u?.orrery) return { orrery: u.orrery };
     if (inside === "surface" || inside === "harbour") {
       if (u?.port) return { port: u.port };
@@ -512,6 +531,7 @@ const pick = (e) => {
   if (hit) {
     if (hit.object === avenue.mesh) return { stone: avenue.at(hit.faceIndex) };
     const u = hit.object.userData;
+    if (u.story || u.sanctum) return u;
     if (u.homeEcho) return { homeEcho: u.homeEcho };
     return u.upwell ? { upwell: true } : u.shell !== undefined ? { shell: u.shell } : u.stairs ? { stairs: true } : u.cloak ? { cloak: true } : u.doorway ? { doorway: true } : u.slabway ? { slabway: true } : u.firebowl ? { firebowl: true } : u.hourdial ? { hourdial: u.hourdial } : u.hourgrille ? { hourgrille: true } : u.hourpod ? { hourpod: true } : u.hourbed ? { hourbed: true } : u.hourwinch ? { hourwinch: true } : u.hourbar ? { hourbar: true } : u.hoursign ? { hoursign: u.hoursign } : u.hourhand ? { hourhand: true } : u.hoursluice ? { hoursluice: true } : u.hourlow ? { hourlow: true } : u.lantern ? { lantern: true } : u.key ? { key: true } : u.copy ? { copy: true } : u.rune ? { rune: u.rune } : u.trapdoor ? { trapdoor: true } : u.searing ? { searing: true } : u.seastair ? { seastair: true } : u.tree ? { tree: true } : u.cottage ? { cottage: true } : u.flower ? { flower: true } : { ajal: true, himself: hit.object === ajal.meshes[0] };   // himself: the figure, not his tree
   }
@@ -539,7 +559,7 @@ renderer.domElement.addEventListener("pointerleave", () => { hoverEv = null; if 
 let leaving = false;   // the game is ending (Ajal's embrace, or his cloak put on): no more walking
 let touching = null;   // { t } while the wanderer kneels at the shadow of his cloak ("the empty cloak" below)
 // the walker is in the middle of something that must not be interrupted: nothing can be clicked meanwhile
-const busy = () => crossing || leaving || fetching || passing || riding || buoying || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy() || !!paling;
+const busy = () => title || encounter.busy() || crossing || leaving || fetching || passing || riding || buoying || soaring || lifting || gliding || shafting || carried || wheeling || going || setting || touching || fainting || lighting || lantern.kindling() || stoneRoom.busy() || !!paling;
 
 /* zooming: the mouse wheel (or two fingers on a touchpad) brings the lens a little closer or takes it further off, and so do
    two fingers on a phone's screen, moved apart or together. The limits are the lens's own (ZOOM in lens.js).
@@ -628,7 +648,11 @@ const studyFrame = (dt, moving) => {
   const far = Math.min(...runes.host.stands.map(from)), still = !inside && !busy() && !moving;
   if (far > STUDY.away) dismissed = false;
   const want = still && !dismissed && !visiting && far < STUDY.near;
-  if (want && !studying) { runes.arrive(); store(); }   // a runestone that was carried here is set down with the others
+  if (want && !studying) {
+    runes.arrive();
+    if (!runes.word()) whisper(runes.inObelisk() ? "Three signs, four slots. Follow the red silk to the north-west." : "Drag the signs into the slots. Read from the top down.");
+    store();
+  }   // a runestone that was carried here is set down with the others
   if (!want && studying && dragging !== null) letGo();
   studying = want;
   looking = still && visiting && Math.min(...visiting.stands.map(from)) < STUDY.near ? visiting : null;
@@ -638,8 +662,10 @@ const studyFrame = (dt, moving) => {
   // under the dome of the island in the sky: the stone, the relief or the stone ring that was clicked, while the
   // wanderer stands still before it
   const sight = sighting && inside === "ruins" && !busy() && !moving && Math.abs(high - sighting.top) < 0.5 && from(sighting.stand) < STUDY.near ? sighting : null;
+  const speaker = pilgrims.sites[encounter.speaking()];
+  if (speaker) wanderer.faceTo(Math.atan2(speaker.at.x - walker.position.x, speaker.at.z - walker.position.z), reduceMotion ? 1 : 1 - Math.exp(-dt * 6));
   const seen = tuning ? room.view : want ? runes.view : looking ? looking.view : sight ? sight.view : null;
-  comeClose(seen);
+  comeClose(encounter.view() || seen);
   if (seen) wanderer.faceTo(Math.atan2(seen.x - walker.position.x, seen.z - 1 - walker.position.z), 1 - Math.exp(-dt * 6));   // it looks at the stone
   // the wind's name in the slots: the wanderer leaves the ground, and comes down again when a stone is taken out. Within the ring
   // round the small obelisk that still holds the w it flies too, and comes down over the ring's edge or once the w is out.
@@ -729,14 +755,164 @@ const steerFrame = (now) => {
   steerWay = { x: w.x / (Math.hypot(w.x, w.y) || 1), z: w.y / (Math.hypot(w.x, w.y) || 1) };
   visiting = sighting = null;   // walking off by hand: the stone that was being looked at is left behind
   wantDial = false;  // and so is the dial
-  hint.classList.add("gone");
+  if (!helpUntil) hint.classList.add("gone");
   const ahead = Math.max(STEER.walk, THREE.MathUtils.lerp(STEER.walk, STEER.fly * w.k, smooth(flightK)));
   // the lens looks north without turning (lens.js): up on the screen is north on the plain, right is east
   walkTo(new THREE.Vector3(walker.position.x + w.x * ahead, 0, walker.position.z + w.y * ahead), null, true, w.k);
 };
 
-/* Two shells the wanderer has heard answer one another. Once all three sing, the
-   planet changes the direction. Each first touch is just a discovery. */
+/* ---------- four roads home ----------
+   A new journey starts behind the arch. A save from before the garden
+   can cross from the plain at any time, with its old hour and belongings. */
+const tales = progress.tales;
+const doors = { ...sanctum.sites, return: threshold };
+const verbs = { pool: "Touch", tablets: "Read", gate: "Enter", chime: "Ring", return: "Return" };
+const stopForStory = () => {
+  hint.classList.add("gone");
+  held = null;
+  steer.release();
+  steering = false;
+  steerWay = null;
+  hideTag();
+  walkTo(walker.position.clone());
+  markerAge = 1;
+  hoverEv = null;
+};
+const encounter = makeEncounter({ stage, camera, nearClip, wanderer, reduceMotion, release: stopForStory, note: name => sounds.hour(name) });
+const status = () => ({
+  lamp: lantern.held(), watch: hasWatch || room.hasWatch(), key: key.taken(), unlocked: cottage.unlocked(),
+  night: nightAim === 1, wind: runes.word() === "wind", loose: runes.inObelisk(),
+});
+const giftHints = {
+  fox: "A star for the keeper of hours. A rabbit fled west with the time.",
+  kite: "A star for the child who stole the wind. Follow the red silk beyond the first stone on the left.",
+  boat: "A star for a sailor. The river that ran east to the cottage has gone to sand.",
+  spider: "A star for a mother. Past the blue torch and through the mountain, she sews.",
+};
+const moveBetween = (to, room, opening = false) => {
+  sounds.hour("orbit");
+  cross(() => {
+    setInside(room);
+    walker.position.copy(to);
+    if (room) { flightK = 0; flyBy(0); }
+    sounds.hour("answer");
+    if (opening) encounter.shot("door", to, () => whisper("A lantern waits straight ahead. White pawprints lead west."));
+  });
+};
+const throughGate = id => {
+  if (id === "return") {
+    tales.gate = tales.outside = true;
+    moveBetween(sanctum.entry, "sanctum");
+  } else if (tales.gate) {
+    const first = !tales.outside;
+    tales.outside = true;
+    moveBetween(threshold.step, false, first);
+  } else encounter.say(id, "The sleeping door", doors.gate, [!tales.fox ?
+    "A rust-red sleeper guards the threshold. Something stirs beneath its tail." : "A bell of bronze. A door of stone. One waits for the other."]);
+};
+
+const answer = id => {
+  const s = pilgrims.sites[id] || doors[id], gift = tales.gifts, world = status();
+  if (NAMES[id]) {
+    const lines = speak(id, tales, world);
+    const star = gift !== tales.gifts ? pilgrims.sites["in-" + id] : null;
+    sounds.hour(star ? "homeChord" : "bead");
+    encounter.say(id, NAMES[id], s, lines, () => {
+      if (star) encounter.shot("star", id === "fox" ? pilgrims.sites["out-fox"].at : star.at);
+    });
+  } else if (id === "return" || id === "gate") throughGate(id);
+  else if (id === "chime") {
+    tales.chime = true;
+    sanctum.ring(t);
+    sounds.hour(tales.gifts === ALL ? "homeChord" : "treble");
+    if (tales.gifts === ALL) {
+      tales.chorus = true;
+      nightAim = 1;
+      encounter.shot("sky", doors.gate.at, () => encounter.say("fox", NAMES.fox, pilgrims.sites.fox,
+        ["Once, four strangers passed this way. I thought I was waiting for them to come home.",
+          "Listen. That fifth note is yours."]));
+    } else if (tales.fox) tales.gate = true;
+    else if (!tales.gate) encounter.say(id, "Bronze bell", s, ["One ear turns in the garden. The little fox can hear you."]);
+  } else if (id === "tablets") {
+    tales.tablets = true;
+    encounter.say(id, "The worn stone", s, readStone(world));
+  } else if (id === "pool") {
+    const first = !tales.pool;
+    tales.pool = true;
+    if (world.watch && !tales.star) {
+      tales.star = true;
+      nightAim = 1;
+      sounds.hour("stars");
+      encounter.say(id, "Still water", s, ["A star slips between the hands of the watch. In the water, a second fox looks up."]);
+    } else {
+      nightAim = 1 - nightAim;
+      sounds.hour(nightAim ? "glassDown" : "glassUp");
+      if (first) encounter.say(id, "Still water", s, ["The pool turns over the sky. Outside, a touch of the ringed planet does the same."]);
+    }
+  } else if (id.includes("-")) {
+    const [direction, name] = id.split("-");
+    if (hasGift(tales, name)) {
+      const other = pilgrims.sites[(direction === "out" ? "in-" : "out-") + name];
+      tales.gate = true;
+      moveBetween(other.step, other.room);
+    } else encounter.say(id, "An empty socket", s, [giftHints[name]]);
+  } else {
+    const before = tales.bends + tales.seam;
+    const lines = tie(tales, id);
+    sounds.hour(tales.bends + tales.seam === before ? "bass" : lines.length ? "twoVoices" : "glassUp");
+    if (lines.length) encounter.say(id, id.startsWith("moon") ? "The crossing" : "Red silk", s, lines);
+  }
+  store();
+};
+const approach = id => {
+  const site = pilgrims.sites[id] || doors[id];
+  const finish = () => {
+    if (!busy() && !site.hit.userData.off && walker.position.distanceTo(site.step) < 1.05) answer(id);
+  };
+  if (walker.position.distanceTo(site.step) < 0.46) finish();
+  else walkTo(site.step.clone(), finish);
+};
+const offerStory = (offer, mesh, u) => {
+  const id = u.story || u.sanctum, s = pilgrims.sites[id] || doors[id];
+  if (NAMES[id]) {
+    // Whichever side you arrive from, you can get their attention.
+    const facing = s.at.clone();
+    facing.z += walker.position.z < facing.z ? -1.14 : 1.14;
+    offer(mesh, u, "Talk", facing, mesh, 3.65);
+    offer(mesh, u, "Talk", s.step, mesh, 3.65);
+  } else offer(mesh, u, s.verb || verbs[id], s.step, mesh, 2.45);
+};
+
+// A first piece of practical guidance, then the picture belongs to the player.
+// Leave the runes themselves to be read from the stone.
+let helpUntil = 0;
+const whisper = (line, seconds = 7) => {
+  hint.textContent = line;
+  hint.classList.remove("gone");
+  helpUntil = t + seconds;
+};
+const takeLamp = () => {
+  lantern.take();
+  if (!tales.lamp && !inside && !below && !key.taken()) {
+    tales.lamp = true;
+    sounds.hour("glassUp");
+    whisper("By night, carry the light south beyond the lone door. Touch the planet to turn the sky.", 10);
+  }
+  store();
+};
+const lastPlace = new THREE.Vector3();
+const storyFrame = () => {
+  if (!inside && there("pilgrims") && !busy() && runes.word() === "wind" && flightK > 0.5
+      && lastPlace.distanceTo(walker.position) < 12 && pilgrims.catchWind(tales, lastPlace, walker.position)) {
+    sounds.hour(tales.wind === RIBBONS ? "homeChord" : "glassUp");
+    if (tales.wind === RIBBONS) whisper("A laugh above the little obelisk.");
+    store();
+  }
+  lastPlace.copy(walker.position);
+  if (helpUntil && t > helpUntil) { helpUntil = 0; hint.classList.add("gone"); }
+};
+
+/* Shells and stars carry the wanderer between places, with a dip to dark. */
 const CROSSING = { half: 0.39, near: 0.9 };   // seconds to dip to dark, and how near a shell's lip to listen
 let crossing = null;
 const cross = (arrive, rising = false) => {
@@ -1188,6 +1364,7 @@ const interact = hit => {
     walkTo(at, () => { if (!below && time !== "sea" && walker.position.distanceTo(at) < DOOR_NEAR.door) pass(true, "passage"); });
     return;
   }
+  if (hit.story || hit.sanctum) { approach(hit.story || hit.sanctum); return; }
   if (hit.upwell) { walkTo(upwell.at.clone()); return; }
   if (hit.orrery) { planets(hit.orrery); return; }
   if (hit.port) { visitPort(hit.port); return; }
@@ -1285,9 +1462,9 @@ const interact = hit => {
     else walkTo(new THREE.Vector3(flower.at.x + dx / d * FLOWER_NEAR, 0, flower.at.z + dz / d * FLOWER_NEAR), () => flower.bloom());
     return;
   }
-  if (hit.lantern) { reach(lantern.at, TAKE_NEAR, () => lantern.take()); return; }
+  if (hit.lantern) { reach(lantern.at, TAKE_NEAR, takeLamp); return; }
   // the key hangs on the lantern's staff from then on, where you can see that you have it
-  if (hit.key) { reach(key.at, TAKE_NEAR, () => { key.take(); lantern.key(true); }); return; }
+  if (hit.key) { reach(key.at, TAKE_NEAR, () => { key.take(); lantern.key(true); whisper("A house is cut into the brass. East, beyond the dry river."); store(); }); return; }
   if (hit.tree) {
     // go to the hole, on the side you come from; there the wanderer kneels and reaches in. Once the watch is out there is nothing more in it
     const side = walker.position.x < tree.hole.x ? -1 : 1, at = new THREE.Vector3(tree.hole.x + side * KNEEL_AT.beside, 0, tree.hole.z + KNEEL_AT.before);
@@ -1318,7 +1495,7 @@ const interact = hit => {
     return;
   }
   // the lost runestone: pick it up. It hangs on the bedroll until the wanderer comes to the stone with the slots
-  if (hit.rune) { reach(runes.lostAt(hit.rune), TAKE_NEAR, () => { runes.take(hit.rune); store(); }); return; }
+  if (hit.rune) { reach(runes.lostAt(hit.rune), TAKE_NEAR, () => { runes.take(hit.rune); if (hit.rune === "w") whisper("Carry this sign to the first stone on the left of the avenue."); store(); }); return; }
   // the door in the ground: go to its foot; there it swings open. Once it stands open, the wanderer goes down its steps
   if (hit.trapdoor) {
     walkTo(trapdoor.foot, () => {
@@ -1429,7 +1606,8 @@ const onThePlain = offer => {
   for (const { mesh, part } of plainTargets) {
     const u = mesh.userData;
     if (u.off || !there(part) || (underTower && !u.lantern)) continue;
-    if (u.rune || u.lantern) offerPickup(offer, mesh);
+    if (u.story || u.sanctum) offerStory(offer, mesh, u);
+    else if (u.rune || u.lantern) offerPickup(offer, mesh);
     else if (part === "hours") offerHour(offer, mesh);
     else if (u.flower && !flower.bloomed()) offer(mesh, u, "Touch", flower.at, mesh);
     else if (u.key && !key.taken()) offer(mesh, u, "Take", key.at, mesh);
@@ -1529,7 +1707,8 @@ const nearby = offer => {
   for (const mesh of r.meshes) {
     const u = mesh.userData;
     if (u.off) continue;
-    if (u.way) {
+    if (u.story || u.sanctum) offerStory(offer, mesh, u);
+    else if (u.way) {
       // The room's arrival spot can be beside a lamp socket or a wheel.
       // Select the threshold itself, as walking out of the room does.
       if (!r.shut?.()) offer(mesh, u, "Leave", { x: r.entry.x, z: r.box.maxZ }, null, 2.1);
@@ -2062,6 +2241,7 @@ const doorsHere = () => {
   const doorOf = (at, toward, near, open, wide = 0) => { const dx = toward.x - at.x, dz = toward.z - at.z, d = Math.hypot(dx, dz) || 1; list.push({ at, n: [dx / d, dz / d], near, open, wide }); };
   if (inside) {
     const r = ROOMS[inside].room, at = new THREE.Vector3(r.entry.x, 0, r.box.maxZ);
+    if (inside === "sanctum" && tales.gate) doorOf(doors.gate.step, doors.gate.at, 0.6, () => throughGate("gate"), 1.15);
     if (!r.shut || !r.shut()) doorOf(at, r.wings, DOOR_NEAR.out, leave, r.wide ?? DOOR_NEAR.wide);   // the stone room has no way out until its windows are open
     for (const [to, w] of Object.entries(LAMP_WAYS)) if (w.from === inside && w.open()) doorOf(w.step(), w.at(), DOOR_NEAR.door, () => goOn(to), w.half());   // the ways on into the Lamp Well
     if (inside === "harbour" && domeReady(progress.harbour)) {
@@ -2072,6 +2252,7 @@ const doorsHere = () => {
     if (inside === "passage") doorOf(passage.opening.step, passage.opening.at, DOOR_NEAR.door, () => pass(true, "far"), passage.opening.half);   // the opening in the hall's far wall
     return list;
   }
+  if (there("threshold")) doorOf(threshold.at, threshold.step, 1, () => throughGate("return"), 1.1);
   if (!below && mountain.door.isOpen()) doorOf(rockStep(), mountain.door.at, DOOR_NEAR.door, () => pass(true, "rock"));
   // (in the fourth time the sea grass has grown across both of the mountain's ways into the Lamp Well, world/seagrass.js: nobody gets through)
   if (slabOpen() && time !== "sea") doorOf(slabStep(), mountain.slab, DOOR_NEAR.door, () => pass(true, "ascent"));   // the slab west of the torch, once it has been opened from inside
@@ -3204,7 +3385,7 @@ resize();
 /* ---------- day and night ----------
    The world stays as it is until you click the planet in the sky: then day turns
    to night (the site's dark palette, with stars) or night to day, over DUSK seconds.
-   A new game begins at night (fresh() in progress.js). Which of the two it is, is saved with the game. */
+   A new game opens at night and the garden wakes to daylight. The chosen light is saved with the game. */
 const DUSK = 3.5;
 let nightAim = progress.night ? 1 : 0, nightNow = nightAim;   // where it is heading (0 day, 1 night) and how far along it is
 
@@ -3267,6 +3448,11 @@ const paneFrame = () => {
 
 let sunTime = 0;   // seconds of play the sun goes by; the map editor leaves it at 0, so there the sun stands at home
 
+if (fresh && !editorStage.frame) {
+  progress.inside = "sanctum";
+  nightAim = 0;
+  if (reduceMotion) nightNow = 0;
+}
 startInside();
 if (underTower) underLook();   // (a game that was left in the room under the hour tower is picked up there: "the Ring of Hours")
 
@@ -3274,7 +3460,7 @@ if (underTower) underLook();   // (a game that was left in the room under the ho
 let saveIn = 2;
 let frozen = false;   // the debug window (further down) has rewritten the saved game, or the game is starting over, and the page is about to load again: nothing may save over it
 const store = () => {
-  if (ending || frozen) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
+  if (ending || frozen || title || editorStage.frame) return;   // the game is over: a new one starts fresh (or the debug window, below, has just rewritten it)
   // caught on the way through the door, the game keeps the place it was last saved at
   // (up on the island also how high it is, h: a floor may lie under another there)
   if (!crossing?.arrive && !passing && !riding && !buoying && !soaring && !lifting && !gliding && !shafting && !carried && !wheeling && !going && !lighting) { progress.walker = { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), ...(inside === "ruins" ? { h: +high.toFixed(1) } : {}) }; progress.inside = inside; }
@@ -3327,6 +3513,9 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 // The walking limits are inset from the edge of each deck.
 const DECK_SHADE = { ground: 0.02, plates: 0.16, roof: 0.6, port: 0.5 };
 const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0, rush = 0) => {
+  if (inside === "sanctum" || editorStage.frame) sanctum.frame(dt, t, tales, walker.position);
+  if (parts.threshold.group.visible) threshold.frame(dt, t, walker.position);
+  if (parts.pilgrims.group.visible) pilgrims.frame(dt, t, tales, daylight.shown, encounter.speaking(), inside, walker.position);
   land.far.position.set(camera.position.x, 0, camera.position.z);
   for (const s of sinking) {
     const gone = Math.min(smooth(1 - (nearClip.constant - s.south) / s.over), 1 - (s.least || 0));   // (least: a floor the wanderer has climbed to stands at least as high as the wanderer does, world/hourring.js)
@@ -3442,6 +3631,8 @@ export const debugTools = {
     const old = clue.box;
     return [
       { name: "Start", ...startAt() },
+      { name: "Lone door", ...south(threshold.step, 0) },
+      ...Object.entries(NAMES).map(([id, name]) => ({ name, ...south(pilgrims.sites[id].step, 0), inside: pilgrims.sites[id].room })),
       ...homeEchoes.sites.map(s => ({ name: s.name + " echo", ...south(s.landing, 0), keepsake: true })),
       ...shells.stations.map(s => ({ name: "Fossil shell (" + s.id + ")", ...south(s.step, 6) })),
       { name: "Rising current (fourth time)", current: true, ...south(upwell.at, 12) },
@@ -3536,6 +3727,7 @@ const frame = (now) => {
   if (editorStage.frame) { editorStage.frame(dt, t, now); world(dt, t, now, false); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   // asked for first: should anything in this frame go wrong, the game still runs on with the next one and no picture stands frozen
   requestAnimationFrame(frame);
+  if (title) return;
   progress.playtime += dt;
   sunTime = progress.playtime;
   if (Math.min(devicePixelRatio, 2) !== renderer.getPixelRatio()) resize();   // moved to a screen with another pixel density: no size changes, so nothing else tells us
@@ -3581,6 +3773,8 @@ const frame = (now) => {
   lensFrame();
   follow(dt, soaring ? soarEye : walker, moving && !soaring && !lifting && !gliding, lastMove, noticed, soaring || lifting || gliding ? 0 : flying, swift, rush);   // (on the bowl's warm air, and on the way down from the island, the lens neither draws back nor hurries)   // the lens goes with the walker, and tells of its speed when it flies fast (lens.js)
   if (crossing?.rising || crossing?.stair) camera.position.y += walker.position.y;   // rise with the swimmer, without tipping the view
+  storyFrame();
+  encounter.frame(dt);
   stride = wanderer.stride();   // the pace of the walker's own legs (characters.js)
   sounds.wind(underSea() ? 0 : wind.force, !outdoors());   // the wind is heard as hard as it blows; inside the rock only a rest of it
   sounds.rush(flying * pace / CAP_SPEED);   // and the air a flier cuts through, the louder the faster it flies
@@ -3631,8 +3825,38 @@ const frame = (now) => {
   }
 
   renderer.render(scene, camera);
+  encounter.place();
   actionFrame();
 };
+// The menu lives outside the canvas. No world time elapses and no save
+// is written until the player accepts the invitation.
+if (!editorStage.frame && document.getElementById("action-button")) {
+  const START = "nirodha.start";   // a single return from the confirmed restart
+  const begin = () => {
+    title?.close();
+    title = null;
+    steer.release();
+    if (fresh) {
+      hint.classList.add("gone");
+      encounter.shot("wake", walker.position, () => {
+        nightNow = nightAim;
+        whisper(touch ? "Hold and slide to walk. Tap Talk beside the fox." : "Walk with W A S D. Press E beside the fox.", 12);
+      });
+    }
+  };
+  let resume = false;
+  try {
+    resume = fresh && sessionStorage.getItem(START) === "yes";
+    sessionStorage.removeItem(START);
+  } catch { /* the title still works without storage */ }
+  if (resume) begin();
+  else title = makeTitle({ returning, begin, restart: () => {
+    frozen = true;
+    reset();
+    try { sessionStorage.setItem(START, "yes"); } catch { /* begin from the title */ }
+    location.reload();
+  } });
+}
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");
 
@@ -3642,6 +3866,7 @@ document.body.classList.add("gl-ready");
    in EDITOR_PLACES. A new time or a new place gets a line there, and the editor offers it by itself. */
 const EDITOR_PLACES = [   // id, its name in the editor, the time it is, whether it is the plain underneath, whether it is the room behind the door in the rock
   { id: "now", name: "The plain, now", time: "now" },
+  { id: "sanctum", name: "The overgrown Sanctum", time: "now", inside: "sanctum" },
   { id: "new", name: "The plain when the avenue was new", time: "new" },
   { id: "ajal", name: "The plain at Ajal's hour (the dry trees)", time: "ajal" },
   { id: "hours-then", name: "The plain, with the Ring of Hours long ago (the garden)", time: "now", hours: "then" },

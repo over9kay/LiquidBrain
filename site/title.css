@@ -1,0 +1,104 @@
+/* The title stands in daylight even if the last journey ended at night.
+   In the arch it is night already. Keep the gallery, mixer and Impressum
+   on the same paper as the drawing. */
+body.on-title :is(#title-screen,.top,.corner) {color-scheme:light;--ink:#302a2c;--paper:#fff8e4;color:var(--ink)}
+body.on-title .top {z-index:9;justify-content:space-between;align-items:flex-start;
+  padding:max(2.6dvh,12px,env(safe-area-inset-top)) max(4.1vw,17px,env(safe-area-inset-right)) 0 max(4.1vw,17px,env(safe-area-inset-left))}
+body.on-title .top .mark {display:inline-flex;gap:12px;align-items:center;min-height:44px;
+  font:500 15px/1.2 "Work Sans",sans-serif;text-shadow:none}
+body.on-title .top .mark::before {content:"";width:20px;height:12px;background:currentColor;
+  clip-path:polygon(32% 0,40% 8%,18% 44%,100% 44%,100% 56%,18% 56%,40% 92%,32% 100%,0 50%)}
+body.on-title .sound {order:1;margin:0 -8px 0 0}
+body.on-title .sound .vol {align-self:flex-end;margin-right:5px}
+body.on-title .corner {z-index:9;display:flex;align-items:center;min-height:44px;
+  right:max(4.1vw,16px,env(safe-area-inset-right));bottom:max(1dvh,env(safe-area-inset-bottom));padding:0;
+  font-size:13px;font-weight:500;opacity:.82}
+body.on-title .corner:hover,body.on-title .top .mark:hover {text-decoration:underline;text-underline-offset:4px}
+body.on-title :is(#action-button,#action-mark) {display:none}
+
+#title-screen {position:fixed;inset:0;z-index:8;isolation:isolate;overflow:hidden;background:var(--sky-mid);
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.title-picture,.title-plain {display:block;position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+#title-screen svg {stroke-linejoin:round;stroke-linecap:round}
+#title-screen button {appearance:none;display:inline-flex;position:relative;align-items:center;justify-content:center;
+  gap:.4em;min-height:44px;padding:0 6px;background:none;border:0;color:var(--ink);font:500 16px/1.25 "Work Sans",sans-serif;
+  cursor:pointer;touch-action:manipulation}
+.title-type {position:absolute;top:38.2%;left:27%;transform:translate(-50%,-50%);width:45%;display:flex;flex-direction:column;align-items:center;
+  font-size:min(13.45vw,22dvh);text-align:center}
+.title-seal {display:block;flex:none;width:1.55em;height:auto}
+#title-name {font-size:1em;font-weight:500;line-height:1;letter-spacing:-.043em;
+  margin:.04em 0 .24em;white-space:nowrap;transform:translateX(-.022em)}
+#title-screen #begin {width:clamp(182px,min(22vw,33dvh),308px);min-height:53px;aspect-ratio:3.72;
+  padding:0 20px 2px;color:#24354a;font:600 clamp(25px,min(2.56vw,4dvh),37px)/1 "Cormorant Garamond",Georgia,serif;
+  letter-spacing:.03em}
+#begin svg {position:absolute;inset:0;width:100%;height:100%}
+#begin span {position:relative;color:#fff4d9}
+#title-screen #begin:hover,#title-screen #begin:focus-visible {color:#853932}
+#title-screen #begin:active {color:#512734}
+#title-screen #begin:disabled {cursor:wait}
+.title-options {display:flex;gap:clamp(6px,1vw,16px);align-items:center;margin-top:.064em;white-space:nowrap}
+#title-screen .title-options button {font:500 clamp(15px,1.3vw,20px)/1.2 "Work Sans",sans-serif}
+#title-screen button:not(#begin):is(:hover,:focus-visible) {text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}
+
+/* One question at a time, on a quiet wash of paper. */
+#title-screen dialog {width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;
+  text-align:center;border:0;background:rgb(255 247 224/.94);color:var(--ink);overscroll-behavior:contain}
+#title-screen dialog[open] {display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+#title-screen dialog::backdrop {background:none}
+#title-screen dialog .title-seal {width:min(225px,46vw);margin-bottom:18px}
+#title-screen h2 {font-size:clamp(36px,6.6vw,67px)}
+#title-screen dl {margin:24px 0 8px;display:grid;grid-template-columns:auto 1fr;gap:13px 22px;
+  font-size:clamp(16px,2vw,18px);line-height:1.44;text-align:left}
+#title-screen dt {font-weight:500}
+#title-screen dd {margin:0;max-width:22em}
+#title-screen dialog p {font-size:clamp(16px,2vw,19px);text-wrap:balance;margin:18px auto 10px}
+#title-screen form {display:flex;gap:clamp(15px,4vw,36px);margin-top:12px}
+#title-screen form button {font:italic 600 26px/1 "Cormorant Garamond",Georgia,serif;text-decoration:underline;
+  text-decoration-thickness:1.4px;text-underline-offset:5px}
+
+@media (max-aspect-ratio:107/100){
+  .title-type {top:21.8%;left:50%;width:100%;font-size:min(24vw,12.9dvh)}
+  #title-name {margin:.03em 0 .19em}
+  .title-seal {width:1.62em}
+  #title-screen #begin {width:clamp(176px,24dvh,277px);font-size:clamp(25px,3.3dvh,34px)}
+  .title-options {margin-top:.04em;gap:12px}
+  #title-screen .title-options button {font-size:clamp(15px,1.8dvh,19px)}
+}
+@media (max-width:540px){
+  body.on-title .top .mark {font-size:14px;gap:8px}
+  body.on-title .corner {bottom:env(safe-area-inset-bottom)}
+}
+@media (max-height:510px) and (min-aspect-ratio:107/100){
+  .title-type {top:39%;font-size:min(13vw,20dvh)}
+  #title-name {margin:.04em 0 .12em}
+  #title-screen #begin {min-height:47px;width:166px;font-size:23px}
+  #title-screen .title-options button {font-size:14px}
+  .title-options {gap:3px;margin:0}
+  body.on-title .top {padding-top:2px}
+  body.on-title .corner {bottom:0}
+}
+@media (max-height:650px) and (max-aspect-ratio:107/100){
+  .title-type {top:23%;font-size:min(21vw,11dvh)}
+  #title-screen #begin {width:170px;min-height:46px;font-size:23px}
+  .title-options {gap:6px;margin:0}
+  #title-name {margin:.02em 0 .13em}
+}
+@media (max-height:470px) and (max-aspect-ratio:107/100){
+  .title-type .title-seal {display:none}
+  .title-type {top:21%}
+}
+@media (prefers-reduced-motion:no-preference){
+  #begin {transition:color .35s ease,scale .35s ease}
+  #begin:hover {scale:1.045}
+  #begin:active {scale:.98}
+  .title-stars {animation:title-stars 5s ease-in-out infinite alternate}
+  .title-moon {animation:title-orbit 33s ease-in-out infinite alternate}
+  .title-clouds {animation:title-drift 29s ease-in-out infinite alternate}
+  .title-birds {animation:title-soar 17s ease-in-out infinite alternate}
+  .title-scarf {transform-origin:20px -104px;animation:title-breeze 4s ease-in-out infinite alternate}
+}
+@keyframes title-stars {to {opacity:.54}}
+@keyframes title-orbit {from {transform:rotate(-6deg)} to {transform:rotate(22deg)}}
+@keyframes title-drift {to {transform:translate(40px,0)}}
+@keyframes title-soar {to {transform:translate(25px,-17px)}}
+@keyframes title-breeze {from {transform:rotate(-3deg)}to {transform:rotate(5deg)}}

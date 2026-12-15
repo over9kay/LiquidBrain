@@ -1,0 +1,21 @@
+/* A traveller's words, on a small piece of the page above their head. */
+.stage .hint{width:max-content;max-width:min(550px,calc(100% - 34px));text-align:center;text-wrap:balance;white-space:normal;
+  border-radius:4px;padding:4px 11px;background:color-mix(in srgb,var(--paper) 89%,transparent)}
+@media(max-width:680px){.stage .hint{bottom:auto;top:max(70px,calc(env(safe-area-inset-top) + 52px));font-size:17px}}
+@media(max-height:480px){.stage .hint{max-width:38vw;top:auto;bottom:15px}}
+#encounter{position:absolute;inset:0;z-index:6;touch-action:manipulation}
+#encounter.picture::before,#encounter.picture::after{content:"";position:absolute;left:0;right:0;height:var(--border,6.5%);background:var(--rock-dark)}
+#encounter.picture::before{top:0}
+#encounter.picture::after{bottom:0}
+#speech,#skip-scene{position:absolute;cursor:pointer;color:var(--ink);background:var(--paper);border:1.4px solid currentColor}
+#skip-scene{bottom:calc(8% + env(safe-area-inset-bottom));right:4%;min-height:44px;padding:11px 20px;font:500 14px "Work Sans",sans-serif;border-radius:30px}
+#speech{transform:translate(-50%,-100%);width:max-content;max-width:min(420px,calc(100% - 32px));padding:16px 27px 12px;
+  border-radius:45% 54% 46% 52% / 15% 13% 17% 15%;text-align:center;line-height:1.15;text-wrap:balance}
+#speech::after{content:"";position:absolute;left:49%;bottom:-6px;background:inherit;width:10px;height:10px;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(45deg)}
+#speech small,#speech i{display:block;font:500 13px/1.2 "Work Sans",sans-serif;letter-spacing:.06em}
+#speech small::before,#speech small::after{content:"✧";padding:0 8px}
+#speech span{display:block;margin:7px auto 8px;font:italic 600 clamp(20px,2.1vw,25px)/1.12 "Cormorant Garamond",Georgia,serif}
+#speech i{color:var(--soft);font-size:13px;letter-spacing:.04em}
+#speech:focus:not(:focus-visible),#skip-scene:focus:not(:focus-visible){outline:none}
+@media(max-height:510px){#speech{padding:9px 18px 7px;max-width:min(60vw,490px)}
+  #speech span{font-size:18px;margin:4px auto}}

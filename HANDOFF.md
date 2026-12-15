@@ -4,7 +4,7 @@ For an AI (or a person) picking up this project without having seen the work so 
 
 ## What it is
 
-Nirodha is a small browser game: an inked plain, drawn like ink on paper, that a little cloaked wanderer walks through. There is no menu and no explanation; apart from a few words that float in the world, the player finds things out by looking, clicking and remembering. It is the owner's game (Kay Hrastnik, a game designer in Graz, Austria), who works on Windows and is not a programmer by trade.
+Nirodha is a small browser game: an inked plain, drawn like ink on paper, that a little cloaked wanderer walks through. An illustrated title page leads into play. The player learns by exploring, listening to travellers and trying things in the world. It is the owner's game (Kay Hrastnik, a game designer in Graz, Austria), who works on Windows and is not a programmer by trade.
 
 - Live: https://nirodha.liquidbrain.games/ (the game's own address, given out by the start page) and https://liquidbrain.games/nirodha/ (the path on the gallery domain; a browser keeps a separate saved game for each of the two).
 - Repository: `over9kay/Nirodha` (this one). Only the game.
@@ -64,7 +64,7 @@ Update `docs/how-it-works.md` and `README.md` in the same pull request as the ch
 These are decided. Don't reopen them without being asked (the full list is "What the owner has decided" in `docs/how-it-works.md`).
 
 - Ink on paper: every line is a pen stroke that holds still; hatching on shade sides only; colours from tokens in `site/styles.css`, always as a day and night pair.
-- No controls or readouts on the screen, except the title, the first-visit hint, the Impressum link, the words floating in the world, the sound button with its two volume lines, the contextual button and ring while an object is within reach (E on the keyboard), and on touch screens the steering stick and the three-finger start-over question.
+- The illustrated title page and its controls go away when play begins. Keep the view clear apart from the title, hint, Impressum link, words in the world, sound button and volume lines. The nearby action, speech balloon, Skip button, touch stick and three-finger start-over question appear only when needed.
 - The lens (camera) always looks north and never tilts. The owner designs with what is in and out of view: "the real progress lies outside his view".
 - The game should grow "incredibly big over time" with "larger and more bizzare secrets". Much is reachable from the start but usable only by a player who knows how; progress is slow unless the player thinks about the clues.
 - "Player must always be free to go anywhere; without progress it is just long and hard; steer without dictating." Guide by what is seen, never by blocking or telling.
@@ -78,7 +78,9 @@ These are decided. Don't reopen them without being asked (the full list is "What
 
 ## The game's progression so far
 
-In play order (the walkthrough below has every step):
+The main journey follows the walkthrough below. The newer stories also lead back to the opening court.
+
+A first journey begins in the Sanctum. Meet Little Eclipse and ring the bronze bell in either order to open the gate. A lone arch in the avenue leads back. Continue resumes an existing game where it was left. Four travellers each offer a story and an optional shortcut home. See “The Sanctum and the four travellers” in `docs/how-it-works.md`.
 
 1. **The plain.** The avenue of stones, the planet that switches day and night, the flower, the lantern, the key and the cottage, the wanderer's copy, the rabbit and the pocket watch, the door in the rock and its dial, the times of the plain (the avenue when it was new), the runestones and the words spelled in the front stone's slots (WIND to fly; AJAL for the door in the ground where Ajal stood; LAJA to call him back), Ajal and his embrace (one ending), the plain underneath and the empty cloak (the other ending), the stone windows and the stone room, the dark passage and the blue flame.
 2. **The quarry** on the mountain's far side, and **the Lamp Well** under it (temple 1): the lantern's shadows are solid; it gives the warm flame.
