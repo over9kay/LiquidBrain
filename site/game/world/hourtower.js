@@ -227,6 +227,9 @@ export const layTower = (looks, makeHourDial) => {
     lit.visible = false;
     grip.position.set(x, y, back + 0.06);
     grip.visible = false;
+    // The four signs share two columns. Mirror both rows on the
+    // landing so each one can be chosen by taking a small step.
+    grip.userData.approach = then.world(x, 0, -(inner + (i < 2 ? 0.93 : 0.24)));
     within.hit(grip, "hoursign", name);
     for (const path of SIGNS[name]()) for (let j = 0; j < path.length - 1; j++) cut.push(x + path[j][0] * size, y + path[j][1] * size, back + 0.02, x + path[j + 1][0] * size, y + path[j + 1][1] * size, back + 0.02);
     for (let j = 0; j < 18; j++) { const at = (k) => [x + Math.cos(k / 18 * Math.PI * 2) * T.plate, y + Math.sin(k / 18 * Math.PI * 2) * T.plate, back + 0.02]; rims.push(...at(j), ...at(j + 1)); }

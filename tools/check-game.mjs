@@ -27,6 +27,9 @@ const FLY = { ahead: 130, far: 60 };      // a view that flies: the pointer is h
 // each view: a saved game to start from, so the walker stands where the picture should be taken. A view is by day unless it
 // says night: true; null is a new visitor, with nothing saved at all: that game begins at night
 const VIEWS = [
+  { name: "10a-walk-by", size: DESKTOP, action: "none", save: { walker: { x: 0, z: 12 } } },
+  { name: "10b-keyboard-take", size: DESKTOP, action: "Take", save: { walker: { x: 0, z: 6 } } },
+  { name: "10c-touch-take", size: PHONE, action: "Take", phone: true, save: { walker: { x: 0, z: 6 }, night: true } },
   { name: "1-start-day", size: DESKTOP, save: {} },
   { name: "2-start-night", size: DESKTOP, save: null },
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
@@ -93,7 +96,7 @@ const VIEWS = [
   { name: "5l22-lamp-door-drawn", size: DESKTOP, save: { walker: { x: 1.5, z: -2200 }, inside: "foot", lantern: { held: true, blue: true } } },
   { name: "5l23-lamp-well-from-the-rail", size: DESKTOP, save: { walker: { x: -3, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
   { name: "5l24-lamp-well-phone", size: PHONE, save: { walker: { x: 0, z: -2242.2 }, inside: "well", lantern: { held: true, blue: true } } },
-  { name: "5l25-first-gap-lantern-carried", size: DESKTOP, save: { walker: { x: 62, z: -2251.5 }, inside: "gap", lantern: { held: true, blue: true } } },
+  { name: "5l25-first-gap-lantern-carried", size: DESKTOP, socket: true, save: { walker: { x: 62, z: -2251.5 }, inside: "gap", lantern: { held: true, blue: true } } },
   { name: "5l26-first-gap-shadow-carries", size: DESKTOP, save: { walker: { x: 61.5, z: -2252 }, inside: "gap", lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2252.5, north: true } } } },
   { name: "5l27-first-gap-stone-bridge-phone", size: PHONE, save: { walker: { x: 60.3, z: -2262.3 }, inside: "gap", well: { gap: true }, lantern: { held: false, blue: true, planted: { in: "gap", x: 63.2, z: -2252.5, north: true } } } },
   // the rest of its east wing: the two rings with the lantern in the west one (world/tworings.js), the turning slab broadside
@@ -336,8 +339,8 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, homeEcho = false, fly = false, motion = false, inside = "/" }) => {
-  const context = await browser.newContext({ viewport: size, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
+const visit = async ({ name, url, size = DESKTOP, save, ready, action, phone = false, socket = false, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, homeEcho = false, fly = false, motion = false, inside = "/" }) => {
+  const context = await browser.newContext({ viewport: size, hasTouch: phone, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
   }, [KEY, save && JSON.stringify({ night: false, ...save })]);
@@ -363,6 +366,40 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, shot = SHOTS, she
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    // The nearby exit used to win over this socket. Try both ways
+    // with the same button and check that neither takes us outside.
+    if (socket) {
+      const button = page.locator("#action-button");
+      if (await button.locator("span").textContent() !== "Place") throw Error("the exit hides the floor socket");
+      await button.click();
+      await button.filter({ hasText: "Take" }).waitFor({ timeout: WAIT });
+      await page.keyboard.press("e");
+      await button.filter({ hasText: "Place" }).waitFor({ timeout: WAIT });
+    }
+    if (action) {
+      const button = page.locator("#action-button"), word = button.locator("span");
+      if (action === "none") {
+        if (await button.isVisible() || await page.locator("#action-mark").isVisible()) found.push("an action is offered out of reach");
+      } else {
+        await button.waitFor({ state: "visible", timeout: WAIT });
+        if ((await word.textContent()) !== action || !(await page.locator("#action-mark").isVisible())) found.push("wrong or unmarked nearby action");
+        const bounds = await button.boundingBox(), legal = await page.locator(".corner").boundingBox();
+        if (!bounds || bounds.y < size.height / 2 || bounds.height < 44 || bounds.x + bounds.width > size.width || (legal && bounds.y + bounds.height > legal.y)) found.push("action button misses the lower corner or covers the legal link");
+        if (phone) {
+          if (await button.locator("kbd").isVisible()) found.push("keyboard hint on a touch screen");
+          await button.tap();
+        } else {
+          await page.keyboard.down("w");
+          await page.keyboard.press("e");
+          await page.keyboard.up("w");
+        }
+        // Wait for the real approach and pickup, including the last step after
+        // letting go of a direction. The button goes away with the lantern.
+        await page.evaluate(async () => { globalThis.actionTest = (await import("./game/scene.js")).debugTools; });
+        await page.waitForFunction(() => globalThis.actionTest.current().lantern?.held, null, { timeout: WAIT });
+        await button.waitFor({ state: "hidden", timeout: WAIT });
+      }
+    }
     // A real click can start the walk and the answering bell reveals the boat.
     if (homeEcho) {
       await page.evaluate(async () => { globalThis.homeTest = (await import("./game/scene.js")).editorStage; });

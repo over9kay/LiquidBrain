@@ -64,7 +64,7 @@ Update `docs/how-it-works.md` and `README.md` in the same pull request as the ch
 These are decided. Don't reopen them without being asked (the full list is "What the owner has decided" in `docs/how-it-works.md`).
 
 - Ink on paper: every line is a pen stroke that holds still; hatching on shade sides only; colours from tokens in `site/styles.css`, always as a day and night pair.
-- No controls or readouts on the screen, except the title, the first-visit hint, the Impressum link, the words floating in the world, the sound button with its two volume lines, and on touch screens the steering stick and the three-finger start-over question.
+- No controls or readouts on the screen, except the title, the first-visit hint, the Impressum link, the words floating in the world, the sound button with its two volume lines, the contextual button and ring while an object is within reach (E on the keyboard), and on touch screens the steering stick and the three-finger start-over question.
 - The lens (camera) always looks north and never tilts. The owner designs with what is in and out of view: "the real progress lies outside his view".
 - The game should grow "incredibly big over time" with "larger and more bizzare secrets". Much is reachable from the start but usable only by a player who knows how; progress is slow unless the player thinks about the clues.
 - "Player must always be free to go anywhere; without progress it is just long and hard; steer without dictating." Guide by what is seen, never by blocking or telling.

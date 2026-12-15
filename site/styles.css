@@ -129,9 +129,43 @@ body.home{height:100vh;height:100dvh;overflow:hidden}
 .sound input::-moz-range-track{height:var(--line);background:var(--ink)}
 .sound input::-moz-range-thumb{box-sizing:border-box;width:11px;height:11px;border-radius:50%;border:var(--line) solid var(--ink);background:var(--peach)}
 @media (prefers-reduced-motion:reduce){.sound .line{transition:none}}
-.corner{position:fixed;right:14px;bottom:10px;z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
+.corner{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;font-size:12px;color:var(--ink);opacity:.55;text-decoration:none;padding:4px}
 .corner:hover{opacity:1}
 @media (prefers-reduced-motion:reduce){.hint,.tag{animation:none}}
+/* A sign in the picture and one word at the edge of the page. A pale stroke
+   under the broken ink ring keeps it visible over both sky and shadow. */
+#action-mark{position:fixed;left:0;top:0;width:40px;height:40px;margin:-20px;z-index:3;pointer-events:none;color:var(--ink)}
+#action-mark svg,#action-button svg{display:block;fill:none;stroke:currentColor;stroke-width:var(--line);stroke-linecap:round;stroke-linejoin:round}
+#action-mark svg{width:100%;height:100%}
+#action-mark .under{stroke:var(--paper);stroke-width:3.5}
+#action-mark .wash,#action-button .wash{fill:var(--peach)}
+.home:is(.inside,.below) :is(#action-button,#action-mark){color-scheme:dark}
+/* Leave the Impressum clear. If the steering thumb occupies this corner,
+   the slip sits on the other side (game/action-button.js). */
+#action-button{--edge:clamp(16px,4vw,48px);position:fixed;z-index:3;right:calc(var(--edge) + env(safe-area-inset-right));
+  bottom:calc(clamp(54px,8vh,78px) + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px;
+  min-width:126px;min-height:56px;padding:12px 21px 12px 16px;appearance:none;border:0;background:none;color:var(--ink);
+  font:italic 500 clamp(21px,1.8vw,24px)/1.1 "Cormorant Garamond",Georgia,serif;letter-spacing:.025em;
+  cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#action-button.left{left:calc(var(--edge) + env(safe-area-inset-left));right:auto}
+#action-button>*{pointer-events:none}
+#action-button .slip{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#action-button .slip path{vector-effect:non-scaling-stroke}
+#action-button .paper{fill:color-mix(in srgb,var(--paper) 63%,var(--ochre))}
+#action-button .fold{stroke-width:1;stroke:var(--soft)}
+#action-button .sign{width:26px;height:26px;stroke-width:1.55}
+#action-button kbd{display:grid;place-items:center;width:23px;height:24px;margin-left:2px;border:var(--line) solid;border-bottom-width:2.5px;
+  background:var(--ochre);font:500 14px/1 "Work Sans",system-ui,sans-serif;letter-spacing:0}
+@media (pointer:coarse){#action-button kbd{display:none}}
+@media (hover:hover){#action-button:hover .paper{fill:var(--paper)}}
+#action-button:focus-visible .paper{fill:var(--paper)}
+#action-button:active .paper{fill:var(--ochre)}
+@media (prefers-reduced-motion:no-preference){
+  #action-button,#action-mark{transition:opacity .15s ease-out,display .15s allow-discrete}
+  #action-button[hidden],#action-mark[hidden]{opacity:0;pointer-events:none}
+  @starting-style{#action-button:not([hidden]),#action-mark:not([hidden]){opacity:0}}
+}
+#action-button[hidden],#action-mark[hidden],body.no-gl :is(#action-button,#action-mark){display:none}
 /* the stick a held finger shows on a touch screen (game/steer.js): an ink ring with four short marks like a compass's, a flat
    wash inside, and a bead like the volume lines' that the finger pushes about. It comes and goes quickly, and lets every touch through */
 .stick{position:absolute;z-index:2;pointer-events:none;opacity:0;transition:opacity .15s}
