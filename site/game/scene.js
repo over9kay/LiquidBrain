@@ -100,6 +100,7 @@ import { THREE, WORLD, TIMES, isHisHour, stage, reduceMotion, renderer, pen, nea
 import { sounds } from "./sounds.js";
 import { LENS, lens, look, resize as fitLens, follow, zoomBy, comeClose, lookDown, lookAside } from "./lens.js";
 import { makeWalker } from "./walker.js";
+import { makeActions } from "./actions.js";
 import { makeSteer } from "./steer.js";
 import { makeUnravel } from "./unravel.js";
 import { R, WALK_SPEED, CAP_SPEED, swiftness, rushOf, makeWalking } from "./walking.js";
@@ -439,10 +440,10 @@ const setTime = (id) => { time = id; applyTime(); showParts(); seaLook(); };
 
 /* ---------- moving around (walking.js) ---------- */
 // a saved place may lie inside something (the boxes change when the stones do): makeWalking steps out of it before the first frame
-const { walkTo: walkOn, step, lastMove, end, keepIn, flyBy, letGo: endHold } = makeWalking(walker, inTheWay);
+const { walkTo: walkOn, step, lastMove, end, keepIn, flyBy, clearReach, letGo: endHold } = makeWalking(walker, inTheWay);
 // every walk is sent through here, so that it is known where the walker was asked to go ("walking into a door", below)
 let wanted = null;          // the place the walker was last sent to, as asked (before walking.js keeps it out of what stands there)
-const walkTo = (pt, then, same) => { wanted = pt ? new THREE.Vector3(pt.x, 0, pt.z) : null; return walkOn(pt, then, same); };
+const walkTo = (pt, then, same, strength) => { wanted = pt ? new THREE.Vector3(pt.x, 0, pt.z) : null; return walkOn(pt, then, same, strength); };
 
 // a game that was left in a room is picked up there (the map editor shows the plain and the rooms both). A game saved before
 // the cottage had a room kept `true` for the room in the rock
@@ -731,7 +732,7 @@ const steerFrame = (now) => {
   hint.classList.add("gone");
   const ahead = Math.max(STEER.walk, THREE.MathUtils.lerp(STEER.walk, STEER.fly * w.k, smooth(flightK)));
   // the lens looks north without turning (lens.js): up on the screen is north on the plain, right is east
-  walkTo(new THREE.Vector3(walker.position.x + w.x * ahead, 0, walker.position.z + w.y * ahead), null, true);
+  walkTo(new THREE.Vector3(walker.position.x + w.x * ahead, 0, walker.position.z + w.y * ahead), null, true, w.k);
 };
 
 /* Two shells the wanderer has heard answer one another. Once all three sing, the
@@ -1169,7 +1170,9 @@ renderer.domElement.addEventListener("click", e => {
   if (performance.now() - pinchedAt < PINCH_QUIET) return;   // nor does a finger lifted after zooming
   if (performance.now() - draggedAt < DRAG_QUIET) return;    // nor does letting go of a runestone
   if (performance.now() < stickQuiet) return;                // nor does lifting the finger that steered with the stick
-  const hit = pick(e);
+  interact(pick(e));
+});
+const interact = hit => {
   // close to the rune stone: a click on the sky or the ground sends the lens back to the wanderer
   if (studying && (!hit || hit.ground)) leaveStone();
   // and so does any click away from another tall stone that is being looked at, except one on the planet in the sky
@@ -1180,6 +1183,11 @@ renderer.domElement.addEventListener("click", e => {
   hint.classList.add("gone");
   // A fresh tap after landing is deliberate. Keep the guard against a held stick or key.
   if (inside === "ruins" && !steer.way()?.k) { stays = false; rested = 0; }
+  if (hit.passage) {
+    const at = new THREE.Vector3(mountain.gate.x, 0, -WORLD);
+    walkTo(at, () => { if (!below && time !== "sea" && walker.position.distanceTo(at) < DOOR_NEAR.door) pass(true, "passage"); });
+    return;
+  }
   if (hit.upwell) { walkTo(upwell.at.clone()); return; }
   if (hit.orrery) { planets(hit.orrery); return; }
   if (hit.port) { visitPort(hit.port); return; }
@@ -1358,7 +1366,197 @@ renderer.domElement.addEventListener("click", e => {
   walkTo(hit.ground);
   marker.position.set(end().x, 0, end().z);
   markerAge = 0;
-});
+};
+
+/* ---------- a single action within reach ----------
+   A target may have several click shapes. Offer its walking place once.
+   The action goes through interact() just like a tap, including the last
+   few steps to an object and its original checks on arrival. */
+// While the walker finishes an approach the old verb has already been
+// accepted. Wait for arrival, even on a slow screen. Steering is live
+// throughout, so a player walking by can still use the second thumb.
+const closeEnough = () => (!end() || steering || held?.used) && !editorStage.frame && !frozen && !ending && !busy() && !studying && !looking && !tuning
+  && !sighting && !turning && dragging === null && !pinch && !crowd && !document.querySelector("dialog[open]");
+
+const chooseAction = hit => {
+  // A second thumb can use the button while the first is still steering.
+  // Stop that gesture before it can replace the action's walk on arrival.
+  held = null;
+  steering = false;
+  steerWay = null;
+  steer.release();
+  walkTo(walker.position.clone());
+  markerAge = 1;
+  interact(hit);
+};
+
+const offerBowl = (offer, mesh, bowl) => {
+  if (bowl.isLit() || (lantern.held() && lantern.warm())) {
+    offer(mesh, mesh.userData, bowl.isLit() ? "Rise" : "Light", bowl.step, mesh);
+  }
+};
+const offerPickup = (offer, mesh) => {
+  const u = mesh.userData;
+  if (u.lantern && !lantern.held()) offer(mesh, u, "Take", lantern.at, lantern.lamps[0].at);
+  if (u.rune) offer(mesh, u, "Take", runes.lostAt(u.rune), mesh);
+};
+
+// Only the visible face of the Ring of Hours, and only on its own floor.
+// No hint as to which sign to touch next. They can still be tapped directly.
+const offerHour = (offer, mesh) => {
+  const u = mesh.userData, h = hourRing;
+  if (u.hourdial) {
+    const d = h.dials.find(d => d.name === u.hourdial);
+    if (atDial(d) && progress.pointer && !h.dials.some(v => v.isSet())) offer(d, u, "Place", d.stand(hour), d.at);
+  } else if (u.hourhand && upTop && !handHeld) offer(mesh, u, "Take", h.tower.chamber.hand, mesh);
+  else if (hour === "then" && !upTop) {
+    const ground = hourGround() < HOURS.level;
+    if (u.hoursign && onLanding() && !topOpen && !missed) {
+      offer(mesh, u, "Touch", u.approach, mesh, 4);
+    }
+    if (u.hourgrille && ground && !grilleOpen && walker.position.distanceTo(h.orchard.grille.inside) < walker.position.distanceTo(h.orchard.grille.outside)) offer(mesh, u, "Lift", h.orchard.grille.inside, mesh);
+    if (u.hourbar && halled && !barLifted) offer(mesh, u, "Lift", h.hall.door.inside, mesh);
+    if (u.hourpod && !podHeld && !seedSet) offer(mesh, u, "Take", h.orchard.tree.stand, mesh);
+    if (u.hourbed && podHeld && !seedSet) offer(mesh, u, "Plant", h.seed.stand, mesh);
+    if (u.hourwinch && towered && !bridgeDown) offer(mesh, u, "Turn", h.tower.wheel.stand, mesh);
+    if (u.hoursluice && !poolDry) offer(mesh, u, "Turn", h.water.wheel.stand, mesh);
+    if (u.hourlow && ground && poolDry && !towered) offer(mesh, u, "Enter", h.low.step, mesh);
+  }
+};
+const plainTargets = meshes.map(mesh => ({ mesh, part: partOf(mesh) }));
+const looseRunes = plainTargets.filter(({ mesh }) => mesh.userData.rune);
+const onThePlain = offer => {
+  for (const { mesh, part } of plainTargets) {
+    const u = mesh.userData;
+    if (u.off || !there(part) || (underTower && !u.lantern)) continue;
+    if (u.rune || u.lantern) offerPickup(offer, mesh);
+    else if (part === "hours") offerHour(offer, mesh);
+    else if (u.flower && !flower.bloomed()) offer(mesh, u, "Touch", flower.at, mesh);
+    else if (u.key && !key.taken()) offer(mesh, u, "Take", key.at, mesh);
+    else if (u.copy) offer(mesh, u, "Greet", copy.at, mesh);
+    else if (u.tree && !hasWatch) offer(mesh, u, "Examine", tree.hole, tree.hole, 3.6);
+    else if (u.cottage && !below && (!cottage.unlocked() || houseOpen())) {
+      const unlock = key.taken() && (where() === "now" || where() === "ajal");
+      const at = houseOpen() ? cottage.way[2] : cottage.front;
+      offer(cottage, u, houseOpen() ? "Enter" : unlock ? "Open" : "Look", at, cottage.front, 3.6);
+    } else if (u.doorway && !below && mountain.door.isOpen()) offer(mesh, u, "Enter", rockStep(), mesh);
+    else if (u.slabway && slabOpen() && time !== "sea") offer(mesh, u, "Enter", slabStep(), mesh);
+    else if (u.trapdoor && trapdoor.shown()) offer(mesh, u, trapdoor.isOpen() ? "Descend" : "Open", trapdoor.foot, mesh);
+    else if (u.stairs && below) offer(mesh, u, "Climb", under.foot);
+    else if (u.firebowl && !underSea()) offerBowl(offer, mesh, island.fire);
+    else if (u.searing && underSea() && lantern.held()) offer(mesh, u, "Place", seaStair.ring.at, mesh);
+    else if (u.seastair && seaWayOpen()) offer(mesh, u, "Descend", seaStair.way.step, mesh);
+    else if (u.upwell && sailing()) offer(upwell, u, "Rise", upwell.at);
+    else if (u.shell !== undefined) {
+      const shell = shells.stations[u.shell];
+      const heard = progress.shells;
+      const travel = heard?.[shell.id] && shells.stations.some(s => s !== shell && heard[s.id]);
+      offer(mesh, u, travel ? "Travel" : "Listen", shell.step, mesh);
+    } else if (u.homeEcho && onPlain()) {
+      const v = homeEchoes.targets.get(u.homeEcho), site = homeEchoes.sites[v.index];
+      if (v === site.prize) offer(mesh, u, "Travel", site.stone.at, mesh);
+      else if (v !== site.stone || site.prize.hit.userData.off) {
+        const name = v === site.stone ? "Record" : u.homeEcho.includes("star") ? "Touch" : "Ring";
+        offer(mesh, u, name, v.at, mesh, 2.45);
+      }
+    }
+    // Leave the two endings to a deliberate touch of the figure or cloak.
+  }
+  if (underTower) return;
+  if (!below && time !== "sea") offer(mountain.gate, { passage: true }, "Enter", { x: mountain.gate.x, z: -WORLD });
+  for (const s of rows().stones) {
+    if (s.stand) offer(s, { stone: s }, "Examine", standBy(s), s.view, 3.6);
+    else if (there("windows") && windows.door?.stone === s && windows.door.isOpen()) offer(s, { stone: s }, "Enter", stoneStep());
+    else if (there("windows") && windows.answers(s)) offer(s, { stone: s }, "Examine", windows.standFor(s), s.center);
+  }
+};
+
+// The puzzles on the whale use the very same landing spots as clicks.
+// In particular, all the bells and all the planets are equally eligible.
+const atSea = (offer, r) => {
+  const h = progress.harbour;
+  const lifted = inside === "orrery" && r.meshes.some(m => m.userData.lifted);
+  for (const mesh of r.meshes) {
+    const u = mesh.userData;
+    if (u.off) continue;
+    if (u.orrery) {
+      const id = u.orrery;
+      const name = id === "exit" ? "Leave" : id === "rabbit" ? "Greet" : u.lifted ? "Lower" : lifted ? "Swap" : "Lift";
+      offer(mesh, u, name, orrery.step(id), id === "exit" ? null : mesh, id === "exit" ? 1.15 : 2.7);
+    } else if (u.port) {
+      const id = u.port, stones = harbour.stones(), helm = harbour.helm();
+      if (id === "exit") offer(mesh, u, "Return", harbour.home);
+      else if (id === "dome") {
+        if (domeReady(h)) offer(mesh, u, "Enter", helm.spot.get(id), mesh);
+      } else if (id === "helm") offer(mesh, u, "Turn", helm.spot.get(id), mesh);
+      else if (id.startsWith("lens")) {
+        if (id === "lens" + h.region) offer(mesh, u, h.charts & (1 << h.region) ? "Listen" : "Use", helm.spot.get(id), mesh);
+      } else {
+        const name = id.startsWith("stone") ? "Record" : id === "pin" ? "Cross" : "Ring";
+        offer(mesh, u, name, stones.spots.get(id), mesh, 2.6);
+      }
+    } else if (u.sounder !== undefined) {
+      const id = u.sounder;
+      if (id === "board") offer(surface, u, "Board", surface.gangplank);
+      else if (id === "listen") offer(mesh, u, "Listen", mesh.getWorldPosition(new THREE.Vector3()), mesh);
+      else offer(mesh, u, id === "dive" ? "Dive" : id === "ferry" ? "Return" : "Ring", surface.step(id), mesh, id === "dive" ? 1.8 : 3);
+    }
+  }
+};
+const inTheWind = (offer, mesh) => {
+  const u = mesh.userData;
+  const here = target => Math.abs(high - target.top) < 0.5;
+  if (u.sight !== undefined) {
+    const s = island.sights[u.sight];
+    if (here(s)) offer(mesh, u, "Look", s.stand, mesh);
+  } else if (u.vane) {
+    const v = island.vanes.find(v => v.name === u.vane);
+    if (v && here(v)) offer(mesh, u, "Turn", v.at, mesh);
+  } else if (u.shaft) {
+    const e = u.shaft === "up" ? island.shaft.below : u.shaft === "well" ? island.flue.above : island.shaft.above;
+    if (here(e)) offer(mesh, u, u.shaft === "up" ? "Rise" : "Descend", e.step);
+  } else if (u.windring && here(island.ring)) offer(mesh, u, "Ride", island.ring.step);
+  else if (u.courtbowl && island.gate.isOpen() && here(island.court)) offerBowl(offer, mesh, island.court);
+  else if (u.liftbowl !== undefined && here(island.lifts[u.liftbowl])) offerBowl(offer, mesh, island.lifts[u.liftbowl]);
+};
+const nearby = offer => {
+  if (!inside) return onThePlain(offer);
+  const { room: r, part } = ROOMS[inside];
+  if (!lantern.mesh.userData.off) offerPickup(offer, lantern.mesh);
+  for (const { mesh, part: owner } of looseRunes) if (!mesh.userData.off && owner === part) offerPickup(offer, mesh);
+  if (inside === "surface" || inside === "harbour" || inside === "orrery") return atSea(offer, r);
+
+  for (const mesh of r.meshes) {
+    const u = mesh.userData;
+    if (u.off) continue;
+    if (u.way) {
+      // The room's arrival spot can be beside a lamp socket or a wheel.
+      // Select the threshold itself, as walking out of the room does.
+      if (!r.shut?.()) offer(mesh, u, "Leave", { x: r.entry.x, z: r.box.maxZ }, null, 2.1);
+    } else if (u.to) {
+      const w = LAMP_WAYS[u.to];
+      if (w.from === inside && w.open()) offer(mesh, u, "Enter", w.step());
+    } else if (u.dial && (hasWatch || room.hasWatch())) {
+      const set = !room.hasWatch() || (handHeld && !room.hasHand());
+      offer(mesh, u, set ? "Place" : "Turn", room.before[sideOfDial()], mesh, 3.8);
+    } else if (u.up) offer(mesh, u, "Climb", house.stairs.foot);
+    else if (u.far) offer(mesh, u, "Enter", passage.opening.step);
+    else if (u.pane !== undefined) offer(mesh, u, "Touch", stoneRoom.standAt(u.pane), mesh);
+    else if (u.ring !== undefined && lantern.held()) offer(mesh, u, "Place", r.rings[u.ring].at, mesh, 2.4);
+    else if (u.turn) offer(mesh, u, "Turn", r.pivot.stand, mesh);
+    else if (u.bar) offer(mesh, u, "Lift", r.bar.stand, mesh);
+    else if (u.push) offer(mesh, u, "Push", r.rail.plan(walker.position).stand, mesh);
+    else if (u.capstan !== undefined) offer(mesh, u, "Turn", r.capstans[u.capstan].stand, mesh);
+    else if (u.tide !== undefined) {
+      const at = r.wheel.stand(u.tide);
+      if (at) offer(mesh, u, "Turn", at, mesh);
+    } else if (u.hearth && lantern.held() && !lantern.warm()) offer(mesh, u, "Light", hearth.flame.stand, mesh);
+    else if (u.bowl) offerBowl(offer, mesh, lampWell.bowl);
+    else if (inside === "ruins") inTheWind(offer, mesh);
+  }
+};
+const actionFrame = makeActions({ camera, walker, model: wanderer.model, stage, clearReach, available: closeEnough, nearby, use: chooseAction });
+
 // words that float in the sky keep off the planet: a block that would lie on it hangs just below it instead
 // (x, top: where the middle of its lower edge would be, 18 px under which the block's anchor sits: see .tag in styles.css)
 const offPlanet = (el, x, top) => {
@@ -3345,6 +3543,7 @@ const frame = (now) => {
   setNight(below ? 0 : smooth(nightNow));   // underneath it is neither day nor night: the day's picture, turned over
   if (inRock() || below || underTower) document.documentElement.dataset.theme = "dark";   // whatever the hour: the page's words stand on the dark
   if ((saveIn -= dt) <= 0) { saveIn = 2; store(); }
+  steerFrame(now);
   const moving = crossing ? crossFrame(dt) : passing ? passFrame(dt) : riding ? rideFrame(dt) : buoying ? buoyFrame(dt) : soaring ? soarFrame(dt) : lifting ? liftFrame(dt) : gliding ? glideFrame(dt) : shafting ? shaftFrame(dt) : carried ? carryFrame(dt) : wheeling ? wheelFrame() : going ? goFrame(dt) : lighting ? lightFrame(dt) : resting(dt) ? false : step(dt);
   ruinsFrame(dt);   // up on the island: the floor under the flier, or the empty air ("the Wind Ruins")
   if (!crossing && !passing && !riding && !buoying && !soaring && !shafting && !going && !fainting && !paling && shade && shade.style.opacity !== "0") shade.style.opacity = "0";   // nobody is on the way through the door: the dark that covers the change is never left standing (the passage's own dark is laid anew below)
@@ -3359,7 +3558,6 @@ const frame = (now) => {
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, underSea() ? drift(t) : wind);
   moveBunny(dt, t, walker.position);
   followHold(now);
-  steerFrame(now);
   fetchFrame(dt);
   setFrame(dt);
   hailFrame(dt, moving);
@@ -3433,6 +3631,7 @@ const frame = (now) => {
   }
 
   renderer.render(scene, camera);
+  actionFrame();
 };
 requestAnimationFrame(frame);
 document.body.classList.add("gl-ready");

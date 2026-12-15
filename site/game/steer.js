@@ -18,11 +18,11 @@ import { stage } from "./kit.js";
    slack, how far a finger may move and still be a tap; hold, how long a still finger must stay down (ms) before the stick
    shows; dead, the part of the way to the ring near the middle in which the bead is still (0..1), so a resting thumb
    does not creep */
-const STICK = { ring: 46, knob: 16, slack: 10, hold: 300, dead: 0.16 };
+const STICK = { ring: 46, knob: 16, slack: 10, hold: 240, dead: 0.16 };
 const TICK = 7;              // the four short marks inside the ring, at north, east, south and west, like a compass's (px)
-// the keys and the way each one steers (x: right, y: down the screen), by where they sit on the keyboard, so the keys
-// in the same places work on any layout
-const KEYS = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+// By physical position so the keys in the same places work on any layout.
+const KEYS = { up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] };
+const directions = new Set(Object.values(KEYS).flat());
 
 const SVG = "http://www.w3.org/2000/svg";
 const make = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
@@ -30,13 +30,14 @@ const make = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for
 const makeSteer = () => {
   /* ---------- the keys ---------- */
   const down = new Set();   // the steering keys held just now
+  const pushed = pair => down.has(pair[0]) || down.has(pair[1]);
   addEventListener("keydown", e => {
-    if (!KEYS[e.code] || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
-    down.add(e.code);
+    if (!directions.has(e.code) || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+    // A deliberate action can interrupt a walk. A key still repeating must not set it off again.
+    if (!e.repeat) down.add(e.code);
     if (e.code.startsWith("Arrow")) e.preventDefault();   // the page has nothing to scroll; an arrow key only steers
   });
   addEventListener("keyup", e => { down.delete(e.code); });
-  addEventListener("blur", () => down.clear());   // a key let go while the window was not looking would otherwise stay down for good
 
   /* ---------- the stick ---------- */
   const size = (STICK.ring + STICK.knob) * 2 + 4, mid = size / 2;
@@ -51,6 +52,7 @@ const makeSteer = () => {
   stage.append(svg);
 
   let finger = null;   // { id, x0, y0, x, y, since, shown } while a finger that may become a stick is down
+  let interrupted = null;   // steering ended by an action while this thumb was still down
   const place = () => {
     const r = stage.getBoundingClientRect();
     svg.style.left = `${finger.x0 - r.left - mid}px`;
@@ -68,7 +70,10 @@ const makeSteer = () => {
   const hide = () => { svg.classList.remove("on"); };
 
   // a finger came down where nothing else took it (a runestone, a hand of the dial): it may become a stick
-  const press = (e) => { finger = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, since: performance.now(), shown: false }; };
+  const press = (e) => {
+    interrupted = null;
+    finger = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, since: performance.now(), shown: false };
+  };
   // it moved: once it has gone further than a tap may, the stick shows where it came down
   const move = (e) => {
     if (!finger || e.pointerId !== finger.id) return;
@@ -78,6 +83,7 @@ const makeSteer = () => {
   };
   // it is lifted (or the stick is taken away, e.pointerId undefined): true if it was a stick, and not a tap
   const lift = (e) => {
+    if (e && e.pointerId === interrupted) { interrupted = null; return true; }   // its eventual lift is not a tap either
     if (!finger || (e && e.pointerId !== finger.id)) return false;
     const was = finger.shown;
     finger = null;
@@ -86,6 +92,11 @@ const makeSteer = () => {
   };
   // each frame: a finger held still long enough shows the stick too
   const frame = (now) => { if (finger && !finger.shown && now - finger.since > STICK.hold) show(); };
+  const release = () => {
+    down.clear();
+    if (finger) { interrupted = finger.id; lift(); }
+  };
+  addEventListener("blur", release);   // a lift or key-up outside the window can be missed
 
   /* which way to go just now, on the screen (x: right, y: down), and how strongly (0..1); null when nothing steers */
   const way = () => {
@@ -94,12 +105,12 @@ const makeSteer = () => {
       if (d <= STICK.dead) return { x: 0, y: 0, k: 0 };   // held, not pushed: the stick shows and the walker stands
       return { x: dx / (d * STICK.ring), y: dy / (d * STICK.ring), k: Math.min(1, (d - STICK.dead) / (1 - STICK.dead)) };
     }
-    let x = 0, y = 0;
-    for (const c of down) { x += KEYS[c][0]; y += KEYS[c][1]; }
+    // The two keys for one direction count only once, including on diagonals.
+    const x = pushed(KEYS.right) - pushed(KEYS.left), y = pushed(KEYS.down) - pushed(KEYS.up);
     const d = Math.hypot(x, y);
     return d ? { x: x / d, y: y / d, k: 1 } : null;
   };
-  return { press, move, lift, frame, way, held: () => !!(finger && finger.shown) };
+  return { press, move, lift, frame, way, release, held: () => !!(finger && finger.shown) };
 };
 
 export { STICK, makeSteer };

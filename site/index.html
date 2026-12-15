@@ -58,6 +58,27 @@
     <p>This walkable scene needs WebGL, which your browser doesn't have switched on.</p>
   </div>
 </main>
+<!-- An open ring leaves the thing it points to in view. Only the paper slip takes a tap. -->
+<span id="action-mark" hidden aria-hidden="true">
+  <svg viewBox="-20 -20 40 40">
+    <defs>
+      <path id="action-orbit" d="M-6.3-11.2C-11-8.9-14-4-12.7 2.4M-11 6.7Q-9.2 10.1-5.3 11.6M-.8 13C5.4 13.6 10 10.2 12.2 5M13 1C13.6-4.1 10.3-9.4 6.6-11"/>
+    </defs>
+    <use href="#action-orbit" class="under"/>
+    <use href="#action-orbit"/>
+    <path class="wash" d="M0-18.2Q.8-14.4 4.1-13Q1-11.8.2-7.5Q-1.1-11.2-4.2-12.7Q-1-14 0-18.2Z"/>
+  </svg>
+</span>
+<button id="action-button" type="button" aria-keyshortcuts="E" hidden>
+  <svg class="slip" viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true">
+    <path class="paper" d="M3 5.2Q50 2.7 97 4L146 3.2L157 13.6L156 50.8Q117 53.1 79 51.9L4.1 52.8Q2.1 33 3 5.2Z"/>
+    <path class="wash" d="M146 3.2L144.8 14.6L157 13.6Z"/>
+    <path class="fold" d="M8 9.2L25.4 8.6M29.5 8.6L32.1 8.5M130 48L149.8 47.1L150 40.2M142 12.8L138.6 16.4M144.6 15.9L142.8 17.8"/>
+  </svg>
+  <svg class="sign" viewBox="0 0 28 28" aria-hidden="true"><path class="wash"/><path/></svg>
+  <span></span>
+  <kbd aria-hidden="true">E</kbd>
+</button>
 <a class="corner" href="../impressum.html">Impressum</a>
 <div class="whiteout" id="whiteout"></div>
 <div class="shade" id="shade"></div>

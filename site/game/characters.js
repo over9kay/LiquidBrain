@@ -75,6 +75,7 @@ const STRIDE = {
   lift: 0.43,    // how much of the body's dip the neck absorbs
   full: 2.7,     // speed in units per second at which the whole stride is used
   settle: 12,    // rate at which a step blends into a standstill
+  turn: 12,      // how quickly the figure faces the next step
   thigh: 0.5,    // how much of the leg is above the knee (0..1)
 };
 /* flying. With the wind's name spelled the wanderer leaves the ground. Staying in one place it floats upright, its cloak open
@@ -99,7 +100,7 @@ const FLIGHT = {
   bank: 0.055,           // turning, it lies into the curve: this many radians for each unit a second of speed, per radian a second it turns…
   bankMost: 0.5,         // …and never further than this
   banks: 5,              // how quickly it lies into a curve and comes out of it (per second)
-  turn: 8,               // how quickly it turns to face the way it is carried (walking turns at 9)
+  turn: 8,               // how quickly it turns to face the way it is carried
   head: 0.85,            // how much of its tip forward the head takes back, so that it looks ahead (0..1)
   notes: [7, 4],         // how quickly it takes note of how its speed grows and how it turns, and of how near its max speed it is (per second): each is followed softly, so that one uneven frame does not show
   still: 0.62,           // with reduced motion: how far it tips forward whenever it is under way
@@ -940,7 +941,7 @@ export const makeWanderer = ({ flat, reduceMotion = false }) => {
   const update = (dt, t, moving, dx, dz, moved, air = STILL_AIR) => {
     const g = flight * (1 - Math.max(kneel, reach));   // kneeling or reaching for something, it stands on the ground like anyone
     const was = heading;
-    if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * (9 + (FLIGHT.turn - 9) * g)));
+    if (moving && Math.hypot(dx, dz) > 1e-4) heading = turnToward(heading, Math.atan2(dx, dz), 1 - Math.exp(-dt * (STRIDE.turn + (FLIGHT.turn - STRIDE.turn) * g)));
     const stepping = moving && dt > 0 ? ease(Math.abs(moved) / dt / STRIDE.full) : 0;
     speed += (stepping - speed) * (1 - Math.exp(-dt * STRIDE.settle));
     stride += moved * Math.PI / STEP * (1 - g);   // in the air it takes no steps

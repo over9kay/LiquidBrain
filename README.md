@@ -4,7 +4,8 @@
 
 ## What you can do in the game
 
-- Click the ground to walk; hold the button down to keep walking, or steer with W A S D (or the arrow keys). On a phone, hold a finger down and a small stick shows under it to steer with; a tap still works on things. The wanderer stays in the middle of the picture. Watch the hem lift over each knee as you walk. In flight, the cloak banks into a turn and its tips and the scarf follow a moment later.
+- Walk close to something you can use. An open ink ring marks it and a button in the lower right tells you what you can do. Press **E**, click the button or tap it with your free thumb. A small step or turn points it at a different object. Direct clicks and taps still work. Drag runes and clock hands as before.
+- Click the ground to walk; hold the button down to keep walking, or steer with W A S D (or the arrow keys). On a phone, hold a finger down and a small stick shows under it to steer with. Push it a little for small steps and further for speed. The wanderer stays in the middle of the picture. Watch the hem lift over each knee as you walk. In flight, the cloak banks into a turn and its tips and the scarf follow a moment later.
 - Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
 - A new game begins at night. Click the planet to switch between day and night: a stroke of light runs round it, the wanderer lifts an arm, and the planet rests a moment before it can be clicked again.
@@ -88,6 +89,8 @@ site/                     The website: only this folder is published
                           and opens wider when the wanderer flies fast
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things, and how fast it walks or flies
+    actions.js            Choosing the object within reach, keeping it steady and handling E
+    action-button.js      The temporary action button, ink signs and marker
     steer.js              The keys (W A S D, arrows) and the touch stick that steer the walker by hand
     unravel.js            How the wanderer comes apart in Ajal's embrace, and under his cloak at the other ending
     pen.js                How everything is inked: strokes, ink shells, hatching
