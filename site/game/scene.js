@@ -1372,7 +1372,10 @@ const interact = hit => {
    A target may have several click shapes. Offer its walking place once.
    The action goes through interact() just like a tap, including the last
    few steps to an object and its original checks on arrival. */
-const closeEnough = () => !editorStage.frame && !frozen && !ending && !busy() && !studying && !looking && !tuning
+// While the walker finishes an approach the old verb has already been
+// accepted. Wait for arrival, even on a slow screen. Steering is live
+// throughout, so a player walking by can still use the second thumb.
+const closeEnough = () => (!end() || steering || held?.used) && !editorStage.frame && !frozen && !ending && !busy() && !studying && !looking && !tuning
   && !sighting && !turning && dragging === null && !pinch && !crowd && !document.querySelector("dialog[open]");
 
 const chooseAction = hit => {
