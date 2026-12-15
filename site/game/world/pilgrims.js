@@ -90,7 +90,7 @@ export const makePilgrims = kit => {
 
   // A pair of matching waymarks lights after each meeting. A closed
   // socket is still readable at home, where it holds a clue.
-  const posts = { fox: offset(tree.hole, 3.8, 2), kite: offset(sites.kite.at, 5, 0), boat: offset(sites.boat.at, 6, -2), spider: offset(sites.spider.at, 7, 0) };
+  const posts = { fox: offset(tree.hole, 3.8, 2), kite: offset(sites.kite.at, 5, 0), boat: offset(sites.boat.at, 6, -2), spider: offset(sites.spider.at, 4.5, -4) };
   PEOPLE.forEach((id, i) => {
     for (const home of [true, false]) {
       const room = home ? "sanctum" : id === "spider" ? "far" : false;

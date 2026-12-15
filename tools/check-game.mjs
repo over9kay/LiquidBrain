@@ -372,6 +372,24 @@ const fromTitle = async (page, { name, save, phone, shot, motion, confirm }) => 
     await page.locator("#action-button").filter({ hasText: "Talk" }).waitFor({ timeout: WAIT });
     const room = await page.evaluate(async () => (await import("./game/scene.js")).debugTools.current().inside);
     if (room !== "sanctum") throw Error(`new journey started in ${room}`);
+    if (!phone && !motion) {
+      // The place you arrive at must also be a place you can walk back to.
+      // In particular, keep the quarry shortcut clear of the block on rollers.
+      const blocked = await page.evaluate(async () => {
+        const { editorStage: { parts }, debugTools } = await import("./game/scene.js");
+        const garden = parts.sanctum.result;
+        const stops = { ...parts.pilgrims.result.sites, ...garden.sites, threshold: parts.threshold.result };
+        return Object.keys(stops).filter(id => {
+          const { step: { x, z }, room } = stops[id];
+          const near = 0.45;
+          if (room === "sanctum" || garden.sites[id]) {
+            return garden.own.some(({ box: b }) => x > b.minX - near && x < b.maxX + near && z > b.minZ - near && z < b.maxZ + near);
+          }
+          return debugTools.inWay(x, z, near).length > 0;
+        });
+      });
+      if (blocked.length) throw Error("Blocked approach to " + blocked.join(", "));
+    }
     if (!motion) {
       if (phone) await press(page.locator("#action-button"));
       else await page.keyboard.press("e");
