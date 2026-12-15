@@ -4,7 +4,7 @@
 
 ## What you can do in the game
 
-- Click the ground to walk; hold the button down to keep walking, or steer with W A S D (or the arrow keys). On a phone, hold a finger down and a small stick shows under it to steer with; a tap still works on things. The wanderer stays in the middle of the picture.
+- Click the ground to walk; hold the button down to keep walking, or steer with W A S D (or the arrow keys). On a phone, hold a finger down and a small stick shows under it to steer with; a tap still works on things. The wanderer stays in the middle of the picture. Watch the hem lift over each knee as you walk. In flight, the cloak banks into a turn and its tips and the scarf follow a moment later.
 - Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
 - A new game begins at night. Click the planet to switch between day and night: a stroke of light runs round it, the wanderer lifts an arm, and the planet rests a moment before it can be clicked again.
@@ -58,7 +58,7 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 | `npm run check` | All four checks below, one after the other |
 | `npm run check:files` | Missing files, unused files, anything loaded from outside the site, tools or notes that ended up in `site/` |
 | `npm run lint` | Real mistakes in the code: names that don't exist, things never used |
-| `npm run check:flight` | Flies the wanderer in a hidden browser, step by step, and fails if the flight is not as fast as `FLIGHT` in `site/game/walking.js` says, or no longer stops, turns and flies round things as it should, or if a walk no longer finds its way round stones |
+| `npm run check:flight` | Flies the wanderer in a hidden browser, step by step, and fails if the flight is not as fast as `FLIGHT` in `site/game/walking.js` says, or no longer stops, turns and flies round things as it should, or if a walk no longer finds its way round stones. It also checks the wanderer’s ground contact, slide and bounce at 20 and 60 frames a second. |
 | `npm run check:game` | Opens the game in a hidden browser (phone and desktop, day and night), the game under its path and the map editor, and fails if one doesn't start |
 | `npm run shots` | The same, and saves a picture of each view to `tools/shots/` |
 | `npm run pictures` | Makes `site/share.png` from the game's opening view, and the phone icon from `site/favicon.svg` |
@@ -109,6 +109,7 @@ site/                     The website: only this folder is published
       helm.js             The wheel, shutters and the lenses for the dome
       voyage.js           Four changing skies above the whale
       harbour.js          The landing on the back of the whale
+      deckshade.js        The cast shadows of the bell roof and the harbour, cut to the decks
       gangway.js          The folding stair and the path up it
       dome.js             The observatory seen from the wharf
       surface.js          The open sea, the bell roof, its tune and two ways back

@@ -84,7 +84,7 @@ const WRAP = `
     p.xz += uPenWind.xy * uGone * quick;
     p.xz = mod(p.xz - uAt.xz + 0.5 * uBox.xz, uBox.xz) - 0.5 * uBox.xz;
     vec2 rel = abs(p.xz) / (0.5 * uBox.xz);
-    edge = smoothstep(1.0, 0.8, rel.x) * smoothstep(1.0, 0.8, rel.y);
+    edge = (1.0 - smoothstep(0.8, 1.0, rel.x)) * (1.0 - smoothstep(0.8, 1.0, rel.y));
     p.xz += uAt.xz;
     return p;
   }`;
@@ -143,7 +143,7 @@ export const makeAir = (kit) => {
         gl_Position = c;
         // a mark comes and goes (the pen makes it, the air takes it), and only some of them show while the air is calm
         float life = fract(uPenWind.w * 0.09 * (0.6 + aSeed.z) + aSeed.w * 7.0);
-        float shown = smoothstep(0.0, 0.12, life) * smoothstep(0.8, 0.6, life);
+        float shown = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.6, 0.8, life));
         float out_ = smoothstep(-0.08, 0.08, uCalm + (1.0 - uCalm) * force - fract(aSeed.x * 13.7 + aSeed.z * 5.1));
         vA = edge * shown * out_ * smoothstep(uNear.x, uNear.y, c.w);
         vD = position.y * (w + 1.0) * c.w; vW = w * c.w; vPw = c.w; vT = t;
@@ -232,7 +232,7 @@ export const makeAir = (kit) => {
         c.xy += position.xy * (s + 1.0) / (uRes * 0.5) * c.w;
         gl_Position = c;
         vP = position.xy * (s + 1.0); vS = s;
-        vA = smoothstep(0.0, 0.1, life) * smoothstep(1.0, 0.65, life) * smoothstep(uNear.x, uNear.y, c.w);
+        vA = smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.65, 1.0, life)) * smoothstep(uNear.x, uNear.y, c.w);
       }`,
     fragmentShader: `
       uniform vec3 uColor; uniform float uOpacity;

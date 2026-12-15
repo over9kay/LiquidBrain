@@ -436,6 +436,11 @@ export const makeOrrery = (kit) => {
   const rabbit = makeRabbit({ flat: kit.figure, reduceMotion });
   for (const m of rabbit.solids) if (!(m.geometry.parameters.radius < 0.03)) kit.pen.shell(m);
   rabbit.group.scale.setScalar(RABBIT.size);
+  // Inside the dome only a short contact mark lies under the traveller.
+  const contact = new THREE.Mesh(new THREE.CircleGeometry(0.52, 36), paint.fills.brass);
+  contact.rotation.x = -HALF;
+  contact.scale.y = 0.56;
+  g.add(contact);
   let globe, cradles, worlds, avenue, prize, friend;
   const ensure = () => {
     if (globe) return;
@@ -476,9 +481,11 @@ export const makeOrrery = (kit) => {
     }
     return after[i] === String(i) || after[swap.first] === String(swap.first) ? "match" : "swap";
   };
-  const frame = (dt, t, state = {}) => {
+  const frame = (dt, t, state = {}, walker) => {
     if (!scene.visible) { held = -1; swap = null; age = hop = Infinity; return; }
     ensure();
+    contact.visible = !!walker && !editing;
+    if (walker) contact.position.set(walker.x - g.position.x, 0.026, walker.z - g.position.z);
     const seen = !!state?.seen, layout = seen ? HOME : state?.orbs || MIXED;
     const a = reduceMotion ? 0 : t * GLOBE.speed;
     const still = reduceMotion || editing;

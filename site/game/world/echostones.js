@@ -13,7 +13,7 @@ export const GAP = { x: 3.65, z: -16.9, w: 4, d: 4.8 };    // a real opening thr
 const CHANGE = { opening: 1.1, swing: 0.8, cut: 2.1 };  // gate seconds, bell seconds, foreground cut
 const TAU = Math.PI * 2;
 
-export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds, meshes, own, block }) => {
+export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds, meshes, own, block, cast }) => {
   const { lines, inkLine, circleSegs, reduceMotion, editing } = kit;
   const memory = makeMemory(kit, group), spots = new Map(), controls = [];
   const edge = inkLine("ink", 1.66, { over: 0, wob: 0.23 }), pale = inkLine("ochre", 1.65), brass = inkLine(GOLD, 2.25);
@@ -51,6 +51,7 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
       mark.position.set(dx, -0.42, 0.19);
       board.add(mark);
     }
+    cast(board);
     block(x, z - 1.23, 1.77, 0.3);
     target("stone" + i, x, z - 0.74, 0.74, 2.56, 1.62, 2.65, z);
     return { lamp, board };
@@ -75,6 +76,7 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
       const rib = lines([-1.38, h + 0.15, 1.38, 0, h + 2.09, 0, 0, h + 2.09, 0, 1.38, h + 0.15, 1.38, -1.38, h + 0.15, 1.38, 1.38, h + 0.15, 1.38], edge);
       tower.add(rib);
     }
+    cast(tower);
     const hanger = new THREE.Group();
     hanger.position.y = h - 0.18;
     tower.add(hanger);
@@ -93,6 +95,7 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
     const sign = lines(circleSegs(0.26, 0.26, side < 0 ? 20 : 4), pale);
     sign.position.set(0, -0.72, 0.64);
     hanger.add(sign);
+    cast(hanger);
     const pad = disc(x, z, 1.04, "lav-lt");
     const ring = lines(circleSegs(0.78, 0.78, side < 0 ? 28 : 4), edge);
     ring.rotation.x = -Math.PI / 2;
@@ -141,13 +144,16 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
   const leaves = [], pillars = [];
   for (const s of [-1, 1]) {
     const x = s * 3.32;
-    pillars.push(timber(x, 1.45, -4.5, 0.44, 2.9, 0.53, "lav-lt"));
+    const post = timber(x, 1.45, -4.5, 0.44, 2.9, 0.53, "lav-lt");
+    cast(post);
+    pillars.push(post);
     block(x, -4.5, 0.45, 0.5);
     const leaf = new THREE.Group();
     leaf.position.set(x, 0, -4.5);
     group.add(leaf);
     for (const y of [0.34, 1.99]) leaf.add(timber(-s * 1.58, y, 0, 3.16, 0.19, 0.19, BRONZE));
     for (let j = 0; j < 6; j++) leaf.add(timber(-s * (0.25 + 0.5 * j), 1.2, 0, 0.12, 2.04, 0.16, "peach"));
+    cast(leaf);
     leaves.push(leaf);
   }
   // A raised counterweight makes the narrow bridge lie flat. Its far catch
@@ -156,6 +162,7 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
   span.position.set(GAP.x, 0.04, GAP.z - GAP.d / 2);
   group.add(span);
   for (let j = 0; j < 8; j++) span.add(timber(0, -0.08, (j + 0.5) * GAP.d / 8, GAP.w - 0.08, 0.22, GAP.d / 8 - 0.04, j % 3 === 0 ? GOLD : "lav-lt"));
+  const spanShade = cast(span);
   const catchAt = GAP.z - GAP.d / 2 - 1.32;
   target("pin", GAP.x, catchAt, 0.18, 2.56, 0.49, 2.54);
   const pin = led(GAP.x, catchAt, 1.22);
@@ -185,6 +192,7 @@ export const makeEchoStones = (kit, group, { solid, timber, coat, point, bounds,
       leaf.visible = near > 0;
     }
     span.rotation.x = SIZE.jump * (down - 1);
+    spanShade.visible = down < 1;    // once flat, the bridge is part of the floor
     pin.material = coat(held ? GOLD : BLUE);
     for (const [i, row] of courts.entries()) {
       const done = scores & (1 << i);

@@ -75,7 +75,12 @@ const makeWalker = () => {
       if (k > most) { most = k; best = l; }
     }
     const L = walkerLamp;
-    if (best !== L.from && L.at.w < 0.02) { L.from = best; if (best) { L.at.set(best.at.x, best.at.y, best.at.z, L.at.w); L.color.copy(best.color); } }
+    if (best !== L.from && (reduceMotion || L.at.w < 0.02)) L.from = best;
+    // The carried lantern can move or change flame without changing identity.
+    if (L.from) {
+      L.at.set(L.from.at.x, L.from.at.y, L.from.at.z, L.at.w);
+      L.color.copy(L.from.color);
+    }
     const aim = best && best === L.from ? most * LAMP_SHADE : 0;
     L.at.w = reduceMotion ? aim : L.at.w + (aim - L.at.w) * (1 - Math.exp(-dt * LAMP_TURN));
     const shows = L.at.w > 0.004 && !(L.from && L.from.trueShadows);

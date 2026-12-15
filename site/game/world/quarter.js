@@ -12,7 +12,7 @@ const BLUE = "light-dark(#43868a, #33516b)";     // shutters, gourds and the old
 const DARK = "light-dark(#365261, #212842)";     // a door or unlit window
 const WARM = "light-dark(#ffd570, #ffe59d)";     // light in a room
 const LEAF = "light-dark(#a6cb91, #627f7c)";     // sunlit side of a leaf
-const SHADE = "lav";                            // cool, shaded side of the wall
+const SHADE = "shade";                          // the shared, hatched side of a wall
 const TAU = Math.PI * 2;
 const ROWS = [0, -14, -26, -38];   // market, first and second mills, the two watchtowers
 const HOUSES = 11.25;             // distance from the middle of the street
@@ -332,16 +332,14 @@ const passer = p => {
   panel.line([[-0.36, 1.61], [0.28, 1.48]], 2);
 };
 
-export const makeQuarter = (kit, g, block) => {
-  const { flat, inkLine, pen, reduceMotion, editing } = kit;
+export const makeQuarter = (kit, g, { block, cast, wall }) => {
+  const { flat, inkLine, reduceMotion, editing } = kit;
   const paints = new Map(), rows = [], lamps = [], mills = [];
   const pens = { firm: inkLine("ink", 1.8, { over: 0.014, wob: 0.44 }), fine: inkLine("ink", 1.13, { over: 0, wob: 0.23, breaks: 0.12 }) };
   const coat = tone => {
+    if (tone === SHADE) return wall;
     if (tone === "west" || tone === "east") tone = DARK;
-    if (!paints.has(tone)) {
-      const mat = flat(tone, { side: THREE.DoubleSide });
-      paints.set(tone, tone === SHADE ? pen.hatch(mat, { tone: 0.28 }) : mat);
-    }
+    if (!paints.has(tone)) paints.set(tone, flat(tone, { side: THREE.DoubleSide }));
     return paints.get(tone);
   };
   const make = group => drawing(kit, group, coat, pens);
@@ -365,6 +363,7 @@ export const makeQuarter = (kit, g, block) => {
           const axle = perch(row, x, h + 0.18, 3.36), cloth = make(axle);
           sails(cloth);
           cloth.finish();
+          cast(axle);
           mills.push({ axle, angle: side < 0 ? 0.48 : 1.03, speed: side === 1 ? 1 : 1.25 });
         }
       } else {
@@ -377,18 +376,16 @@ export const makeQuarter = (kit, g, block) => {
       const back = mill || watch ? w : WALL.deep;
       const front = yard ? 4.26 : back;
       block(x, z + (front - back) / 2, 2 * w, front + back);
-      const east = x + w, far = Math.min(east + 4.26, 15.58);
-      const shadow = kit.groundPoly([[x - w, front], [east, front], [far, front + 1.31], [far, -back + 0.77], [east, -back], [x - w, -back]], kit.shadowMat);
-      row.add(shadow);
     }
     if (yard) pennants(p, 6.62);
     const panes = p.finish();
+    cast(row, panes.values());
     for (const side of [-1, 1]) lamps.push({ x: side * HOUSES, z, gap: (side < 0) === (i % 2 === 0) ? 0 : LAMPS.lag, pane: panes.get(side === 1 ? "east" : "west") });
   }
   const silhouette = perch(g, 0, 0, 0), shape = make(silhouette);
-  silhouette.add(kit.groundPoly([[-0.22, 0.01], [0.2, 0.11], [1.73, 0.89], [1.34, 1.02], [0.12, 0.36]], kit.shadowMat));
   passer(shape);
   shape.finish();
+  cast(silhouette);
   let turning = null;
   const frame = (t, x, z) => {
     // Fold down the foreground row as the traveller passes behind it.

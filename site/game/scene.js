@@ -877,6 +877,7 @@ const sailing = () => underSea() && runes.word() === "sail";
 const surfacing = () => {
   if (!sailing() || crossing) return;
   sounds.hour("current");
+  sunShade(false);   // no floor between the water and the bell roof
   cross(() => {
     setInside("surface");
     walker.position.copy(surface.entry);
@@ -906,6 +907,7 @@ const board = () => {
     setInside("harbour");
     walker.position.copy(harbour.entry);
   });
+  sunShade(false);   // the hanging stair casts nothing on the open sea
   crossing.stair = true;
 };
 const leaveQuay = () => {
@@ -1496,7 +1498,11 @@ const setInside = (which) => {
   document.documentElement.dataset.theme = inRock() || nightNow > 0.5 ? "dark" : "light";   // the page's words stand on the dark in the rock
   lantern.inside(inside === "rock");
   lantern.seenIn(inside || seaPlace());   // a lantern left standing in another room is not drawn
-  lantern.cut(inside ? ROOMS[inside].room.cut || null : null);   // nor does its light lie where this room has no floor
+  // In a gap both edges must exclude a point. On a landing any one
+  // edge can exclude it. Cut light and shadow with the same rule.
+  const gap = inside ? ROOMS[inside].room.cut || null : null;
+  lantern.cut(gap);
+  lanternShadeCut(gap, false, inRock() || below);
   seaLook();   // and in the fourth time the water is out on the plain only
   litNow = null;
   lensAtOnce = true;
@@ -2017,7 +2023,7 @@ const floorLight = () => {
   const r = inside ? ROOMS[inside].room : null;
   if (!r || !r.litAt) return;
   const planes = r.litAt(lantern.lamps[0].at);
-  if (planes !== litNow) { litNow = planes; lantern.cut(planes, true); }
+  if (planes !== litNow) { litNow = planes; lantern.cut(planes, true); lanternShadeCut(planes, true, inRock()); }
 };
 // the lens: how much it looks down just now, by the room and by where the wanderer stands in it
 // A little more of the landing in front of a float comes into view while the lift is above the floor.
@@ -2845,7 +2851,7 @@ const underLook = () => {
   sky.show(!underTower && outdoors());
   sunShade(!underTower);
   lantern.cut(underTower ? hourRing.under.cut : null, underTower);   // (the lantern's light lies only on the room's floor, not on the dark round it)
-  lanternShadeCut(underTower ? hourRing.under.cut : null);           // (nor do the shadows it throws)
+  lanternShadeCut(underTower ? hourRing.under.cut : null, true, underTower);           // (nor do the shadows it throws)
   seaLook();   // (and in the fourth time the water stays outside)
   document.documentElement.classList.toggle("inside", underTower || inRock());
   document.documentElement.dataset.theme = underTower || inRock() || nightNow > 0.5 ? "dark" : "light";   // (the page's words: light on the dark in there, and as the hour has them again outside)
@@ -3119,6 +3125,9 @@ tint({ color: pen.hatchInk }, SHADE_INK);
 /* what the world does by itself, every frame, wherever the lens is: things near the lens sink away, the ground's small things
    are drawn around the spot looked at (look), the sky ends at the horizon, and each part moves in its own way.
    The game and the map editor both run this; a part's new per-frame work belongs in here. */
+// Height just clear of the sand and the inlaid plates on the whale.
+// The walking limits are inset from the edge of each deck.
+const DECK_SHADE = { ground: 0.02, plates: 0.16, roof: 0.6, port: 0.5 };
 const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0, rush = 0) => {
   land.far.position.set(camera.position.x, 0, camera.position.z);
   for (const s of sinking) {
@@ -3170,8 +3179,11 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   homeEchoes.frame(dt, t, walker.position, onPlain(), duet);
   upwell.frame(t, sailing() || !!editorStage.frame);
   surface.frame(dt, t, progress.song);
-  orrery.frame(dt, t, progress.harbour);
+  orrery.frame(dt, t, progress.harbour, walker.position);
   if (inside === "harbour" || editorStage.frame) harbour.frame(t, walker.position, dt, progress.harbour, tracing);
+  if (inside === "harbour") pen.setDeck(harbour.box, DECK_SHADE.port, DECK_SHADE.plates, harbour.stones().lowered() ? null : GAP, harbour.origin);
+  else if (inside === "surface") pen.setDeck(surface.box, DECK_SHADE.roof, DECK_SHADE.ground);
+  else pen.setDeck(null, 0, DECK_SHADE.ground);
   seaStair.frame(dt, t, seaWayOpen(), lantern.held());
   tideStair.frame(dt, t, walker.position);
   tideSill.frame(dt, t, walker.position);
@@ -3183,12 +3195,12 @@ const world = (dt, t, now, quiet, walking = 0, stride = 0, flying = 0, swift = 0
   // the rooms with rings of their own: the lantern is in a room if it is carried there or stands in one of its rings
   // (a room answers true while the wanderer has lost its footing in it: the shadow it stood on is gone. Then the dark has it)
   for (const [name, r] of [["gap", firstGap], ["rings", twoRings], ["slab", turnSlab], ["figure", wallFigure], ["frames", longWall], ["beam", turnBeam], ["hands", twoHands]]) { const s = lantern.planted(), set = !!s && s.in === name; if (r.frame(dt, t, lantern.held() || set, set, walker.position) && !fainting && !passing) swoon(); }
-  floorLight();
   south.frame(dt);
   cloak.frame(dt);
   air.frame(dt, t, look, below);
   wake.frame(dt, flying, swift, rush, !!inside || high > 0);   // no sand lies in a room, nor in the sky
   lantern.frame(dt, t, walking, stride, flying, swift);
+  floorLight();
   key.frame(t);
   clue.frame();
   runes.frame(dt);
@@ -3346,8 +3358,6 @@ const frame = (now) => {
   climbFrame(dt, moving);
   wanderer.update(dt, t, moving, lastMove.dx, lastMove.dz, lastMove.moved, underSea() ? drift(t) : wind);
   moveBunny(dt, t, walker.position);
-  lampFrame(dt);
-  if (inside === "rock" || high > 0) for (const m of walkerLampShadow.userData.meshes) m.visible = false;   // the floor in the rock is darker than any shadow (and no stone's light reaches up into the sky)
   followHold(now);
   steerFrame(now);
   fetchFrame(dt);
@@ -3380,6 +3390,8 @@ const frame = (now) => {
   walking += ((moving ? 1 : 0) - walking) * (1 - Math.exp(-dt * 8));
   sinkWorld();   // as high as the wanderer has risen, so far the plain lies under it ("the Wind Ruins")
   world(dt, t, now, !!tagStone, walking, stride, flying, swift, rush);   // while a note hangs in the sky, the clouds' pen lines step back
+  lampFrame(dt);   // the lantern has taken its place for this step
+  if (inside === "rock" || high > 0) for (const m of walkerLampShadow.userData.meshes) m.visible = false;
 
   markerAge += dt;
   marker.material.opacity = Math.max(0, 0.8 - markerAge * 0.9);

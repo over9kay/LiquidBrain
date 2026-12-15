@@ -173,7 +173,7 @@ export const makeWake = (kit) => {
         float w = 0.5 * uWidth * clamp(uRef / max(c.w, 0.01), 0.42, 1.5) * uDpr;
         c.xy += vec2(-dir.y, dir.x) * position.y * (w + 1.0) / (uRes * 0.5) * c.w;
         gl_Position = c;
-        vA = smoothstep(0.0, 0.08, aAt.w) * smoothstep(1.0, 0.75, aAt.w) * smoothstep(uNear.x, uNear.y, c.w);
+        vA = smoothstep(0.0, 0.08, aAt.w) * (1.0 - smoothstep(0.75, 1.0, aAt.w)) * smoothstep(uNear.x, uNear.y, c.w);
         vD = position.y * (w + 1.0) * c.w; vW = w * c.w; vPw = c.w; vT = t;
       }`,
     fragmentShader: `

@@ -17,7 +17,7 @@
      it reaches the cap in any direction; only held close before it does it fly slowly. Let go, it glides out and comes to
      rest with its usual braking instead of stopping dead. And held toward the edge of the world, it brakes for the edge;
    - it flies the same on a fast screen and on a slow one;
-   - walking is one even pace, as it always was;
+   - walking is one even pace, with a gentle rise and fall and a steady supporting leg;
    - walking to a place behind stones, it finds the way round them before it sets off: it gets there without ever
      touching one, which would show as steps shorter than its even pace (only where it turns a corner is one step cut short).
 
@@ -47,6 +47,36 @@ const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD, WALL
   const { THREE, WORLD } = await import("/game/kit.js");
   const { makeWalking, WALK_SPEED, FLIGHT } = await import("/game/walking.js");
   if (!FLIGHT) return { walk: WALK_SPEED, flight: null };
+  // Track the actual ink tips in world space. A walk can have the right
+  // speed on the map while the figure skates across the ground.
+  const { makeWanderer } = await import("/game/characters.js");
+  const gait = rate => {
+    const w = makeWanderer({ flat: () => new THREE.MeshBasicMaterial(), reduceMotion: false });
+    w.setHeading(0);
+    const shins = w.solids.filter(part => part.name === "shin");
+    if (shins.length !== 2) throw Error("cannot follow the two legs");
+    const step = WALK_SPEED / rate;
+    let low = Infinity, high = -Infinity, floor = Infinity, slide = 0, count = 0, last = null;
+    for (let frame = 1; frame <= 3 * rate; frame++) {
+      w.group.position.z += step;
+      w.update(1 / rate, frame / rate, true, 0, step, step);
+      if (frame <= rate) continue;  // let the figure reach its full stride
+      w.group.updateMatrixWorld(true);
+      low = Math.min(low, w.model.position.y);
+      high = Math.max(high, w.model.position.y);
+      const tips = shins.map(part => part.localToWorld(new THREE.Vector3(0, -part.geometry.parameters.height / 2, 0)));
+      floor = Math.min(floor, tips[0].y, tips[1].y);
+      const phase = Math.cos(w.stride()), i = phase >= 0 ? 0 : 1;
+      // Leave out the handover between legs. Near the middle of a
+      // stroke, almost all the ground covered should pass under the body.
+      if (last && last.i === i && Math.abs(phase) > 0.7 && Math.abs(last.phase) > 0.7) {
+        slide += Math.abs(tips[i].z - last.z) / step;
+        count++;
+      }
+      last = { i, phase, z: tips[i].z };
+    }
+    return { rate, floor, bob: high - low, slip: slide / count };
+  };
   const LONG = 45;   // seconds: longer than any flight needs to reach the cap
   const flier = (dt = STEP, fly = 1, stones = [], z = WORLD - 10) => {
     const walker = { position: new THREE.Vector3(0, 0, z) }, w = makeWalking(walker, stones);
@@ -170,6 +200,7 @@ const measure = async ({ STEP, SCREENS, TURN, LONGEST, CIRCLE, STONE, HELD, WALL
     walk: WALK_SPEED, flight: { top: FLIGHT.top, reach: FLIGHT.reach, cap: FLIGHT.cap, beyond: FLIGHT.beyond, brake: FLIGHT.brake },
     straight: straight(STEP), screens: SCREENS.map(rate => straight(1 / rate)),
     stopped, sharp: turn(TURN.sharp, TURN.after[0]), wide: turn(TURN.wide, TURN.after[1]), circle: circle(), stone: stone(), wall: wall(), held: { far: hold(HELD.far), close: hold(HELD.close), edge: edge() },
+    strides: [20, 60].map(gait),
     walked: [Math.min(...walked), Math.max(...walked)],
   };
 };
@@ -195,6 +226,11 @@ const at = (paces, seconds) => paces[Math.round(seconds * 10) - 1];
 
 if (m && !m.flight) fail("walking.js does not say how fast the flight is: it has to export FLIGHT");
 else if (m) {
+  for (const { rate, floor, bob, slip } of m.strides) {
+    if (!(Math.abs(floor) < 0.015)) fail(`at ${rate} fps the legs miss the ground (lowest tip ${floor})`);
+    if (!(bob > 0.025 && bob < 0.11)) fail(`at ${rate} fps the body rises and falls by ${bob} in a step`);
+    if (!(slip < 0.1)) fail(`at ${rate} fps the supporting leg slides by ${Math.round(slip * 100)}% of the ground walked`);
+  }
   const { top, reach, cap, beyond, brake } = m.flight, W = m.walk, P = m.straight.paces;
   for (const [name, value] of Object.entries(m.flight)) if (!(value > 0)) fail(`FLIGHT.${name} is missing in walking.js`);
   if (!failures.length) {

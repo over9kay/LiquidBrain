@@ -15,9 +15,12 @@ export const goodTrail = (path) => Array.isArray(path) && path.length > 1 && pat
 
 export const makeMemory = (kit, group) => {
   const { flat, reduceMotion } = kit;
-  const shade = makeWanderer({ reduceMotion, flat: (name, more = {}) => flat(name === "ink" ? "ink" : name.includes("#c8574a") ? "peach" : MIST,
+  const shade = makeWanderer({ reduceMotion, flat: (name, more = {}) => kit.figure(name === "ink" ? "ink" : name.includes("#c8574a") ? "peach" : MIST,
     { ...more, transparent: true, opacity: name === "ink" ? 0.85 : 0.54, depthWrite: false }) });
-  const ghost = shade.group;
+  const ghost = shade.group, ground = new THREE.Vector3();
+  const shadow = kit.figureShadow(shade.solids, ground);
+  shadow.opacity *= 0.45;
+  shadow.userData.lantern.opacity *= 0.45;
   group.add(ghost);
   ghost.visible = false;
   const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), flat(THREAD), TRACK.max);
@@ -84,6 +87,7 @@ export const makeMemory = (kit, group) => {
     const x = startX + a[0] + (b[0] - a[0]) * k, z = startZ + a[1] + (b[1] - a[1]) * k;
     const dx = x - ghost.position.x, dz = z - ghost.position.z, d = Math.hypot(dx, dz);
     ghost.position.set(x, 0, z);
+    ghost.getWorldPosition(ground);
     shade.update(dt, t, !reduceMotion && d > 0.001, dx, dz, reduceMotion ? 0 : d);
   };
   return { begin, sample, finish, play, frame, clear: () => reset(0, 0),
