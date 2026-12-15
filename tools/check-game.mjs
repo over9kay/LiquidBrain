@@ -1,7 +1,7 @@
 /* npm run check:game: open the real game in a hidden browser and make sure it starts.
 
-   It loads the homepage at desktop and phone size, by day and by night (a new visitor's game begins at night), then the game under its path and
-   the local map editor. A page fails if it reports an error, asks for a file that is missing,
+   It starts a new journey at desktop and phone size, continues saved games by day and by night, then tries
+   the game under its path and the local map editor. A page fails if it reports an error, asks for a file that is missing,
    or (for the game and the editor) never gets as far as drawing. In three views the wanderer also has to fly a stretch
    (the wind's name stands in the slots, or under the sea the word SAIL, and the ground ahead of it is held down): what
    is only worked out while it flies runs there, so an error in it shows here and not first on a visitor's screen.
@@ -11,6 +11,7 @@
    the pictures are for looking at, not for measuring, and say nothing about speed.
 
    Needs Playwright (npm install, then npx playwright install chromium). */
+import "./check-tales.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -25,13 +26,16 @@ const SETTLE = 1500;                      // time for the first frames before th
 const FLY = { ahead: 130, far: 60 };      // a view that flies: the pointer is held down this many pixels above the walker (the ground north of it) until the walker has come this many units: far enough to be past its max speed, where the sand is a plume and the air shows its streaks
 
 // each view: a saved game to start from, so the walker stands where the picture should be taken. A view is by day unless it
-// says night: true; null is a new visitor, with nothing saved at all: that game begins at night
+// says night: true. A new visitor has nothing saved at all. The original views of the plain use the two
+// opening positions from lens.js, so they still cover that part of the world after the new opening.
 const VIEWS = [
+  { name: "11a-new-journey", size: DESKTOP, save: null },
+  { name: "11b-new-journey-phone", size: PHONE, phone: true, save: null },
   { name: "10a-walk-by", size: DESKTOP, action: "none", save: { walker: { x: 0, z: 12 } } },
   { name: "10b-keyboard-take", size: DESKTOP, action: "Take", save: { walker: { x: 0, z: 6 } } },
   { name: "10c-touch-take", size: PHONE, action: "Take", phone: true, save: { walker: { x: 0, z: 6 }, night: true } },
-  { name: "1-start-day", size: DESKTOP, save: {} },
-  { name: "2-start-night", size: DESKTOP, save: null },
+  { name: "1-start-day", size: DESKTOP, confirm: true, save: { walker: { x: 0, z: 26 } } },
+  { name: "2-start-night", size: DESKTOP, save: { walker: { x: 0, z: 26 }, night: true } },
   { name: "3-among-the-stones", size: DESKTOP, save: { walker: { x: 0, z: -60 } } },
   { name: "4-cottage-at-night", size: DESKTOP, save: { walker: { x: 217, z: -22 }, night: true } },   // south of the cottage, where layout.js has it now
   { name: "5-mountain-gate", size: DESKTOP, save: { walker: { x: 0, z: -1640 }, night: true } },
@@ -155,7 +159,7 @@ const VIEWS = [
   { name: "5s4-under-the-island", size: DESKTOP, save: { walker: { x: 0, z: 41.35 } } },
   { name: "5s5-shut-slab-west-of-the-torch", size: DESKTOP, save: { walker: { x: -33, z: -1742 } } },
   { name: "5s6-open-slab-and-the-bowl-outside", size: DESKTOP, save: { walker: { x: -36, z: -1741 }, well: { bowl: true, lamp: true, out: true }, lantern: { held: true, blue: true, warm: true } } },
-  { name: "5s7-light-on-the-peak-night-phone", size: PHONE, save: { night: true, well: { lamp: true } } },
+  { name: "5s7-light-on-the-peak-night-phone", size: PHONE, save: { walker: { x: 0, z: 58 }, night: true, well: { lamp: true } } },
   // the Wind Ruins, as far as they are built (world/island.js, "the Wind Ruins" in scene.js): the bowl under the island burning,
   // the wanderer on the stair that hangs from the island's tip, up on the island by the tall obelisk that holds the wind's name,
   // among the ruins at night; then the court of winds before the dome's shut gate, the east cape with the first lee stone down the
@@ -300,8 +304,8 @@ const VIEWS = [
   { name: "9f-the-paper-boat", size: PHONE, save: { walker: { x: 8, z: 1.5 }, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 3 }, night: true, song: 3 } },
   { name: "9f-the-lamp-moth", size: PHONE, save: { walker: { x: 25, z: -1721.5 }, night: false, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 2 }, song: 3, runes: { lost: { s: "here", a: "here", l: "here" }, slots: ["s", "a", "i", "l"] }, lantern: { held: false, blue: true, warm: true, planted: { in: "sea", x: -1.2, z: -1661.51, north: true, deep: 0 } }, gate: true, watch: true, dial: true, thirdHand: true, dialHand: true, dialThird: 9, time: "sea" } },
   { name: "9f-the-little-whale", size: DESKTOP, save: { walker: { x: 737, z: -941.5 }, harbour: { scores: 7, charts: 15, seen: true, gift: true, keeps: 7 }, night: true, song: 3 } },
-  { name: "6-phone-day", size: PHONE, save: {} },
-  { name: "7-phone-night", size: PHONE, save: null },
+  { name: "6-phone-day", size: PHONE, phone: true, save: { walker: { x: 0, z: 58 } } },
+  { name: "7-phone-night", size: PHONE, phone: true, save: { walker: { x: 0, z: 58 }, night: true } },
 ];
 
 let chromium;
@@ -339,7 +343,55 @@ const flight = async (page, word) => {
   return `did not fly ${FLY.far} units in ${WAIT / 1000} seconds`;
 };
 
-const visit = async ({ name, url, size = DESKTOP, save, ready, action, phone = false, socket = false, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, homeEcho = false, fly = false, motion = false, inside = "/" }) => {
+// Enter through the same screen a visitor sees. A look at Controls must leave a fresh game fresh.
+const fromTitle = async (page, { name, save, phone, shot, motion, confirm }) => {
+  const press = button => phone ? button.tap({ timeout: WAIT }) : button.click({ timeout: WAIT });
+  const begin = page.locator("#begin");
+  await begin.waitFor({ timeout: WAIT });
+  if ((await begin.textContent()).trim() !== (save ? "Continue" : "Begin")) throw Error("wrong title action for this save");
+  if (!save) {
+    if (await page.locator("#title-new").isVisible()) throw Error("offered to replace a journey that does not exist");
+    if (shot) await page.screenshot({ path: path.join(OUT, `${name}-title.png`) });
+    if (!motion) {
+      await press(page.locator("#title-help"));
+      // Check one title for longer than the game's two-second autosave interval.
+      if (!phone) await page.waitForTimeout(2100);
+      await press(page.getByRole("button", { name: "Back", exact: true }));
+    }
+    if (await page.evaluate(key => localStorage.getItem(key) !== null, KEY)) throw Error("progress saved before Begin");
+  } else if (confirm) {
+    await press(page.locator("#title-new"));
+    await press(page.getByRole("button", { name: "Cancel", exact: true }));
+    if (!await begin.isVisible()) throw Error("cancelling New journey left the menu");
+  }
+  await press(begin);
+  if (!save && motion) await press(page.locator("#skip-scene"));
+  await page.locator("#title-screen").waitFor({ state: "hidden", timeout: WAIT });
+  if (!save) {
+    if (await page.locator("#skip-scene").isVisible()) throw Error("the opening is still playing");
+    await page.locator("#action-button").filter({ hasText: "Talk" }).waitFor({ timeout: WAIT });
+    const room = await page.evaluate(async () => (await import("./game/scene.js")).debugTools.current().inside);
+    if (room !== "sanctum") throw Error(`new journey started in ${room}`);
+    if (!motion) {
+      if (phone) await press(page.locator("#action-button"));
+      else await page.keyboard.press("e");
+      const line = page.locator("#speech");
+      await line.filter({ hasText: "Little Eclipse" }).waitFor({ timeout: WAIT });
+      const first = await line.textContent();
+      if (phone) await press(line);
+      else await page.keyboard.press("Space");
+      if (await line.textContent() === first) throw Error("the first line did not advance");
+      await page.keyboard.press("Escape");
+      await line.waitFor({ state: "hidden", timeout: WAIT });
+      if (!(await page.evaluate(key => JSON.parse(localStorage.getItem(key))?.tales?.fox, KEY))) throw Error("the first encounter did not persist");
+    }
+  } else if (confirm) {
+    const { inside, walker } = await page.evaluate(async () => (await import("./game/scene.js")).debugTools.current());
+    if (inside || walker.x !== save.walker.x || walker.z !== save.walker.z) throw Error("cancelling New journey lost the saved position on the plain");
+  }
+};
+
+const visit = async ({ name, url, size = DESKTOP, save, ready, action, confirm = false, phone = false, socket = false, shot = SHOTS, shell = false, rise = false, roof = false, board = false, pair = false, helm = false, dome = false, homeEcho = false, fly = false, motion = false, inside = "/" }) => {
   const context = await browser.newContext({ viewport: size, hasTouch: phone, reducedMotion: motion ? "no-preference" : "reduce", deviceScaleFactor: 1 });
   if (save !== undefined) await context.addInitScript(([key, value]) => {
     try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { /* no storage: a new game */ }
@@ -361,11 +413,22 @@ const visit = async ({ name, url, size = DESKTOP, save, ready, action, phone = f
   });
   try {
     await page.goto(url, { waitUntil: "load", timeout: WAIT });
+    if (save !== undefined) await Promise.race([fromTitle(page, { name, save, phone, shot, motion, confirm }), broken]);
     if (ready) await Promise.race([page.waitForFunction(ready, null, { timeout: WAIT }), broken]);
     await page.waitForTimeout(SETTLE);
     const grounded = fly && await flight(page, fly === true ? "wind" : fly);   // (fly: true for the wind's name, or the word itself)
     if (grounded) found.push(grounded);
     if (shot) await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+    if (save === undefined && await page.locator("#title-screen").isVisible()) found.push("the title covers the editor");
+    // At the start of the walk the first traveller can be spoken to either way.
+    if (save === null && !motion) {
+      if (phone) await page.locator("#action-button").tap();
+      else await page.keyboard.press("e");
+      const speech = page.locator("#speech");
+      await speech.waitFor({ timeout: WAIT });
+      if (!(await speech.locator("span").textContent()).trim()) throw Error("the first traveller has no words");
+      if (shot) await page.screenshot({ path: path.join(OUT, `${name}-talk.png`) });
+    }
     // The nearby exit used to win over this socket. Try both ways
     // with the same button and check that neither takes us outside.
     if (socket) {
@@ -513,7 +576,7 @@ const gameReady = () => document.body.classList.contains("gl-ready") && !documen
 for (const v of VIEWS) await visit({ ...v, url: `${site.url}/`, ready: gameReady });
 // on the live site the game answers under a path (liquidbrain.games/nirodha/), beside the start page and the other games.
 // There it must ask for nothing outside its own path: a file named from the root ("/game/x.js") would be the start page's
-await visit({ name: "0-under-its-path", url: `${site.url}/${GAME}/`, ready: gameReady, inside: `/${GAME}/`, shot: false });
+await visit({ name: "0-under-its-path", url: `${site.url}/${GAME}/`, ready: gameReady, inside: `/${GAME}/`, save: null, motion: true, shot: false });
 // the editor runs the real scene: if a change to the scene breaks it, this is where it shows
 // (and it must have the field that raises and lowers a thing in the air, the island: the owner moves it there)
 await visit({ name: "8-map-editor", url: `${local.url}/editor/`, ready: () => document.querySelector("#ed-list")?.children.length > 0 && !document.querySelector("#ed-fail")?.textContent.trim() && !!document.querySelector("canvas") && !!document.querySelector("#f-y") });

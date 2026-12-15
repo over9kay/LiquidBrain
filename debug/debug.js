@@ -59,6 +59,37 @@ const outOfHouse = (p) => { if (p.inside !== "house" && p.inside !== "attic") re
 /* the tick boxes. get: is it so in this saved game; set: make it so (or not). Where one thing cannot be without another, setting
    it sets the other too: an unlocked door means the key was found, a watch in the dial means it was taken out of the trunk */
 const FLAGS = [
+  ...Object.entries({ chime: "Bell rung", tablets: "Inscription read", pool: "Pool touched", gate: "Lone door open",
+    outside: "First crossing", lamp: "First lantern", chorus: "Last peal" }).map(([id, name]) => ({
+    label: "Sanctum: " + name,
+    get: p => p.tales?.[id],
+    set: (p, on) => {
+      const t = p.tales ||= {};
+      t[id] = on;
+      if (id === "gate" && !on) t.chime = false;
+      if (id === "chorus" && on) t.gifts = 15;
+    },
+  })),
+  ...["fox", "kite", "boat", "spider"].flatMap((id, i) => {
+    const name = ["Little Eclipse", "Kite Thief", "Ferryman", "Seamstress"][i];
+    const bit = 1 << i, part = ["star", "wind", "bends", "seam"][i];
+    return [
+      { label: name + ": met", get: p => p.tales?.[id], set: (p, on) => {
+        const t = p.tales ||= {};
+        t[id] = on;
+        if (!on) { t.gifts &= ~bit; t.chorus = false; }
+      } },
+      { label: name + ": riddle solved", get: p => p.tales?.[part] === [true, 3, 4, 3][i], set: (p, on) => {
+        const t = p.tales ||= {};
+        t[part] = on ? [true, 3, 4, 3][i] : i ? 0 : false;
+      } },
+      { label: name + ": road home", get: p => !!(p.tales?.gifts & bit), set: (p, on) => {
+        const t = p.tales ||= {};
+        t.gifts = on ? t.gifts | bit : t.gifts & ~bit;
+        if (!on) t.chorus = false;
+      } },
+    ];
+  }),
   ...["Paper boat", "Lamp moth", "Little whale"].map((name, i) => ({
     label: "Echo on the plain: " + name,
     get: p => !!(p.harbour?.keeps & (1 << i)),

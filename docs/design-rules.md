@@ -51,7 +51,8 @@ Rules:
 - Both are served from `fonts/`. No new fonts, no icon fonts, no emoji as icons.
 - When there is something to use within reach, the owner wants a single verb on a small slip of paper, drawn in ink with a folded corner and a sign beside the word. It belongs at lower right, clear of the legal link and the steering thumb. An open ink ring picks out the object. Show the E key beside the word on a computer. Both the ring and the slip go away when nothing is within reach. Leave hidden secrets unmarked.
 - Keep the rest of the picture free of controls and readouts except for the following. The music's small sound button sits left of the title with two thin lines below it, each with a bead, for the volume of the music and of the world's small noises (a small note and small wind lines under them say which is which); they show only while the pointer is over that corner (or, on a phone, for a moment after a tap). It is drawn like everything else: ink lines of `--line`, a flat fill, no box, no glow. On a touch screen a held finger also shows a steering stick under it (`.stick`): an ink ring with four short compass marks and a faint flat wash, a peach bead with an ink rim and a short ink line to it from the middle. It is gone the moment the finger lifts. Three fingers held on a touch screen bring up a question whether to start over (`.again`): a few lines of italic Cormorant over a flat pale wash of the paper colour, no box, its two answers words with an ink line under them; it is there only when asked for.
-- Text in the world floats without a box. Headings use sentence case. No all-caps labels and no monospace.
+- The first page shows the plain by day and a night sky through the lone gate. Leave space for the name and controls beside the gate, or above it on a phone. Keep the whole illustration on this page so it goes away when the walk begins.
+- Notes and whispers float without a box. A traveller speaks one line at a time in a paper balloon above the speaker. Leave the line in place until the reader advances it. Headings use sentence case. No all-caps labels and no monospace.
 - Don't go below 13px. Keep running text under about 70 characters per line.
 
 ## Motion
@@ -79,6 +80,8 @@ On the whale, a shape on the helm and the matching open shutter identify the sky
 In the observatory each shape is a clue. Lifting a planet shows two arrows. A match lights the engraving below it. The rings and the planets move out of the way to show the little plain. With reduced motion all these changes happen in place in one frame.
 
 Back on the plain the paired cloaks always mean the start of a recording. A star can be lit by either traveller and stays lit until the duet ends. The picture revealed by each duet is also the way to the next place. In the still version show it at its full size at once.
+
+The waking, the view through the doorway and the short scenes of the stars have a Skip button. With reduced motion leave those shots out, open the gate in place and show the bell’s answer with a mark. Use a star as well as a change of colour when a wind knot is caught. Matching beads identify both ends of a road home.
 
 ## Words
 

@@ -4,13 +4,16 @@
 
 ## What you can do in the game
 
+- Choose **Begin** for a first journey or **Continue** to pick up a saved one. **Controls** shows how to move, interact and zoom. **New journey** asks before replacing an existing save.
+- Wake in the overgrown Sanctum. The opening scene has a **Skip** button. Talk to the fox and ring the bronze bell, in either order. The carved gate opens onto the desert. The same arch stands alone on the sand and leads back home.
 - Walk close to something you can use. An open ink ring marks it and a button in the lower right tells you what you can do. Press **E**, click the button or tap it with your free thumb. A small step or turn points it at a different object. Direct clicks and taps still work. Drag runes and clock hands as before.
 - Click the ground to walk; hold the button down to keep walking, or steer with W A S D (or the arrow keys). On a phone, hold a finger down and a small stick shows under it to steer with. Push it a little for small steps and further for speed. The wanderer stays in the middle of the picture. Watch the hem lift over each knee as you walk. In flight, the cloak banks into a turn and its tips and the scarf follow a moment later.
 - Turn the mouse wheel (or pinch) to bring the view a little closer or further off.
 - Stones light up under the pointer (old, worn ones only faintly).
-- A new game begins at night. Click the planet to switch between day and night: a stroke of light runs round it, the wanderer lifts an arm, and the planet rests a moment before it can be clicked again.
+- Tap the words of a traveller, or press **E**, **Space** or **Enter**, to read the next line. **Escape** closes the conversation. The tablets in the Sanctum offer clues as you travel.
+- Touch the pool in the Sanctum or the ringed planet on the plain to switch between day and night. A stroke of light runs round the planet as the wanderer lifts an arm. The planet rests a moment before it can be touched again.
 - Click the wilted flower near the start by day: the walker goes to it and it blooms again. At night it only stirs.
-- Click the lantern on its staff, east of the first stones, to carry it. It burns at night, and some things only show in its light: a key in the sand south of the start (behind you as the game begins) with a plate beside it that shows a house and a key, and what is carved into an old stone near the dry tree.
+- Take the lantern standing in the avenue ahead of the lone door. It burns at night. Its light reveals a key in the sand south of the door, a plate showing a house and a key, and a carving near the dry tree.
 - With the key the cottage's door opens, and out steps a copy of the wanderer, exactly as it stood at the door, with whatever it carried. He goes to a door in the mountain: on foot that takes a quarter of an hour, and if the wanderer was flying when it opened the door, he flies. Click him from close by and three dots appear above him.
 - Once the copy has come out, the cottage can be entered: click it, or walk into its steps. Inside are a stove, a table with a lamp that burns at night, stairs going up to the attic, and a lost runestone on the rug. In the attic stands a tall mirror, and the one in it is all black, a shadow that does whatever the wanderer does. Every door can be gone through by clicking it or by walking right into it, and a flying wanderer lands as it steps through a door and walks in a room.
 - Follow the white rabbit to its hollow trunk and click the trunk: the walker kneels and takes a pocket watch out of the hole.
@@ -30,6 +33,7 @@
   - **The observatory.** Four planets rest in brass cradles. Look at the engraving beneath each one. The long ears in the sky belong to someone you know.
   - **Home again.** The rabbit leaves a gift. Look near the fossil shells for the sign of the two cloaks. Remember the bells, and walk through the stars.
 - A touch on a fossil shell leaves a pearl lit. Find a second one and the two places are a step apart. With three, look at the planet.
+- Four travellers have stories of their own. Look for Little Eclipse in the Sanctum, the Kite Thief by the little obelisk, the Ferryman in his paper boat and the Seamstress in the quarry. Each gift lights a pair of stars for a shortcut home. Bring all four back to the bronze bell.
 - Out on the plain: a white rabbit, a cottage, plants in a few clusters, and a mountain with a blue torch at the end of the avenue.
 - Small noises made in code: the wanderer's steps in the sand, a quiet wind that comes in gusts, the hush and the whispers of the blue torch.
 - The small button left of the title turns the music and these noises on and off; the two lines below it set how loud the music is (left) and how loud the noises are (right).
@@ -72,6 +76,8 @@ GitHub runs these on every pull request, so nothing has to be installed to get t
 site/                     The website: only this folder is published
   index.html              The game's page: title, the 3D stage, the hint, the Impressum link
   styles.css              Styles and colour tokens (day and night)
+  title.css               The illustrated title page and its controls
+  encounter.css           Speech balloons and the borders of the short scenes
   404.html                What a wrong address shows
   favicon.svg             The icon in the browser tab (apple-touch-icon.png: the same for phones)
   share.png               The picture shown when a link to the site is shared
@@ -87,6 +93,9 @@ site/                     The website: only this folder is published
                           the sun and the shadows, and part()
     lens.js               The camera that follows the walker, comes close to a tall front stone,
                           and opens wider when the wanderer flies fast
+    title.js              The first picture, the controls and the choice to begin or continue
+    encounter.js          Conversations and short skippable scenes
+    tales.js              What the travellers say, their riddles and their gifts
     walker.js             The figure you walk with, its outline and its shadows
     walking.js            How the walker finds its way around things, and how fast it walks or flies
     actions.js            Choosing the object within reach, keeping it steady and handling E
@@ -101,6 +110,13 @@ site/                     The website: only this folder is published
     sounds.js             The small noises, made in code: steps, stone on stone, the torch
     layout.js             Where things stand, as written by the map editor
     world/                One file per part of the world
+      sanctum.js          The overgrown court and the lone gate out on the plain
+      pilgrims.js         The travellers, red pennants, dry river, quarry thread and paired stars
+      strangers.js        Poses and scale of the travellers drawn with stranger-ink.js
+      little-eclipse.js   The fox in the court
+      kite-thief.js       The child by the obelisk
+      ferryman.js         The Ferryman and the paper boat
+      seamstress.js       The spider with the great needle
       sky.js              The planet, its ring, the clouds, the stars
       sea.js              The water that stands over the plain in the fourth time: its surface seen from below, and the net of light on the ground
       seagrass.js         The sea grass of that time: tufts at the feet of the stones, the cottage and the trees, and the curtains grown across the mountain's two ways in

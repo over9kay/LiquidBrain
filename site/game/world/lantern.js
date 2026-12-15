@@ -312,7 +312,14 @@ export const makeLantern = (kit) => {
     // turned this far round (0: the lantern hangs to the east, a quarter turn: to the north)
     carry: (at, turn) => { if (!planted) return; planted.x = at.x; planted.z = at.z; planted.turn = turn; standThere(); },
     // the room that is drawn just now: a lantern that stands in another one is not drawn
-    seenIn: (room) => { seenIn = room || false; if (planted) { g.visible = planted.in === seenIn; mesh.userData.off = !g.visible; } },
+    seenIn: (room) => {
+      seenIn = room || false;
+      if (held) return;
+      // The untouched lantern stands on the plain. Its shadow and light
+      // must stay there too, even when the new room is under open sky.
+      g.visible = planted ? planted.in === seenIn : !seenIn || seenIn === "sea";
+      mesh.userData.off = !g.visible;
+    },
     cut: drawn.cut,   // where a room has no floor, its light does not lie (makeLamp, above)
     blue: () => blue,
     kindling: () => !!kindling,

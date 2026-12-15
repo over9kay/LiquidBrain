@@ -511,7 +511,9 @@ const kit = { scene, camera, stage, pen, token, tint, flat, murk, shaded, hollow
 
    A new thing on the plain: give it a group, set its position, call put(). Then it shows up in the editor, movable,
    and layout.js can hold its place. A part that lists nothing shows in the editor under "not editable yet". */
-const editorStage = { frame: null };   // filled at the end of this file; the editor sets .frame, the site never does
+// The editor imports the whole stage before it can install its camera.
+// Identify it during construction too, before showing the title or reading a save.
+const editorStage = { frame: document.getElementById("ed-over") ? () => {} : null };
 const parts = {};   // name → { title, make, more, group, result, editables, tints, sunk, casts, lit }
 const build = (name) => {
   const p = parts[name], t0 = tinted.length, s0 = sinking.length, c0 = casters.length, l0 = lanternCasters.length, again = !!p.result;
